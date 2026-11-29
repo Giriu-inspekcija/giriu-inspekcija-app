@@ -381,10 +381,28 @@ body.map-lock{overflow:hidden}
 .manual-coordinates summary{font-size:12px}
 #incidentLocationClear{font-size:12px;min-height:44px;margin-top:6px}
 .permit-filter-label{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px}.permit-filter-label select{min-height:32px;width:auto;max-width:100%;font-size:12px;padding:3px 6px}.incident-compact{margin:6px 0;padding:8px 12px}.incident-compact summary{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:36px;list-style:none}.incident-compact summary::after{content:"⌄";margin-left:auto}.incident-compact[open] summary::after{content:"⌃"}.incident-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.incident-compact[open] .incident-preview{display:none}
+
+/* Compact map controls and readable release label. */
+.brand .pilot{background:none;color:#b9e4ca;border-radius:0;padding:0;font-size:12px;white-space:nowrap}
+.map-quick-layers{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:4px 0}
+.map-quick-layers label{min-height:32px;padding:3px 2px;font-size:11px;white-space:nowrap}
+.map-quick-layers #mapPermitFilter{min-width:0;width:100%;min-height:34px;height:34px;padding:3px 2px;font-size:11px}
+#mapSheetToggle{width:38px;height:30px;min-height:30px;margin:0 auto 2px;justify-content:center;padding:0;border:0;color:#205742;background:#e4eee7;border-radius:999px}
+#incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]){background:transparent;border:0;box-shadow:none}
+#incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]) #mapSheetToggle{width:42px;height:42px;background:white;box-shadow:0 1px 5px #0003}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#mapSearchPanel{position:absolute;top:35px;left:8px;right:58px;z-index:7;background:#fff;padding:8px;border-radius:10px;box-shadow:0 2px 10px #0003;max-height:45dvh;overflow:auto}
+.map-search-row{display:flex;gap:5px}.map-search-row input{flex:1;min-width:0;padding:8px;font-size:16px}.map-search-row button{flex:none;padding:6px 8px;font-size:12px}
+#mapSearchStatus{font-size:12px;margin:4px 0;color:#456}
+#mapSearchResults button{display:block;width:100%;text-align:left;font-size:13px;padding:8px;margin-top:4px;background:#f1f5f2;color:#205742;border:1px solid #d6e3d9}
+#mapOverlays img,#mapOverlays .map-vector{inset:auto;transform-origin:0 0}
+.permit-point-filter select{width:auto;max-width:100%;min-height:34px;font-size:13px;padding:4px 8px;margin:4px 0}
+.forest-permit-entry.major-cut{border-left:3px solid #c81e1e;padding-left:7px}
+@media(max-width:360px){.map-quick-layers label{font-size:10px}.map-quick-layers .map-legend-dot{display:none}.map-quick-layers #mapPermitFilter{font-size:10px}}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.3.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.4.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -602,14 +620,16 @@ body.map-lock{overflow:hidden}
           <div class="map-frame">
             <div id="incidentMap" tabindex="0" role="group" aria-label="Įvykio vietos žemėlapis. Rodyklėmis judėkite, plius ir minus keičia mastelį, Enter pasirinkite centrą."><div id="mapScene"><div id="mapTiles"></div><div id="mapOverlays" aria-hidden="true"></div><div id="mapGpsCircle" hidden aria-hidden="true"></div><div id="mapExtraPins" aria-hidden="true"></div><div id="mapGpsDot" hidden aria-hidden="true"></div><div id="mapPin" hidden aria-hidden="true">1</div><div id="mapInspectPin" hidden aria-hidden="true"></div></div></div>
             <div class="map-corner">
+              <button type="button" class="map-icon" id="mapSearchToggle" aria-expanded="false" aria-controls="mapSearchPanel" aria-label="Rasti vietą" title="Rasti vietą"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
               <button type="button" class="map-icon" id="mapInspect" aria-label="Tirti vietą" title="Tirti vietą" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></button>
               <button type="button" class="map-icon" id="mapFullscreen" aria-pressed="false" aria-label="Visas ekranas" title="Visas ekranas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg></button>
               <button type="button" class="map-icon" id="mapMyLocation" aria-label="Rodyti mano vietą" title="Rodyti mano vietą"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button>
             </div>
+            <div id="mapSearchPanel" hidden><div class="map-search-row"><input id="mapSearchInput" type="search" maxlength="160" placeholder="Vietovė arba 55.123, 24.456" aria-label="Vietovė arba koordinatės"><button type="button" id="mapSearchGo">Ieškoti</button></div><p id="mapSearchStatus" role="status"></p><div id="mapSearchResults"></div></div>
             <div class="map-credit"><a id="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
           </div>
           <div class="map-controls">
-          <button type="button" id="mapSheetToggle" class="outline" aria-expanded="true" aria-controls="mapControlsContent"><span id="mapSheetToggleText">Sutraukti skydelį</span><span aria-hidden="true" id="mapSheetChevron">⌄</span></button>
+          <button type="button" id="mapSheetToggle" class="outline" aria-expanded="true" aria-controls="mapControlsContent"><span id="mapSheetToggleText" class="visually-hidden">Sutraukti skydelį</span><span aria-hidden="true" id="mapSheetChevron">⌄</span></button>
           <div id="mapControlsContent">
           <div class="map-bottom">
             <button type="button" class="outline" id="mapBasemap" aria-label="Rodyti aktualiausią ortofoto" aria-pressed="false">Ortofoto</button>
@@ -619,7 +639,7 @@ body.map-lock{overflow:hidden}
             <button type="button" id="mapDone">Baigti</button>
           </div>
           <div class="map-quick-layers" aria-label="Svarbiausi sluoksniai">
-            <label><input id="layer-permits" type="checkbox"><span class="map-legend-dot map-legend-permit"></span> Leidimai</label><label class="permit-filter-label" for="mapPermitFilter">Leidimų laikotarpis<select id="mapPermitFilter"><option value="all">Visi</option><option value="active">Galiojantys</option><option value="expired">Pasibaigę</option></select></label>
+            <label><input id="layer-permits" type="checkbox"><span class="map-legend-dot map-legend-permit"></span> Leidimai</label><select id="mapPermitFilter" aria-label="Leidimų laikotarpis" title="Leidimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select>
             <label><input id="layer-old120" type="checkbox"><span class="map-legend-dot map-legend-old"></span> 120+ m.</label>
             <label><input id="layer-old180" type="checkbox"><span class="map-legend-dot map-legend-ancient"></span> 180+ m.</label>
           </div>
@@ -657,17 +677,17 @@ body.map-lock{overflow:hidden}
           <section id="forestInfoCard" hidden aria-label="Miško informacija">
             <details id="forestMainDetails" class="forest-block forest-main">
               <summary><span id="forestInfoTitle"></span><strong id="forestInfoGroup" aria-live="polite"></strong><span id="forestCompactFacts"></span></summary>
-              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd></dl>
+              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd><dt>VMU padalinio teritorija</dt><dd id="forestInfoRegion"></dd></dl>
             </details>
             <p id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></p>
             <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary id="forestProtectionSummary">Teritorijos ir buveinės</summary>
               <div id="forestProtectionList"></div><p id="forestProtectionStatus" class="small" hidden role="status"></p>
 
             </details>
-            <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary id="forestPermitSummary">Kirtimų leidimai</summary><p class="small">Rodoma pagal VMT šaltinyje prieinamus įrašus ir galiojimo datas. Istorinių leidimų aprėptis gali būti nepilna.</p><div id="forestPermitList"></div></details>
+            <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary id="forestPermitSummary">Kirtimų leidimai</summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
-              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Patikrai koordinatės perduodamos GIS paslaugoms.</p>
+              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys pagal teritorijos ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms.</p>
               <button type="button" id="forestInfoRetry" class="outline">Patikrinti iš naujo</button>
             </details>
           </section>
