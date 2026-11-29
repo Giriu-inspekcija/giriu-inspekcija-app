@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ready for next cooperative writer",
+  "status": "held",
+  "owner": "manual-night-preflight-20261129T234220",
+  "mode": "manual",
+  "phase": "night preflight",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -12,5 +12,6 @@
     "notes": "Both PR integration tests failed at shared SQL line 450; repair parent before reconciling child. Automation not activated.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
     "next": "Repair common SQL syntax error in #94 before synchronizing #95; no hourly automation active."
-  }
+  },
+  "started_at": "2026-11-29T21:42:20Z"
 }
