@@ -89,7 +89,7 @@ test('coordinator sees a compact task preview with a direct self-claim and prese
   assert.match(app,/thread\.link\('task',t\.id,t\.title\)/);
   assert.match(app,/data-ui-key="manage-/);
   assert.match(app,/Prisiimti sau/);
-  assert.match(app,/const controls=buttonsFor\(t,\{management:false\}\)\+timeEntry\(t\)/);
+  assert.match(app,/const controls=locked\?'':buttonsFor\(t,\{management:false\}\)\+timeEntry\(t\)/);
 });
 test('claim and accept offer a brief direct link to the newly assigned task',()=>{
   assert.match(app,/function showTaskToastLink\(id\)/);
