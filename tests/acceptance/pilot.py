@@ -279,6 +279,17 @@ def exercise_access_prototype(chief_email):
     assert rpc('gi_set_account_access',params,chief) is True
     assert rpc('gi_my_access_state',{},token)=='suspended'
     assert_denied(token)
+    # A suspended member's existing assignment is retained, but new work and
+    # role escalation by other staff must be rejected atomically.
+    new_task=submit(chief,'suspended-member-assignment')
+    step(new_task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':new_task,'p_volunteer':uid},chief,{400,403})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+new_task)==[{'status':'pool','assigned_to':None}]
+    proposal=submit(chief,'suspended-member-proposal')
+    rpc('gi_assign_proposed_task',{'p_id':proposal,'p_volunteer':uid},chief,{400,403})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+proposal)==[{'status':'proposed','assigned_to':None}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},chief,{400,403})
+    assert rows('gi_profiles',chief,'select=role&id=eq.'+uid)==[{'role':'volunteer'}]
     blocked_login=login(email)
     assert_denied(blocked_login)
     assert rows('gi_profiles',token,'select=id&role=eq.volunteer')==[{'id':uid}]
@@ -294,6 +305,9 @@ def exercise_access_prototype(chief_email):
     assert rows('gi_tasks',fresh,'select=id&id=eq.'+task)==[{'id':task}]
     assert rows('gi_work_logs',fresh,'select=id&id=eq.'+log)==[{'id':log}]
     assert download(fresh).content==png
+    rpc('gi_assign_task',{'p_id':new_task,'p_volunteer':uid},chief)
+    assert rows('gi_tasks',fresh,'select=id&id=eq.'+new_task)==[{'id':new_task}]
+    print('PASS new assignment and role change denied while suspended, proposal rollback and assignment after restoration',flush=True)
     assert rpc('gi_set_account_access',dict(params,p_suspend=False),chief) is False
     assert sql(f"SELECT count(*) FROM private.gi_access_events WHERE target_id='{uid}'")=='2'
     assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
