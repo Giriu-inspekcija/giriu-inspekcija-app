@@ -326,8 +326,17 @@ def exercise_access_prototype(chief_email):
     assert rows('gi_work_logs',coordinator_token,'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
     assert rpc('gi_member_emails',{'p_ids':[candidate_id]},coordinator_token)[0]['user_id']==candidate_id
     coordinator_params=dict(params,p_user=coordinator_id)
+    # Staff status API returns only requested members and only to an administrator.
+    ids=[candidate_id,coordinator_id]
+    def access_states():
+        return {x['user_id']:x['suspended'] for x in rpc('gi_account_access_states',{'p_ids':ids},chief)}
+    assert access_states()=={candidate_id:False,coordinator_id:False}
+    for t in (coordinator_token,candidate_token,login(candidate_email),None):
+        rpc('gi_account_access_states',{'p_ids':ids},t,{400,401,403,404})
+    rpc('gi_account_access_states',{'p_ids':[candidate_id]*101},chief,{400,403})
     rpc('gi_set_account_access',dict(params,p_user=candidate_id),coordinator_token,{400,403})
     assert rpc('gi_set_account_access',coordinator_params,chief) is True
+    assert access_states()=={candidate_id:False,coordinator_id:True}
     for t in (coordinator_token,login(coordinator_email)):
         assert rpc('gi_my_access_state',{},t)=='suspended'
         assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
@@ -340,6 +349,7 @@ def exercise_access_prototype(chief_email):
             'p_details':'Sintetinis testas','p_priority':'high','p_due':None},t,{400,403})
     assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'submitted'}]
     assert rpc('gi_set_account_access',dict(coordinator_params,p_suspend=False),chief) is False
+    assert access_states()=={candidate_id:False,coordinator_id:False}
     assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)==[]
     restored_coordinator=login(coordinator_email)
     assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},restored_coordinator)
