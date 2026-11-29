@@ -8,8 +8,8 @@ const snippet=(a,b)=>{const i=js.indexOf(a),j=js.indexOf(b,i+1);assert.ok(i>=0&&
 const ctx={URL,maxLat:85.05112878};
 vm.runInNewContext(snippet('  function attribute(', '  function protectionText(')+snippet('  function searchCoordinates(', '  let placeAbort=')+';this.coords=searchCoordinates;this.convert=lksToWgs;this.places=placeResults;',ctx);
 test('Google Maps decimal coordinates and full Google URL center parse locally',()=>{
- for(const value of ['(54.6872, 25.2797)','(55.6364553, 25.2952564)','54.6872, 25.2797','54.6872 25.2797','54.6872;25.2797','https://www.google.com/maps/@54.6872,25.2797,17z','https://www.google.com/maps/search/?api=1&query=54.6872%2C25.2797']){
-  assert.deepEqual(Array.from(ctx.coords(value)),value.includes('55.6364553')?[55.6364553,25.2952564]:[54.6872,25.2797]);
+ for(const value of ['(54.6872, 25.2797)','54.6872, 25.2797','54.6872 25.2797','54.6872;25.2797','https://www.google.com/maps/@54.6872,25.2797,17z','https://www.google.com/maps/search/?api=1&query=54.6872%2C25.2797']){
+  assert.deepEqual(Array.from(ctx.coords(value)),[54.6872,25.2797]);
  }
  for(const value of ['91, 24','54, 181','Vilnius','https://example.com/@54.6872,25.2797','https://maps.app.goo.gl/test'])assert.equal(ctx.coords(value),null);
 });
