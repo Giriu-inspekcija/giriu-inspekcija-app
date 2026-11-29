@@ -1,8 +1,9 @@
 """II.C.1: synthetic-only real-case access matrix on disposable Supabase."""
 import subprocess
+import base64
 import uuid
 from pathlib import Path
-from pilot import DB, REST, fixture, login, request, rows, rpc, sql
+from pilot import DB, REST, BASE, KEY, http, fixture, login, request, rows, rpc, sql
 
 def exercise_real_case_core(chief):
     subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',
@@ -123,6 +124,68 @@ def exercise_real_case_core(chief):
     audit=rows('gi_real_case_events',chief,'select=event_type,target_user&event_type=in.(full_access_granted,full_access_revoked)')
     assert len(audit)==7 and all(e['target_user']==vol_id for e in audit),audit
     print('PASS full grant scopes, inherited future incidents, independent revocation, audit and no write escalation',flush=True)
+    # Separate scopes for original links and private evidence, including
+    # resources added after a grant. No copying Gmail/Drive content.
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=')
+    link_ids={}
+    file_ids={}
+    paths={}
+    for scope,obj,label in [('case',case,'case'),('incident',target,'event'),('incident',incidents[1],'sibling'),('case',second,'other')]:
+        lid=str(uuid.uuid4())
+        fid=str(uuid.uuid4())
+        link={'p_id':lid,'p_scope':scope,'p_target':obj,'p_kind':'drive_file',
+              'p_external':'Synthetic_'+label+'_12345','p_title':'Synthetic '+label}
+        evidence={'p_id':fid,'p_scope':scope,'p_target':obj,'p_filename':label+'.png','p_mime':'image/png'}
+        assert rpc('gi_real_add_link',link,other)==lid
+        assert rpc('gi_real_add_link',link,chief)==lid
+        path=rpc('gi_real_reserve_evidence',evidence,other)
+        assert rpc('gi_real_reserve_evidence',evidence,chief)==path
+        assert path==f'{scope}/{obj}/{fid}.png'
+        url=BASE+'/storage/v1/object/gi-real-evidence/'+path
+        def headers(token):
+            return {'apikey':KEY,'Authorization':'Bearer '+token,'Content-Type':'image/png'}
+        assert not http.post(url,headers=headers(chief),data=png,timeout=10).ok
+        uploaded=http.post(url,headers=headers(other),data=png,timeout=10)
+        assert uploaded.ok,(uploaded.status_code,uploaded.text[:240])
+        assert not http.post(url,headers={**headers(other),'x-upsert':'true'},data=png,timeout=10).ok
+        link_ids[label]=lid
+        file_ids[label]=fid
+        paths[label]=url
+    def visible(token,labels):
+        assert {x['id'] for x in rows('gi_real_links',token,'select=id&removed_at=is.null')}=={link_ids[k] for k in labels}
+        assert {x['id'] for x in rows('gi_real_evidence',token,'select=id')}=={file_ids[k] for k in labels}
+        for label,url in paths.items():
+            response=http.get(url,headers=headers(token),timeout=10)
+            if label in labels: assert response.ok and response.content==png,(label,response.status_code)
+            else: assert not response.ok,(label,response.status_code)
+    for t in (chief,coord,other):
+        visible(t,{'case','event','sibling','other'})
+    visible(vol,{'case','event','sibling'})
+    for t in (outsider,candidate,pending):
+        visible(t,set())
+        rpc('gi_real_add_link',link,t,deny)
+        rpc('gi_real_reserve_evidence',evidence,t,deny)
+    rpc('gi_real_add_link',dict(link,p_id=str(uuid.uuid4()),p_external='https://example.test/not-an-id'),chief,deny)
+    rpc('gi_real_add_link',dict(link,p_id=str(uuid.uuid4()),p_kind='arbitrary'),chief,deny)
+    rpc('gi_real_reserve_evidence',dict(evidence,p_id=str(uuid.uuid4()),p_mime='text/html'),chief,deny)
+    rpc('gi_real_reserve_evidence',dict(evidence,p_id=str(uuid.uuid4()),p_filename='../unsafe.png'),chief,deny)
+    assert not http.post(BASE+'/storage/v1/object/gi-real-evidence/case/'+case+'/'+str(uuid.uuid4())+'.png',
+                         headers=headers(other),data=png,timeout=10).ok
+    assert change(grant,True,other) is True
+    assert change(case_grant,False,other) is False
+    visible(vol,{'event'})
+    assert change(grant,False,other) is False
+    visible(vol,set())
+    assert change(case_grant,True,other) is True
+    visible(vol,{'case','event','sibling'})
+    rpc('gi_real_remove_link',{'p_id':link_ids['event']},vol,deny)
+    assert rpc('gi_real_remove_link',{'p_id':link_ids['event']},other) is True
+    assert rpc('gi_real_remove_link',{'p_id':link_ids['event']},chief) is False
+    assert rows('gi_real_links',vol,'select=id&id=eq.'+link_ids['event'])==[]
+    assert rows('gi_real_links',chief,'select=id&id=eq.'+link_ids['event'])==[{'id':link_ids['event']}]
+    # Direct bytes (not signed URLs) are tested. Existing signed URLs may
+    # remain usable until expiry; the UI must not generate long-lived links.
+    print('PASS scoped original references, private evidence bytes, upload ownership, revocation and removed-link history',flush=True)
     # Blocking a staff account removes all case access including old sessions.
     rpc('gi_set_account_access',{'p_user':coord_id,'p_suspend':True,'p_reason':'Synthetic suspension'},chief)
     assert rows('gi_real_cases',coord,'select=id')==[]
@@ -136,14 +199,18 @@ def exercise_real_case_core(chief):
     assert rpc('gi_real_my_work',{},vol)==[]
     assert rows('gi_real_cases',vol,'select=id')==[]
     assert rows('gi_real_incidents',login(vol_email),'select=id')==[]
+    assert rows('gi_real_evidence',vol,'select=id')==[]
+    assert not http.get(paths['event'],headers=headers(vol),timeout=10).ok
     change(case_grant,True,chief,deny)
     rpc('gi_set_account_access',{'p_user':vol_id,'p_suspend':False,'p_reason':'Synthetic restore'},chief)
     assert rpc('gi_real_my_work',{},vol)==[]
     fresh=login(vol_email)
     assert rows('gi_real_cases',vol,'select=id')==[]
     assert rows('gi_real_cases',fresh,'select=id')==[{'id':case}]
+    assert http.get(paths['event'],headers=headers(fresh),timeout=10).content==png
     assert change(case_grant,False,other) is False
     assert rows('gi_real_cases',fresh,'select=id')==[]
+    assert not http.get(paths['event'],headers=headers(fresh),timeout=10).ok
     assert rpc('gi_real_my_work',{},fresh)==expected
     assert rpc('gi_real_revoke_work',{'p_id':work},other) is True
     assert rpc('gi_real_revoke_work',{'p_id':work},chief) is False
@@ -151,5 +218,6 @@ def exercise_real_case_core(chief):
     assert rpc('gi_real_staff_work',{'p_case':case},chief)[0]['revoked_at'] is not None
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
     assert rows('gi_real_cases',chief,'select=id')==[]
+    assert not http.get(paths['event'],headers=headers(chief),timeout=10).ok
     rpc('gi_real_create_case',params,chief,deny)
     print('PASS II.C.1 closed gate, equal staff case visibility, isolated work projection, revocation and immutable history',flush=True)
