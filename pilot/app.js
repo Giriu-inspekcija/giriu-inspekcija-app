@@ -2086,12 +2086,11 @@
   function caseActions(incident){
     if(!staff()||incident.status!=='submitted')return '';
     const item=cases.find(c=>c.incident_id===incident.id);
-    const delegate='<details><summary>Priskirti patikrą savanoriui</summary><form data-delegate-incident="'+escapeHTML(incident.id)+'"><label class="field">Vykdytojas<select name="person" required>'+incidentPeopleOptions()+'</select></label><label class="field">Ką patikrinti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label><button>Priskirti patikrą</button></form></details>';
-    if(!item)return delegate+'<button type="button" data-open-case="'+escapeHTML(incident.id)+'">Pradėti atvejo patikrą</button>';
-    return delegate+'<details><summary>Atvejo užduotys</summary><p class="small">Atvejis '+escapeHTML(item.id.slice(0,8))+'</p>'
-      +'<form data-case-task="'+escapeHTML(item.id)+'"><label class="field">Užduoties pavadinimas<input name="title" required minlength="3" maxlength="140"></label>'
-      +'<label class="field">Ką reikia patikrinti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label>'
-      +'<button type="submit">Sukurti susietą užduotį</button></form></details>';
+    return '<details><summary>Priskirti susietą užduotį</summary><form data-delegate-incident="'+escapeHTML(incident.id)+'"'
+      +(item?' data-case-id="'+escapeHTML(item.id)+'"':'')+'><label class="field">Vykdytojas<select name="person">'+incidentPeopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label>'
+      +'<label class="field">Ką reikia patikrinti ar atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label>'
+      +'<button>Sukurti užduotį</button></form></details>'
+      +(!item?'<button type="button" data-open-case="'+escapeHTML(incident.id)+'">Pradėti atvejo patikrą</button>':'');
   }
   const templates={
     request:'Adresatas\n\nKokios informacijos prašome\n\nPatikrinti faktai ir šaltiniai\n\nKokį atsakymą prašome pateikti',
@@ -2267,26 +2266,27 @@
     }
   }
   $('incidentsList').addEventListener('submit',event=>{
-    const form=event.target;
-    if(form.dataset.delegateIncident){
-      event.preventDefault();
-      const data=new FormData(form),id=form.dataset.delegateIncident,key='delegate:'+id;
-      if(!caseRequest.has(key))caseRequest.set(key,crypto.randomUUID());
-      return run(async()=>{
-        const result=await client.rpc('gi_delegate_incident',{p_incident:id,p_ref:caseRequest.get(key),p_details:data.get('details'),p_volunteer:data.get('person')});
-        if(!result.error)caseRequest.delete(key);
-        return result;
-      },'Patikra priskirta savanoriui.');
-    }
-    if(!form.dataset.caseTask)return;
+    const form=event.target;if(!form.dataset.delegateIncident)return;
     event.preventDefault();
-    const data=new FormData(form),caseId=form.dataset.caseTask;
-    if(!caseRequest.has(caseId))caseRequest.set(caseId,crypto.randomUUID());
-    run(async()=>{
-      const result=await client.rpc('gi_case_task',{p_case:caseId,p_ref:caseRequest.get(caseId),p_title:data.get('title'),p_details:data.get('details')});
-      if(!result.error)caseRequest.delete(caseId);
+    if(!staff()||mutationInFlight)return;
+    const data=new FormData(form),id=form.dataset.delegateIncident,person=String(data.get('person')||''),details=String(data.get('details')||'').trim();
+    const key='delegate:'+id+':'+JSON.stringify([person,details]);
+    if(!caseRequest.has(key))caseRequest.set(key,crypto.randomUUID());
+    const ref=caseRequest.get(key);
+    return run(async()=>{
+      let result;
+      if(person)result=await client.rpc('gi_delegate_incident',{p_incident:id,p_ref:ref,p_details:details,p_volunteer:person});
+      else{
+        let caseId=form.dataset.caseId;
+        if(!caseId){
+          const opened=await client.rpc('gi_open_case',{p_incident:id});
+          if(opened.error)return opened;caseId=opened.data;
+        }
+        result=await client.rpc('gi_case_task',{p_case:caseId,p_ref:ref,p_title:'Patikrinti įvykį',p_details:details});
+      }
+      if(!result.error){caseRequest.delete(key);form.reset();}
       return result;
-    },'Užduotis sukurta. Ją rasite užduočių skiltyje.');
+    },person?'Patikra priskirta savanoriui.':'Susietas užduoties pasiūlymas sukurtas.');
   });
   $('incidentsList').addEventListener('click',async event=>{
     const b=event.target.closest('button');
