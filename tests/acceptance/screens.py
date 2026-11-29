@@ -343,6 +343,15 @@ def test_forms(page):
     form=incident.locator('form[data-delegate-incident]')
     expect(form.locator('select[name=person]')).to_be_visible()
     form.locator('[name=details]').fill('Peržiūrėti demonstracinį atvejį')
+    # Explicitly refresh while the nested case form is open. It must remain open
+    # and preserve the typed draft even if the incident list is replaced.
+    page.evaluate("""() => {
+        window.__giOldCaseForm=document.querySelector('form[data-delegate-incident]');
+        document.querySelector('#refresh').click();
+    }""")
+    page.wait_for_function("() => window.__giOldCaseForm !== document.querySelector('form[data-delegate-incident]')",timeout=20000)
+    expect(form.locator('[name=details]')).to_have_value('Peržiūrėti demonstracinį atvejį')
+    expect(form.locator('[name=details]')).to_be_visible()
     form.get_by_role('button',name='Sukurti užduotį').click()
     expect(page.locator('#actionToast')).to_contain_text('pasiūlymas sukurtas')
     incident.get_by_role('link',name='Atverti kortelę ir istoriją').click()
