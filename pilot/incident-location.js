@@ -628,7 +628,10 @@ window.giIncidentLocation=function(){
     if(!Array.isArray(hits))throw Error('Invalid place response');
     return hits.slice(0,10).flatMap(hit=>{
       const row=hit._source||{};
-      const p=lksToWgs(Number(row.locationx),Number(row.locationy));
+      // Public GV_DRLT example exposes uppercase LOCATIONX/Y in WGS84;
+      // accept case-insensitive attributes, with LKS94 fallback if supplied in metres.
+      const x=Number(attribute(row,'LOCATIONX')),y=Number(attribute(row,'LOCATIONY'));
+      const p=x>=20&&x<=27&&y>=53&&y<=57?[y,x]:lksToWgs(x,y);
       return p&&row.name?[{point:p,label:[row.name,row.subtype,row.municipality].filter(Boolean).join(' · ')}]:[];
     });
   }
@@ -650,8 +653,7 @@ window.giIncidentLocation=function(){
     searchStatus.textContent='Ieškoma…';
     const timeout=setTimeout(()=>controller.abort(),10000);
     try{
-      const query=raw.replace(/["\\]/g,' ').trim();
-      const u='https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?'+new URLSearchParams({q:'name:"'+query+'"',size:'10'});
+      const u='https://www.geoportal.lt/mapproxy/elasticsearch_service?'+new URLSearchParams({q:raw});
       const response=await fetch(u,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
       if(!response.ok)throw Error('HTTP '+response.status);
       const results=placeResults(await response.json());
