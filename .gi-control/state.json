@@ -1,57 +1,31 @@
 {
   "schema": 1,
-  "status": "held",
-  "owner": "manual-final-preflight-20261129-91d477e460",
-  "mode": "manual",
-  "phase": "integrate tested selective sharing into staging",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "night handoff; verify current staging CI",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
     "primary_pr": 94,
-    "stacked_pr": 95,
-    "notes": "Shared SQL parser fix applied to parent and child; both require new CI. No production changes.",
+    "stacked_pr": null,
+    "notes": "#95 merged only into #94; latest scoped contacts/work CI pending. No production change.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Read #89/#93 + current actual refs; inspect new CI; release if waiting; otherwise continue next approved work package. #30 NO-GO.",
-    "primary_head": "812021eaa988a0e9667f531e600f644206bf227a",
-    "stacked_head": "5b6ca285a4c1c6c6994e21512a3bb2f9950376a2",
+    "next": "Verify #94 current CI and exact logs, then UI/file validation/restore. Follow #89 #93 and #30 NO-GO.",
+    "primary_head": "487bf5f80f8f86ab02c2d5a6f6987890db33b254",
+    "stacked_head": null,
     "runs": [
       {
-        "pr": 94,
-        "head": "812021eaa988a0e9667f531e600f644206bf227a",
-        "base": "b8920926a9333fcd885fab593b4c68b40ee892cd",
-        "runs": [
-          {
-            "id": 46313704580,
-            "name": "Synthetic pilot static contract checks",
-            "status": "completed",
-            "conclusion": "success"
-          },
-          {
-            "id": 46313704588,
-            "name": "Pilot user journeys",
-            "status": "queued",
-            "conclusion": null
-          }
-        ]
+        "id": 46315175037,
+        "name": "Synthetic pilot static contract checks",
+        "status": "completed",
+        "conclusion": "success"
       },
       {
-        "pr": 95,
-        "head": "5b6ca285a4c1c6c6994e21512a3bb2f9950376a2",
-        "base": "812021eaa988a0e9667f531e600f644206bf227a",
-        "runs": [
-          {
-            "id": 46313714776,
-            "name": "Pilot user journeys",
-            "status": "queued",
-            "conclusion": null
-          },
-          {
-            "id": 46313714778,
-            "name": "Synthetic pilot static contract checks",
-            "status": "completed",
-            "conclusion": "success"
-          }
-        ]
+        "id": 46315175019,
+        "name": "Pilot user journeys",
+        "status": "in_progress",
+        "conclusion": null
       }
     ]
   }
