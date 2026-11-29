@@ -225,7 +225,7 @@
     }
     $('workspace').hidden=true;$('batchJson').value='';reviewedBatch=null;$('batchImport').disabled=true;
     document.body.classList.remove('signed-in');
-    timeOwnTasks=[];manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;
+    timeOwnTasks=[];manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=null;
     taskCursor = null; hasMoreTasks = false; taskFilter = 'all'; memberSearchTerm = '';
     $('authView').hidden = false;
     $('appView').hidden = true;
@@ -542,12 +542,13 @@
   $('newTaskDestination').addEventListener('change',updateNewTaskDestination);
 
   const clockDuration=minutes=>Math.floor(minutes/60)+' val. '+(minutes%60)+' min.';
-  let manualSearchSeq=0,manualSearchTimer=null,manualSearchRows=null;
+  let manualSearchSeq=0,manualSearchTimer=null,manualSearchRows=null,manualSelectedTask=null;
   function renderManualTimeTaskOptions(){
     const select=$('manualTimeTask'),old=select.value;
     const term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
     const remote=manualSearchRows?.term===term?manualSearchRows.rows:[];
-    const matching=[...new Map([...timeOwnTasks,...remote].filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id)).map(t=>[t.id,t])).values()];
+    const chosen=manualSelectedTask?.id===old?[manualSelectedTask]:[];
+    const matching=[...new Map([...chosen,...timeOwnTasks,...remote].filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id)).map(t=>[t.id,t])).values()];
     select.innerHTML='<option value="">Kita savanorystės veikla (be užduoties)</option>'
       +matching.map(t=>'<option value="'+escapeHTML(t.id)+'">'
         +escapeHTML(t.title)+' ('+escapeHTML(statusNames[t.status]||t.status)+')</option>').join('');
@@ -561,7 +562,11 @@
     $('manualTimeActivity').required=independent;
     if(!independent)$('manualTimeActivity').value='';
   }
-  $('manualTimeTask').addEventListener('change',updateManualActivityMode);
+  $('manualTimeTask').addEventListener('change',()=>{
+    const id=$('manualTimeTask').value;
+    manualSelectedTask=id?[...timeOwnTasks,...(manualSearchRows?.rows||[]),...tasks.filter(t=>t.assigned_to===currentUser?.id),manualSelectedTask].find(t=>t?.id===id)||null:null;
+    updateManualActivityMode();
+  });
   $('manualTimeTaskSearch').addEventListener('input',()=>{
     const seq=++manualSearchSeq,actor=currentUser?.id,term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
     clearTimeout(manualSearchTimer);manualSearchRows=null;renderManualTimeTaskOptions();
@@ -1903,7 +1908,7 @@
       const task=tasks.find(t=>t.id===id);
       if(task && task.assigned_to===currentUser?.id){
         const select=$('manualTimeTask');
-        $('manualTimeTaskSearch').value='';renderManualTimeTaskOptions();
+        $('manualTimeTaskSearch').value='';manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=task;renderManualTimeTaskOptions();
         if(![...select.options].some(o=>o.value===id)){
           const extra=document.createElement('option');extra.value=id;extra.textContent=task.title;
           select.add(extra);
@@ -2073,7 +2078,7 @@
     const ok=await run(()=>client.rpc('gi_record_dated_time',params),
       'Pateikta '+clockDuration(total)+' patvirtinimui.');
     if(ok){
-      timeRequest=null;
+      timeRequest=null;manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=null;
       $('manualTimeForm').reset();
       renderManualTimeTaskOptions();
       $('manualTimeDate').value=$('manualTimeDate').max;
