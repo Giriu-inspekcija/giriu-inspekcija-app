@@ -199,7 +199,7 @@
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
-    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace});
+    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions});
   const incidentLocation=window.giIncidentLocation();
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
@@ -225,7 +225,7 @@
     }
     $('workspace').hidden=true;$('batchJson').value='';reviewedBatch=null;$('batchImport').disabled=true;
     document.body.classList.remove('signed-in');
-    timeOwnTasks=[];
+    timeOwnTasks=[];manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;
     taskCursor = null; hasMoreTasks = false; taskFilter = 'all'; memberSearchTerm = '';
     $('authView').hidden = false;
     $('appView').hidden = true;
@@ -357,6 +357,7 @@
       $('adminPanel').hidden = !staff();
       $('tasksHeading').textContent = staff() ? 'Organizacijos užduotys' : 'Mano užduotys';
       $('taskFilterPanel').hidden = !approved();
+      $('taskQuickOwnerWrap').hidden=!staff();
       $('memberSearchPanel').hidden = !staff();
 
       if(!approved()) return true;
@@ -414,12 +415,13 @@
       const counts=reminder.data?.[0]||{};
       $('dueReminder').hidden=!Number(counts.overdue)&&!Number(counts.upcoming);
       $('dueReminderButtons').innerHTML=(Number(counts.overdue)?'<button class="outline" data-when="overdue">Pradelstos · '+Number(counts.overdue)+'</button>':'')
-        +(Number(counts.upcoming)?'<button class="outline" data-when="week">Per 7 dienas · '+Number(counts.upcoming)+'</button>':'');
+        +(Number(counts.upcoming)?'<button class="outline" data-when="week">Artimiausios 7 d. · '+Number(counts.upcoming)+'</button>':'');
       const ownerSelect=$('taskOwnerFilter');
       ownerSelect.innerHTML='<option value="">Visi vykdytojai</option><option value="mine">Tik mano darbai</option>'
         +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
       if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))ownerSelect.add(new Option('Pasirinktas vykdytojas',ownerFilter));
       ownerSelect.value=ownerFilter;
+      $('taskQuickOwner').innerHTML=ownerSelect.innerHTML;$('taskQuickOwner').value=ownerFilter;
       const logFields='id,task_id,volunteer_id,minutes,note,activity_title,review_status,review_note,created_at,work_date,project_label,general_activity,worker:gi_profiles!volunteer_id(display_name),job:gi_tasks!task_id(title)';
       // Fetch unrelated workspace datasets together. A slow view should not make
       // every other view wait for another network round-trip.
@@ -540,10 +542,12 @@
   $('newTaskDestination').addEventListener('change',updateNewTaskDestination);
 
   const clockDuration=minutes=>Math.floor(minutes/60)+' val. '+(minutes%60)+' min.';
+  let manualSearchSeq=0,manualSearchTimer=null,manualSearchRows=null;
   function renderManualTimeTaskOptions(){
     const select=$('manualTimeTask'),old=select.value;
     const term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
-    const matching=timeOwnTasks.filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old);
+    const remote=manualSearchRows?.term===term?manualSearchRows.rows:[];
+    const matching=[...new Map([...timeOwnTasks,...remote].filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id)).map(t=>[t.id,t])).values()];
     select.innerHTML='<option value="">Kita savanorystės veikla (be užduoties)</option>'
       +matching.map(t=>'<option value="'+escapeHTML(t.id)+'">'
         +escapeHTML(t.title)+' ('+escapeHTML(statusNames[t.status]||t.status)+')</option>').join('');
@@ -558,7 +562,21 @@
     if(!independent)$('manualTimeActivity').value='';
   }
   $('manualTimeTask').addEventListener('change',updateManualActivityMode);
-  $('manualTimeTaskSearch').addEventListener('input',renderManualTimeTaskOptions);
+  $('manualTimeTaskSearch').addEventListener('input',()=>{
+    const seq=++manualSearchSeq,actor=currentUser?.id,term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
+    clearTimeout(manualSearchTimer);manualSearchRows=null;renderManualTimeTaskOptions();
+    if(!actor||!term)return;
+    $('manualTimeTaskHint').textContent='Ieškoma visose jūsų užduotyse…';
+    manualSearchTimer=setTimeout(async()=>{
+      try{
+        const {data,error}=await client.rpc('gi_search_tasks_page',{p_before_created_at:null,p_before_id:null,p_limit:100,p_filter:'all',p_search:term,p_owner:actor,p_due_filter:'all'});
+        if(seq!==manualSearchSeq||currentUser?.id!==actor||$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT')!==term)return;
+        if(error)throw error;
+        manualSearchRows={term,rows:(data||[]).filter(t=>t.assigned_to===actor&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(t.status))};
+        renderManualTimeTaskOptions();
+      }catch{if(seq===manualSearchSeq&&currentUser?.id===actor)$('manualTimeTaskHint').textContent='Paieška nepavyko. Pakeiskite tekstą ir bandykite dar kartą.';}
+    },300);
+  });
   function updateTimePresetButtons(){
     const total=Number($('manualTimeHours').value)*60+Number($('manualTimeMinutes').value);
     document.querySelectorAll('[data-time-preset]').forEach(button=>
@@ -844,7 +862,7 @@
       +'</div>';
   }
   async function handleStaffAssignment(button,task){
-    if(!staff()||loading||mutationInFlight||!task||!['proposed','pool','assigned'].includes(task.status))return;
+    if(!staff()||mutationInFlight||!task||!['proposed','pool','assigned'].includes(task.status))return;
     const self=Boolean(button.dataset.assignSelf);
     const choice=self?currentUser?.id:button.closest('article')?.querySelector('[data-person]')?.value;
     const target=members.find(m=>m.id===choice)||(choice===currentUser?.id?profile:null);
@@ -854,8 +872,17 @@
       return toast('Pasirinkite patvirtintą vykdytoją.',true);
     if(choice===task.assigned_to)return toast('Vykdytojas jau paskirtas.');
     if(!self&&!await ask('Priskirti užduotį žmogui „'+personName(target)+'“?'))return;
-    const ok=await run(()=>client.rpc(task.status==='proposed'?'gi_assign_proposed_task':'gi_assign_task',
-      {p_id:task.id,p_volunteer:choice}),self?'Užduotis priskirta jums.':'Užduotis priskirta: '+personName(target));
+    const actor=currentUser.id;
+    const ok=await run(async()=>{
+      if(loading)await refreshFinished;
+      if(currentUser?.id!==actor)throw Error('Paskyra pasikeitė.');
+      const result=await client.rpc(task.status==='proposed'?'gi_assign_proposed_task':'gi_assign_task',{p_id:task.id,p_volunteer:choice});
+      if(result.error){
+        const actual=await client.from('gi_tasks').select('id,assigned_to,status').eq('id',task.id).maybeSingle();
+        if(!actual.error&&actual.data?.assigned_to===choice&&actual.data.status==='assigned')return {data:actual.data,error:null};
+      }
+      return result;
+    },self?'Užduotis priskirta jums.':'Užduotis priskirta: '+personName(target));
     if(ok&&self)showTaskToastLink(task.id);
   }
   function buttonsFor(task,{management=true,personal=true}={}){
@@ -1484,6 +1511,15 @@
     $('taskOwnerFilter').value=ownerFilter;
     refreshWorkspace();
   });
+  $('taskQuickOwner').addEventListener('change',async event=>{
+    if(!staff())return;
+    const choice=event.target.value,actor=currentUser?.id;
+    if(loading)await refreshFinished;
+    if(currentUser?.id!==actor)return;
+    ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
+    $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
+    await refreshWorkspace();
+  });
   $('taskSearchForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!approved()||loading)return;
@@ -1593,10 +1629,16 @@
     controls.forEach(el=>el.disabled=true);
     toast('Pastaba siunčiama…');
     try{
-      const result=await client.from('gi_feedback').insert({id,reporter_id:owner,category,message});
+      const send=()=>client.from('gi_feedback').insert({id,reporter_id:owner,category,message});
+      let result=await send();
+      const transient=r=>[0,502,503,504].includes(r.status)||/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(r.error?.message||'');
+      if(result.error&&transient(result)&&navigator.onLine!==false&&currentUser?.id===owner){
+        await new Promise(resolve=>setTimeout(resolve,400));
+        if(currentUser?.id!==owner)return;
+        result=await send();
+      }
       if(result.error){
-        // If the server committed but the response was lost, retry the same UUID.
-        if(result.error.code!=='23505')throw result.error;
+        if(result.error.code!=='23505'&&!transient(result))throw result.error;
         const prior=await client.from('gi_feedback').select('id,reporter_id,category,message').eq('id',id).eq('reporter_id',owner).maybeSingle();
         if(prior.error||prior.data?.id!==id||prior.data.category!==category||prior.data.message!==message)throw result.error;
       }
@@ -1630,7 +1672,7 @@
   });
   $('aiProposalList').addEventListener('click',async event=>{
     const button=event.target.closest('[data-ai-approve],[data-assign],[data-assign-self]');
-    if(!button||!staff()||loading||mutationInFlight)return;
+    if(!button||!staff()||mutationInFlight)return;
     const id=button.dataset.aiApprove||button.dataset.assign||button.dataset.assignSelf;
     const task=agentProposals.find(t=>t.id===id);
     if(!task)return;
