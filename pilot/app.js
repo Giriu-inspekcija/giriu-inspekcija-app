@@ -6,7 +6,7 @@
   const statusNames = {
     proposed:'Laukia patvirtinimo', pool:'Užduočių fonde', assigned:'Paskirta',
     accepted:'Priimta', in_progress:'Vykdoma', submitted:'Rezultatas pateiktas',
-    returned:'Grąžinta', approved:'Patvirtinta'
+    returned:'Grąžinta', approved:'Patvirtinta', cancelled:'Atšaukta'
   };
   const roleNames = {
     pending:'Laukia patvirtinimo',candidate:'Kandidatas',volunteer:'Savanoris',coordinator:'Koordinatorius',admin:'Administratorius'
@@ -118,10 +118,13 @@
     decline:'Atsisakyta',unassign:'Paskyrimas atšauktas',start:'Pradėta',
     submit:'Pateiktas rezultatas',approve:'Patvirtinta',return:'Grąžinta taisyti',
     set_due:'Terminas nustatytas',clear_due:'Terminas pašalintas',
-    time_approve:'Laikas patvirtintas',time_return:'Laikas grąžintas'};
+    time_approve:'Laikas patvirtintas',time_return:'Laikas grąžintas',archive:'Archyvuota',restore:'Atkurta iš archyvo',cancel:'Užduotis atšaukta'};
   const canWriteDocuments=()=>staff() || (profile?.role==='volunteer' && profile.can_prepare_documents);
   let reviewableLogs=new Set(), timeTotals={submitted:0,approved:0};
   let searchText='', ownerFilter='', dueFilter='all';
+  let lifecycleSelecting=false,lifecycleRetry=null;
+  const lifecycleSelected=new Set();
+  const taskLocked=t=>!!t.archived_at||t.status==='cancelled';
   let proposalRef=null, timeRequest=null;
   let lastControl=null;
   document.addEventListener('click',event=>{
@@ -214,7 +217,7 @@
     $('documentList').replaceChildren();$('documentCreate').reset();
     $('incidentForm').reset();incidentLocation.reset();$('incidentId').value='';$('incidentsList').replaceChildren();
     reviewableLogs.clear();
-    proposalRef=null;timeRequest=null;searchText='';ownerFilter='';dueFilter='all';
+    proposalRef=null;timeRequest=null;searchText='';ownerFilter='';dueFilter='all';lifecycleSelected.clear();lifecycleSelecting=false;lifecycleRetry=null;
     $('taskSearchForm').reset();
     $('proposalForm').reset();
     $('manualTimeForm').reset();
@@ -365,7 +368,7 @@
         p_before_created_at:appendTasks && taskCursor ? taskCursor.created_at : null,
         p_before_id:appendTasks && taskCursor ? taskCursor.id : null,
         p_limit:TASK_PAGE_SIZE+1,
-        p_filter:taskFilter
+        p_filter:taskFilter==='all'?'active':taskFilter
       };
       const {data,error}=(searchText || ownerFilter || dueFilter!=='all')
         ? await client.rpc('gi_search_tasks_page',{...pageArgs,p_search:searchText,
@@ -385,7 +388,7 @@
       const [inbox,people]=await Promise.all([
         staff()?client.from('gi_tasks')
           .select('id,source_ref,title,details,priority,due_at,created_at')
-          .eq('status','proposed').like('source_ref','agent:%')
+          .eq('status','proposed').is('archived_at',null).like('source_ref','agent:%')
           .order('created_at',{ascending:false}).limit(30):Promise.resolve({data:[]}),
         staff()?(()=>{
           let query=client.from('gi_profiles')
@@ -431,8 +434,8 @@
         client.from('gi_work_logs').select(logFields)
           .eq('volunteer_id',currentUser.id).order('created_at',{ascending:false}).limit(70),
         staff()?client.rpc('gi_review_queue').select(logFields).order('created_at').order('id'):Promise.resolve({data:[]}),
-        client.from('gi_tasks').select('id,title,status,updated_at')
-          .eq('assigned_to',currentUser.id).order('updated_at',{ascending:false}).limit(25),
+        client.from('gi_tasks').select('id,title,status,updated_at,archived_at')
+          .eq('assigned_to',currentUser.id).is('archived_at',null).in('status',['assigned','accepted','in_progress','submitted','returned','approved']).order('updated_at',{ascending:false}).limit(25),
         client.from('gi_incidents').select('id,reporter_id,description,category,event_state,latitude,longitude,extra_points,status,created_at,observed_at')
           .order('created_at',{ascending:false}).limit(100),
         admin()?client.rpc('gi_reviewer_candidate'):Promise.resolve({data:null}),
@@ -549,7 +552,7 @@
     const term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
     const remote=manualSearchRows?.term===term?manualSearchRows.rows:[];
     const chosen=manualSelectedTask?.id===old?[manualSelectedTask]:[];
-    const matching=[...new Map([...chosen,...timeOwnTasks,...remote].filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id)).map(t=>[t.id,t])).values()];
+    const matching=[...new Map([...chosen,...timeOwnTasks,...remote].filter(t=>!taskLocked(t)&&(!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id))).map(t=>[t.id,t])).values()];
     select.innerHTML='<option value="">Kita savanorystės veikla (be užduoties)</option>'
       +matching.map(t=>'<option value="'+escapeHTML(t.id)+'">'
         +escapeHTML(t.title)+' ('+escapeHTML(statusNames[t.status]||t.status)+')</option>').join('');
@@ -578,7 +581,7 @@
         const {data,error}=await client.rpc('gi_search_tasks_page',{p_before_created_at:null,p_before_id:null,p_limit:100,p_filter:'all',p_search:term,p_owner:actor,p_due_filter:'all'});
         if(seq!==manualSearchSeq||currentUser?.id!==actor||$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT')!==term)return;
         if(error)throw error;
-        manualSearchRows={term,rows:(data||[]).filter(t=>t.assigned_to===actor&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(t.status))};
+        manualSearchRows={term,rows:(data||[]).filter(t=>!taskLocked(t)&&t.assigned_to===actor&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(t.status))};
         renderManualTimeTaskOptions();
       }catch{if(seq===manualSearchSeq&&currentUser?.id===actor)$('manualTimeTaskHint').textContent='Paieška nepavyko. Pakeiskite tekstą ir bandykite dar kartą.';}
     },300);
@@ -1002,15 +1005,20 @@
       :taskFilter==='all'&&!ownerFilter&&!searchText&&dueFilter==='all'?'all':null;
     $('taskQuickViews').querySelectorAll('[data-task-view]').forEach(button=>
       button.setAttribute('aria-pressed',String(button.dataset.taskView===currentView)));
-    const mine=tasks.filter(t=>t.assigned_to===currentUser?.id);
-    const pool=tasks.filter(t=>t.status==='pool'&&!t.assigned_to).length;
+    const mine=tasks.filter(t=>!taskLocked(t)&&t.assigned_to===currentUser?.id);
+    const pool=tasks.filter(t=>!taskLocked(t)&&t.status==='pool'&&!t.assigned_to).length;
     const active=mine.filter(t=>['assigned','accepted','in_progress','returned'].includes(t.status)).length;
-    const submitted=staff()?tasks.filter(t=>t.status==='submitted').length
+    const submitted=staff()?tasks.filter(t=>!taskLocked(t)&&t.status==='submitted').length
       :mine.filter(t=>t.status==='submitted').length;
     $('taskSummary').innerHTML='<span><b>Rodomų:</b> '+tasks.length+'</span>'
       +'<span><b>Mano aktyvios:</b> '+active+'</span>'
       +'<span><b>Užduočių fonde:</b> '+pool+'</span>'
       +'<span><b>Rezultatų peržiūra:</b> '+submitted+'</span>';
+    const eligible=new Set(tasks.filter(t=>!t.archived_at).map(t=>t.id));
+    for(const id of lifecycleSelected)if(!eligible.has(id))lifecycleSelected.delete(id);
+    if(!staff()||taskFilter==='archived'){lifecycleSelecting=false;lifecycleSelected.clear();}
+    $('taskArchiveView').setAttribute('aria-pressed',String(taskFilter==='archived'));
+    updateLifecycleSelection();
     if(!tasks.length){
       list.innerHTML='<div class="card"><p>Užduočių pagal pasirinktą filtrą nėra.</p></div>';return;
     }
@@ -1020,20 +1028,28 @@
       const owner=members.find(p=>p.id===t.assigned_to);
       let due='';
       if(t.due_at){
-        const end=new Date(t.due_at),late=end.getTime()<Date.now()&&!['approved','submitted'].includes(t.status);
+        const end=new Date(t.due_at),late=!taskLocked(t)&&end.getTime()<Date.now()&&!['approved','submitted'].includes(t.status);
         due='<p class="small"><b>Terminas:</b> '+escapeHTML(window.giDeadlines.display(end)+' (Vilniaus laiku)')
           +(late?' · Terminas praėjęs':'')+'</p>';
       }
       const compactDescription=taskDescription(t);
-      const controls=buttonsFor(t,{management:false})+timeEntry(t);
-      const management=buttonsFor(t,{personal:false});
+      const locked=taskLocked(t), id=escapeHTML(t.id);
+      const controls=locked?'':buttonsFor(t,{management:false})+timeEntry(t);
+      const management=locked?'':buttonsFor(t,{personal:false});
       const assigned=t.status==='assigned';
-      const secondaryAssignment=assigned?assignmentActions(t,{secondary:true}):'';
+      const secondaryAssignment=!locked&&assigned?assignmentActions(t,{secondary:true}):'';
+      const lifecycleActions=staff()?(t.archived_at
+        ?'<button type="button" class="outline" data-lifecycle="restore" data-lifecycle-id="'+id+'">Atkurti</button>'
+        :t.status!=='approved'&&t.status!=='cancelled'
+          ?'<button type="button" class="outline" data-lifecycle="cancel" data-lifecycle-id="'+id+'">Atšaukti užduotį</button>':''):'';
+      const corner=staff()&&!t.archived_at?(lifecycleSelecting
+        ?'<label class="task-select-label"><input type="checkbox" aria-label="Pasirinkti užduotį archyvavimui" data-select-task="'+id+'"'+(lifecycleSelected.has(t.id)?' checked':'')+'></label>'
+        :'<button type="button" class="outline task-archive-x" data-lifecycle="archive" data-lifecycle-id="'+id+'" title="Archyvuoti" aria-label="Archyvuoti užduotį">×</button>'):'';
       const created=t.created_at?'<p class="task-created small">Sukurta: '+escapeHTML(window.giDeadlines.display(t.created_at))+'</p>':'';
       return '<article class="task" data-task="'+escapeHTML(t.id)+'">'
         +'<div class="row"><span class="tag '+escapeHTML(t.status)+'">'
-          +escapeHTML(statusNames[t.status]||t.status)+'</span>'
-        +'<span class="small">'+escapeHTML(t.priority==='high'?'Svarbu':t.priority==='low'?'Maža svarba':'Įprasta')+'</span></div>'
+          +escapeHTML(t.archived_at?'Archyvuota · '+(statusNames[t.status]||t.status):(statusNames[t.status]||t.status))+'</span>'
+        +'<span class="small">'+escapeHTML(t.priority==='high'?'Svarbu':t.priority==='low'?'Maža svarba':'Įprasta')+'</span>'+corner+'</div>'
         +'<h3>'+thread.link('task',t.id,t.title)+'</h3>'+created+compactDescription+due
         +(t.assigned_to===currentUser?.id?'<p class="small task-owner"><b>Paskirta man</b></p>'
           :staff()?'<p class="small task-owner">Vykdytojas: '+escapeHTML(owner?personName(owner):t.assigned_to?'Priskirtas savanoris':'Nepaskirta')+'</p>':'')
@@ -1042,10 +1058,10 @@
         +(t.result_text?'<p class="small"><b>Rezultatas:</b> '+escapeHTML(t.result_text)+'</p>':'')
         +(t.case_id?'<p class="small">'+(cases.find(c=>c.id===t.case_id)?thread.link('incident',cases.find(c=>c.id===t.case_id).incident_id,'Susietas įvykis'):'Susietas atvejis – užduoties kortelėje')+'</p>':'')
         +'<div class="task-toolbar">'
-        +(!assigned?assignmentActions(t):'')
+        +(!locked&&!assigned?assignmentActions(t):'')
         +(controls?'<div class="task-primary-actions">'+controls+'</div>':'')
         +'<details class="task-actions-more task-overflow" data-ui-key="manage-'+escapeHTML(t.id)+'"><summary aria-label="Kiti veiksmai ir istorija" title="Kiti veiksmai ir istorija">⋯</summary><div class="task-overflow-content">'
-        +secondaryAssignment+management
+        +secondaryAssignment+management+lifecycleActions
         +'<details class="task-actions-more" data-ui-key="history-'+escapeHTML(t.id)+'">'
         +'<summary>Veiksmų istorija</summary>'
         +'<button type="button" class="ghost" data-load-history="'+escapeHTML(t.id)+'">Bandyti dar kartą / atnaujinti</button>'
@@ -1054,6 +1070,56 @@
         +'</div></details></div></details></div></article>';
     }).join('');
   }
+  function updateLifecycleSelection(){
+    $('taskBulkToggle').hidden=!staff()||taskFilter==='archived'||!tasks.some(t=>!t.archived_at);
+    $('taskBulkToggle').textContent=lifecycleSelecting?'Baigti atranką':'Atrinkti';
+    $('taskBulkArchive').hidden=!staff()||!lifecycleSelecting;
+    $('taskBulkArchive').disabled=!lifecycleSelected.size||mutationInFlight;
+    $('taskBulkArchive').textContent='Archyvuoti ('+lifecycleSelected.size+')';
+  }
+  function resetLifecycleSelection(){
+    lifecycleSelecting=false;lifecycleSelected.clear();updateLifecycleSelection();
+  }
+  async function performLifecycle(action,ids){
+    if(!staff()||mutationInFlight||!ids.length||ids.length>50)return;
+    const actor=currentUser?.id,selected=[...new Set(ids)].sort();
+    if(!selected.every(id=>tasks.some(t=>t.id===id)))return;
+    const labels={archive:'Archyvuoti',restore:'Atkurti',cancel:'Atšaukti užduotį'};
+    let reason=action==='archive'?'Pašalinta iš aktyvaus sąrašo':action==='restore'?'Atkurta iš archyvo':null;
+    if(action==='cancel'){
+      reason=await ask('Kodėl užduoties nebereikia vykdyti? Valandos ir istorija išliks.',{input:true,action:labels[action]});
+      if(!reason||reason.trim().length<3||reason.trim().length>1000)return toast('Įrašykite 3–1000 simbolių priežastį.',true);
+      reason=reason.trim();
+    }else if(!await ask(action==='archive'?'Archyvuoti '+selected.length+' užduotį (-is)? Darbo laikas ir istorija išliks. Galėsite atkurti.':'Atkurti pasirinktą užduotį? Atšaukta užduotis liks atšaukta.',{action:labels[action]}))return;
+    if(currentUser?.id!==actor||!staff()||mutationInFlight)return;
+    const signature=JSON.stringify([actor,action,selected,reason]);
+    if(lifecycleRetry?.signature!==signature)lifecycleRetry={signature,id:crypto.randomUUID()};
+    const request=lifecycleRetry.id;
+    await run(async()=>{
+      const result=await client.rpc('gi_task_lifecycle',{p_ids:selected,p_action:action,p_reason:reason,p_request:request});
+      if(!result.error&&currentUser?.id===actor){lifecycleRetry=null;lifecycleSelecting=false;lifecycleSelected.clear();}
+      return result;
+    },n=>labels[action]+': '+Number(n||0)+' užduočių. Istorija išsaugota.');
+  }
+  $('taskBulkToggle').addEventListener('click',()=>{
+    if(!staff()||mutationInFlight)return;
+    const state=captureWorkspaceUi();lifecycleSelecting=!lifecycleSelecting;lifecycleSelected.clear();renderTasks();restoreWorkspaceUi(state);
+  });
+  $('taskBulkArchive').addEventListener('click',()=>performLifecycle('archive',[...lifecycleSelected]));
+  $('taskList').addEventListener('change',event=>{
+    const input=event.target.closest('[data-select-task]');
+    if(!input||!staff()||!lifecycleSelecting)return;
+    if(input.checked){if(lifecycleSelected.size>=50){input.checked=false;return toast('Vienu metu galima atrinkti iki 50 užduočių.',true);}lifecycleSelected.add(input.dataset.selectTask);}
+    else lifecycleSelected.delete(input.dataset.selectTask);
+    updateLifecycleSelection();
+  });
+  $('taskArchiveView').addEventListener('click',()=>{
+    if(loading||mutationInFlight||!approved())return;
+    const next=taskFilter==='archived'?'all':'archived';
+    resetLifecycleSelection();taskFilter=next;dueFilter='all';taskCursor=null;tasks=[];
+    $('taskStatusFilter').value=next;$('taskDueFilter').value='all';
+    refreshWorkspace();
+  });
   // Prevent duplicate taps and show a persistent, local confirmation even when
   // the updated button disappears after a status transition.
   async function run(call,successMessage='Veiksmas išsaugotas.') {
@@ -1527,7 +1593,7 @@
     if(!button||!approved()||loading)return;
     const view=button.dataset.taskView;
     if(!['mine','pool','all'].includes(view))return;
-    taskFilter=view==='pool'?'pool':'all';
+    resetLifecycleSelection();taskFilter=view==='pool'?'pool':'all';
     ownerFilter=view==='mine'?'mine':'';
     searchText='';dueFilter='all';taskCursor=null;tasks=[];
     $('taskSearchForm').reset();
@@ -1540,7 +1606,7 @@
     const actor=currentUser?.id;
     if(loading)await refreshFinished;
     if(currentUser?.id!==actor||!staff())return;
-    ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
+    resetLifecycleSelection();ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
     $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
     if(navigate)openPanel('tasks');
     await refreshWorkspace();
@@ -1551,7 +1617,7 @@
   $('taskSearchForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!approved()||loading)return;
-    taskFilter=$('taskStatusFilter').value;
+    resetLifecycleSelection();taskFilter=$('taskStatusFilter').value;
     searchText=$('taskSearch').value.trim();ownerFilter=$('taskOwnerFilter').value;dueFilter=$('taskDueFilter').value;
     taskCursor=null;
     tasks=[];
@@ -1925,6 +1991,7 @@
   $('taskList').addEventListener('click',async event=>{
     const b=event.target.closest('button');
     if(!b||mutationInFlight)return;
+    if(b.dataset.lifecycle)return performLifecycle(b.dataset.lifecycle,[b.dataset.lifecycleId]);
     if(b.dataset.loadHistory){
       const box=b.closest('details')?.querySelector('[data-task-history]');
       await loadTaskHistory(b.dataset.loadHistory,box,b,{force:true});

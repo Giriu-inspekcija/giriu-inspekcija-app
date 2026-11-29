@@ -171,6 +171,8 @@ def main():
     print('PASS retries, concurrent deadline edit rejection, clearing and full time totals',flush=True)
     from workflows import case_and_document
     case_and_document(chief,coord,vol,other,uid)
+    from lifecycle import exercise as exercise_lifecycle
+    exercise_lifecycle(chief,coord,vol,uid)
     # The recovery link comes from the local mail sink, independent of the signup link.
     request('POST',AUTH+'/recover',None,{'email':email})
     recovery=confirm_local_email(email,'recovery')

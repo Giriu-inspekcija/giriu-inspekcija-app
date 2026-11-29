@@ -179,6 +179,55 @@ def exercise(user,password):
                     expect(thread.locator('textarea[name=body]')).to_have_value('Nepaskelbtas papildymas')
                     thread.locator('textarea[name=body]').fill('')
                     thread.get_by_role('button',name='Uždaryti').click()
+                    # Archive via the compact X, verify disappearance, restore
+                    # through the archive, and confirm historical time is intact.
+                    direct.locator('[data-lifecycle="archive"]').click()
+                    page.locator('#decisionSubmit').click()
+                    expect(direct).to_have_count(0)
+                    page.locator('#taskArchiveView').click()
+                    expect(direct).to_be_visible()
+                    expect(direct).to_contain_text('Archyvuota')
+                    expect(direct.locator('[data-time-for-task]')).to_have_count(0)
+                    direct.locator('h3 a').click()
+                    expect(thread.locator('[data-time-summary]')).to_contain_text('17 min.')
+                    expect(thread.locator('form[data-thread-time]')).to_have_count(0)
+                    thread.get_by_role('button',name='Uždaryti').click()
+                    direct.locator('.task-overflow > summary').click()
+                    direct.locator('[data-lifecycle="restore"]').click()
+                    page.locator('#decisionSubmit').click()
+                    expect(direct).to_have_count(0)
+                    page.locator('#taskArchiveView').click()
+                    expect(direct).to_be_visible()
+                    expect(direct.locator('[data-time-for-task]')).to_be_visible()
+                    # Batch selection only affects explicitly checked cards.
+                    page.locator('#taskBulkToggle').click()
+                    direct.locator('[data-select-task]').check()
+                    expect(page.locator('#taskBulkArchive')).to_contain_text('(1)')
+                    page.locator('#taskBulkArchive').click()
+                    page.locator('#decisionSubmit').click()
+                    expect(direct).to_have_count(0)
+                    page.locator('#taskArchiveView').click()
+                    expect(direct).to_be_visible()
+                    direct.locator('.task-overflow > summary').click()
+                    direct.locator('[data-lifecycle="restore"]').click()
+                    page.locator('#decisionSubmit').click()
+                    expect(direct).to_have_count(0)
+                    page.locator('#taskArchiveView').click()
+                    expect(direct).to_be_visible()
+                    direct.locator('.task-overflow > summary').click()
+                    direct.locator('[data-lifecycle="cancel"]').click()
+                    page.locator('#decisionInput').fill('Baigta sintetinė atšaukimo patikra')
+                    page.locator('#decisionSubmit').click()
+                    expect(direct).to_have_count(0)
+                    page.locator('#taskFilterPanel > summary').click()
+                    page.locator('#taskStatusFilter').select_option('cancelled')
+                    page.locator('#taskSearchForm button[type=submit]').click()
+                    expect(direct).to_be_visible()
+                    expect(direct).to_contain_text('Atšaukta')
+                    expect(direct.locator('[data-time-for-task]')).to_have_count(0)
+                    page.locator('#taskQuickViews [data-task-view=all]').click()
+                    expect(direct).to_have_count(0)
+                    print('PASS browser archive, restore, selection, cancellation and historical time',flush=True)
                     test_forms(page)
                     page.route('**/rest/v1/gi_profiles?**',lambda route:route.fulfill(status=401,
                         content_type='application/json',body='{"message":"JWT expired"}'))
@@ -336,6 +385,9 @@ def test_forms(page):
     incident.get_by_role('button',name='Nuotraukos').click()
     expect(incident.locator('img')).to_have_count(1)
     incident.get_by_role('button',name='Pradėti atvejo patikrą').click()
+    # The refreshed form can appear before the preceding mutation releases its lock.
+    # Wait for the actual server-confirmed completion, not just DOM replacement.
+    expect(page.locator('#actionToast')).to_contain_text('Atvejo patikra pradėta.')
     # One form creates an unassigned proposal or directly assigns it to a volunteer.
     expect(incident.locator('form[data-delegate-incident]')).to_have_count(1)
     expect(incident.locator('form[data-case-task]')).to_have_count(0)
@@ -470,7 +522,13 @@ def test_time_report(page):
             rows=list(csv.DictReader(f,delimiter=';'))
         assert rows and all(row['Būsena']=='Patvirtinta' for row in rows)
         if project:
-            assert len(rows)==1 and rows[0]['Projektas']=='ALF TEST / V2.1' and rows[0]['Minutės']=='90', rows
+            # Cancellation and archive must NOT remove approved project time
+            # from reporting. The lifecycle fixture adds its own 90 minutes.
+            assert len(rows)==2, rows
+            assert all(row['Projektas']=='ALF TEST / V2.1' and row['Minutės']=='90' for row in rows), rows
+            assert {row['Veikla'] for row in rows}=={'Demonstracinis papildomas darbas','QA lifecycle'}, rows
+            assert len({row['Įrašo ID'] for row in rows})==2, rows
+            assert sum(int(row['Minutės']) for row in rows)==180, rows
         else:
             assert all(row['Projektas']=='Bendra savanorystė' for row in rows)
     page.locator('[data-nav=tasks]').click()
