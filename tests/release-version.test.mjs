@@ -14,10 +14,10 @@ test('public build stamps human release and unique commit ID, also in PWA cache'
   run('123456789abcdef');
   const html=()=>readFileSync(join(temp,'dist/pilot/index.html'),'utf8');
   const sw=()=>readFileSync(join(temp,'dist/pilot/sw.js'),'utf8');
-  assert.ok(html().includes('v'+version+' · 12345678'));
+  assert.ok(html().includes('data-build="12345678">v'+version+'</span>'));
   assert.ok(sw().includes('gi-pilot-shell-'+version+'-12345678'));
   run('abcdef0123456789');
-  assert.ok(html().includes('v'+version+' · abcdef01'));
+  assert.ok(html().includes('data-build="abcdef01">v'+version+'</span>'));
   assert.ok(sw().includes('gi-pilot-shell-'+version+'-abcdef01'));
   assert.ok(!html().includes('12345678'));
  }finally{rmSync(temp,{recursive:true,force:true});}
