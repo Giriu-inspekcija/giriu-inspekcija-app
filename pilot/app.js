@@ -17,7 +17,8 @@
     auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
   });
   let currentUser = null, profile = null, members = [], tasks = [], agentProposals = [], feedback = [], workLogs = [], incidents = [], memberEmails = {}, loading = false, activePanel = 'tasks';
-  let memberAccessStates=null;
+  let memberAccessStates=null,assignmentAvailability=null;
+  const memberAssignable=id=>assignmentAvailability===null?localAccessFixture():assignmentAvailability[id]===true;
   let authMode = 'login', passwordRecovery = false, mutationInFlight=false, toastTimer=null, timeOwnTasks=[];
   // Only a short-lived, non-authoritative UI reminder in this browser tab.
   // Verification and access are ALWAYS decided by Supabase Auth and database roles.
@@ -208,7 +209,7 @@
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
     $('authLoading').hidden=true;feedbackRetry=null;
-    currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;
+    currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
     feedbackVisibleCount=4;feedbackShowResolved=false;
@@ -432,7 +433,12 @@
         if(lookup.error)throw lookup.error;
         memberEmails=Object.fromEntries((lookup.data||[]).map(x=>[x.user_id,x]));
       }else memberEmails={};
-      memberAccessStates=null;
+      memberAccessStates=null;assignmentAvailability=null;
+      if(staff()&&members.length){
+        const availability=await client.rpc('gi_assignment_availability',{p_ids:members.map(p=>p.id)});
+        if(availability.error && !(localAccessFixture()&&availability.error.code==='PGRST202'))throw availability.error;
+        if(!availability.error)assignmentAvailability=Object.fromEntries((availability.data||[]).map(x=>[x.user_id,x.available===true]));
+      }
       if(admin()&&members.length){
         const access=await client.rpc('gi_account_access_states',{p_ids:members.map(p=>p.id)});
         if(access.error && !(localAccessFixture()&&access.error.code==='PGRST202'))throw access.error;
@@ -567,7 +573,7 @@
   function renderNewTaskAssignees(){
     const select=$('newTaskAssignee'),previous=select.value;
     const eligible=members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)
-      && memberEmails[m.id]?.verified===true);
+      && memberEmails[m.id]?.verified===true&&memberAssignable(m.id));
     select.innerHTML='<option value="">Pasirinkite savanorį</option>'
       +eligible.map(m=>'<option value="'+escapeHTML(m.id)+'">'
         +escapeHTML(personName(m))+' ('+escapeHTML(memberEmails[m.id]?.email||'')+')</option>').join('');
@@ -903,7 +909,7 @@
     if(!staff()||!['proposed','pool','assigned'].includes(task.status))return '';
     const id=escapeHTML(task.id),key=(inbox?'inbox-':'')+id;
     const selectable=members.filter(m=>(['volunteer','coordinator','admin'].includes(m.role)
-      ||(m.role==='candidate'&&task.candidate_safe))&&memberEmails[m.id]?.verified===true);
+      ||(m.role==='candidate'&&task.candidate_safe))&&memberEmails[m.id]?.verified===true&&memberAssignable(m.id));
     const self=staff()&&Boolean(currentUser?.id)&&(memberEmails[currentUser.id]?.verified===true||Boolean(currentUser.email_confirmed_at));
     if(self&&!selectable.some(m=>m.id===currentUser.id))
       selectable.unshift({...profile,id:currentUser.id});
@@ -927,7 +933,7 @@
     const choice=self?currentUser?.id:button.closest('article')?.querySelector('[data-person]')?.value;
     const target=members.find(m=>m.id===choice)||(choice===currentUser?.id?profile:null);
     const verified=memberEmails[choice]?.verified===true||(choice===currentUser?.id&&Boolean(currentUser.email_confirmed_at));
-    if(!target||!verified
+    if(!target||!verified||(!self&&!memberAssignable(choice))
       ||!(['volunteer','coordinator','admin'].includes(target.role)||(target.role==='candidate'&&task.candidate_safe)))
       return toast('Pasirinkite patvirtintą vykdytoją.',true);
     if(choice===task.assigned_to)return toast('Vykdytojas jau paskirtas.');
@@ -1700,7 +1706,7 @@
     const chosen=members.find(m=>m.id===assignee);
     if(destination==='assigned' && (!chosen
        || !['volunteer','coordinator','admin'].includes(chosen.role)
-       || memberEmails[assignee]?.verified!==true)){
+       || memberEmails[assignee]?.verified!==true||!memberAssignable(assignee))){
       $('newTaskAssignee').focus();
       return toast('Pasirinkite patvirtintą savanorį.',true);
     }
@@ -2358,7 +2364,7 @@
     return String(custom||'').trim()||String(description||'').trim()||'Patikrinti susietą įvykį.';
   }
   function incidentPeopleOptions(){
-    return '<option value="">Pasirinkite savanorį</option>'+members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)&&memberEmails[m.id]?.verified===true)
+    return '<option value="">Pasirinkite savanorį</option>'+members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)&&memberEmails[m.id]?.verified===true&&memberAssignable(m.id))
       .map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
   }
   function updateIncidentDestination(){
