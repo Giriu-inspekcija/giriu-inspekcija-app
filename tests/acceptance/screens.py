@@ -519,7 +519,13 @@ def test_time_report(page):
             rows=list(csv.DictReader(f,delimiter=';'))
         assert rows and all(row['Būsena']=='Patvirtinta' for row in rows)
         if project:
-            assert len(rows)==1 and rows[0]['Projektas']=='ALF TEST / V2.1' and rows[0]['Minutės']=='90', rows
+            # Cancellation and archive must NOT remove approved project time
+            # from reporting. The lifecycle fixture adds its own 90 minutes.
+            assert len(rows)==2, rows
+            assert all(row['Projektas']=='ALF TEST / V2.1' and row['Minutės']=='90' for row in rows), rows
+            assert {row['Veikla'] for row in rows}=={'Demonstracinis papildomas darbas','QA lifecycle'}, rows
+            assert len({row['Įrašo ID'] for row in rows})==2, rows
+            assert sum(int(row['Minutės']) for row in rows)==180, rows
         else:
             assert all(row['Projektas']=='Bendra savanorystė' for row in rows)
     page.locator('[data-nav=tasks]').click()
