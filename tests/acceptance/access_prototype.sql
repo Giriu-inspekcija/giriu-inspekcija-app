@@ -127,4 +127,25 @@ CREATE FUNCTION public.gi_my_access_state() RETURNS text
 LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT private.gi_my_access_state() $$;
 REVOKE ALL ON FUNCTION private.gi_set_account_access(uuid,boolean,text),public.gi_set_account_access(uuid,boolean,text),private.gi_my_access_state(),public.gi_my_access_state() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_set_account_access(uuid,boolean,text),public.gi_set_account_access(uuid,boolean,text),private.gi_my_access_state(),public.gi_my_access_state() TO authenticated;
+-- Minimal status lookup for the future admin member card. No personal data
+-- beyond requested IDs; inactive/blocked users cannot query staff status.
+CREATE FUNCTION private.gi_account_access_states(p_ids uuid[])
+RETURNS TABLE(user_id uuid,suspended boolean,changed_at timestamptz)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF private.gi_role()<>'admin' OR p_ids IS NULL OR cardinality(p_ids)>100 THEN
+    RAISE EXCEPTION 'GI administrator permission required';
+  END IF;
+  RETURN QUERY SELECT p.id,coalesce(a.suspended,false),a.changed_at
+    FROM public.gi_profiles p LEFT JOIN private.gi_access_controls a ON a.user_id=p.id
+    WHERE p.id=ANY(p_ids);
+END $$;
+CREATE FUNCTION public.gi_account_access_states(p_ids uuid[])
+RETURNS TABLE(user_id uuid,suspended boolean,changed_at timestamptz)
+LANGUAGE sql STABLE SET search_path TO '' AS $$
+  SELECT * FROM private.gi_account_access_states(p_ids)
+$$;
+REVOKE ALL ON FUNCTION private.gi_account_access_states(uuid[]),public.gi_account_access_states(uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_account_access_states(uuid[]),public.gi_account_access_states(uuid[]) TO authenticated;
+
 COMMIT;
