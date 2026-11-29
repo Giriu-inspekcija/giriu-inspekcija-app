@@ -261,7 +261,7 @@ def test_forms(page):
     expect(page.locator('#forestInfoCoords')).to_have_text('54.687200, 25.279700')
     expect(page.locator('#incidentCoords')).to_have_value('54.123456, 25.123456')
     # Simulate the official public search response using a known LKS94 reference.
-    page.route('https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?**',lambda route:route.fulfill(json={'hits':{'hits':[{'_source':{'name':'Vilnius','municipality':'Vilniaus m. sav.','subtype':'miestas','locationx':582510.367297761,'locationy':6061948.683017084}}]}}))
+    page.route('https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?**',lambda route:route.fulfill(headers={'access-control-allow-origin':'*'},json={'hits':{'hits':[{'_source':{'name':'Vilnius','municipality':'Vilniaus m. sav.','subtype':'miestas','locationx':582510.367297761,'locationy':6061948.683017084}}]}}))
     page.locator('#mapSearchToggle').click()
     page.locator('#mapSearchInput').fill('Vilnius')
     page.locator('#mapSearchGo').click()
