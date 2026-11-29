@@ -364,3 +364,8 @@ if __name__=='__main__':
         exercise(user,PASSWORD)
     exercise_access_baseline(user)
     exercise_access_prototype(user)
+    if os.environ.get('QA_BROWSER'):
+        from screens import exercise_access_ui
+        member_id,member_email,_=fixture('access-ui')
+        rpc('gi_approve_volunteer',{'p_user':member_id},login(user))
+        exercise_access_ui(user,PASSWORD,member_id,member_email)
