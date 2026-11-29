@@ -38,8 +38,10 @@ def exercise_real_case_core(chief):
         assert {v['id'] for v in rows('gi_real_cases',t,'select=id')}=={case,second}
     assert rpc('gi_real_set_status',{'p_case':case,'p_revision':1,'p_status':'active'},other)==2
     rpc('gi_real_set_status',{'p_case':case,'p_revision':1,'p_status':'closed'},chief,deny)
+    incidents=[]
     for n in range(2):
         incident=str(uuid.uuid4())
+        incidents.append(incident)
         p={'p_id':incident,'p_case':case,'p_description':'Synthetic event '+str(n),'p_observed':None}
         assert rpc('gi_real_add_incident',p,coord)==incident
         assert rpc('gi_real_add_incident',p,other)==incident
@@ -69,6 +71,58 @@ def exercise_real_case_core(chief):
         assert rpc('gi_real_my_work',{},t)==[]
     request('GET',REST+'/gi_real_cases?select=*',None,expected={401,403,404})
     rpc('gi_real_my_work',{},None,{401,403,404})
+    # Explicit one-click full READ grant is separate from assigned work.
+    target=incidents[0]
+    grant={'p_scope':'incident','p_target':target,'p_user':vol_id}
+    case_grant=dict(grant,p_scope='case',p_target=case)
+    def change(params,enable,token=chief,expected=None):
+        return rpc('gi_real_set_full_access',dict(params,p_grant=enable),token,expected)
+    def state(params,token=chief):
+        return rpc('gi_real_full_access_state',params,token)
+    for t in (vol,outsider,candidate,pending):
+        change(grant,True,t,deny)
+        rpc('gi_real_full_access_state',grant,t,deny)
+    change(dict(grant,p_user=candidate_id),True,chief,deny)
+    change(dict(grant,p_target=str(uuid.uuid4())),True,chief,deny)
+    change(dict(grant,p_scope='global'),True,chief,deny)
+    assert change(grant,True,coord) is True
+    assert change(grant,True,other) is True
+    assert state(grant)==[{'direct_access':True,'inherited_access':False}]
+    assert rows('gi_real_cases',vol,'select=*')==[]
+    assert rows('gi_real_incidents',vol,'select=id')==[{'id':target}]
+    assert rows('gi_real_case_contacts',vol,'select=*')==[]
+    assert rpc('gi_real_staff_work',{'p_case':case},vol)==[]
+    assert {x['event_type'] for x in rows('gi_real_case_events',vol,'select=event_type')}=={'incident_added','full_access_granted'}
+    assert rows('gi_real_incidents',outsider,'select=id')==[]
+    assert change(case_grant,True,other) is True
+    assert state(grant)==[{'direct_access':True,'inherited_access':True}]
+    assert rows('gi_real_cases',vol,'select=id')==[{'id':case}]
+    assert {x['id'] for x in rows('gi_real_incidents',vol,'select=id')}==set(incidents)
+    assert rows('gi_real_case_contacts',vol,'select=contact_details')==[{'contact_details':'SYNTHETIC PRIVATE CONTACT'}]
+    assert rpc('gi_real_staff_work',{'p_case':case},vol)[0]['id']==work
+    assert rpc('gi_real_staff_work',{'p_case':second},vol)==[]
+    rpc('gi_real_set_status',{'p_case':case,'p_revision':2,'p_status':'closed'},vol,deny)
+    request('PATCH',REST+'/gi_real_cases?id=eq.'+case,vol,{'status':'closed'},deny)
+    future_incident=str(uuid.uuid4())
+    rpc('gi_real_add_incident',{'p_id':future_incident,'p_case':case,'p_description':'Later synthetic incident','p_observed':None},coord)
+    assert {x['id'] for x in rows('gi_real_incidents',vol,'select=id')}==set(incidents+[future_incident])
+    assert change(grant,False,coord) is False
+    assert state(grant)==[{'direct_access':False,'inherited_access':True}]
+    assert len(rows('gi_real_incidents',vol,'select=id'))==3
+    assert change(grant,True,coord) is True
+    assert change(case_grant,False,coord) is False
+    assert state(grant)==[{'direct_access':True,'inherited_access':False}]
+    assert rows('gi_real_cases',vol,'select=id')==[]
+    assert rows('gi_real_incidents',vol,'select=id')==[{'id':target}]
+    assert change(grant,False,other) is False
+    assert change(grant,False,other) is False
+    assert rows('gi_real_incidents',vol,'select=id')==[]
+    assert rpc('gi_real_my_work',{},vol)==expected
+    assert change(case_grant,True,coord) is True
+    assert len(rows('gi_real_cases',vol,'select=id'))==1
+    audit=rows('gi_real_case_events',chief,'select=event_type,target_user&event_type=in.(full_access_granted,full_access_revoked)')
+    assert len(audit)==7 and all(e['target_user']==vol_id for e in audit),audit
+    print('PASS full grant scopes, inherited future incidents, independent revocation, audit and no write escalation',flush=True)
     # Blocking a staff account removes all case access including old sessions.
     rpc('gi_set_account_access',{'p_user':coord_id,'p_suspend':True,'p_reason':'Synthetic suspension'},chief)
     assert rows('gi_real_cases',coord,'select=id')==[]
@@ -80,9 +134,16 @@ def exercise_real_case_core(chief):
     assert len(rows('gi_real_cases',login(coord_email),'select=id'))==2
     rpc('gi_set_account_access',{'p_user':vol_id,'p_suspend':True,'p_reason':'Synthetic suspension'},chief)
     assert rpc('gi_real_my_work',{},vol)==[]
+    assert rows('gi_real_cases',vol,'select=id')==[]
+    assert rows('gi_real_incidents',login(vol_email),'select=id')==[]
+    change(case_grant,True,chief,deny)
     rpc('gi_set_account_access',{'p_user':vol_id,'p_suspend':False,'p_reason':'Synthetic restore'},chief)
     assert rpc('gi_real_my_work',{},vol)==[]
     fresh=login(vol_email)
+    assert rows('gi_real_cases',vol,'select=id')==[]
+    assert rows('gi_real_cases',fresh,'select=id')==[{'id':case}]
+    assert change(case_grant,False,other) is False
+    assert rows('gi_real_cases',fresh,'select=id')==[]
     assert rpc('gi_real_my_work',{},fresh)==expected
     assert rpc('gi_real_revoke_work',{'p_id':work},other) is True
     assert rpc('gi_real_revoke_work',{'p_id':work},chief) is False
