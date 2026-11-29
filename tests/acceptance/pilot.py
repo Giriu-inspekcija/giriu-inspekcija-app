@@ -189,8 +189,202 @@ def main():
         measure(chief)
     return chief_email
 
+def exercise_access_baseline(chief_email):
+    """Existing role revocation contract, isolated after all browser/ALF fixtures.
+
+    Full account suspension, session invalidation, owner history and signed
+    Storage URL checks are separate II.B.1 requirements; role changes alone
+    must not be represented as complete account revocation.
+    """
+    chief=login(chief_email)
+    uid,email,old_token=fixture('access-baseline')
+    assert rows('gi_profiles',old_token,'select=role&id=eq.'+uid)==[{'role':'pending'}]
+    rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    task=submit(chief,'access-baseline')
+    step(task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':task,'p_volunteer':uid},chief)
+    assert rows('gi_tasks',old_token,'select=id&id=eq.'+task)==[{'id':task}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},old_token,{400,401,403})
+    request('PATCH',REST+'/gi_profiles?id=eq.'+uid,old_token,{'role':'admin'},expected={400,401,403,404})
+    assert rows('gi_profiles',chief,'select=role&id=eq.'+uid)==[{'role':'volunteer'}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'pending'},chief)
+    # Existing JWT may still be valid cryptographically; authority is server-side.
+    assert rows('gi_tasks',old_token,'select=id&id=eq.'+task)==[]
+    fresh_token=login(email)
+    assert rows('gi_tasks',fresh_token,'select=id&id=eq.'+task)==[]
+    for token in (old_token,fresh_token):
+        rpc('gi_task_action',{'p_id':task,'p_action':'accept','p_note':None},token,{400,401,403})
+        rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},token,{400,401,403})
+    rpc('gi_list_tasks_page',{'p_limit':10},None,{401,403,404})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'volunteer'},chief)
+    assert rows('gi_tasks',login(email),'select=id&id=eq.'+task)==[{'id':task}]
+    print('PASS access baseline: role escalation denied, old/fresh token loses task access after demotion, history preserved, role restored',flush=True)
+
+def exercise_access_prototype(chief_email):
+    """Verify account access on the migrated disposable database."""
+    import base64
+    chief=login(chief_email)
+    uid,email,token=fixture('access-suspension')
+    rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    session=request('POST',AUTH+'/token?grant_type=password',None,{'email':email,'password':PASSWORD})
+    token=session['access_token']
+    task=submit(chief,'access-suspension')
+    step(task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':task,'p_volunteer':uid},chief)
+    key=str(uuid.uuid4())
+    log=record(token,task,request_id=key)
+    review(chief,log)
+    incident=str(uuid.uuid4())
+    draft={'p_id':incident,'p_description':'Sintetinis prieigos testas',
+           'p_category':'tree_damage','p_event_state':'needs_check','p_lat':0,'p_lon':0,
+           'p_observed':datetime.now(timezone.utc).isoformat()}
+    assert rpc('gi_incident_draft',draft,token)==incident
+    path='gi-pilot-incident-photos/'+incident+'/01'
+    url=BASE+'/storage/v1/object/'+path
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=')
+    def headers(t):
+        return {'apikey':KEY,'Authorization':'Bearer '+t,'Content-Type':'image/png'}
+    def download(t):
+        return http.get(url,headers=headers(t),timeout=10)
+    assert http.post(url,headers=headers(token),data=png,timeout=10).ok
+    assert download(token).content==png
+    params={'p_user':uid,'p_suspend':True,'p_reason':'Sintetinė prieigos patikra'}
+    for _ in range(40):
+        res=http.post(REST+'/rpc/gi_my_access_state',headers={'apikey':KEY,'Authorization':'Bearer '+token},json={},timeout=5)
+        if res.ok: break
+        time.sleep(.25)
+    assert res.ok and res.json()=='active',(res.status_code,res.text[:160])
+    chief_id=rows('gi_profiles',chief,'select=id&role=eq.admin')[0]['id']
+    rpc('gi_set_account_access',dict(params,p_user=chief_id),chief,{400,403})
+    rpc('gi_set_account_access',params,token,{400,403})
+    rpc('gi_set_account_access',params,None,{401,403,404})
+    def assert_denied(t):
+        for table,key_ in [('gi_tasks',task),('gi_work_logs',log),('gi_incidents',incident)]:
+            assert rows(table,t,'select=id&id=eq.'+key_)==[],table
+        assert not download(t).ok
+        assert not http.post(BASE+'/storage/v1/object/sign/'+path,
+             headers={'apikey':KEY,'Authorization':'Bearer '+t},json={'expiresIn':60},timeout=10).ok
+        assert not http.post(BASE+'/storage/v1/object/gi-pilot-incident-photos/'+incident+'/02',
+             headers=headers(t),data=png,timeout=10).ok
+        rpc('gi_task_action',{'p_id':task,'p_action':'accept','p_note':None},t,{400,403})
+        rpc('gi_record_dated_time',{'p_date':(date.today()-timedelta(days=1)).isoformat(),
+            'p_request':key,'p_general':True,'p_project':None,'p_minutes':90,'p_task_id':task,
+            'p_activity_title':None,'p_note':'Patikrintas testo įrašas'},t,{400,403})
+    assert rpc('gi_set_account_access',params,chief) is True
+    assert rpc('gi_set_account_access',params,chief) is True
+    assert rpc('gi_my_access_state',{},token)=='suspended'
+    assert_denied(token)
+    # A suspended member's existing assignment is retained, but new work and
+    # role escalation by other staff must be rejected atomically.
+    new_task=submit(chief,'suspended-member-assignment')
+    step(new_task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':new_task,'p_volunteer':uid},chief,{400,403})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+new_task)==[{'status':'pool','assigned_to':None}]
+    proposal=submit(chief,'suspended-member-proposal')
+    rpc('gi_assign_proposed_task',{'p_id':proposal,'p_volunteer':uid},chief,{400,403})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+proposal)==[{'status':'proposed','assigned_to':None}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},chief,{400,403})
+    assert rows('gi_profiles',chief,'select=role&id=eq.'+uid)==[{'role':'volunteer'}]
+    blocked_login=login(email)
+    assert_denied(blocked_login)
+    assert rows('gi_profiles',token,'select=id&role=eq.volunteer')==[{'id':uid}]
+    assert rows('gi_work_logs',chief,'select=minutes,review_status&id=eq.'+log)==[{'minutes':90,'review_status':'approved'}]
+    assert rpc('gi_set_account_access',dict(params,p_suspend=False),chief) is False
+    assert rpc('gi_my_access_state',{},token)=='sign_in_required'
+    assert_denied(token)
+    assert_denied(blocked_login)
+    refreshed=request('POST',AUTH+'/token?grant_type=refresh_token',None,{'refresh_token':session['refresh_token']})['access_token']
+    assert_denied(refreshed)
+    fresh=login(email)
+    assert rpc('gi_my_access_state',{},fresh)=='active'
+    assert rows('gi_tasks',fresh,'select=id&id=eq.'+task)==[{'id':task}]
+    assert rows('gi_work_logs',fresh,'select=id&id=eq.'+log)==[{'id':log}]
+    assert download(fresh).content==png
+    rpc('gi_assign_task',{'p_id':new_task,'p_volunteer':uid},chief)
+    assert rows('gi_tasks',fresh,'select=id&id=eq.'+new_task)==[{'id':new_task}]
+    print('PASS new assignment and role change denied while suspended, proposal rollback and assignment after restoration',flush=True)
+    assert rpc('gi_set_account_access',dict(params,p_suspend=False),chief) is False
+    assert sql(f"SELECT count(*) FROM private.gi_access_events WHERE target_id='{uid}'")=='2'
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
+    print('PASS access prototype: suspend/restore, old and refreshed sessions denied, owner RLS/Storage, audit and history preserved',flush=True)
+
+    # Separate candidate and coordinator cases; retain the existing volunteer case.
+    # The previous test changes no real accounts, and all IDs originate from fixtures.
+    candidate_id,candidate_email,candidate_token=fixture('access-candidate')
+    rpc('gi_approve_candidate',{'p_user':candidate_id},chief)
+    candidate_log=record(candidate_token)
+    assert rows('gi_work_logs',candidate_token,'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+    candidate_params=dict(params,p_user=candidate_id)
+    assert rpc('gi_set_account_access',candidate_params,chief) is True
+    for t in (candidate_token,login(candidate_email)):
+        assert rpc('gi_my_access_state',{},t)=='suspended'
+        assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
+        rpc('gi_record_volunteer_time',{'p_task_id':None,'p_minutes':15,
+            'p_activity_title':'Sintetinis kandidato bandymas','p_note':'Užblokuota'},t,{400,403})
+        request('POST',REST+'/gi_feedback',t,{'reporter_id':candidate_id,
+            'category':'klaida','message':'Užblokuota prieiga neturi įrašyti pastabos'},expected={400,401,403})
+    assert rpc('gi_set_account_access',dict(candidate_params,p_suspend=False),chief) is False
+    assert rows('gi_work_logs',candidate_token,'select=id&id=eq.'+candidate_log)==[]
+    assert rows('gi_work_logs',login(candidate_email),'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+
+    coordinator_id,coordinator_email,coordinator_token=fixture('access-coordinator')
+    rpc('gi_set_user_role',{'p_user':coordinator_id,'p_role':'coordinator'},chief)
+    # The appointed-reviewer fixture is modified only after all earlier tests.
+    sql(f"UPDATE private.gi_time_reviewers SET user_id='{coordinator_id}' WHERE appointment='coordinator'")
+    assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)
+    assert rows('gi_work_logs',coordinator_token,'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+    assert rpc('gi_member_emails',{'p_ids':[candidate_id]},coordinator_token)[0]['user_id']==candidate_id
+    coordinator_params=dict(params,p_user=coordinator_id)
+    # Staff status API returns only requested members and only to an administrator.
+    ids=[candidate_id,coordinator_id]
+    def access_states():
+        return {x['user_id']:x['suspended'] for x in rpc('gi_account_access_states',{'p_ids':ids},chief)}
+    assert access_states()=={candidate_id:False,coordinator_id:False}
+    def availability(t):
+        return {x['user_id']:x['available'] for x in rpc('gi_assignment_availability',{'p_ids':ids},t)}
+    assert availability(chief)==availability(coordinator_token)=={candidate_id:True,coordinator_id:True}
+    for t in (coordinator_token,candidate_token,login(candidate_email),None):
+        rpc('gi_account_access_states',{'p_ids':ids},t,{400,401,403,404})
+    rpc('gi_account_access_states',{'p_ids':[candidate_id]*101},chief,{400,403})
+    for t in (candidate_token,login(candidate_email),None):
+        rpc('gi_assignment_availability',{'p_ids':ids},t,{400,401,403,404})
+    rpc('gi_assignment_availability',{'p_ids':[candidate_id]*101},chief,{400,403})
+    rpc('gi_set_account_access',dict(params,p_user=candidate_id),coordinator_token,{400,403})
+    assert rpc('gi_set_account_access',coordinator_params,chief) is True
+    assert access_states()=={candidate_id:False,coordinator_id:True}
+    assert availability(chief)=={candidate_id:True,coordinator_id:False}
+    rpc('gi_assignment_availability',{'p_ids':ids},coordinator_token,{400,403})
+    for t in (coordinator_token,login(coordinator_email)):
+        assert rpc('gi_my_access_state',{},t)=='suspended'
+        assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
+        assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},t)==[]
+        assert rpc('gi_review_queue',{},t)==[]
+        review(t,candidate_log,{400,403})
+        rpc('gi_member_emails',{'p_ids':[candidate_id]},t,{400,403})
+        rpc('gi_approve_volunteer',{'p_user':candidate_id},t,{400,403})
+        rpc('gi_submit_task',{'p_source_ref':RUN+'-blocked-coordinator','p_title':'QA denied',
+            'p_details':'Sintetinis testas','p_priority':'high','p_due':None},t,{400,403})
+    assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'submitted'}]
+    assert rpc('gi_set_account_access',dict(coordinator_params,p_suspend=False),chief) is False
+    assert access_states()=={candidate_id:False,coordinator_id:False}
+    assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)==[]
+    restored_coordinator=login(coordinator_email)
+    assert availability(restored_coordinator)=={candidate_id:True,coordinator_id:True}
+    assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},restored_coordinator)
+    review(restored_coordinator,candidate_log)
+    assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'approved'}]
+    print('PASS access matrix: candidate owner data and feedback denied; appointed coordinator review, member lookup and write authority revoked/restored',flush=True)
+
 if __name__=='__main__':
     user=main()
     if os.environ.get('QA_BROWSER'):
         from screens import exercise
         exercise(user,PASSWORD)
+    exercise_access_baseline(user)
+    exercise_access_prototype(user)
+    if os.environ.get('QA_BROWSER'):
+        from screens import exercise_access_ui
+        member_id,member_email,_=fixture('access-ui')
+        rpc('gi_approve_volunteer',{'p_user':member_id},login(user))
+        exercise_access_ui(user,PASSWORD,member_id,member_email)

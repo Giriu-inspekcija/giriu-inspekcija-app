@@ -53,11 +53,17 @@ def case_and_document(chief,coord,reporter,other_staff,owner_id):
     object_name=f'{helper_id}/incident/{incident}/{entry}.png'
     file_url=BASE+'/storage/v1/object/gi-thread-files/'+object_name
     headers={'apikey':KEY,'Authorization':'Bearer '+helper,'Content-Type':'image/png'}
+    # A syntactically valid but missing object must not become an attachment.
+    request('POST',endpoint,helper,{'id':entry,'incident_id':incident,'kind':'note','body':'Missing object',
+        'attachment':object_name,'filename':'missing.png'},{400,401,403})
     upload=http.post(file_url,headers=headers,data=png,timeout=10)
     assert upload.ok,(upload.status_code,upload.text[:240])
     request('POST',endpoint,helper,{'id':entry,'incident_id':incident,'kind':'note','body':'Vietos papildymas',
         'attachment':object_name,'filename':'vietos-vaizdas.png'})
     assert http.get(file_url,headers={'apikey':KEY,'Authorization':'Bearer '+reporter},timeout=10).content==png
+    # Other members may view a shared attachment but cannot claim its ownership.
+    request('POST',endpoint,reporter,{'id':str(uuid.uuid4()),'incident_id':incident,'kind':'note',
+        'body':'Foreign attachment','attachment':object_name,'filename':'foreign.png'},{400,401,403})
     assert len(rows('gi_thread_entries',reporter,q))==3
     assert rows('gi_tasks',helper,'select=id&id=eq.'+task)==[]
     rpc('gi_set_team_visibility',{'p_kind':'task','p_id':task,'p_visible':True},coord)

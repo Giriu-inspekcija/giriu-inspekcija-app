@@ -17,6 +17,8 @@
     auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
   });
   let currentUser = null, profile = null, members = [], tasks = [], agentProposals = [], feedback = [], workLogs = [], incidents = [], memberEmails = {}, loading = false, activePanel = 'tasks';
+  let memberAccessStates=null,assignmentAvailability=null;
+  const memberAssignable=id=>assignmentAvailability?.[id]===true;
   let authMode = 'login', passwordRecovery = false, mutationInFlight=false, toastTimer=null, timeOwnTasks=[];
   // Only a short-lived, non-authoritative UI reminder in this browser tab.
   // Verification and access are ALWAYS decided by Supabase Auth and database roles.
@@ -207,7 +209,7 @@
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
     $('authLoading').hidden=true;feedbackRetry=null;
-    currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};
+    currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
     feedbackVisibleCount=4;feedbackShowResolved=false;
@@ -235,6 +237,26 @@
     $('passwordResetView').hidden = true;
     $('passwordSetupView').hidden = true;
     updateAccountSwitcher();
+  }
+
+  // Account access checks fail closed, including in acceptance tests.
+  async function checkAccessState(){
+    const actor=currentUser?.id;
+    const state=await client.rpc('gi_my_access_state');
+    if(currentUser?.id!==actor)return false;
+    if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
+      $('workspace').hidden=true;
+      thread.clear();
+      throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
+    }
+    if(state.data==='active')return true;
+    const message=state.data==='suspended'
+      ?'GI prieiga sustabdyta. Kreipkitės į administratorių.'
+      :'Prisijunkite iš naujo, kad galėtumėte tęsti darbą.';
+    showLoggedOut();selectAuthMode('login');
+    try{await client.auth.signOut({scope:'local'});}catch{}
+    notice(message,true);
+    return false;
   }
 
   async function fetchProfile() {
@@ -333,6 +355,7 @@
     let finish;
     refreshFinished=new Promise(resolve=>{finish=resolve;});
     try {
+      if(!await checkAccessState())return false;
       await fetchProfile();
       if(currentUser?.id!==actor)return false;
       $('greeting').textContent = 'Darbo vieta';
@@ -407,6 +430,17 @@
         if(lookup.error)throw lookup.error;
         memberEmails=Object.fromEntries((lookup.data||[]).map(x=>[x.user_id,x]));
       }else memberEmails={};
+      memberAccessStates=null;assignmentAvailability=null;
+      if(staff()&&members.length){
+        const availability=await client.rpc('gi_assignment_availability',{p_ids:members.map(p=>p.id)});
+        if(availability.error)throw availability.error;
+        if(!availability.error)assignmentAvailability=Object.fromEntries((availability.data||[]).map(x=>[x.user_id,x.available===true]));
+      }
+      if(admin()&&members.length){
+        const access=await client.rpc('gi_account_access_states',{p_ids:members.map(p=>p.id)});
+        if(access.error)throw access.error;
+        if(!access.error)memberAccessStates=Object.fromEntries((access.data||[]).map(x=>[x.user_id,x]));
+      }
       const [feedbackResult,queue,reminder]=await Promise.all([
         client.from('gi_feedback').select('id,reporter_id,category,message,created_at').order('created_at',{ascending:false}).limit(60),
         staff()?client.from('gi_feedback_review').select('id,reports,task_id,resolved_at,resolution,gi_feedback!example_id(category,message)').order('last_report_at',{ascending:false}).limit(60):Promise.resolve({data:[]}),
@@ -536,7 +570,7 @@
   function renderNewTaskAssignees(){
     const select=$('newTaskAssignee'),previous=select.value;
     const eligible=members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)
-      && memberEmails[m.id]?.verified===true);
+      && memberEmails[m.id]?.verified===true&&memberAssignable(m.id));
     select.innerHTML='<option value="">Pasirinkite savanorį</option>'
       +eligible.map(m=>'<option value="'+escapeHTML(m.id)+'">'
         +escapeHTML(personName(m))+' ('+escapeHTML(memberEmails[m.id]?.email||'')+')</option>').join('');
@@ -755,12 +789,14 @@
         +'<p class="small">Taikoma naujiems įrašams pagal darbo datą. Ankstesni įrašai nekeičiami.</p><button type="submit">Išsaugoti projektą</button>'
         +(d?'<button type="button" class="outline" data-project-disable="'+id+'">Išjungti priskyrimą</button>':'')+'</form></details>';
     };
-    const managed=admin()?others.filter(p=>['candidate','volunteer','coordinator'].includes(p.role)).map(p=>{
+    const managed=admin()?others.filter(p=>['candidate','volunteer','coordinator'].includes(p.role)||memberAccessStates?.[p.id]?.suspended).map(p=>{
       const id=escapeHTML(p.id);
       return '<article class="card">'+person(p)
         +'<p class="small">Dabartinis vaidmuo: '+escapeHTML(roleNames[p.role]||p.role)
         +(p.volunteer_rank?' · '+escapeHTML(rankNames[p.volunteer_rank]||p.volunteer_rank):'')+'</p>'
         +'<button type="button" class="outline member-work-link" data-member-work="'+id+'">Darbai ir terminai ↗</button>'
+        +(memberAccessStates?.[p.id]&&p.role!=='admin'&&(memberAccessStates[p.id].suspended||((p.registration_state||'active')==='active'&&['candidate','volunteer','coordinator'].includes(p.role)))
+          ?'<div class="actions"><span class="small">'+(memberAccessStates[p.id].suspended?'Prieiga sustabdyta':'Prieiga aktyvi')+'</span><button class="outline" type="button" data-account-access="'+id+'">'+(memberAccessStates[p.id].suspended?'Atkurti prieigą':'Sustabdyti prieigą')+'</button></div>':'')
         +(p.id===nomination?'<button type="button" data-appoint-reviewer="'+id+'">Suteikti valandų tvirtinimo teisę</button>':'')
         +'<div class="form-inline"><select aria-label="Keisti vaidmenį" data-role-select="'+id+'">'
         +['pending','candidate','volunteer','coordinator'].map(role=>
@@ -870,7 +906,7 @@
     if(!staff()||!['proposed','pool','assigned'].includes(task.status))return '';
     const id=escapeHTML(task.id),key=(inbox?'inbox-':'')+id;
     const selectable=members.filter(m=>(['volunteer','coordinator','admin'].includes(m.role)
-      ||(m.role==='candidate'&&task.candidate_safe))&&memberEmails[m.id]?.verified===true);
+      ||(m.role==='candidate'&&task.candidate_safe))&&memberEmails[m.id]?.verified===true&&memberAssignable(m.id));
     const self=staff()&&Boolean(currentUser?.id)&&(memberEmails[currentUser.id]?.verified===true||Boolean(currentUser.email_confirmed_at));
     if(self&&!selectable.some(m=>m.id===currentUser.id))
       selectable.unshift({...profile,id:currentUser.id});
@@ -894,7 +930,7 @@
     const choice=self?currentUser?.id:button.closest('article')?.querySelector('[data-person]')?.value;
     const target=members.find(m=>m.id===choice)||(choice===currentUser?.id?profile:null);
     const verified=memberEmails[choice]?.verified===true||(choice===currentUser?.id&&Boolean(currentUser.email_confirmed_at));
-    if(!target||!verified
+    if(!target||!verified||(!self&&!memberAssignable(choice))
       ||!(['volunteer','coordinator','admin'].includes(target.role)||(target.role==='candidate'&&task.candidate_safe)))
       return toast('Pasirinkite patvirtintą vykdytoją.',true);
     if(choice===task.assigned_to)return toast('Vykdytojas jau paskirtas.');
@@ -1179,6 +1215,7 @@
     // Email-link registrations have no password until verified; Google OAuth does not require one.
     const providers = data.user.app_metadata?.providers || [];
     const googleLogin = providers.includes('google');
+    if(!await checkAccessState())return;
     const check=await client.rpc('gi_password_needed');
     if(passwordRecovery||currentUser?.id!==data.user.id)return;
     $('authLoading').hidden=true;
@@ -1666,7 +1703,7 @@
     const chosen=members.find(m=>m.id===assignee);
     if(destination==='assigned' && (!chosen
        || !['volunteer','coordinator','admin'].includes(chosen.role)
-       || memberEmails[assignee]?.verified!==true)){
+       || memberEmails[assignee]?.verified!==true||!memberAssignable(assignee))){
       $('newTaskAssignee').focus();
       return toast('Pasirinkite patvirtintą savanorį.',true);
     }
@@ -1869,6 +1906,21 @@
   $('pendingMembers').addEventListener('click',async event=>{
     const btn=event.target.closest('button');
     if(!btn || !staff() || mutationInFlight)return;
+    if(btn.dataset.accountAccess){
+      const id=btn.dataset.accountAccess,state=memberAccessStates?.[id],person=members.find(p=>p.id===id);
+      if(!admin()||!state||!person||id===currentUser?.id||person.role==='admin')return;
+      const suspend=!state.suspended;
+      const action=suspend?'Sustabdyti prieigą':'Atkurti prieigą';
+      const reason=await ask(personName(person)+': '+(suspend
+        ?'Sustabdžius prieigą, darbai, valandos ir istorija liks išsaugoti. Nurodykite priežastį.'
+        :'Atkūrus prieigą, reikės prisijungti iš naujo. Nurodykite priežastį.'),{action,input:true});
+      if(reason===null)return;
+      const p_reason=String(reason).trim();
+      if(p_reason.length<3||p_reason.length>500)return toast('Nurodykite 3–500 simbolių priežastį.',true);
+      if(!admin()||memberAccessStates?.[id]?.suspended!==state.suspended)return toast('Būsena pasikeitė. Atnaujinkite sąrašą.',true);
+      return run(()=>client.rpc('gi_set_account_access',{p_user:id,p_suspend:suspend,p_reason}),
+        suspend?'Prieiga sustabdyta.':'Prieiga atkurta. Narys turi prisijungti iš naujo.');
+    }
     if(btn.dataset.projectDisable){
       if(!admin()||projectDefaults===null||!await ask('Išjungti automatinį priskyrimą nuo šiandien? Ankstesni įrašai nekeičiami.'))return;
       return run(()=>client.rpc('gi_set_time_project_default',{p_user:btn.dataset.projectDisable,p_project:null,p_start:null,p_end:null}),'Priskyrimas išjungtas.');
@@ -2309,7 +2361,7 @@
     return String(custom||'').trim()||String(description||'').trim()||'Patikrinti susietą įvykį.';
   }
   function incidentPeopleOptions(){
-    return '<option value="">Pasirinkite savanorį</option>'+members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)&&memberEmails[m.id]?.verified===true)
+    return '<option value="">Pasirinkite savanorį</option>'+members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)&&memberEmails[m.id]?.verified===true&&memberAssignable(m.id))
       .map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
   }
   function updateIncidentDestination(){

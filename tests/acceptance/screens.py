@@ -533,3 +533,61 @@ def test_time_report(page):
             assert all(row['Projektas']=='Bendra savanorystė' for row in rows)
     page.locator('[data-nav=tasks]').click()
     print('PASS browser approved-time CSV scope, approved-only project minutes and download',flush=True)
+
+
+def exercise_access_ui(chief_email,password,member_id,member_email):
+    """Two independent browser sessions against the isolated suspension prototype."""
+    server=ThreadingHTTPServer(('127.0.0.1',0),partial(App,directory=os.getcwd()))
+    threading.Thread(target=server.serve_forever,daemon=True).start()
+    base=f'http://127.0.0.1:{server.server_port}/pilot/'
+    sdk=Path(os.environ['GI_TEST_SDK']).read_text()
+    try:
+        with sync_playwright() as p:
+            browser=p.chromium.launch()
+            admin_ctx=browser.new_context(service_workers='block')
+            member_ctx=browser.new_context(**p.devices['Pixel 7'],service_workers='block')
+            for ctx in (admin_ctx,member_ctx):
+                ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
+            admin=admin_ctx.new_page()
+            member=member_ctx.new_page()
+            def login(page,email):
+                page.goto(base)
+                page.locator('#email').fill(email)
+                page.locator('#password').fill(password)
+                page.locator('#authSubmit').click()
+                expect(page.locator('#workspace')).to_be_visible(timeout=20000)
+            login(admin,chief_email)
+            login(member,member_email)
+            admin.locator('[data-nav=team]').click()
+            button=admin.locator('[data-account-access="'+member_id+'"]')
+            expect(button).to_have_text('Sustabdyti prieigą')
+            expect(member.locator('[data-account-access]')).to_have_count(0)
+            button.click()
+            admin.locator('#decisionInput').fill('x')
+            admin.locator('#decisionSubmit').click()
+            expect(admin.locator('#actionToast')).to_contain_text('3–500')
+            expect(button).to_have_text('Sustabdyti prieigą')
+            button.click()
+            admin.locator('#decisionInput').fill('Sintetinė naršyklės prieigos patikra')
+            admin.locator('#decisionSubmit').click()
+            expect(admin.locator('#actionToast')).to_have_text('Prieiga sustabdyta.',timeout=20000)
+            expect(button).to_have_text('Atkurti prieigą')
+            expect(admin.locator('#newTaskAssignee option[value="'+member_id+'"]')).to_have_count(0)
+            expect(admin.locator('#incidentAssignee option[value="'+member_id+'"]')).to_have_count(0)
+            # Historical owner filters must retain the blocked member.
+            expect(admin.locator('#taskOwnerFilter option[value="'+member_id+'"]')).to_have_count(1)
+            member.locator('#refresh').click()
+            expect(member.locator('#workspace')).to_be_hidden(timeout=20000)
+            expect(member.locator('#notice')).to_contain_text('GI prieiga sustabdyta')
+            button.click()
+            admin.locator('#decisionInput').fill('Sintetinis prieigos atkūrimas')
+            admin.locator('#decisionSubmit').click()
+            expect(admin.locator('#actionToast')).to_contain_text('Prieiga atkurta.',timeout=20000)
+            expect(button).to_have_text('Sustabdyti prieigą')
+            expect(admin.locator('#newTaskAssignee option[value="'+member_id+'"]')).to_have_count(1)
+            expect(admin.locator('#incidentAssignee option[value="'+member_id+'"]')).to_have_count(1)
+            login(member,member_email)
+            print('PASS browser account access controls, validation, blocked member and fresh sign-in after restoration',flush=True)
+            browser.close()
+    finally:
+        server.shutdown()
