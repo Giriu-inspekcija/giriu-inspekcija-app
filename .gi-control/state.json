@@ -1,14 +1,16 @@
 {
   "schema": 1,
-  "status": "held",
-  "owner": "coordination-dry-run-manual-20261129",
-  "mode": "manual",
-  "phase": "lock conflict test",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ready for next cooperative writer",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": 95,
-    "notes": "Both PR integration tests failed at shared SQL line 450; repair parent before reconciling child. Automation not activated."
+    "notes": "Both PR integration tests failed at shared SQL line 450; repair parent before reconciling child. Automation not activated.",
+    "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
+    "next": "Repair common SQL syntax error in #94 before synchronizing #95; no hourly automation active."
   }
 }
