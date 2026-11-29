@@ -667,6 +667,15 @@
   }
   function renderIncidents() {
     const expanded=new Set([...$('incidentsList').querySelectorAll('details[data-incident-id][open]')].map(el=>el.dataset.incidentId));
+    // Capture at render time, not request start: the user may open a case
+    // or type while the asynchronous workspace refresh is in flight.
+    const caseDrafts=new Map();
+    $('incidentsList').querySelectorAll('form[data-delegate-incident]').forEach(form=>{
+      if(form.closest('details')?.open)caseDrafts.set(form.dataset.delegateIncident,{
+        person:form.elements.person.value,details:form.elements.details.value,
+        focus:form.contains(document.activeElement)?document.activeElement.name:null
+      });
+    });
     $('incidentsList').innerHTML=incidents.length?incidents.map(v=>{
       const owner=members.find(m=>m.id===v.reporter_id);
       return '<details class="card incident-compact" data-incident-id="'+escapeHTML(v.id)+'"'+(expanded.has(v.id)?' open':'')+'><summary><b>'+escapeHTML(incidentCategoryLabel[v.category]||v.category)+'</b><span class="small">'+escapeHTML(v.status==='draft'?'Juodraštis':'Pateikta')+'</span><span class="incident-preview">'+escapeHTML(v.description||'')+'</span></summary>'
@@ -681,6 +690,14 @@
           ?'<button type="button" class="outline" data-edit-incident="'+escapeHTML(v.id)+'">Redaguoti juodraštį</button>':'')
         +'</details>';
     }).join(''):'<p class="card">Pranešimų dar nėra.</p>';
+    $('incidentsList').querySelectorAll('form[data-delegate-incident]').forEach(form=>{
+      const draft=caseDrafts.get(form.dataset.delegateIncident);if(!draft)return;
+      form.closest('details').open=true;
+      if([...form.elements.person.options].some(o=>o.value===draft.person))form.elements.person.value=draft.person;
+      else if(draft.person){form.elements.person.add(new Option('Vykdytojas nebeprieinamas – pasirinkite iš naujo',draft.person,true,true));form.elements.person.selectedOptions[0].disabled=true;form.elements.person.setCustomValidity('Pasirinkite prieinamą vykdytoją.');form.elements.person.addEventListener('change',()=>form.elements.person.setCustomValidity(''),{once:true});}
+      form.elements.details.value=draft.details;
+      if(draft.focus&&form.elements[draft.focus])form.elements[draft.focus].focus({preventScroll:true});
+    });
   }
   function renderPendingMembers() {
     if(!staff())return;
@@ -2289,7 +2306,7 @@
         }
         result=await client.rpc('gi_case_task',{p_case:caseId,p_ref:ref,p_title:'Patikrinti įvykį',p_details:details});
       }
-      if(!result.error){caseRequest.delete(key);form.reset();}
+      if(!result.error){caseRequest.delete(key);form.reset();form.closest('details').open=false;}
       return result;
     },person?'Patikra priskirta savanoriui.':'Susietas užduoties pasiūlymas sukurtas.');
   });
