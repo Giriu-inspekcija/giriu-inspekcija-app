@@ -366,4 +366,165 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   ORDER BY w.granted_at,w.id LIMIT 100
 $$;
 
+
+-- Scoped references to originals. Store provider IDs, not arbitrary URLs,
+-- access tokens, email bodies or file bytes from external services.
+CREATE TABLE public.gi_real_links(
+ id uuid PRIMARY KEY,
+ case_id uuid REFERENCES public.gi_real_cases(id),
+ incident_id uuid REFERENCES public.gi_real_incidents(id),
+ source_kind text NOT NULL CHECK(source_kind IN ('gmail_thread','drive_file','drive_folder','google_doc','google_sheet','google_slides')),
+ external_id text NOT NULL CHECK(external_id ~ '^[A-Za-z0-9_-]{5,180}$'),
+ title text NOT NULL CHECK(char_length(title) BETWEEN 1 AND 180),
+ added_by uuid NOT NULL REFERENCES public.gi_profiles(id),
+ added_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ removed_at timestamptz,
+ CHECK(num_nonnulls(case_id,incident_id)=1)
+);
+CREATE INDEX gi_real_links_case ON public.gi_real_links(case_id) WHERE case_id IS NOT NULL;
+CREATE INDEX gi_real_links_incident ON public.gi_real_links(incident_id) WHERE incident_id IS NOT NULL;
+ALTER TABLE public.gi_real_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gi_real_links FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.gi_real_links TO authenticated;
+CREATE POLICY gi_real_links_read ON public.gi_real_links FOR SELECT TO authenticated USING (
+ (removed_at IS NULL OR private.gi_real_staff()) AND
+ ((case_id IS NOT NULL AND private.gi_real_can_read_case(case_id)) OR
+  (incident_id IS NOT NULL AND private.gi_real_can_read_incident(incident_id))));
+-- All evidence files live in a separate non-public bucket. Each object has
+-- an exact metadata reservation with immutable scope and randomized ID.
+CREATE TABLE public.gi_real_evidence(
+ id uuid PRIMARY KEY,
+ case_id uuid REFERENCES public.gi_real_cases(id),
+ incident_id uuid REFERENCES public.gi_real_incidents(id),
+ filename text NOT NULL CHECK(char_length(filename) BETWEEN 1 AND 180 AND filename !~ '[[:cntrl:]/\\]'),
+ mime_type text NOT NULL CHECK(mime_type IN ('image/jpeg','image/png','image/webp','application/pdf')),
+ object_name text UNIQUE NOT NULL,
+ added_by uuid NOT NULL REFERENCES public.gi_profiles(id),
+ added_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(num_nonnulls(case_id,incident_id)=1)
+);
+CREATE INDEX gi_real_evidence_case ON public.gi_real_evidence(case_id) WHERE case_id IS NOT NULL;
+CREATE INDEX gi_real_evidence_incident ON public.gi_real_evidence(incident_id) WHERE incident_id IS NOT NULL;
+ALTER TABLE public.gi_real_evidence ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gi_real_evidence FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.gi_real_evidence TO authenticated;
+CREATE POLICY gi_real_evidence_read ON public.gi_real_evidence FOR SELECT TO authenticated USING (
+ (case_id IS NOT NULL AND private.gi_real_can_read_case(case_id)) OR
+ (incident_id IS NOT NULL AND private.gi_real_can_read_incident(incident_id)));
+
+-- Validate the requested scope and return the associated case for audit.
+CREATE FUNCTION private.gi_real_scope_case(p_scope text,p_target uuid) RETURNS uuid
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid;
+BEGIN
+ IF NOT private.gi_real_staff() OR p_scope IS NULL OR p_target IS NULL THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ IF p_scope='case' THEN SELECT id INTO v_case FROM public.gi_real_cases WHERE id=p_target;
+ ELSIF p_scope='incident' THEN SELECT case_id INTO v_case FROM public.gi_real_incidents WHERE id=p_target;
+ END IF;
+ IF v_case IS NULL THEN RAISE EXCEPTION 'Unknown case or incident'; END IF;
+ RETURN v_case;
+END $$;
+REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
+
+ALTER TABLE public.gi_real_case_events DROP CONSTRAINT gi_real_case_events_event_type_check;
+ALTER TABLE public.gi_real_case_events ADD CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked','link_added','link_removed','evidence_reserved'));
+
+CREATE FUNCTION private.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_incident uuid; v_id uuid; old public.gi_real_links%ROWTYPE;
+BEGIN
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_scope='incident' THEN v_incident:=p_target; END IF;
+ INSERT INTO public.gi_real_links(id,case_id,incident_id,source_kind,external_id,title,added_by)
+ VALUES(p_id,CASE WHEN p_scope='case' THEN v_case END,v_incident,p_kind,p_external,trim(p_title),auth.uid())
+ ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN
+  SELECT * INTO old FROM public.gi_real_links WHERE id=p_id;
+  IF old.case_id IS DISTINCT FROM CASE WHEN p_scope='case' THEN v_case END OR old.incident_id IS DISTINCT FROM v_incident
+    OR old.source_kind IS DISTINCT FROM p_kind OR old.external_id IS DISTINCT FROM p_external OR old.title IS DISTINCT FROM trim(p_title)
+    OR old.removed_at IS NOT NULL THEN RAISE EXCEPTION 'Link reference already used'; END IF;
+  RETURN old.id;
+ END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,v_incident,auth.uid(),'link_added');
+ RETURN v_id;
+END $$;
+CREATE FUNCTION public.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_link(p_id,p_scope,p_target,p_kind,p_external,p_title) $$;
+
+CREATE FUNCTION private.gi_real_remove_link(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_incident uuid;
+BEGIN
+ IF NOT private.gi_real_staff() THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ UPDATE public.gi_real_links SET removed_at=clock_timestamp() WHERE id=p_id AND removed_at IS NULL RETURNING case_id,incident_id INTO v_case,v_incident;
+ IF NOT FOUND THEN RETURN false; END IF;
+ IF v_case IS NULL THEN SELECT case_id INTO v_case FROM public.gi_real_incidents WHERE id=v_incident; END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,v_incident,auth.uid(),'link_removed');
+ RETURN true;
+END $$;
+CREATE FUNCTION public.gi_real_remove_link(p_id uuid) RETURNS boolean
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_remove_link(p_id) $$;
+
+CREATE FUNCTION private.gi_real_reserve_evidence(p_id uuid,p_scope text,p_target uuid,p_filename text,p_mime text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_incident uuid; v_name text; v_ext text; v_id uuid; old public.gi_real_evidence%ROWTYPE;
+BEGIN
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_scope='incident' THEN v_incident:=p_target; END IF;
+ v_ext:=CASE p_mime WHEN 'image/jpeg' THEN 'jpg' WHEN 'image/png' THEN 'png' WHEN 'image/webp' THEN 'webp' WHEN 'application/pdf' THEN 'pdf' END;
+ IF p_id IS NULL OR v_ext IS NULL THEN RAISE EXCEPTION 'Unsupported evidence type'; END IF;
+ v_name:=p_scope||'/'||p_target::text||'/'||p_id::text||'.'||v_ext;
+ INSERT INTO public.gi_real_evidence(id,case_id,incident_id,filename,mime_type,object_name,added_by)
+ VALUES(p_id,CASE WHEN p_scope='case' THEN v_case END,v_incident,trim(p_filename),p_mime,v_name,auth.uid())
+ ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN
+  SELECT * INTO old FROM public.gi_real_evidence WHERE id=p_id;
+  IF old.object_name IS DISTINCT FROM v_name OR old.filename IS DISTINCT FROM trim(p_filename) OR old.mime_type IS DISTINCT FROM p_mime
+   THEN RAISE EXCEPTION 'Evidence reference already used'; END IF;
+  RETURN old.object_name;
+ END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,v_incident,auth.uid(),'evidence_reserved');
+ RETURN v_name;
+END $$;
+CREATE FUNCTION public.gi_real_reserve_evidence(p_id uuid,p_scope text,p_target uuid,p_filename text,p_mime text) RETURNS text
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_reserve_evidence(p_id,p_scope,p_target,p_filename,p_mime) $$;
+
+DO $$
+DECLARE sch text; sig text;
+BEGIN
+ FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
+  FOREACH sig IN ARRAY ARRAY['gi_real_add_link(uuid,text,uuid,text,text,text)','gi_real_remove_link(uuid)','gi_real_reserve_evidence(uuid,text,uuid,text,text)'] LOOP
+   EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
+   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
+  END LOOP;
+ END LOOP;
+END $$;
+
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+VALUES('gi-real-evidence','gi-real-evidence',false,10485760,ARRAY['image/jpeg','image/png','image/webp','application/pdf']);
+
+CREATE FUNCTION private.gi_real_evidence_allowed(p_name text,p_upload boolean)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_cases_enabled() AND EXISTS(
+   SELECT 1 FROM public.gi_real_evidence e WHERE e.object_name=p_name AND
+    CASE WHEN p_upload THEN private.gi_real_staff() AND e.added_by=auth.uid()
+     ELSE (e.case_id IS NOT NULL AND private.gi_real_can_read_case(e.case_id))
+       OR (e.incident_id IS NOT NULL AND private.gi_real_can_read_incident(e.incident_id)) END)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_evidence_allowed(text,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_evidence_allowed(text,boolean) TO authenticated;
+CREATE POLICY gi_real_evidence_download ON storage.objects FOR SELECT TO authenticated
+ USING (bucket_id='gi-real-evidence' AND private.gi_real_evidence_allowed(name,false));
+CREATE POLICY gi_real_evidence_upload ON storage.objects FOR INSERT TO authenticated
+ WITH CHECK (bucket_id='gi-real-evidence' AND private.gi_real_evidence_allowed(name,true));
+-- Defense in depth if another bucket later adds permissive storage policies.
+CREATE POLICY gi_real_evidence_read_guard ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
+ USING (bucket_id<>'gi-real-evidence' OR private.gi_real_evidence_allowed(name,false));
+CREATE POLICY gi_real_evidence_insert_guard ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+ WITH CHECK (bucket_id<>'gi-real-evidence' OR private.gi_real_evidence_allowed(name,true));
+CREATE POLICY gi_real_evidence_update_guard ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
+ USING (bucket_id<>'gi-real-evidence') WITH CHECK (bucket_id<>'gi-real-evidence');
+CREATE POLICY gi_real_evidence_delete_guard ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
+ USING (bucket_id<>'gi-real-evidence');
+
 COMMIT;
