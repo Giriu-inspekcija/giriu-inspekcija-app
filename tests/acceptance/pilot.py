@@ -299,6 +299,54 @@ def exercise_access_prototype(chief_email):
     assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
     print('PASS access prototype: suspend/restore, old and refreshed sessions denied, owner RLS/Storage, audit and history preserved',flush=True)
 
+    # Separate candidate and coordinator cases; retain the existing volunteer case.
+    # The previous test changes no real accounts, and all IDs originate from fixtures.
+    candidate_id,candidate_email,candidate_token=fixture('access-candidate')
+    rpc('gi_approve_candidate',{'p_user':candidate_id},chief)
+    candidate_log=record(candidate_token)
+    assert rows('gi_work_logs',candidate_token,'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+    candidate_params=dict(params,p_user=candidate_id)
+    assert rpc('gi_set_account_access',candidate_params,chief) is True
+    for t in (candidate_token,login(candidate_email)):
+        assert rpc('gi_my_access_state',{},t)=='suspended'
+        assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
+        rpc('gi_record_volunteer_time',{'p_task_id':None,'p_minutes':15,
+            'p_activity_title':'Sintetinis kandidato bandymas','p_note':'Užblokuota'},t,{400,403})
+        request('POST',REST+'/gi_feedback',t,{'reporter_id':candidate_id,
+            'category':'klaida','message':'Užblokuota prieiga neturi įrašyti pastabos'},expected={400,401,403})
+    assert rpc('gi_set_account_access',dict(candidate_params,p_suspend=False),chief) is False
+    assert rows('gi_work_logs',candidate_token,'select=id&id=eq.'+candidate_log)==[]
+    assert rows('gi_work_logs',login(candidate_email),'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+
+    coordinator_id,coordinator_email,coordinator_token=fixture('access-coordinator')
+    rpc('gi_set_user_role',{'p_user':coordinator_id,'p_role':'coordinator'},chief)
+    # The appointed-reviewer fixture is modified only after all earlier tests.
+    sql(f"UPDATE private.gi_time_reviewers SET user_id='{coordinator_id}' WHERE appointment='coordinator'")
+    assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)
+    assert rows('gi_work_logs',coordinator_token,'select=id&id=eq.'+candidate_log)==[{'id':candidate_log}]
+    assert rpc('gi_member_emails',{'p_ids':[candidate_id]},coordinator_token)[0]['user_id']==candidate_id
+    coordinator_params=dict(params,p_user=coordinator_id)
+    rpc('gi_set_account_access',dict(params,p_user=candidate_id),coordinator_token,{400,403})
+    assert rpc('gi_set_account_access',coordinator_params,chief) is True
+    for t in (coordinator_token,login(coordinator_email)):
+        assert rpc('gi_my_access_state',{},t)=='suspended'
+        assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
+        assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},t)==[]
+        assert rpc('gi_review_queue',{},t)==[]
+        review(t,candidate_log,{400,403})
+        rpc('gi_member_emails',{'p_ids':[candidate_id]},t,{400,403})
+        rpc('gi_approve_volunteer',{'p_user':candidate_id},t,{400,403})
+        rpc('gi_submit_task',{'p_source_ref':RUN+'-blocked-coordinator','p_title':'QA denied',
+            'p_details':'Sintetinis testas','p_priority':'high','p_due':None},t,{400,403})
+    assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'submitted'}]
+    assert rpc('gi_set_account_access',dict(coordinator_params,p_suspend=False),chief) is False
+    assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)==[]
+    restored_coordinator=login(coordinator_email)
+    assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},restored_coordinator)
+    review(restored_coordinator,candidate_log)
+    assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'approved'}]
+    print('PASS access matrix: candidate owner data and feedback denied; appointed coordinator review, member lookup and write authority revoked/restored',flush=True)
+
 if __name__=='__main__':
     user=main()
     if os.environ.get('QA_BROWSER'):
