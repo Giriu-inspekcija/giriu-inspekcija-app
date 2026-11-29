@@ -38,6 +38,7 @@ window.giIncidentLocation=function(){
   // Exact public sources already verified in GI's 2026-11-22 GIS audit.
   const standQuery=archiveRoot+'vmt_mkd/MapServer/1/query';
   const permitQuery='https://services6.arcgis.com/9d0vtWtIrdsf4pvs/arcgis/rest/services/lkmp_data/FeatureServer/0/query';
+  const regionQuery=archiveRoot+'vtpsi_vmt_valst_reiksmes_miskai/MapServer/1/query';
   const groupQuery=archiveRoot+'vmt_miskai/MapServer/7/query';
   const stateQuery=archiveRoot+'vmt_miskai/MapServer/8/query';
   const kmbQuery=archiveRoot+'vmt_miskai/MapServer/3/query';
@@ -196,8 +197,8 @@ window.giIncidentLocation=function(){
     const labels=permits.status==='fulfilled'?[...new Set(permits.value.map(r=>ownershipLabel(r.nuosavybes_forma)).filter(Boolean))]:[];
     const stateHit=state.status==='fulfilled'&&state.value.length>0;
     if(stateHit&&labels.includes('Privatus'))return 'Duomenys nesutampa – tikrinti';
-    if(labels.length)return labels.join(' / ')+' (VMT leidimas)';
-    if(stateHit)return 'Valstybinis (VRM)';
+    if(labels.length)return labels.join(' / ');
+    if(stateHit)return 'Valstybinis';
     return 'Nenustatyta';
   }
   function speciesLabel(v){
@@ -210,7 +211,7 @@ window.giIncidentLocation=function(){
     if(!Number.isFinite(d.getTime()))return '';
     return new Intl.DateTimeFormat('lt-LT',{timeZone:'Europe/Vilnius',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
   }
-  let permitRows=[],permitFailed=false,permitFilter='all';
+  let permitRows=[],permitFailed=false,permitFilter='active';
   const permitDay=value=>{
     if(value===null||value===undefined||value==='')return null;
     const d=new Date(typeof value==='number'?value:String(value));
@@ -228,6 +229,7 @@ window.giIncidentLocation=function(){
     const state=String(row.leid_busena||'').toLocaleLowerCase('lt-LT');
     return !!start&&start<=today&&end>=today&&!/anuli|atšauk|panaikin|sustabd|negalioja/.test(state);
   }
+  function majorCut(row){return /plyn|atvejin/.test(String(row.kirtimo_rusis||'').toLocaleLowerCase('lt-LT'));}
   function permitFacts(row){
     return [
       ['Nr.',attribute(row,'id')],
@@ -245,7 +247,8 @@ window.giIncidentLocation=function(){
     permitRows=rows;permitFailed=failed;
     const filtered=rows.filter(row=>permitMatches(row,permitFilter));
     details.hidden=false;
-    summary.textContent=failed?'Kirtimų leidimų patikra':'Kirtimų leidimai / pranešimai ('+filtered.length+'/'+rows.length+')';
+    summary.textContent=failed?'Kirtimų leidimų patikra':'Kirtimų leidimai / pranešimai ('+filtered.length+')';
+    el('forestPermitFilter').value=permitFilter;
     list.replaceChildren();
     if(failed){list.textContent='Nepavyko patikrinti leidimų. Bandykite dar kartą.';return;}
     if(!filtered.length){list.textContent='Pagal pasirinktą filtrą įrašų nerasta; tai neįrodo, kad leidimų nėra.';return;}
@@ -254,7 +257,7 @@ window.giIncidentLocation=function(){
       for(const [label,value] of permitFacts(row)){
         const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
       }
-      const box=document.createElement('div');box.className='forest-permit-entry';box.append(dl);list.append(box);
+      const box=document.createElement('div');box.className='forest-permit-entry'+(majorCut(row)?' major-cut':'');box.append(dl);list.append(box);
     }
   }
   function describeStand(rows){
@@ -273,13 +276,15 @@ window.giIncidentLocation=function(){
     el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=true;
     el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinamos teritorijos ir buveinės…');
     setInfo('forestInfoTitle',title);setInfo('forestInfoCoords',format(p));
-    for(const id of ['forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState'])setInfo(id,'Tikrinama…');
+    for(const id of ['forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion'])setInfo(id,'Tikrinama…');
     permitRows=[];permitFailed=false;
     el('forestPermitDetails').open=false;el('forestPermitDetails').hidden=true;el('forestPermitList').replaceChildren();
     infoTimer=setTimeout(async()=>{
       infoTimer=null;const controller=new AbortController();infoAbort=controller;
       const current=()=>infoKey===key&&!controller.signal.aborted;
       void loadProtection(p,controller,key);
+      // Regional boundaries describe geography, not legal ownership.
+      queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current()){const labels=[...new Set(rows.map(r=>attribute(r,'pavadinimas','pav','name','padalinys','rp_pav','ur_pav','uredija','VMU_RP','RP','rp_pavadinimas')).filter(Boolean))];setInfo('forestInfoRegion',labels.join(' / ')||'Nenustatyta');}},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
       const permits=queryAt(permitQuery,p,'id,kirtimo_rusis,galioja_nuo,galioja_iki,leid_busena,tipas,kertamas_plotas,nuosavybes_forma',controller.signal);
       permits.then(rows=>{if(current())paintPermits(rows);},()=>{if(current())paintPermits([],true);});
       const ownership=lookupOwnership(p,controller.signal,permits).then(v=>{if(current())setInfo('forestInfoState',v);}).catch(()=>{if(current())setInfo('forestInfoState','Nepavyko patikrinti');});
@@ -365,11 +370,11 @@ window.giIncidentLocation=function(){
       if(req.kind==='groups'&&!req.allGroups&&!req.keys.includes(group))continue;
       const groupColor=groupDefs[group]?.color||'#94a3b8';
       const d=featurePath(feature.geometry,left,top,z);if(!d)continue;
-      const p=document.createElementNS(ns,'path');p.setAttribute('d',d);p.setAttribute('fill-rule','evenodd');
-      p.setAttribute('fill',req.kind==='groups'?groupColor:req.kind==='permits'?'#dc2626':age>=180?'#7c3aed':'#eab308');
-      p.setAttribute('fill-opacity',req.kind==='groups'?'0.27':req.kind==='permits'?'0.12':'0.38');
-      p.setAttribute('stroke',req.kind==='groups'?groupColor:req.kind==='permits'?'#dc2626':age>=180?'#7c3aed':'#a16207');
-      p.setAttribute('stroke-width',req.kind==='permits'?'2.2':'1.5');
+      const p=document.createElementNS(ns,'path');const major=req.kind==='permits'&&majorCut(feature.properties||{});p.setAttribute('d',d);p.setAttribute('fill-rule','evenodd');
+      p.setAttribute('fill',req.kind==='groups'?groupColor:req.kind==='permits'?(major?'#c81e1e':'#e79b32'):age>=180?'#7c3aed':'#eab308');
+      p.setAttribute('fill-opacity',req.kind==='groups'?'0.27':req.kind==='permits'?(major?'0.32':'0.14'):'0.38');
+      p.setAttribute('stroke',req.kind==='groups'?groupColor:req.kind==='permits'?(major?'#c81e1e':'#e79b32'):age>=180?'#7c3aed':'#a16207');
+      p.setAttribute('stroke-width',req.kind==='permits'?(major?'3':'1.5'):'1.5');
       svg.append(p);count++;
     }
     // Raster layers are below vectors; permits above ages; pins remain above both.
@@ -398,7 +403,7 @@ window.giIncidentLocation=function(){
       const minAge=selectedLayers.has('old120')?120:180;
       requests.push({kind:'stands',minAge,keys:standKeys,url:vectorQueryUrl(standQuery,'AMZ >= '+minAge,'AMZ,OBJECTID',left,top,w,h,zoom)});
     }
-    if(selectedLayers.has('permits'))requests.push({kind:'permits',keys:['permits'],permitFilter,url:vectorQueryUrl(permitQuery,'1=1','id,galioja_nuo,galioja_iki,leid_busena',left,top,w,h,zoom)});
+    if(selectedLayers.has('permits'))requests.push({kind:'permits',keys:['permits'],permitFilter,url:vectorQueryUrl(permitQuery,'1=1','id,galioja_nuo,galioja_iki,leid_busena,kirtimo_rusis',left,top,w,h,zoom)});
     const key=requests.map(r=>r.url+'|'+(r.permitFilter||'')).join('|');
     if(overlayKey===key)return;
     clearOverlays();overlayKey=key;overlayStatus.textContent='Įkeliami sluoksniai…';
@@ -431,16 +436,19 @@ window.giIncidentLocation=function(){
   function updateLayerButton(){el('mapLayersToggle').textContent='Sluoksniai'+(selectedLayers.size?' ('+selectedLayers.size+')':'');}
   el('mapLayersToggle').addEventListener('click',()=>{layerMenu.hidden=!layerMenu.hidden;el('mapLayersToggle').setAttribute('aria-expanded',String(!layerMenu.hidden));});
   for(const k of Object.keys(layerDefs))el('layer-'+k).addEventListener('change',e=>{
-    if(e.target.checked)selectedLayers.add(k);else selectedLayers.delete(k);
+    if(e.target.checked){selectedLayers.add(k);if(k==='permits'){permitFilter='active';el('mapPermitFilter').value='active';el('forestPermitFilter').value='active';if(!el('forestPermitDetails').hidden)paintPermits(permitRows,permitFailed);}}else selectedLayers.delete(k);
     clearOverlays();updateLayerButton();render();
   });
-  el('mapPermitFilter').addEventListener('change',e=>{
+  function changePermitFilter(e){
     if(!['all','active','expired'].includes(e.target.value))return;
     permitFilter=e.target.value;
-    selectedLayers.add('permits');el('layer-permits').checked=true;
+    el('mapPermitFilter').value=permitFilter;el('forestPermitFilter').value=permitFilter;
+    if(e.target.id==='mapPermitFilter'){selectedLayers.add('permits');el('layer-permits').checked=true;}
     if(!el('forestPermitDetails').hidden)paintPermits(permitRows,permitFailed);
     clearOverlays();updateLayerButton();render();
-  });
+  }
+  el('mapPermitFilter').addEventListener('change',changePermitFilter);
+  el('forestPermitFilter').addEventListener('change',changePermitFilter);
   el('mapOverlayRetry').addEventListener('click',()=>{clearOverlays();render();});
   periodControl.addEventListener('change',()=>{
     if(!Object.hasOwn(periods,periodControl.value))return;
@@ -644,7 +652,7 @@ window.giIncidentLocation=function(){
     gps.disabled=false;gps.textContent='◎ Nustatyti GPS';
   }
   function reset(){
-    stop();best=null;basemap='street';orthoPeriod='recent';permitFilter='all';el('mapPermitFilter').value='all';selectedLayers.clear();for(const k of Object.keys(layerDefs))el('layer-'+k).checked=false;updateLayerButton();overlayCredit.textContent='';updateBasemap();
+    stop();best=null;basemap='street';orthoPeriod='recent';permitFilter='active';el('mapPermitFilter').value='active';el('forestPermitFilter').value='active';selectedLayers.clear();for(const k of Object.keys(layerDefs))el('layer-'+k).checked=false;updateLayerButton();overlayCredit.textContent='';updateBasemap();
     gpsStatus.textContent='Vieta nepasirinkta.';
     selected=null;extras=[];multi=false;setInspectMode(false);showPointInfo(null);updatePoints();center=[55.2,24.0];zoom=8;drag=null;status.textContent='';closeMap();
   }
