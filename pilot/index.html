@@ -639,14 +639,14 @@ body.map-lock{overflow:hidden}
             <button type="button" id="mapDone">Baigti</button>
           </div>
           <div class="map-quick-layers" aria-label="Svarbiausi sluoksniai">
-            <label><input id="layer-permits" type="checkbox"><span class="map-legend-dot map-legend-permit"></span> Leidimai</label><select id="mapPermitFilter" aria-label="Leidimų laikotarpis" title="Leidimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select>
+            <label><input id="layer-permits" type="checkbox"><span class="map-legend-dot map-legend-permit"></span> Leidimai</label><select id="mapPermitFilter" aria-label="Leidimų laikotarpis" title="Leidimų laikotarpis"><option value="active" selected>Galioja</option><option value="expired">Baigęsi</option><option value="all">Visi</option></select>
             <label><input id="layer-old120" type="checkbox"><span class="map-legend-dot map-legend-old"></span> 120+ m.</label>
             <label><input id="layer-old180" type="checkbox"><span class="map-legend-dot map-legend-ancient"></span> 180+ m.</label>
           </div>
           <div class="map-sheet">
           <label id="mapPeriodWrap" hidden>Ortofoto laikotarpis <select id="mapOrthoPeriod"><option value="recent">Aktualiausia</option><option value="2024-2026">2024–2026 m.</option><option value="2021-2023">2021–2023 m.</option><option value="2018-2020">2018–2020 m.</option><option value="2015-2017">2015–2017 m.</option><option value="2012-2013">2012–2013 m.</option><option value="2009-2010">2009–2010 m.</option><option value="2005-2006">2005–2006 m.</option><option value="1995-1999">1995–1999 m.</option></select></label>
           <div id="mapLayerMenu" hidden>
-            <p class="small">120+ apima ir 180+ medynus.</p>
+            <p class="small">120+ apima 180+. <span style="color:#c81e1e">●</span> Plyni / atvejiniai · <span style="color:#b86a15">●</span> kiti kirtimai.</p>
             <label><input id="layer-parcels" type="checkbox"> Miško kvartalai ir sklypai</label>
             <label><input id="layer-kmb" type="checkbox"> Kertinės miško buveinės</label>
             <details><summary>Miškų grupės</summary>
@@ -687,7 +687,7 @@ body.map-lock{overflow:hidden}
             <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary id="forestPermitSummary">Kirtimų leidimai</summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
-              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys pagal teritorijos ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms.</p>
+              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys pagal teritorijos ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
               <button type="button" id="forestInfoRetry" class="outline">Patikrinti iš naujo</button>
             </details>
           </section>
