@@ -25,7 +25,7 @@ test('stand species and age use data only; missing age never invented',()=>{
  assert.equal(c.describe([{VMR:'',AMZ:0}]).species,'Rūšis nenurodyta');
  const o={};vm.runInNewContext(js.slice(js.indexOf('  function ownershipLabel('),js.indexOf('  async function lookupOwnership('))+';this.label=ownershipLabel;',o);
  assert.equal(o.label('Privati'),'Privatus');assert.equal(o.label('Valstybinė'),'Valstybinis');assert.equal(o.label('unknown'),null);
- assert.match(js,/if\(stateHit\)return 'Valstybinis \(VRM\)'/);
+ assert.match(js,/if\(stateHit\)return 'Valstybinis'/);
  assert.match(js,/return 'Nenustatyta'/);
 });
 test('live forest data and ownership metadata', {skip:process.env.GITHUB_HEAD_REF!=='fix/fullscreen-forest-card',timeout:45000},async()=>{

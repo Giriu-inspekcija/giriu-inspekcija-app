@@ -19,7 +19,7 @@ test('GIS controls are opt-in, visible, correctly labelled and keep all points',
   for(const p of ["2021-2023","2018-2020","2015-2017","2012-2013","2009-2010","2005-2006","1995-1999"])assert.ok(html.includes('value="'+p+'">'));
   assert.match(html,/Inventorizuotos EB buveinės \(2011–2014 m\.\)/);
   assert.match(js,/if\(zoom<12\)/);
-  assert.match(js,/if\(panel.hidden\|\|overlayKey!==key\)return/);
+  assert.match(js,/if\(panel.hidden\|\|overlayBatch!==batch\)return/);
   assert.match(js,/renderOverlays\(left,top,w,h\)/);
   assert.doesNotMatch(sw,/geoportal\.lt/);
   const change=js.slice(js.indexOf("periodControl.addEventListener('change'"),js.indexOf('  const orthoButton='));

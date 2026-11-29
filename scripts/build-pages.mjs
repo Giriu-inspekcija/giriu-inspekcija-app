@@ -45,7 +45,7 @@ const html=readFileSync(pilotHtml,'utf8');
 const versionMarker=/<span class="pilot" id="appVersion" title="Programėlės versija">v[\d.]+<\/span>/;
 if(!versionMarker.test(html))throw Error('Missing GI version marker');
 writeFileSync(pilotHtml,html.replace(versionMarker,
-  '<span class="pilot" id="appVersion" title="Programėlės versija">v'+version+' · '+build+'</span>'));
+  '<span class="pilot" id="appVersion" title="Programėlės versija" data-build="'+build+'">v'+version+'</span>'));
 const pilotSw=join(output,'pilot/sw.js');
 const sw=readFileSync(pilotSw,'utf8');
 if(!/const CACHE='gi-pilot-shell-[^']+';/.test(sw))throw Error('Missing GI cache marker');
