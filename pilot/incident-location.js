@@ -318,12 +318,13 @@ window.giIncidentLocation=function(){
     restrictions:{service:'vstt_natura_apribojimai',ids:[0,1,2,3],credit:'© VSTT'}
   };
   const overlayPane=el('mapOverlays'),overlayStatus=el('mapOverlayStatus'),overlayCredit=el('mapOverlayCredit'),layerMenu=el('mapLayerMenu'),periodControl=el('mapOrthoPeriod');
-  let overlayKey='',overlayTimer=null,overlayAbort=null;
+  let overlayKey='',overlayTimer=null,overlayAbort=null,overlayView=null,overlayFrame=null,overlayPending=null;
+  function positionOverlay(frame,view){const scale=2**(view.z-frame.z);frame.node.style.transform='translate('+ (frame.left*scale-view.left)+'px,'+(frame.top*scale-view.top)+'px) scale('+scale+')';}
+  function overlayCovers(frame,view){return frame&&frame.z===view.z&&view.left>=frame.left&&view.top>=frame.top&&view.left+view.w<=frame.left+frame.w&&view.top+view.h<=frame.top+frame.h;}
+  function cancelOverlayPending(){if(overlayTimer!==null){clearTimeout(overlayTimer);overlayTimer=null;}if(overlayAbort){overlayAbort.abort();overlayAbort=null;}overlayPending?.node.remove();overlayPending=null;overlayKey='';}
   const selectedLayers=new Set();
   function clearOverlays(){
-    if(overlayTimer!==null){clearTimeout(overlayTimer);overlayTimer=null;}
-    if(overlayAbort){overlayAbort.abort();overlayAbort=null;}
-    overlayKey='';overlayPane.replaceChildren();overlayStatus.textContent='';
+    cancelOverlayPending();overlayFrame=null;overlayView=null;overlayPane.replaceChildren();overlayStatus.textContent='';
   }
   function overlayImageUrl(service,ids,left,top,w,h,z){
     const u=new URL(orthoImageUrl(left,top,w,h,z,geoRoot+service+'/MapServer'));
@@ -352,7 +353,7 @@ window.giIncidentLocation=function(){
     }
     return paths.join(' ');
   }
-  function vectorPaint(data,req,left,top,w,h,z){
+  function vectorPaint(data,req,left,top,w,h,z,target=overlayPane){
     if(req.kind==='groups'&&Array.isArray(data.features)&&!data.error&&data.type!=='FeatureCollection'){
       data={...data,type:'FeatureCollection',features:data.features.map(f=>({properties:f.attributes,geometry:{type:'Polygon',coordinates:f.geometry?.rings||[]}}))};
     }
@@ -360,7 +361,7 @@ window.giIncidentLocation=function(){
     if(data.exceededTransferLimit||data.properties?.exceededTransferLimit||data.features.length>=1000)throw Error('GIS response truncated; zoom in');
     const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');
     svg.setAttribute('viewBox','0 0 '+w+' '+h);svg.setAttribute('width',String(w));svg.setAttribute('height',String(h));
-    svg.setAttribute('class','map-vector');svg.setAttribute('aria-hidden','true');
+    svg.setAttribute('class','map-vector');svg.style.left='0';svg.style.top='0';svg.setAttribute('aria-hidden','true');
     let count=0;
     for(const feature of data.features){
       if(req.kind==='permits'&&!permitMatches(feature.properties||{},req.permitFilter))continue;
@@ -379,12 +380,18 @@ window.giIncidentLocation=function(){
     }
     // Raster layers are below vectors; permits above ages; pins remain above both.
     svg.style.zIndex=req.kind==='groups'?'1':req.kind==='permits'?'3':'2';
-    overlayPane.append(svg);return count;
+    target.append(svg);return count;
   }
   function renderOverlays(left,top,w,h){
     if(!selectedLayers.size){clearOverlays();overlayCredit.textContent='';return;}
     overlayCredit.textContent=[...new Set([...selectedLayers].map(k=>layerDefs[k].credit))].join(' · ');
     if(zoom<12){clearOverlays();overlayStatus.textContent='Priartinkite žemėlapį, kad matytumėte pasirinktus sluoksnius.';return;}
+    const view={left,top,w,h,z:zoom};overlayView=view;
+    if(overlayFrame)positionOverlay(overlayFrame,view);
+    if(overlayCovers(overlayFrame,view)){cancelOverlayPending();return;}
+    if(overlayCovers(overlayPending,view))return;
+    cancelOverlayPending();
+    const px=Math.ceil(w*.3),py=Math.ceil(h*.3);left=Math.floor(left)-px;top=Math.floor(top)-py;w=Math.ceil(w)+2*px+1;h=Math.ceil(h)+2*py+1;
     const grouped=new Map();
     for(const key of selectedLayers){
       const d=layerDefs[key];if(d.vector)continue;
@@ -406,7 +413,9 @@ window.giIncidentLocation=function(){
     if(selectedLayers.has('permits'))requests.push({kind:'permits',keys:['permits'],permitFilter,url:vectorQueryUrl(permitQuery,'1=1','id,galioja_nuo,galioja_iki,leid_busena,kirtimo_rusis',left,top,w,h,zoom)});
     const key=requests.map(r=>r.url+'|'+(r.permitFilter||'')).join('|');
     if(overlayKey===key)return;
-    clearOverlays();overlayKey=key;overlayStatus.textContent='Įkeliami sluoksniai…';
+    const node=document.createElement('div');node.style.cssText='position:absolute;left:0;top:0;transform-origin:0 0;visibility:hidden;pointer-events:none';node.style.width=w+'px';node.style.height=h+'px';
+    const frame={left,top,w,h,z:zoom,node};overlayPending=frame;overlayPane.append(node);positionOverlay(frame,view);
+    overlayKey=key;overlayStatus.textContent=overlayFrame?'Tikslinami sluoksniai…':'Įkeliami sluoksniai…';
     overlayTimer=setTimeout(()=>{
       overlayTimer=null;if(panel.hidden||overlayKey!==key)return;
       const controller=new AbortController();overlayAbort=controller;
@@ -415,13 +424,17 @@ window.giIncidentLocation=function(){
         if(overlayKey!==key||panel.hidden)return;
         if(!ok)failed.push(...req.keys.map(k=>el('layer-'+k).parentElement.textContent.trim()));
         if(ok&&Number.isInteger(count))counts.push((req.kind==='groups'?'Grupių plotai':req.kind==='stands'?'Medynai':'Leidimai')+': '+count);
-        if(--remaining===0){overlayAbort=null;overlayStatus.textContent=(failed.length?'Nepavyko įkelti: '+failed.join(', ')+'. ':'')+counts.join(' · ');}
+        if(--remaining===0){overlayAbort=null;overlayPending=null;overlayKey='';
+          if(!failed.length||!overlayFrame){const old=overlayFrame;overlayFrame=frame;positionOverlay(frame,overlayView);node.style.visibility='visible';old?.node.remove();}
+          else node.remove();
+          overlayStatus.textContent=(failed.length?'Nepavyko atnaujinti: '+failed.join(', ')+'. ':'')+(failed.length&&overlayFrame!==frame?'Rodomas ankstesnis vaizdas.':counts.join(' · '));
+        }
       }
       for(const req of requests){
         if(req.kind){
           fetch(req.url,{signal:controller.signal,credentials:'omit'}).then(r=>{if(!r.ok)throw Error('GIS HTTP '+r.status);return r.json();}).then(data=>{
             if(panel.hidden||overlayKey!==key||controller.signal.aborted)return;
-            const count=vectorPaint(data,req,left,top,w,h,zoom);finish(req,true,count);
+            const count=vectorPaint(data,req,left,top,w,h,frame.z,node);finish(req,true,count);
           }).catch(()=>{if(!controller.signal.aborted)finish(req,false);});
           continue;
         }
@@ -429,7 +442,7 @@ window.giIncidentLocation=function(){
         img.style.width=w+'px';img.style.height=h+'px';
         img.addEventListener('load',()=>finish(req,true),{once:true});
         img.addEventListener('error',()=>{img.remove();finish(req,false);},{once:true});
-        overlayPane.append(img);img.src=req.url;
+        img.style.left='0';img.style.top='0';node.append(img);img.src=req.url;
       }
     },350);
   }
