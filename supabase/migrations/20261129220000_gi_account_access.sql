@@ -1,5 +1,5 @@
--- II.B.1 disposable acceptance prototype, NOT a production migration.
--- Applied only by the loopback acceptance runner after existing pilot tests.
+-- II.B.1 reversible account access controls. No existing data or role changes.
+-- Versioned migration staged for full isolated CI before hosted deployment.
 BEGIN;
 CREATE TABLE private.gi_access_controls (
   user_id uuid PRIMARY KEY REFERENCES public.gi_profiles(id) ON DELETE RESTRICT,

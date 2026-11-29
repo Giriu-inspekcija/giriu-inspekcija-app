@@ -222,12 +222,8 @@ def exercise_access_baseline(chief_email):
     print('PASS access baseline: role escalation denied, old/fresh token loses task access after demotion, history preserved, role restored',flush=True)
 
 def exercise_access_prototype(chief_email):
-    """Apply draft SQL only to the disposable database guarded by local_url()."""
+    """Verify account access on the migrated disposable database."""
     import base64
-    from pathlib import Path
-    subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',
-                    str(Path(__file__).with_name('access_prototype.sql'))],check=True)
-    sql("NOTIFY pgrst, 'reload schema'")
     chief=login(chief_email)
     uid,email,token=fixture('access-suspension')
     rpc('gi_approve_volunteer',{'p_user':uid},chief)

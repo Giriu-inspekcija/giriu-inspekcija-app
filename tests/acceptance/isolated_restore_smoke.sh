@@ -73,6 +73,13 @@ for table in gi_tasks gi_incidents gi_cases gi_documents gi_document_versions gi
   [[ "$source_count" == "$target_count" ]] || { echo "Restore row mismatch: $table" >&2; exit 1; }
 done
 test "$(psql "$target_db" -XAtq -c "SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('public.gi_cases'::regclass,'public.gi_incidents'::regclass,'public.gi_documents'::regclass,'public.gi_work_logs'::regclass)")" = "t"
+# Account access state and audit are included in the encrypted archive.
+for table in gi_access_controls gi_access_events; do
+  source_hash="$(psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT md5(coalesce(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text),'')) FROM private.$table t")"
+  target_hash="$(psql "$target_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT md5(coalesce(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text),'')) FROM private.$table t")"
+  [[ "$source_hash" == "$target_hash" ]] || { echo "Restore mismatch: $table" >&2; exit 1; }
+done
+test "$(psql "$target_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('private.gi_access_controls'::regclass,'private.gi_access_events'::regclass)")" = "t"
 GI_SUPABASE_URL="$target_api" GI_SUPABASE_SERVICE_ROLE_KEY="$target_key" \
  python3 - "$tmp/snapshot/storage-export/storage-manifest.json" <<'PY'
 import hashlib,json,os,sys

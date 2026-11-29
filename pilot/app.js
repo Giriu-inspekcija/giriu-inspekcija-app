@@ -18,7 +18,7 @@
   });
   let currentUser = null, profile = null, members = [], tasks = [], agentProposals = [], feedback = [], workLogs = [], incidents = [], memberEmails = {}, loading = false, activePanel = 'tasks';
   let memberAccessStates=null,assignmentAvailability=null;
-  const memberAssignable=id=>assignmentAvailability===null?localAccessFixture():assignmentAvailability[id]===true;
+  const memberAssignable=id=>assignmentAvailability?.[id]===true;
   let authMode = 'login', passwordRecovery = false, mutationInFlight=false, toastTimer=null, timeOwnTasks=[];
   // Only a short-lived, non-authoritative UI reminder in this browser tab.
   // Verification and access are ALWAYS decided by Supabase Auth and database roles.
@@ -239,14 +239,11 @@
     updateAccountSwitcher();
   }
 
-  // Only the disposable acceptance environment may run the legacy pre-migration
-  // journeys before this draft API is installed. Production must fail closed.
-  const localAccessFixture=()=>['127.0.0.1','localhost'].includes(new window.URL(URL).hostname);
+  // Account access checks fail closed, including in acceptance tests.
   async function checkAccessState(){
     const actor=currentUser?.id;
     const state=await client.rpc('gi_my_access_state');
     if(currentUser?.id!==actor)return false;
-    if(state.error && localAccessFixture() && state.error.code==='PGRST202')return true;
     if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
       $('workspace').hidden=true;
       thread.clear();
@@ -436,12 +433,12 @@
       memberAccessStates=null;assignmentAvailability=null;
       if(staff()&&members.length){
         const availability=await client.rpc('gi_assignment_availability',{p_ids:members.map(p=>p.id)});
-        if(availability.error && !(localAccessFixture()&&availability.error.code==='PGRST202'))throw availability.error;
+        if(availability.error)throw availability.error;
         if(!availability.error)assignmentAvailability=Object.fromEntries((availability.data||[]).map(x=>[x.user_id,x.available===true]));
       }
       if(admin()&&members.length){
         const access=await client.rpc('gi_account_access_states',{p_ids:members.map(p=>p.id)});
-        if(access.error && !(localAccessFixture()&&access.error.code==='PGRST202'))throw access.error;
+        if(access.error)throw access.error;
         if(!access.error)memberAccessStates=Object.fromEntries((access.data||[]).map(x=>[x.user_id,x]));
       }
       const [feedbackResult,queue,reminder]=await Promise.all([
