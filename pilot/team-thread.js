@@ -104,7 +104,8 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
     return '<p><b>'+ (isStaff()?'Iš viso':'Mano laikas')+': '+duration(all.reduce((n,r)=>n+r.all,0))+'</b> · Patvirtinta '+duration(all.reduce((n,r)=>n+r.approved,0))+'</p>'
       +(isStaff()?all.map(r=>'<p class="small">'+html(r.name)+' · '+duration(r.all)+' (patvirtinta '+duration(r.approved)+')</p>').join(''):'');
   }
-  function canLogTask(row){return row.assigned_to===user()?.id&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(row.status);}
+  const taskLocked=row=>!!row.archived_at||row.status==='cancelled';
+  function canLogTask(row){return !taskLocked(row)&&row.assigned_to===user()?.id&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(row.status);}
   async function open(kind,id,changeUrl=true){
     if(!user()||!Object.hasOwn(kindName,kind)||!uuid.test(id))return;
     if(changeUrl)history.replaceState(null,'',link(kind,id));
@@ -127,7 +128,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       ]);
       if(!current())return;
       const parent=!incident&&row.case_id?await read(client.from('gi_cases').select('incident_id').eq('id',row.case_id).maybeSingle()):null;
-      const related=caseRow?await allPages(()=>client.from('gi_tasks').select('id,title,created_at,status').eq('case_id',caseRow.id).order('id')):[];
+      const related=caseRow?await allPages(()=>client.from('gi_tasks').select('id,title,created_at,status,archived_at').eq('case_id',caseRow.id).order('id')):[];
       const docs=caseRow||!incident?await allPages(()=>client.from('gi_documents').select('id,title,phase,updated_at').eq(caseRow?'case_id':'task_id',caseRow?.id||id).order('id')):[];
       const originals=incident?await read(client.storage.from('gi-pilot-incident-photos').list(id,{limit:10})):[];
       const timeRows=incident?[]:await taskTimeRows(id).catch(()=>null);
@@ -143,11 +144,11 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       history.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at));
       view.history=history;
       const contributors=updates.filter(e=>e.kind==='help');
-      const participate=['volunteer','coordinator','admin'].includes(role())&&(!incident||row.status==='submitted');
-      const canClaim=!incident&&row.status==='pool'&&!row.assigned_to;
+      const participate=['volunteer','coordinator','admin'].includes(role())&&(incident?row.status==='submitted':!taskLocked(row));
+      const canClaim=!incident&&!taskLocked(row)&&row.status==='pool'&&!row.assigned_to;
       el('threadName').textContent=caseRow?'Atvejo kortelė':kindName[kind];
       el('threadTitle').textContent=incident?(categories[row.category]||'Įvykis'):row.title;
-      const stateLabel=incident?({ongoing:'Vyksta',past:'Jau įvyko',needs_check:'Reikia patikrinti',unknown:'Būsena nežinoma'}[row.event_state]):statuses[row.status];
+      const stateLabel=incident?({ongoing:'Vyksta',past:'Jau įvyko',needs_check:'Reikia patikrinti',unknown:'Būsena nežinoma'}[row.event_state]):row.archived_at?'Archyvuota · '+(statuses[row.status]||row.status):statuses[row.status];
       content.innerHTML=(trail.length?'<button type="button" class="outline thread-back" data-thread-back aria-label="Grįžti į ankstesnę kortelę">← Atgal</button>':'')+'<p class="tag">'+html(stateLabel)+'</p>'
         +(!incident&&row.created_at?'<p class="task-created small">Sukurta: '+html(when(row.created_at))+'</p>':'')
         +'<p class="task-description">'+html(incident?row.description:row.details)+'</p>'
@@ -157,10 +158,11 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +(incident&&updates.some(e=>e.kind==='note'&&pointFromNote(e.body))?'<details><summary>Savanorių pridėtos koordinatės</summary><ul>'+updates.filter(e=>e.kind==='note'&&pointFromNote(e.body)).map(e=>'<li>'+html(pointFromNote(e.body))+' · '+html(e.actor_name||'GI komandos narys')+'</li>').join('')+'</ul></details>':'')
         +(!incident&&row.due_at?'<p>Terminas · '+html(when(row.due_at))+'</p>':'')
         +(!incident&&row.result_text?'<p>Rezultatas · '+html(row.result_text)+'</p>':'')
+        +(!incident&&taskLocked(row)?'<p class="small">Užduotis nebevykdoma. Ankstesni įrašai išsaugoti.</p>':'')
         +(!incident?'<section class="thread-time"><div data-time-summary>'+(timeRows===null?'Laiko įrašų patikrinti nepavyko.':taskTimeSummary(timeRows))+'</div>'
           +(canLogTask(row)?'<details><summary>Pridėti darbo laiką</summary><form data-thread-time><div class="grid"><label class="field">Valandos<input name="hours" type="number" min="0" max="12" value="0" required></label><label class="field">Minutės<input name="minutes" type="number" min="0" max="59" value="30" required></label></div><label class="field">Darbo data<input name="date" type="date" value="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" max="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" required></label><label class="field">Kas atlikta?<textarea name="note" maxlength="1000" required></textarea></label><button>Įrašyti laiką</button></form></details>':'')+'</section>':'')
         +(parent?'<p>'+threadLink('incident',parent.incident_id,'Susietas įvykis ↗')+'</p>':'')
-        +(related.length?'<details class="thread-related"><summary>Susieti darbai ('+related.length+')</summary><ul>'+related.map(t=>'<li>'+threadLink('task',t.id,t.title)+' <span class="small">· '+html(statuses[t.status]||t.status)+'</span></li>').join('')+'</ul></details>':'')
+        +(related.length?'<details class="thread-related"><summary>Susieti darbai ('+related.length+')</summary><ul>'+related.map(t=>'<li>'+threadLink('task',t.id,t.title)+' <span class="small">· '+html(t.archived_at?'Archyvuota · '+(statuses[t.status]||t.status):statuses[t.status]||t.status)+'</span></li>').join('')+'</ul></details>':'')
         +originals.map(f=>'<button type="button" class="outline" data-original="'+html(f.name)+'">Pradinė nuotrauka '+html(f.name)+'</button>').join(' ')
         +'<p class="small">'+(row.team_visible?'Kortelę gali atverti patvirtinti GI savanoriai.':'Nuorodą gali atverti turintys prieigą prie šio įrašo.')+'</p>'
         +'<div class="actions thread-primary">'
