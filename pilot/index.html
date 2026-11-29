@@ -310,7 +310,7 @@ body.map-lock{overflow:hidden}
 #incidentMapStatus:empty,#mapBasemapStatus:empty{display:none}
 #mapBasemapStatus{font-size:12px;margin:4px 0}
 #mapBasemap[aria-pressed=true]{background:#205742;color:#fff}
-.map-source{font-size:12px;margin:2px 0}
+.map-source{font-size:10px;margin:2px 0;color:#65756b}.map-source summary{min-height:18px;padding:0;cursor:pointer}
 #incidentMapPanel.map-fullscreen{display:block;overflow:hidden;padding:0}
 #incidentMapPanel.map-fullscreen .map-frame{position:absolute;inset:0;margin:0;display:block;min-height:0}
 #incidentMapPanel.map-fullscreen .map-controls{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8;background:#f9fbf8f5;border:1px solid #bdcfc0;border-radius:12px;padding:6px;box-shadow:0 2px 12px #0003}
@@ -402,7 +402,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.4.1</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.5.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -511,7 +511,7 @@ body.map-lock{overflow:hidden}
     <button type="button" data-task-view="pool" aria-pressed="false">Laisvos</button>
     <button type="button" data-task-view="all" aria-pressed="true">Visos</button>
   </div>
-  <div id="taskSummary" class="task-summary small" aria-live="polite"></div>
+  <div id="taskSummary" class="task-summary small" aria-live="polite"></div><label id="taskQuickOwnerWrap" class="field" hidden>Vykdytojas <select id="taskQuickOwner"><option value="">Visi vykdytojai</option></select></label>
   <details class="card" id="taskFilterPanel" hidden><summary>Paieška ir filtrai</summary>
    <form id="taskSearchForm"><label class="field">Ieškoti užduoties<input id="taskSearch" type="search" maxlength="100" placeholder="Pavadinimas ar aprašymas"></label><div class="grid"><label class="field">Būsena<select id="taskStatusFilter">
      <option value="all">Visos būsenos</option><option value="pool">Laukia paskirstymo</option>
@@ -665,12 +665,12 @@ body.map-lock{overflow:hidden}
             <button type="button" id="mapOverlayRetry" class="outline">Atnaujinti sluoksnius</button>
             <p class="small">Papildoma patikra: <a href="https://atvira.amvmt.lt/" target="_blank" rel="noopener noreferrer">oficialus VMT žemėlapis ↗</a> · <a href="https://stvk.lt/map" target="_blank" rel="noopener noreferrer">STVK ↗</a>.</p>
           </div>
-          <p id="mapOverlayStatus" role="status"></p><p id="mapOverlayCredit"></p>
+          <p id="mapOverlayStatus" role="status"></p><details class="map-source"><summary>Žemėlapio šaltiniai</summary><p id="mapOverlayCredit"></p><a href="https://www.geoportal.lt/map/" target="_blank" rel="noopener noreferrer">Ortofoto · Geoportal ↗</a></details>
           <p id="mapBasemapStatus" role="status" class="small"></p>
           <p id="incidentMapStatus" role="status" class="small"></p>
           <p id="mapInspectHint" hidden>Palieskite norimą vietą – įvykio taškai nesikeis.</p>
           <div id="forestInfoInside"></div>
-          <p class="map-source"><a href="https://www.geoportal.lt/map/" target="_blank" rel="noopener noreferrer">Ortofoto ↗</a></p>
+          
           </div></div></div>
         </div>
         <div id="forestInfoOutside">
