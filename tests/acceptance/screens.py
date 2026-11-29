@@ -260,15 +260,15 @@ def test_forms(page):
     expect(page.locator('#mapInspectPin')).to_be_visible()
     expect(page.locator('#forestInfoCoords')).to_have_text('54.687200, 25.279700')
     expect(page.locator('#incidentCoords')).to_have_value('54.123456, 25.123456')
-    # Simulate the official public search response using a known LKS94 reference.
-    page.route('https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?**',lambda route:route.fulfill(headers={'access-control-allow-origin':'*'},json={'hits':{'hits':[{'_source':{'name':'Vilnius','municipality':'Vilniaus m. sav.','subtype':'miestas','locationx':582510.367297761,'locationy':6061948.683017084}}]}}))
+    # Simulate the official public search response using a known WGS84 reference matching actual public response.
+    page.route('https://www.geoportal.lt/mapproxy/elasticsearch_service?**',lambda route:route.fulfill(headers={'access-control-allow-origin':'*'},json={'hits':{'hits':[{'_source':{'name':'Vilnius','municipality':'Vilniaus m. sav.','subtype':'miestas','LOCATIONX':'25.2797','LOCATIONY':'54.6872'}}]}}))
     page.locator('#mapSearchToggle').click()
     page.locator('#mapSearchInput').fill('Vilnius')
     page.locator('#mapSearchGo').click()
     page.locator('#mapSearchResults button').filter(has_text='Vilnius').click()
     expect(page.locator('#forestInfoCoords')).to_have_text('54.687200, 25.279700')
     expect(page.locator('#incidentCoords')).to_have_value('54.123456, 25.123456')
-    page.unroute('https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?**')
+    page.unroute('https://www.geoportal.lt/mapproxy/elasticsearch_service?**')
     page.locator('#mapInspect').click()
     page.locator('#mapMyLocation').click()
     expect(page.locator('#mapInspect')).to_have_attribute('aria-pressed','false')
