@@ -148,4 +148,36 @@ $$;
 REVOKE ALL ON FUNCTION private.gi_account_access_states(uuid[]),public.gi_account_access_states(uuid[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_account_access_states(uuid[]),public.gi_account_access_states(uuid[]) TO authenticated;
 
+-- New assignments and role changes must not bypass a suspension.
+-- Lock the target profile, the same serialization point used by suspend/restore.
+-- Historical task updates with unchanged assignment remain possible.
+CREATE FUNCTION private.gi_access_assignment_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF NEW.assigned_to IS NULL THEN RETURN NEW; END IF;
+  IF TG_OP='UPDATE' THEN
+    IF OLD.assigned_to IS NOT DISTINCT FROM NEW.assigned_to THEN RETURN NEW; END IF;
+  END IF;
+  PERFORM 1 FROM public.gi_profiles WHERE id=NEW.assigned_to FOR UPDATE;
+  IF EXISTS(SELECT 1 FROM private.gi_access_controls WHERE user_id=NEW.assigned_to AND suspended) THEN
+    RAISE EXCEPTION 'Restore GI member access before assigning new tasks';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.gi_access_assignment_guard() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER gi_access_assignment_guard BEFORE INSERT OR UPDATE OF assigned_to ON public.gi_tasks
+FOR EACH ROW EXECUTE FUNCTION private.gi_access_assignment_guard();
+
+CREATE FUNCTION private.gi_access_role_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF NEW.role IS DISTINCT FROM OLD.role AND EXISTS(
+    SELECT 1 FROM private.gi_access_controls WHERE user_id=OLD.id AND suspended
+  ) THEN RAISE EXCEPTION 'Restore GI member access before changing role'; END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION private.gi_access_role_guard() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER gi_access_role_guard BEFORE UPDATE OF role ON public.gi_profiles
+FOR EACH ROW EXECUTE FUNCTION private.gi_access_role_guard();
+
 COMMIT;
