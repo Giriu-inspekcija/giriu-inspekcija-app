@@ -18,9 +18,13 @@ test('primary actions remain visible; staff secondary actions are separate and s
 });
 test('search filters only own time-task options and preserves selected task',()=>{
   assert.ok(html.includes('id="manualTimeTaskSearch"'));
-  assert.ok(app.includes("matching=timeOwnTasks.filter"));
+  assert.ok(app.includes("p_search:term,p_owner:actor"));
+  assert.ok(app.includes("t.assigned_to===actor"));
+  assert.ok(app.includes("manualSelectedTask?.id===old"));
+  assert.ok(app.includes("...chosen,...timeOwnTasks,...remote"));
   assert.ok(app.includes("||t.id===old"));
   assert.ok(app.includes("if(matching.some(t=>t.id===old))select.value=old"));
-  assert.ok(app.includes("manualTimeTaskSearch').addEventListener('input',renderManualTimeTaskOptions)"));
-  assert.ok(app.includes("manualTimeTaskSearch').value='';renderManualTimeTaskOptions()"));
+  assert.ok(app.includes("manualTimeTaskSearch').addEventListener('input',()=>"));
+  assert.ok(app.includes("manualSelectedTask=task;renderManualTimeTaskOptions()"));
+  assert.ok(app.includes("seq!==manualSearchSeq||currentUser?.id!==actor"));
 });

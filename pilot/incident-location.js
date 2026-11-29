@@ -608,7 +608,7 @@ window.giIncidentLocation=function(){
   }
   // Coordinates are parsed locally; only explicit place-name searches reach GV_DRLT.
   function searchCoordinates(raw){
-    const text=raw.trim();let value=text;
+    const text=raw.trim().replace(/^\(\s*([\s\S]+?)\s*\)$/,'$1');let value=text;
     try{
       const u=new URL(text);
       if(u.protocol!=='https:'||!(/^(www\.)?google\.(com|lt)$/.test(u.hostname)||u.hostname==='maps.google.com'))return null;

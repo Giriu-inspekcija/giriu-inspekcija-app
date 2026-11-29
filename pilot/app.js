@@ -199,7 +199,7 @@
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
-    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace});
+    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions});
   const incidentLocation=window.giIncidentLocation();
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
@@ -225,7 +225,7 @@
     }
     $('workspace').hidden=true;$('batchJson').value='';reviewedBatch=null;$('batchImport').disabled=true;
     document.body.classList.remove('signed-in');
-    timeOwnTasks=[];
+    timeOwnTasks=[];manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=null;
     taskCursor = null; hasMoreTasks = false; taskFilter = 'all'; memberSearchTerm = '';
     $('authView').hidden = false;
     $('appView').hidden = true;
@@ -357,6 +357,7 @@
       $('adminPanel').hidden = !staff();
       $('tasksHeading').textContent = staff() ? 'Organizacijos užduotys' : 'Mano užduotys';
       $('taskFilterPanel').hidden = !approved();
+      $('taskQuickOwnerWrap').hidden=!staff();
       $('memberSearchPanel').hidden = !staff();
 
       if(!approved()) return true;
@@ -414,12 +415,13 @@
       const counts=reminder.data?.[0]||{};
       $('dueReminder').hidden=!Number(counts.overdue)&&!Number(counts.upcoming);
       $('dueReminderButtons').innerHTML=(Number(counts.overdue)?'<button class="outline" data-when="overdue">Pradelstos · '+Number(counts.overdue)+'</button>':'')
-        +(Number(counts.upcoming)?'<button class="outline" data-when="week">Per 7 dienas · '+Number(counts.upcoming)+'</button>':'');
+        +(Number(counts.upcoming)?'<button class="outline" data-when="week">Artimiausios 7 d. · '+Number(counts.upcoming)+'</button>':'');
       const ownerSelect=$('taskOwnerFilter');
       ownerSelect.innerHTML='<option value="">Visi vykdytojai</option><option value="mine">Tik mano darbai</option>'
         +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
       if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))ownerSelect.add(new Option('Pasirinktas vykdytojas',ownerFilter));
       ownerSelect.value=ownerFilter;
+      $('taskQuickOwner').innerHTML=ownerSelect.innerHTML;$('taskQuickOwner').value=ownerFilter;
       const logFields='id,task_id,volunteer_id,minutes,note,activity_title,review_status,review_note,created_at,work_date,project_label,general_activity,worker:gi_profiles!volunteer_id(display_name),job:gi_tasks!task_id(title)';
       // Fetch unrelated workspace datasets together. A slow view should not make
       // every other view wait for another network round-trip.
@@ -540,10 +542,13 @@
   $('newTaskDestination').addEventListener('change',updateNewTaskDestination);
 
   const clockDuration=minutes=>Math.floor(minutes/60)+' val. '+(minutes%60)+' min.';
+  let manualSearchSeq=0,manualSearchTimer=null,manualSearchRows=null,manualSelectedTask=null;
   function renderManualTimeTaskOptions(){
     const select=$('manualTimeTask'),old=select.value;
     const term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
-    const matching=timeOwnTasks.filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old);
+    const remote=manualSearchRows?.term===term?manualSearchRows.rows:[];
+    const chosen=manualSelectedTask?.id===old?[manualSelectedTask]:[];
+    const matching=[...new Map([...chosen,...timeOwnTasks,...remote].filter(t=>!term||String(t.title||'').toLocaleLowerCase('lt-LT').includes(term)||t.id===old||remote.some(r=>r.id===t.id)).map(t=>[t.id,t])).values()];
     select.innerHTML='<option value="">Kita savanorystės veikla (be užduoties)</option>'
       +matching.map(t=>'<option value="'+escapeHTML(t.id)+'">'
         +escapeHTML(t.title)+' ('+escapeHTML(statusNames[t.status]||t.status)+')</option>').join('');
@@ -557,8 +562,26 @@
     $('manualTimeActivity').required=independent;
     if(!independent)$('manualTimeActivity').value='';
   }
-  $('manualTimeTask').addEventListener('change',updateManualActivityMode);
-  $('manualTimeTaskSearch').addEventListener('input',renderManualTimeTaskOptions);
+  $('manualTimeTask').addEventListener('change',()=>{
+    const id=$('manualTimeTask').value;
+    manualSelectedTask=id?[...timeOwnTasks,...(manualSearchRows?.rows||[]),...tasks.filter(t=>t.assigned_to===currentUser?.id),manualSelectedTask].find(t=>t?.id===id)||null:null;
+    updateManualActivityMode();
+  });
+  $('manualTimeTaskSearch').addEventListener('input',()=>{
+    const seq=++manualSearchSeq,actor=currentUser?.id,term=$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT');
+    clearTimeout(manualSearchTimer);manualSearchRows=null;renderManualTimeTaskOptions();
+    if(!actor||!term)return;
+    $('manualTimeTaskHint').textContent='Ieškoma visose jūsų užduotyse…';
+    manualSearchTimer=setTimeout(async()=>{
+      try{
+        const {data,error}=await client.rpc('gi_search_tasks_page',{p_before_created_at:null,p_before_id:null,p_limit:100,p_filter:'all',p_search:term,p_owner:actor,p_due_filter:'all'});
+        if(seq!==manualSearchSeq||currentUser?.id!==actor||$('manualTimeTaskSearch').value.trim().toLocaleLowerCase('lt-LT')!==term)return;
+        if(error)throw error;
+        manualSearchRows={term,rows:(data||[]).filter(t=>t.assigned_to===actor&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(t.status))};
+        renderManualTimeTaskOptions();
+      }catch{if(seq===manualSearchSeq&&currentUser?.id===actor)$('manualTimeTaskHint').textContent='Paieška nepavyko. Pakeiskite tekstą ir bandykite dar kartą.';}
+    },300);
+  });
   function updateTimePresetButtons(){
     const total=Number($('manualTimeHours').value)*60+Number($('manualTimeMinutes').value);
     document.querySelectorAll('[data-time-preset]').forEach(button=>
@@ -644,6 +667,15 @@
   }
   function renderIncidents() {
     const expanded=new Set([...$('incidentsList').querySelectorAll('details[data-incident-id][open]')].map(el=>el.dataset.incidentId));
+    // Capture at render time, not request start: the user may open a case
+    // or type while the asynchronous workspace refresh is in flight.
+    const caseDrafts=new Map();
+    $('incidentsList').querySelectorAll('form[data-delegate-incident]').forEach(form=>{
+      if(form.closest('details')?.open)caseDrafts.set(form.dataset.delegateIncident,{
+        person:form.elements.person.value,details:form.elements.details.value,
+        focus:form.contains(document.activeElement)?document.activeElement.name:null
+      });
+    });
     $('incidentsList').innerHTML=incidents.length?incidents.map(v=>{
       const owner=members.find(m=>m.id===v.reporter_id);
       return '<details class="card incident-compact" data-incident-id="'+escapeHTML(v.id)+'"'+(expanded.has(v.id)?' open':'')+'><summary><b>'+escapeHTML(incidentCategoryLabel[v.category]||v.category)+'</b><span class="small">'+escapeHTML(v.status==='draft'?'Juodraštis':'Pateikta')+'</span><span class="incident-preview">'+escapeHTML(v.description||'')+'</span></summary>'
@@ -658,6 +690,14 @@
           ?'<button type="button" class="outline" data-edit-incident="'+escapeHTML(v.id)+'">Redaguoti juodraštį</button>':'')
         +'</details>';
     }).join(''):'<p class="card">Pranešimų dar nėra.</p>';
+    $('incidentsList').querySelectorAll('form[data-delegate-incident]').forEach(form=>{
+      const draft=caseDrafts.get(form.dataset.delegateIncident);if(!draft)return;
+      form.closest('details').open=true;
+      if([...form.elements.person.options].some(o=>o.value===draft.person))form.elements.person.value=draft.person;
+      else if(draft.person){form.elements.person.add(new Option('Vykdytojas nebeprieinamas – pasirinkite iš naujo',draft.person,true,true));form.elements.person.selectedOptions[0].disabled=true;form.elements.person.setCustomValidity('Pasirinkite prieinamą vykdytoją.');form.elements.person.addEventListener('change',()=>form.elements.person.setCustomValidity(''),{once:true});}
+      form.elements.details.value=draft.details;
+      if(draft.focus&&form.elements[draft.focus])form.elements[draft.focus].focus({preventScroll:true});
+    });
   }
   function renderPendingMembers() {
     if(!staff())return;
@@ -844,7 +884,7 @@
       +'</div>';
   }
   async function handleStaffAssignment(button,task){
-    if(!staff()||loading||mutationInFlight||!task||!['proposed','pool','assigned'].includes(task.status))return;
+    if(!staff()||mutationInFlight||!task||!['proposed','pool','assigned'].includes(task.status))return;
     const self=Boolean(button.dataset.assignSelf);
     const choice=self?currentUser?.id:button.closest('article')?.querySelector('[data-person]')?.value;
     const target=members.find(m=>m.id===choice)||(choice===currentUser?.id?profile:null);
@@ -854,8 +894,17 @@
       return toast('Pasirinkite patvirtintą vykdytoją.',true);
     if(choice===task.assigned_to)return toast('Vykdytojas jau paskirtas.');
     if(!self&&!await ask('Priskirti užduotį žmogui „'+personName(target)+'“?'))return;
-    const ok=await run(()=>client.rpc(task.status==='proposed'?'gi_assign_proposed_task':'gi_assign_task',
-      {p_id:task.id,p_volunteer:choice}),self?'Užduotis priskirta jums.':'Užduotis priskirta: '+personName(target));
+    const actor=currentUser.id;
+    const ok=await run(async()=>{
+      if(loading)await refreshFinished;
+      if(currentUser?.id!==actor)throw Error('Paskyra pasikeitė.');
+      const result=await client.rpc(task.status==='proposed'?'gi_assign_proposed_task':'gi_assign_task',{p_id:task.id,p_volunteer:choice});
+      if(result.error){
+        const actual=await client.from('gi_tasks').select('id,assigned_to,status').eq('id',task.id).maybeSingle();
+        if(!actual.error&&actual.data?.assigned_to===choice&&actual.data.status==='assigned')return {data:actual.data,error:null};
+      }
+      return result;
+    },self?'Užduotis priskirta jums.':'Užduotis priskirta: '+personName(target));
     if(ok&&self)showTaskToastLink(task.id);
   }
   function buttonsFor(task,{management=true,personal=true}={}){
@@ -1484,6 +1533,15 @@
     $('taskOwnerFilter').value=ownerFilter;
     refreshWorkspace();
   });
+  $('taskQuickOwner').addEventListener('change',async event=>{
+    if(!staff())return;
+    const choice=event.target.value,actor=currentUser?.id;
+    if(loading)await refreshFinished;
+    if(currentUser?.id!==actor)return;
+    ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
+    $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
+    await refreshWorkspace();
+  });
   $('taskSearchForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!approved()||loading)return;
@@ -1593,10 +1651,16 @@
     controls.forEach(el=>el.disabled=true);
     toast('Pastaba siunčiama…');
     try{
-      const result=await client.from('gi_feedback').insert({id,reporter_id:owner,category,message});
+      const send=()=>client.from('gi_feedback').insert({id,reporter_id:owner,category,message});
+      let result=await send();
+      const transient=r=>[0,502,503,504].includes(r.status)||/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(r.error?.message||'');
+      if(result.error&&transient(result)&&navigator.onLine!==false&&currentUser?.id===owner){
+        await new Promise(resolve=>setTimeout(resolve,400));
+        if(currentUser?.id!==owner)return;
+        result=await send();
+      }
       if(result.error){
-        // If the server committed but the response was lost, retry the same UUID.
-        if(result.error.code!=='23505')throw result.error;
+        if(result.error.code!=='23505'&&!transient(result))throw result.error;
         const prior=await client.from('gi_feedback').select('id,reporter_id,category,message').eq('id',id).eq('reporter_id',owner).maybeSingle();
         if(prior.error||prior.data?.id!==id||prior.data.category!==category||prior.data.message!==message)throw result.error;
       }
@@ -1630,7 +1694,7 @@
   });
   $('aiProposalList').addEventListener('click',async event=>{
     const button=event.target.closest('[data-ai-approve],[data-assign],[data-assign-self]');
-    if(!button||!staff()||loading||mutationInFlight)return;
+    if(!button||!staff()||mutationInFlight)return;
     const id=button.dataset.aiApprove||button.dataset.assign||button.dataset.assignSelf;
     const task=agentProposals.find(t=>t.id===id);
     if(!task)return;
@@ -1861,7 +1925,7 @@
       const task=tasks.find(t=>t.id===id);
       if(task && task.assigned_to===currentUser?.id){
         const select=$('manualTimeTask');
-        $('manualTimeTaskSearch').value='';renderManualTimeTaskOptions();
+        $('manualTimeTaskSearch').value='';manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=task;renderManualTimeTaskOptions();
         if(![...select.options].some(o=>o.value===id)){
           const extra=document.createElement('option');extra.value=id;extra.textContent=task.title;
           select.add(extra);
@@ -2031,7 +2095,7 @@
     const ok=await run(()=>client.rpc('gi_record_dated_time',params),
       'Pateikta '+clockDuration(total)+' patvirtinimui.');
     if(ok){
-      timeRequest=null;
+      timeRequest=null;manualSearchSeq++;clearTimeout(manualSearchTimer);manualSearchRows=null;manualSelectedTask=null;
       $('manualTimeForm').reset();
       renderManualTimeTaskOptions();
       $('manualTimeDate').value=$('manualTimeDate').max;
@@ -2044,12 +2108,11 @@
   function caseActions(incident){
     if(!staff()||incident.status!=='submitted')return '';
     const item=cases.find(c=>c.incident_id===incident.id);
-    const delegate='<details><summary>Priskirti patikrą savanoriui</summary><form data-delegate-incident="'+escapeHTML(incident.id)+'"><label class="field">Vykdytojas<select name="person" required>'+incidentPeopleOptions()+'</select></label><label class="field">Ką patikrinti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label><button>Priskirti patikrą</button></form></details>';
-    if(!item)return delegate+'<button type="button" data-open-case="'+escapeHTML(incident.id)+'">Pradėti atvejo patikrą</button>';
-    return delegate+'<details><summary>Atvejo užduotys</summary><p class="small">Atvejis '+escapeHTML(item.id.slice(0,8))+'</p>'
-      +'<form data-case-task="'+escapeHTML(item.id)+'"><label class="field">Užduoties pavadinimas<input name="title" required minlength="3" maxlength="140"></label>'
-      +'<label class="field">Ką reikia patikrinti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label>'
-      +'<button type="submit">Sukurti susietą užduotį</button></form></details>';
+    return '<details><summary>Priskirti susietą užduotį</summary><form data-delegate-incident="'+escapeHTML(incident.id)+'"'
+      +(item?' data-case-id="'+escapeHTML(item.id)+'"':'')+'><label class="field">Vykdytojas<select name="person">'+incidentPeopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label>'
+      +'<label class="field">Ką reikia patikrinti ar atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label>'
+      +'<button>Sukurti užduotį</button></form></details>'
+      +(!item?'<button type="button" data-open-case="'+escapeHTML(incident.id)+'">Pradėti atvejo patikrą</button>':'');
   }
   const templates={
     request:'Adresatas\n\nKokios informacijos prašome\n\nPatikrinti faktai ir šaltiniai\n\nKokį atsakymą prašome pateikti',
@@ -2225,26 +2288,27 @@
     }
   }
   $('incidentsList').addEventListener('submit',event=>{
-    const form=event.target;
-    if(form.dataset.delegateIncident){
-      event.preventDefault();
-      const data=new FormData(form),id=form.dataset.delegateIncident,key='delegate:'+id;
-      if(!caseRequest.has(key))caseRequest.set(key,crypto.randomUUID());
-      return run(async()=>{
-        const result=await client.rpc('gi_delegate_incident',{p_incident:id,p_ref:caseRequest.get(key),p_details:data.get('details'),p_volunteer:data.get('person')});
-        if(!result.error)caseRequest.delete(key);
-        return result;
-      },'Patikra priskirta savanoriui.');
-    }
-    if(!form.dataset.caseTask)return;
+    const form=event.target;if(!form.dataset.delegateIncident)return;
     event.preventDefault();
-    const data=new FormData(form),caseId=form.dataset.caseTask;
-    if(!caseRequest.has(caseId))caseRequest.set(caseId,crypto.randomUUID());
-    run(async()=>{
-      const result=await client.rpc('gi_case_task',{p_case:caseId,p_ref:caseRequest.get(caseId),p_title:data.get('title'),p_details:data.get('details')});
-      if(!result.error)caseRequest.delete(caseId);
+    if(!staff()||mutationInFlight)return;
+    const data=new FormData(form),id=form.dataset.delegateIncident,person=String(data.get('person')||''),details=String(data.get('details')||'').trim();
+    const key='delegate:'+id+':'+JSON.stringify([person,details]);
+    if(!caseRequest.has(key))caseRequest.set(key,crypto.randomUUID());
+    const ref=caseRequest.get(key);
+    return run(async()=>{
+      let result;
+      if(person)result=await client.rpc('gi_delegate_incident',{p_incident:id,p_ref:ref,p_details:details,p_volunteer:person});
+      else{
+        let caseId=form.dataset.caseId;
+        if(!caseId){
+          const opened=await client.rpc('gi_open_case',{p_incident:id});
+          if(opened.error)return opened;caseId=opened.data;
+        }
+        result=await client.rpc('gi_case_task',{p_case:caseId,p_ref:ref,p_title:'Patikrinti įvykį',p_details:details});
+      }
+      if(!result.error){caseRequest.delete(key);form.reset();form.closest('details').open=false;}
       return result;
-    },'Užduotis sukurta. Ją rasite užduočių skiltyje.');
+    },person?'Patikra priskirta savanoriui.':'Susietas užduoties pasiūlymas sukurtas.');
   });
   $('incidentsList').addEventListener('click',async event=>{
     const b=event.target.closest('button');
