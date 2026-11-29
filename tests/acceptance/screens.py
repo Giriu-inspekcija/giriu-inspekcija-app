@@ -385,6 +385,9 @@ def test_forms(page):
     incident.get_by_role('button',name='Nuotraukos').click()
     expect(incident.locator('img')).to_have_count(1)
     incident.get_by_role('button',name='Pradėti atvejo patikrą').click()
+    # The refreshed form can appear before the preceding mutation releases its lock.
+    # Wait for the actual server-confirmed completion, not just DOM replacement.
+    expect(page.locator('#actionToast')).to_contain_text('Atvejo patikra pradėta.')
     # One form creates an unassigned proposal or directly assigns it to a volunteer.
     expect(incident.locator('form[data-delegate-incident]')).to_have_count(1)
     expect(incident.locator('form[data-case-task]')).to_have_count(0)
