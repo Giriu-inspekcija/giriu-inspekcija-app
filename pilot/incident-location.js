@@ -589,6 +589,72 @@ window.giIncidentLocation=function(){
     const p=[Number(m[1]),Number(m[2])];
     return Math.abs(p[0])<=90&&Math.abs(p[1])<=180?p:null;
   }
+  // Coordinates are parsed locally; only explicit place-name searches reach GV_DRLT.
+  function searchCoordinates(raw){
+    const text=raw.trim();let value=text;
+    try{
+      const u=new URL(text);
+      if(u.protocol!=='https:'||!(/^(www\.)?google\.(com|lt)$/.test(u.hostname)||u.hostname==='maps.google.com'))return null;
+      value=u.searchParams.get('query')||u.searchParams.get('q')||decodeURIComponent(u.pathname).match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)?.slice(1).join(',')||'';
+    }catch{}
+    const m=value.match(/^\s*(-?\d+(?:\.\d+)?)\s*(?:[,;]|\s+)\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if(!m)return null;
+    const p=[Number(m[1]),Number(m[2])];
+    return Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=maxLat&&Math.abs(p[1])<=180?p:null;
+  }
+  // LKS-94 (EPSG:3346, GRS80, central meridian 24°, k0 .9998) inverse Transverse Mercator.
+  function lksToWgs(x,y){
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<200000||x>800000||y<5900000||y>6400000)return null;
+    const a=6378137,e2=0.00669438002290,k=.9998,ep=e2/(1-e2);
+    const mu=y/k/(a*(1-e2/4-3*e2**2/64-5*e2**3/256));
+    const e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+    const f=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1**2/16-55*e1**4/32)*Math.sin(4*mu)+151*e1**3/96*Math.sin(6*mu)+1097*e1**4/512*Math.sin(8*mu);
+    const c=ep*Math.cos(f)**2,t=Math.tan(f)**2,n=a/Math.sqrt(1-e2*Math.sin(f)**2),r=a*(1-e2)/(1-e2*Math.sin(f)**2)**1.5,d=(x-500000)/(n*k);
+    const lat=f-n*Math.tan(f)/r*(d*d/2-(5+3*t+10*c-4*c*c-9*ep)*d**4/24+(61+90*t+298*c+45*t*t-252*ep-3*c*c)*d**6/720);
+    const lon=24+(d-(1+2*t+c)*d**3/6+(5-2*c+28*t-3*c*c+8*ep+24*t*t)*d**5/120)/Math.cos(f)*180/Math.PI;
+    const p=[lat*180/Math.PI,lon];return p[0]>=53&&p[0]<=57&&p[1]>=20&&p[1]<=27?p:null;
+  }
+  function placeResults(data){
+    const hits=data?.hits?.hits;
+    if(!Array.isArray(hits))throw Error('Invalid place response');
+    return hits.slice(0,10).flatMap(hit=>{
+      const row=hit._source||{};
+      const p=lksToWgs(Number(row.locationx),Number(row.locationy));
+      return p&&row.name?[{point:p,label:[row.name,row.subtype,row.municipality].filter(Boolean).join(' · ')}]:[];
+    });
+  }
+  let placeAbort=null;
+  const searchPanel=el('mapSearchPanel'),searchInput=el('mapSearchInput'),searchStatus=el('mapSearchStatus'),searchResults=el('mapSearchResults');
+  function closeSearch(){placeAbort?.abort();placeAbort=null;searchPanel.hidden=true;el('mapSearchToggle').setAttribute('aria-expanded','false');searchResults.replaceChildren();searchStatus.textContent='';}
+  function goToSearchPoint(point){
+    closeSearch();center=[...point];zoom=16;
+    // Search/inspection must never change an existing incident point.
+    setInspectMode(true);inspected=[...point];showPointInfo(inspected,'Rasta vieta');render();
+  }
+  async function searchMap(){
+    const raw=searchInput.value.trim();if(!raw)return;
+    placeAbort?.abort();searchResults.replaceChildren();
+    const point=searchCoordinates(raw);if(point){goToSearchPoint(point);return;}
+    if(/^https?:|^[\s\d.,;+-]+$/.test(raw)){searchStatus.textContent='Įklijuokite platumą ir ilgumą, pvz. 55.123, 24.456.';return;}
+    if(raw.length<2){searchStatus.textContent='Įveskite vietovės pavadinimą.';return;}
+    const controller=new AbortController();placeAbort=controller;
+    searchStatus.textContent='Ieškoma…';
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+      const query=raw.replace(/["\\]/g,' ').trim();
+      const u='https://www.geoportal.lt/mapproxy/elasticsearch_gvdr?'+new URLSearchParams({q:'name:"'+query+'"',size:'10'});
+      const response=await fetch(u,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('HTTP '+response.status);
+      const results=placeResults(await response.json());
+      if(placeAbort!==controller||searchPanel.hidden)return;
+      searchStatus.textContent=results.length?'Pasirinkite vietą':'Vietovė nerasta. Patikslinkite pavadinimą.';
+      for(const item of results){const b=document.createElement('button');b.type='button';b.textContent=item.label;b.addEventListener('click',()=>goToSearchPoint(item.point));searchResults.append(b);}
+    }catch{if(placeAbort===controller&&!searchPanel.hidden)searchStatus.textContent='Vietovardžių paieška nepasiekiama. Koordinates galite įvesti tiesiogiai.';}
+    finally{clearTimeout(timeout);if(placeAbort===controller)placeAbort=null;}
+  }
+  el('mapSearchToggle').addEventListener('click',()=>{if(!searchPanel.hidden){closeSearch();return;}searchPanel.hidden=false;el('mapSearchToggle').setAttribute('aria-expanded','true');searchInput.focus();});
+  el('mapSearchGo').addEventListener('click',searchMap);
+  searchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void searchMap();}if(e.key==='Escape'){e.stopPropagation();closeSearch();}});
   function render(){
     if(panel.hidden)return;
     const w=map.clientWidth,h=map.clientHeight;
@@ -655,7 +721,7 @@ window.giIncidentLocation=function(){
     render();
   }
   function closeMap(){
-    fullscreen(false);panel.hidden=true;el('forestInfoOutside').append(infoCard);if(inspectMode)setInspectMode(false);clearOrtho();clearOverlays();layerMenu.hidden=true;el('mapLayersToggle').setAttribute('aria-expanded','false');orthoStatus.textContent='';tiles.replaceChildren();tileNodes.clear();extraLayer.replaceChildren();shift();drag=null;pinch=null;pointers.clear();gestureConsumed=false;pin.hidden=true;gpsDot.hidden=true;gpsCircle.hidden=true;
+    closeSearch();fullscreen(false);panel.hidden=true;el('forestInfoOutside').append(infoCard);if(inspectMode)setInspectMode(false);clearOrtho();clearOverlays();layerMenu.hidden=true;el('mapLayersToggle').setAttribute('aria-expanded','false');orthoStatus.textContent='';tiles.replaceChildren();tileNodes.clear();extraLayer.replaceChildren();shift();drag=null;pinch=null;pointers.clear();gestureConsumed=false;pin.hidden=true;gpsDot.hidden=true;gpsCircle.hidden=true;
     el('incidentMapOpen').hidden=false;el('incidentMapOpen').setAttribute('aria-expanded','false');
   }
   function stop(){
