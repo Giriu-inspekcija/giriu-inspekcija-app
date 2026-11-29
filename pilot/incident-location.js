@@ -63,6 +63,14 @@ window.giIncidentLocation=function(){
     }
     return '';
   }
+  // VMT forest cadastre: murp_pav is the regional division name, murp_kod is its code.
+  function describeRegion(rows){
+    if(!rows.length)return 'Nenustatyta';
+    const labels=[...new Set(rows.map(r=>attribute(r,'murp_pav','rp_pav','pavadinimas','rp_pavadinimas')).filter(Boolean))];
+    if(labels.length)return labels.join(' / ');
+    const codes=[...new Set(rows.map(r=>attribute(r,'murp_kod')).filter(Boolean))];
+    return codes.length?'RP kodas: '+codes.join(' / '):'Pavadinimas nepateiktas';
+  }
   function protectionText(kind,row){
     const name=attribute(row,'pavadinimas','sitename','name','st_pav');
     if(kind==='bast'||kind==='past'){
@@ -284,7 +292,7 @@ window.giIncidentLocation=function(){
       const current=()=>infoKey===key&&!controller.signal.aborted;
       void loadProtection(p,controller,key);
       // Regional boundaries describe geography, not legal ownership.
-      queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current()){const labels=[...new Set(rows.map(r=>attribute(r,'pavadinimas','pav','name','padalinys','rp_pav','ur_pav','uredija','VMU_RP','RP','rp_pavadinimas')).filter(Boolean))];setInfo('forestInfoRegion',labels.join(' / ')||'Nenustatyta');}},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
+      queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoRegion',describeRegion(rows));},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
       const permits=queryAt(permitQuery,p,'id,kirtimo_rusis,galioja_nuo,galioja_iki,leid_busena,tipas,kertamas_plotas,nuosavybes_forma',controller.signal);
       permits.then(rows=>{if(current())paintPermits(rows);},()=>{if(current())paintPermits([],true);});
       const ownership=lookupOwnership(p,controller.signal,permits).then(v=>{if(current())setInfo('forestInfoState',v);}).catch(()=>{if(current())setInfo('forestInfoState','Nepavyko patikrinti');});
