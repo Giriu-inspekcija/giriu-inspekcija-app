@@ -238,11 +238,50 @@ window.giIncidentLocation=function(){
     return !!start&&start<=today&&end>=today&&!/anuli|atšauk|panaikin|sustabd|negalioja/.test(state);
   }
   function majorCut(row){return /(?:^|[\s,(/-])(?:plyn|atvejin)/.test(String(row.kirtimo_rusis||'').toLocaleLowerCase('lt-LT'));}
+  // Do not infer the issue date from the start of validity. Use an actual
+  // issue-date field only when the provider's public schema identifies it.
+  function permitIssueField(fields){
+    const normalize=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+    const names=new Set(['isdavimodata','isduota','leidimodata','leidimoisdavimodata','dokumentoisdavimodata','dataisduota']);
+    return (Array.isArray(fields)?fields:[]).find(f=>/^\w+$/.test(f.name||'')&&
+      (names.has(normalize(f.name))||names.has(normalize(f.alias))||/^(leidimo|dokumento|pranesimo)?isdavimodata$/.test(normalize(f.alias))))?.name||null;
+  }
+  let permitSchema=null;
+  async function loadPermitIssueField(){
+    if(permitSchema)return permitSchema;
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),2000);
+    permitSchema=(async()=>{
+      const response=await fetch(permitQuery.replace(/\/query$/,'')+'?f=json',{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw Error('Schema unavailable');
+      const data=await response.json();
+      if(!Array.isArray(data.fields))throw Error('Schema unavailable');
+      return permitIssueField(data.fields);
+    })().catch(()=>{permitSchema=null;return null;}).finally(()=>clearTimeout(timer));
+    return permitSchema;
+  }
+  async function queryPointPermits(p,signal){
+    const base='id,kirtimo_rusis,galioja_nuo,galioja_iki,leid_busena,tipas,kertamas_plotas,nuosavybes_forma';
+    const field=await loadPermitIssueField();
+    if(signal.aborted)throw Error('Cancelled');
+    if(field){
+      try{
+        const rows=await queryAt(permitQuery,p,base+','+field,signal);
+        return rows.map(row=>({...row,issue_date:row[field]}));
+      }catch(error){if(signal.aborted)throw error;}
+    }
+    return queryAt(permitQuery,p,base,signal);
+  }
+  function permitPreview(row){
+    const kind=attribute(row,'kirtimo_rusis')||'Kirtimo rūšis nenurodyta';
+    const area=attribute(row,'kertamas_plotas');
+    const date=permitDate(row.issue_date??row.isdavimo_data??row.isduota);
+    return kind+(area?' · '+area+' ha':' · Plotas nenurodytas')+(date?' · Išduota '+date:' · Išdavimo data nenurodyta');
+  }
   function permitFacts(row){
     return [
       ['Nr.',attribute(row,'id')],
       ['Kirtimo rūšis',attribute(row,'kirtimo_rusis')],
-      ['Išduotas',permitDate(row.isdavimo_data??row.isduota)],
+      ['Išduotas',permitDate(row.issue_date??row.isdavimo_data??row.isduota)],
       ['Galioja nuo',permitDate(row.galioja_nuo)],
       ['Galioja iki',permitDate(row.galioja_iki)],
       ['Būsena',attribute(row,'leid_busena')],
@@ -257,6 +296,7 @@ window.giIncidentLocation=function(){
     details.hidden=false;
     summary.textContent=failed?'Kirtimų leidimų patikra':'Kirtimų leidimai / pranešimai ('+filtered.length+')';
     el('forestPermitFilter').value=permitFilter;
+    el('forestPermitPreview').textContent=failed?'':filtered.length?filtered.slice(0,2).map(permitPreview).join(' | ')+(filtered.length>2?' · +'+(filtered.length-2):''):'Pagal filtrą nerasta';
     list.replaceChildren();
     if(failed){list.textContent='Nepavyko patikrinti leidimų. Bandykite dar kartą.';return;}
     if(!filtered.length){list.textContent='Pagal pasirinktą filtrą įrašų nerasta; tai neįrodo, kad leidimų nėra.';return;}
@@ -293,7 +333,7 @@ window.giIncidentLocation=function(){
       void loadProtection(p,controller,key);
       // Regional boundaries describe geography, not legal ownership.
       queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoRegion',describeRegion(rows));},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
-      const permits=queryAt(permitQuery,p,'id,kirtimo_rusis,galioja_nuo,galioja_iki,leid_busena,tipas,kertamas_plotas,nuosavybes_forma',controller.signal);
+      const permits=queryPointPermits(p,controller.signal);
       permits.then(rows=>{if(current())paintPermits(rows);},()=>{if(current())paintPermits([],true);});
       const ownership=lookupOwnership(p,controller.signal,permits).then(v=>{if(current())setInfo('forestInfoState',v);}).catch(()=>{if(current())setInfo('forestInfoState','Nepavyko patikrinti');});
       const [g,s]=await Promise.allSettled([queryAt(groupQuery,p,'grupe,pogrupis',controller.signal),queryAt(standQuery,p,'AMZ,VMR,kv_nr,skl_nr',controller.signal)]);

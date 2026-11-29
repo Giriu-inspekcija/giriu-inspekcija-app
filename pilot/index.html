@@ -399,10 +399,12 @@ body.map-lock{overflow:hidden}
 .permit-point-filter select{width:auto;max-width:100%;min-height:34px;font-size:13px;padding:4px 8px;margin:4px 0}
 .forest-permit-entry.major-cut{border-left:3px solid #c81e1e;padding-left:7px}
 @media(max-width:360px){.map-quick-layers label{font-size:10px}.map-quick-layers .map-legend-dot{display:none}.map-quick-layers #mapPermitFilter{font-size:10px}}
+.quick-owner{display:flex;gap:6px;align-items:center;margin:5px 0 8px}.quick-owner[hidden]{display:none}.quick-owner select{min-width:0;flex:1;width:auto;min-height:40px}.quick-owner button{flex:none;width:40px;min-height:40px;padding:0;font-size:20px}.quick-owner button[hidden]{display:none}
+.member-work-link,.thread-back{width:auto;min-height:36px;font-size:13px;padding:6px 10px}.thread-related ul{padding-left:1.25rem;margin:6px 0}.thread-related li{margin:5px 0}.permit-compact-preview{display:block;font-size:12px;font-weight:500;color:#293e33;line-height:1.45}.permit-compact-preview:empty{display:none}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.5.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.6.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -511,7 +513,7 @@ body.map-lock{overflow:hidden}
     <button type="button" data-task-view="pool" aria-pressed="false">Laisvos</button>
     <button type="button" data-task-view="all" aria-pressed="true">Visos</button>
   </div>
-  <div id="taskSummary" class="task-summary small" aria-live="polite"></div><label id="taskQuickOwnerWrap" class="field" hidden>Vykdytojas <select id="taskQuickOwner"><option value="">Visi vykdytojai</option></select></label>
+  <div id="taskSummary" class="task-summary small" aria-live="polite"></div><div id="taskQuickOwnerWrap" class="quick-owner" hidden><label class="visually-hidden" for="taskQuickOwner">Vykdytojas</label><select id="taskQuickOwner"><option value="">Visi vykdytojai</option></select><button type="button" id="taskClearOwner" class="outline" hidden aria-label="Išvalyti vykdytojo filtrą" title="Išvalyti filtrą">×</button></div>
   <details class="card" id="taskFilterPanel" hidden><summary>Paieška ir filtrai</summary>
    <form id="taskSearchForm"><label class="field">Ieškoti užduoties<input id="taskSearch" type="search" maxlength="100" placeholder="Pavadinimas ar aprašymas"></label><div class="grid"><label class="field">Būsena<select id="taskStatusFilter">
      <option value="all">Visos būsenos</option><option value="pool">Laukia paskirstymo</option>
@@ -684,7 +686,7 @@ body.map-lock{overflow:hidden}
               <div id="forestProtectionList"></div><p id="forestProtectionStatus" class="small" hidden role="status"></p>
 
             </details>
-            <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary id="forestPermitSummary">Kirtimų leidimai</summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
+            <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary><span id="forestPermitSummary">Kirtimų leidimai</span><span id="forestPermitPreview" class="permit-compact-preview"></span></summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
               <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys pagal teritorijos ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
@@ -703,7 +705,7 @@ body.map-lock{overflow:hidden}
       <label class="field">Kas matys įvykį?<select id="incidentDestination"><option value="review">Pateikti koordinatoriams (nepriskirta)</option></select></label>
       <div id="incidentAssigneeWrap" hidden>
         <label class="field">Vykdytojas<select id="incidentAssignee"><option value="">Pasirinkite savanorį</option></select></label>
-        <label class="field">Ką patikrinti?<textarea id="incidentReviewDetails" minlength="5" maxlength="6000"></textarea></label>
+        <label class="field">Papildoma užduotis (nebūtina)<textarea id="incidentReviewDetails" minlength="5" maxlength="6000" placeholder="Jei tuščia, naudojamas įvykio aprašymas"></textarea></label>
       </div>
       <div class="actions">
         <button type="submit" name="action" value="draft" class="outline" formnovalidate>Išsaugoti juodraštį</button>
