@@ -440,7 +440,7 @@ BEGIN
  ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
  IF v_id IS NULL THEN
   SELECT * INTO old FROM public.gi_real_links WHERE id=p_id;
-  IF old.case_id IS DISTINCT FROM CASE WHEN p_scope='case' THEN v_case END OR old.incident_id IS DISTINCT FROM v_incident
+  IF old.case_id IS DISTINCT FROM (CASE WHEN p_scope='case' THEN v_case END) OR old.incident_id IS DISTINCT FROM v_incident
     OR old.source_kind IS DISTINCT FROM p_kind OR old.external_id IS DISTINCT FROM p_external OR old.title IS DISTINCT FROM trim(p_title)
     OR old.removed_at IS NOT NULL THEN RAISE EXCEPTION 'Link reference already used'; END IF;
   RETURN old.id;
