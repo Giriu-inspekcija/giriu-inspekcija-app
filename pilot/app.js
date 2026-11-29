@@ -199,7 +199,7 @@
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
-    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions});
+    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails});
   const incidentLocation=window.giIncidentLocation();
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
@@ -418,10 +418,11 @@
         +(Number(counts.upcoming)?'<button class="outline" data-when="week">Artimiausios 7 d. · '+Number(counts.upcoming)+'</button>':'');
       const ownerSelect=$('taskOwnerFilter');
       ownerSelect.innerHTML='<option value="">Visi vykdytojai</option><option value="mine">Tik mano darbai</option>'
-        +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
+        +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').sort((a,b)=>personName(a).localeCompare(personName(b),'lt')).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
       if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))ownerSelect.add(new Option('Pasirinktas vykdytojas',ownerFilter));
       ownerSelect.value=ownerFilter;
       $('taskQuickOwner').innerHTML=ownerSelect.innerHTML;$('taskQuickOwner').value=ownerFilter;
+      $('taskClearOwner').hidden=!ownerFilter;
       const logFields='id,task_id,volunteer_id,minutes,note,activity_title,review_status,review_note,created_at,work_date,project_label,general_activity,worker:gi_profiles!volunteer_id(display_name),job:gi_tasks!task_id(title)';
       // Fetch unrelated workspace datasets together. A slow view should not make
       // every other view wait for another network round-trip.
@@ -756,6 +757,7 @@
       return '<article class="card">'+person(p)
         +'<p class="small">Dabartinis vaidmuo: '+escapeHTML(roleNames[p.role]||p.role)
         +(p.volunteer_rank?' · '+escapeHTML(rankNames[p.volunteer_rank]||p.volunteer_rank):'')+'</p>'
+        +'<button type="button" class="outline member-work-link" data-member-work="'+id+'">Darbai ir terminai ↗</button>'
         +(p.id===nomination?'<button type="button" data-appoint-reviewer="'+id+'">Suteikti valandų tvirtinimo teisę</button>':'')
         +'<div class="form-inline"><select aria-label="Keisti vaidmenį" data-role-select="'+id+'">'
         +['pending','candidate','volunteer','coordinator'].map(role=>
@@ -1038,7 +1040,7 @@
         +(t.candidate_safe?'<p class="small">Kandidatui suteikta prieiga</p>':'')
         +(t.feedback_text?'<p class="alert">Koordinatoriaus pastaba: '+escapeHTML(t.feedback_text)+'</p>':'')
         +(t.result_text?'<p class="small"><b>Rezultatas:</b> '+escapeHTML(t.result_text)+'</p>':'')
-        +(t.case_id?'<p class="small">Atvejis '+escapeHTML(t.case_id.slice(0,8))+'</p>':'')
+        +(t.case_id?'<p class="small">'+(cases.find(c=>c.id===t.case_id)?thread.link('incident',cases.find(c=>c.id===t.case_id).incident_id,'Susietas įvykis'):'Susietas atvejis – užduoties kortelėje')+'</p>':'')
         +'<div class="task-toolbar">'
         +(!assigned?assignmentActions(t):'')
         +(controls?'<div class="task-primary-actions">'+controls+'</div>':'')
@@ -1533,15 +1535,19 @@
     $('taskOwnerFilter').value=ownerFilter;
     refreshWorkspace();
   });
-  $('taskQuickOwner').addEventListener('change',async event=>{
-    if(!staff())return;
-    const choice=event.target.value,actor=currentUser?.id;
+  async function chooseTaskOwner(choice,{navigate=false}={}){
+    if(!staff()||mutationInFlight)return;
+    const actor=currentUser?.id;
     if(loading)await refreshFinished;
-    if(currentUser?.id!==actor)return;
+    if(currentUser?.id!==actor||!staff())return;
     ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
     $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
+    if(navigate)openPanel('tasks');
     await refreshWorkspace();
-  });
+    if(navigate)$('tasksHeading').scrollIntoView({block:'start'});
+  }
+  $('taskQuickOwner').addEventListener('change',event=>chooseTaskOwner(event.target.value));
+  $('taskClearOwner').addEventListener('click',()=>chooseTaskOwner(''));
   $('taskSearchForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!approved()||loading)return;
@@ -1800,6 +1806,11 @@
     if(btn.dataset.projectDisable){
       if(!admin()||projectDefaults===null||!await ask('Išjungti automatinį priskyrimą nuo šiandien? Ankstesni įrašai nekeičiami.'))return;
       return run(()=>client.rpc('gi_set_time_project_default',{p_user:btn.dataset.projectDisable,p_project:null,p_start:null,p_end:null}),'Priskyrimas išjungtas.');
+    }
+    if(btn.dataset.memberWork){
+      const target=members.find(m=>m.id===btn.dataset.memberWork&&['candidate','volunteer','coordinator','admin'].includes(m.role));
+      if(target)await chooseTaskOwner(target.id,{navigate:true});
+      return;
     }
     const id=btn.dataset.approveCandidate||btn.dataset.approveVolunteer
       ||btn.dataset.promoteCandidate||btn.dataset.changeRole
@@ -2110,7 +2121,7 @@
     const item=cases.find(c=>c.incident_id===incident.id);
     return '<details><summary>Priskirti susietą užduotį</summary><form data-delegate-incident="'+escapeHTML(incident.id)+'"'
       +(item?' data-case-id="'+escapeHTML(item.id)+'"':'')+'><label class="field">Vykdytojas<select name="person">'+incidentPeopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label>'
-      +'<label class="field">Ką reikia patikrinti ar atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label>'
+      +'<label class="field">Papildoma užduotis (nebūtina)<textarea name="details" minlength="5" maxlength="6000" placeholder="Jei tuščia, naudojamas įvykio aprašymas"></textarea></label>'
       +'<button>Sukurti užduotį</button></form></details>'
       +(!item?'<button type="button" data-open-case="'+escapeHTML(incident.id)+'">Pradėti atvejo patikrą</button>':'');
   }
@@ -2225,6 +2236,11 @@
       p_body:card.querySelector('[data-body]')?.value??null,p_note:note}),
       {save:'Versija išsaugota.',submit:'Dokumentas perduotas peržiūrai.',return:'Grąžinta rengėjui.',approve:'Dokumentas parengtas pasirašyti.'}[action]);
   });
+  // The existing event is already the context of a linked task. Keep the
+  // server's existing validation and do not require duplicate typing.
+  function incidentTaskDetails(custom,description){
+    return String(custom||'').trim()||String(description||'').trim()||'Patikrinti susietą įvykį.';
+  }
   function incidentPeopleOptions(){
     return '<option value="">Pasirinkite savanorį</option>'+members.filter(m=>['volunteer','coordinator','admin'].includes(m.role)&&memberEmails[m.id]?.verified===true)
       .map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
@@ -2233,7 +2249,7 @@
     const assigned=$('incidentDestination').value==='assigned';
     $('incidentAssigneeWrap').hidden=!assigned;
     $('incidentAssignee').required=assigned;
-    $('incidentReviewDetails').required=assigned;
+    $('incidentReviewDetails').required=false;
   }
   function renderIncidentDestination(){
     const select=$('incidentDestination'),previous=select.value,old=$('incidentAssignee').value;
@@ -2291,7 +2307,10 @@
     const form=event.target;if(!form.dataset.delegateIncident)return;
     event.preventDefault();
     if(!staff()||mutationInFlight)return;
-    const data=new FormData(form),id=form.dataset.delegateIncident,person=String(data.get('person')||''),details=String(data.get('details')||'').trim();
+    const data=new FormData(form),id=form.dataset.delegateIncident,person=String(data.get('person')||'');
+    const incident=incidents.find(i=>i.id===id);
+    if(!incident)return toast('Įvykis nepasiekiamas. Atnaujinkite sąrašą.',true);
+    const details=incidentTaskDetails(data.get('details'),incident.description);
     const key='delegate:'+id+':'+JSON.stringify([person,details]);
     if(!caseRequest.has(key))caseRequest.set(key,crypto.randomUUID());
     const ref=caseRequest.get(key);
@@ -2352,7 +2371,7 @@
     event.preventDefault();
     if(mutationInFlight)return;
     const submit=event.submitter?.value==='submit',desc=$('incidentDescription').value.trim();
-    const destination=$('incidentDestination').value,assignee=$('incidentAssignee').value,reviewDetails=$('incidentReviewDetails').value.trim();
+    const destination=$('incidentDestination').value,assignee=$('incidentAssignee').value,reviewDetails=incidentTaskDetails($('incidentReviewDetails').value,desc);
     incidentLocation.stop();
     const raw=$('incidentCoords').value.trim();
     const coordinates=raw?raw.match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/):null;
