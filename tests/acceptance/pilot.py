@@ -221,9 +221,88 @@ def exercise_access_baseline(chief_email):
     assert rows('gi_tasks',login(email),'select=id&id=eq.'+task)==[{'id':task}]
     print('PASS access baseline: role escalation denied, old/fresh token loses task access after demotion, history preserved, role restored',flush=True)
 
+def exercise_access_prototype(chief_email):
+    """Apply draft SQL only to the disposable database guarded by local_url()."""
+    import base64
+    from pathlib import Path
+    subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',
+                    str(Path(__file__).with_name('access_prototype.sql'))],check=True)
+    sql("NOTIFY pgrst, 'reload schema'")
+    chief=login(chief_email)
+    uid,email,token=fixture('access-suspension')
+    rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    session=request('POST',AUTH+'/token?grant_type=password',None,{'email':email,'password':PASSWORD})
+    token=session['access_token']
+    task=submit(chief,'access-suspension')
+    step(task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':task,'p_volunteer':uid},chief)
+    key=str(uuid.uuid4())
+    log=record(token,task,request_id=key)
+    review(chief,log)
+    incident=str(uuid.uuid4())
+    draft={'p_id':incident,'p_description':'Sintetinis prieigos testas',
+           'p_category':'tree_damage','p_event_state':'needs_check','p_lat':0,'p_lon':0,
+           'p_observed':datetime.now(timezone.utc).isoformat()}
+    assert rpc('gi_incident_draft',draft,token)==incident
+    path='gi-pilot-incident-photos/'+incident+'/01'
+    url=BASE+'/storage/v1/object/'+path
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=')
+    def headers(t):
+        return {'apikey':KEY,'Authorization':'Bearer '+t,'Content-Type':'image/png'}
+    def download(t):
+        return http.get(url,headers=headers(t),timeout=10)
+    assert http.post(url,headers=headers(token),data=png,timeout=10).ok
+    assert download(token).content==png
+    params={'p_user':uid,'p_suspend':True,'p_reason':'Sintetinė prieigos patikra'}
+    for _ in range(40):
+        res=http.post(REST+'/rpc/gi_my_access_state',headers={'apikey':KEY,'Authorization':'Bearer '+token},json={},timeout=5)
+        if res.ok: break
+        time.sleep(.25)
+    assert res.ok and res.json()=='active',(res.status_code,res.text[:160])
+    chief_id=rows('gi_profiles',chief,'select=id&role=eq.admin')[0]['id']
+    rpc('gi_set_account_access',dict(params,p_user=chief_id),chief,{400,403})
+    rpc('gi_set_account_access',params,token,{400,403})
+    rpc('gi_set_account_access',params,None,{401,403,404})
+    def assert_denied(t):
+        for table,key_ in [('gi_tasks',task),('gi_work_logs',log),('gi_incidents',incident)]:
+            assert rows(table,t,'select=id&id=eq.'+key_)==[],table
+        assert not download(t).ok
+        assert not http.post(BASE+'/storage/v1/object/sign/'+path,
+             headers={'apikey':KEY,'Authorization':'Bearer '+t},json={'expiresIn':60},timeout=10).ok
+        assert not http.post(BASE+'/storage/v1/object/gi-pilot-incident-photos/'+incident+'/02',
+             headers=headers(t),data=png,timeout=10).ok
+        rpc('gi_task_action',{'p_id':task,'p_action':'accept','p_note':None},t,{400,403})
+        rpc('gi_record_dated_time',{'p_date':(date.today()-timedelta(days=1)).isoformat(),
+            'p_request':key,'p_general':True,'p_project':None,'p_minutes':90,'p_task_id':task,
+            'p_activity_title':None,'p_note':'Patikrintas testo įrašas'},t,{400,403})
+    assert rpc('gi_set_account_access',params,chief) is True
+    assert rpc('gi_set_account_access',params,chief) is True
+    assert rpc('gi_my_access_state',{},token)=='suspended'
+    assert_denied(token)
+    blocked_login=login(email)
+    assert_denied(blocked_login)
+    assert rows('gi_profiles',token,'select=id&role=eq.volunteer')==[{'id':uid}]
+    assert rows('gi_work_logs',chief,'select=minutes,review_status&id=eq.'+log)==[{'minutes':90,'review_status':'approved'}]
+    assert rpc('gi_set_account_access',dict(params,p_suspend=False),chief) is False
+    assert rpc('gi_my_access_state',{},token)=='sign_in_required'
+    assert_denied(token)
+    assert_denied(blocked_login)
+    refreshed=request('POST',AUTH+'/token?grant_type=refresh_token',None,{'refresh_token':session['refresh_token']})['access_token']
+    assert_denied(refreshed)
+    fresh=login(email)
+    assert rpc('gi_my_access_state',{},fresh)=='active'
+    assert rows('gi_tasks',fresh,'select=id&id=eq.'+task)==[{'id':task}]
+    assert rows('gi_work_logs',fresh,'select=id&id=eq.'+log)==[{'id':log}]
+    assert download(fresh).content==png
+    assert rpc('gi_set_account_access',dict(params,p_suspend=False),chief) is False
+    assert sql(f"SELECT count(*) FROM private.gi_access_events WHERE target_id='{uid}'")=='2'
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
+    print('PASS access prototype: suspend/restore, old and refreshed sessions denied, owner RLS/Storage, audit and history preserved',flush=True)
+
 if __name__=='__main__':
     user=main()
     if os.environ.get('QA_BROWSER'):
         from screens import exercise
         exercise(user,PASSWORD)
     exercise_access_baseline(user)
+    exercise_access_prototype(user)
