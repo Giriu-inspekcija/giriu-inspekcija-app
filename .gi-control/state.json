@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "initialization",
+  "checkpoint": {
+    "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
+    "active_issue": 93,
+    "primary_pr": 94,
+    "stacked_pr": 95,
+    "notes": "Both PR integration tests failed at shared SQL line 450; repair parent before reconciling child. Automation not activated."
+  }
+}
