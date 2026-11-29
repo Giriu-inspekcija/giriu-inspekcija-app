@@ -1,5 +1,5 @@
 'use strict';
-window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh}){
+window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh,peopleOptions}){
   const el=id=>document.getElementById(id), dialog=el('threadDialog'), content=el('threadContent');
   const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const mime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
@@ -39,7 +39,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
     el('threadTitle').textContent='';content.replaceChildren();el('threadStatus').textContent='';
   }
   function hasDraft(){
-    return Array.from(content.querySelectorAll('textarea,input')).some(e=>e.type==='file'?e.files.length>0:e.value.trim()!=='');
+    return Array.from(content.querySelectorAll('textarea,input')).some(e=>e.type==='file'?e.files.length>0:e.closest('[data-thread-time]')&&e.type!=='textarea'?e.value!==e.defaultValue:e.value.trim()!=='');
   }
   async function mayLeave(){
     return !hasDraft()||await ask('Kortelėje yra nepaskelbtas tekstas arba priedas.',{action:'Išeiti neišsaugojus'});
@@ -89,6 +89,21 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
     }
     return 'Papildė informaciją';
   }
+  const duration=m=>Math.floor(m/60)+' val. '+m%60+' min.';
+  async function taskTimeRows(id){
+    return allPages(()=>client.from('gi_work_logs').select('id,volunteer_id,minutes,review_status,work_date,worker:gi_profiles!volunteer_id(display_name)').eq('task_id',id).order('id'));
+  }
+  function taskTimeSummary(rows){
+    const groups=new Map();
+    for(const r of rows){
+      const prior=groups.get(r.volunteer_id)||{name:r.worker?.display_name||'Komandos narys',all:0,approved:0};
+      prior.all+=Number(r.minutes)||0;if(r.review_status==='approved')prior.approved+=Number(r.minutes)||0;groups.set(r.volunteer_id,prior);
+    }
+    const all=[...groups.values()];
+    return '<p><b>'+ (isStaff()?'Iš viso':'Mano laikas')+': '+duration(all.reduce((n,r)=>n+r.all,0))+'</b> · Patvirtinta '+duration(all.reduce((n,r)=>n+r.approved,0))+'</p>'
+      +(isStaff()?all.map(r=>'<p class="small">'+html(r.name)+' · '+duration(r.all)+' (patvirtinta '+duration(r.approved)+')</p>').join(''):'');
+  }
+  function canLogTask(row){return row.assigned_to===user()?.id&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(row.status);}
   async function open(kind,id,changeUrl=true){
     if(!user()||!Object.hasOwn(kindName,kind)||!uuid.test(id))return;
     if(changeUrl)history.replaceState(null,'',link(kind,id));
@@ -114,6 +129,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       const related=caseRow?await allPages(()=>client.from('gi_tasks').select('id,title,created_at,status').eq('case_id',caseRow.id).order('id')):[];
       const docs=caseRow||!incident?await allPages(()=>client.from('gi_documents').select('id,title,phase,updated_at').eq(caseRow?'case_id':'task_id',caseRow?.id||id).order('id')):[];
       const originals=incident?await read(client.storage.from('gi-pilot-incident-photos').list(id,{limit:10})):[];
+      const timeRows=incident?[]:await taskTimeRows(id).catch(()=>null);
       if(!current())return;
       Object.assign(view,{row,caseRow,updates,events});
       const history=[{at:row.created_at,label:incident?'Užregistruotas įvykis':'Sukurta užduotis'}];
@@ -140,6 +156,8 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +(incident&&updates.some(e=>e.kind==='note'&&pointFromNote(e.body))?'<details><summary>Savanorių pridėtos koordinatės</summary><ul>'+updates.filter(e=>e.kind==='note'&&pointFromNote(e.body)).map(e=>'<li>'+html(pointFromNote(e.body))+' · '+html(e.actor_name||'GI komandos narys')+'</li>').join('')+'</ul></details>':'')
         +(!incident&&row.due_at?'<p>Terminas · '+html(when(row.due_at))+'</p>':'')
         +(!incident&&row.result_text?'<p>Rezultatas · '+html(row.result_text)+'</p>':'')
+        +(!incident?'<section class="thread-time"><div data-time-summary>'+(timeRows===null?'Laiko įrašų patikrinti nepavyko.':taskTimeSummary(timeRows))+'</div>'
+          +(canLogTask(row)?'<details><summary>Pridėti darbo laiką</summary><form data-thread-time><div class="grid"><label class="field">Valandos<input name="hours" type="number" min="0" max="12" value="0" required></label><label class="field">Minutės<input name="minutes" type="number" min="0" max="59" value="30" required></label></div><label class="field">Darbo data<input name="date" type="date" value="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" max="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" required></label><label class="field">Kas atlikta?<textarea name="note" maxlength="1000" required></textarea></label><button>Įrašyti laiką</button></form></details>':'')+'</section>':'')
         +(parent?'<p>'+threadLink('incident',parent.incident_id,'Atverti susietą atvejį')+'</p>':'')
         +originals.map(f=>'<button type="button" class="outline" data-original="'+html(f.name)+'">Pradinė nuotrauka '+html(f.name)+'</button>').join(' ')
         +'<p class="small">'+(row.team_visible?'Kortelę gali atverti patvirtinti GI savanoriai.':'Nuorodą gali atverti turintys prieigą prie šio įrašo.')+'</p>'
@@ -223,6 +241,29 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   content.addEventListener('submit',e=>{
     e.preventDefault();const form=e.target,data=new FormData(form);
     if(!active?.row||working)return;
+    if(form.hasAttribute('data-thread-time')){
+      const view=active;if(view.kind!=='task'||!canLogTask(view.row))return;
+      const hours=Number(data.get('hours')),mins=Number(data.get('minutes')),total=hours*60+mins,note=String(data.get('note')||'').trim();
+      if(!Number.isInteger(hours)||!Number.isInteger(mins)||hours<0||hours>12||mins<0||mins>59||total<1||total>720||!note){el('threadStatus').textContent='Įveskite 1–720 min. ir darbo aprašymą.';return;}
+      const params={p_task_id:view.id,p_minutes:total,p_activity_title:null,p_note:note,p_date:data.get('date'),p_project:null,p_general:true};
+      const signature=JSON.stringify(params);
+      if(view.timeRetry?.signature!==signature)view.timeRetry={signature,id:crypto.randomUUID()};
+      params.p_request=view.timeRetry.id;
+      working=true;const restore=busy(e.submitter,'Saugoma…');
+      const controls=[...form.elements].filter(c=>!c.disabled);controls.forEach(c=>c.disabled=true);
+      return (async()=>{
+        try{
+          await read(client.rpc('gi_record_dated_time',params));
+          if(active!==view||user()?.id!==view.actor)return;
+          view.timeRetry=null;form.reset();form.closest('details').open=false;
+          el('threadStatus').textContent='Laikas pateiktas patvirtinimui.';
+          try{const rows=await taskTimeRows(view.id);if(active===view)content.querySelector('[data-time-summary]').innerHTML=taskTimeSummary(rows);}
+          catch{if(active===view)content.querySelector('[data-time-summary]').textContent='Laikas išsaugotas, suvestinę atnaujinkite atverdami kortelę iš naujo.';}
+          void refresh();
+        }catch(error){if(active===view)el('threadStatus').textContent=error.message||'Nepavyko įrašyti laiko. Bandykite dar kartą.';}
+        finally{controls.forEach(c=>c.disabled=false);restore();working=false;}
+      })();
+    }
     if(form.hasAttribute('data-new-task')){
       return act(e.submitter,view=>read(client.rpc('gi_case_task',{p_case:view.caseRow.id,p_ref:view.request,p_title:data.get('title'),p_details:data.get('details')})),'Susieta užduotis sukurta.');
     }
