@@ -42,9 +42,12 @@ CREATE TABLE public.gi_real_incidents(
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX gi_real_incidents_case ON public.gi_real_incidents(case_id);
+ALTER TABLE public.gi_real_incidents ADD UNIQUE(id,case_id);
 CREATE TABLE public.gi_real_case_contacts(
   id uuid PRIMARY KEY,
   case_id uuid NOT NULL REFERENCES public.gi_real_cases(id),
+  incident_id uuid,
+  FOREIGN KEY(incident_id,case_id) REFERENCES public.gi_real_incidents(id,case_id),
   contact_details text NOT NULL CHECK(char_length(contact_details) BETWEEN 1 AND 2000),
   created_by uuid NOT NULL REFERENCES public.gi_profiles(id),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp()
@@ -53,6 +56,8 @@ CREATE INDEX gi_real_contacts_case ON public.gi_real_case_contacts(case_id);
 CREATE TABLE private.gi_real_case_work(
   id uuid PRIMARY KEY,
   case_id uuid NOT NULL REFERENCES public.gi_real_cases(id),
+  incident_id uuid,
+  FOREIGN KEY(incident_id,case_id) REFERENCES public.gi_real_incidents(id,case_id),
   assignee uuid NOT NULL REFERENCES public.gi_profiles(id),
   title text NOT NULL CHECK(char_length(title) BETWEEN 5 AND 180),
   instructions text NOT NULL CHECK(char_length(instructions) BETWEEN 5 AND 4000),
@@ -153,7 +158,7 @@ BEGIN
     VALUES(p_id,p_case,trim(p_details),auth.uid()) ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
   IF v_id IS NULL THEN
     SELECT * INTO existing FROM public.gi_real_case_contacts WHERE id=p_id;
-    IF existing.case_id IS DISTINCT FROM p_case OR existing.contact_details IS DISTINCT FROM trim(p_details)
+    IF existing.incident_id IS NOT NULL OR existing.case_id IS DISTINCT FROM p_case OR existing.contact_details IS DISTINCT FROM trim(p_details)
       THEN RAISE EXCEPTION 'Contact reference already used'; END IF;
     RETURN existing.id;
   END IF;
@@ -180,7 +185,7 @@ BEGIN
     ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
   IF v_id IS NULL THEN
     SELECT * INTO existing FROM private.gi_real_case_work WHERE id=p_id;
-    IF existing.case_id IS DISTINCT FROM p_case OR existing.assignee IS DISTINCT FROM p_assignee
+    IF existing.incident_id IS NOT NULL OR existing.case_id IS DISTINCT FROM p_case OR existing.assignee IS DISTINCT FROM p_assignee
       OR existing.title IS DISTINCT FROM trim(p_title) OR existing.instructions IS DISTINCT FROM trim(p_instructions)
       OR existing.due_at IS DISTINCT FROM p_due OR existing.revoked_at IS NOT NULL
       THEN RAISE EXCEPTION 'Work reference already used'; END IF;
@@ -193,12 +198,12 @@ CREATE FUNCTION public.gi_real_grant_work(p_id uuid,p_case uuid,p_assignee uuid,
 LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_grant_work(p_id,p_case,p_assignee,p_title,p_instructions,p_due) $$;
 CREATE FUNCTION private.gi_real_revoke_work(p_id uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_case uuid;
+DECLARE v_case uuid; v_incident uuid;
 BEGIN
   IF NOT private.gi_real_staff() THEN RAISE EXCEPTION 'GI staff access required'; END IF;
-  UPDATE private.gi_real_case_work SET revoked_at=clock_timestamp() WHERE id=p_id AND revoked_at IS NULL RETURNING case_id INTO v_case;
+  UPDATE private.gi_real_case_work SET revoked_at=clock_timestamp() WHERE id=p_id AND revoked_at IS NULL RETURNING case_id,incident_id INTO v_case,v_incident;
   IF FOUND THEN
-    INSERT INTO public.gi_real_case_events(case_id,actor_id,event_type) VALUES(v_case,auth.uid(),'work_revoked');
+    INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,v_incident,auth.uid(),'work_revoked');
     RETURN true;
   END IF;
   RETURN false;
@@ -668,5 +673,85 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   FROM private.gi_real_case_work w WHERE private.gi_real_can_read_case_category(p_case,'tasks') AND w.case_id=p_case
   ORDER BY w.granted_at,w.id LIMIT 100
 $$;
+
+
+-- Incident-specific contacts and work share the existing case tables;
+-- composite foreign keys prevent mismatched parent/sibling associations.
+CREATE INDEX gi_real_contact_incident ON public.gi_real_case_contacts(incident_id) WHERE incident_id IS NOT NULL;
+CREATE INDEX gi_real_work_incident ON private.gi_real_case_work(incident_id) WHERE incident_id IS NOT NULL;
+CREATE POLICY gi_real_incident_contact_read ON public.gi_real_case_contacts FOR SELECT TO authenticated
+ USING (incident_id IS NOT NULL AND private.gi_real_can_read_incident_category(incident_id,'contacts'));
+
+CREATE FUNCTION private.gi_real_add_incident_contact(p_id uuid,p_incident uuid,p_details text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_id uuid; existing public.gi_real_case_contacts%ROWTYPE;
+BEGIN
+ v_case:=private.gi_real_scope_case('incident',p_incident);
+ INSERT INTO public.gi_real_case_contacts(id,case_id,incident_id,contact_details,created_by)
+ VALUES(p_id,v_case,p_incident,trim(p_details),auth.uid()) ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN
+   SELECT * INTO existing FROM public.gi_real_case_contacts WHERE id=p_id;
+   IF existing.incident_id IS DISTINCT FROM p_incident OR existing.contact_details IS DISTINCT FROM trim(p_details)
+     THEN RAISE EXCEPTION 'Contact reference already used'; END IF;
+   RETURN existing.id;
+ END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,p_incident,auth.uid(),'contact_added');
+ RETURN v_id;
+END $$;
+CREATE FUNCTION public.gi_real_add_incident_contact(p_id uuid,p_incident uuid,p_details text) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_incident_contact(p_id,p_incident,p_details) $$;
+
+CREATE FUNCTION private.gi_real_grant_incident_work(p_id uuid,p_incident uuid,p_assignee uuid,p_title text,p_instructions text,p_due timestamptz) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_id uuid; existing private.gi_real_case_work%ROWTYPE;
+BEGIN
+ v_case:=private.gi_real_scope_case('incident',p_incident);
+ PERFORM 1 FROM public.gi_profiles p JOIN auth.users u ON u.id=p.id
+   WHERE p.id=p_assignee AND p.role='volunteer' AND p.registration_state='active'
+     AND u.email_confirmed_at IS NOT NULL FOR UPDATE OF p;
+ IF NOT FOUND OR EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=p_assignee AND a.suspended)
+   THEN RAISE EXCEPTION 'Eligible active volunteer required'; END IF;
+ INSERT INTO private.gi_real_case_work(id,case_id,incident_id,assignee,title,instructions,due_at,granted_by)
+ VALUES(p_id,v_case,p_incident,p_assignee,trim(p_title),trim(p_instructions),p_due,auth.uid())
+ ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN
+   SELECT * INTO existing FROM private.gi_real_case_work WHERE id=p_id;
+   IF existing.incident_id IS DISTINCT FROM p_incident OR existing.assignee IS DISTINCT FROM p_assignee
+      OR existing.title IS DISTINCT FROM trim(p_title) OR existing.instructions IS DISTINCT FROM trim(p_instructions)
+      OR existing.due_at IS DISTINCT FROM p_due OR existing.revoked_at IS NOT NULL
+     THEN RAISE EXCEPTION 'Work reference already used'; END IF;
+   RETURN existing.id;
+ END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,p_incident,auth.uid(),'work_granted');
+ RETURN v_id;
+END $$;
+CREATE FUNCTION public.gi_real_grant_incident_work(p_id uuid,p_incident uuid,p_assignee uuid,p_title text,p_instructions text,p_due timestamptz) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_grant_incident_work(p_id,p_incident,p_assignee,p_title,p_instructions,p_due) $$;
+
+-- Scoped, paginated list for the card. Case scope includes child work only
+-- when case-wide tasks access is granted; incident-only grant never widens it.
+CREATE FUNCTION private.gi_real_scope_work(p_scope text,p_target uuid,p_after uuid,p_limit integer)
+RETURNS TABLE(id uuid,case_id uuid,incident_id uuid,assignee uuid,title text,instructions text,due_at timestamptz,granted_by uuid,granted_at timestamptz,revoked_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT w.id,w.case_id,w.incident_id,w.assignee,w.title,w.instructions,w.due_at,w.granted_by,w.granted_at,w.revoked_at
+ FROM private.gi_real_case_work w WHERE
+   ((p_scope='case' AND w.case_id=p_target AND private.gi_real_can_read_case_category(p_target,'tasks'))
+    OR (p_scope='incident' AND w.incident_id=p_target AND private.gi_real_can_read_incident_category(p_target,'tasks')))
+   AND (p_after IS NULL OR w.id>p_after)
+ ORDER BY w.id LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$$;
+CREATE FUNCTION public.gi_real_scope_work(p_scope text,p_target uuid,p_after uuid,p_limit integer)
+RETURNS TABLE(id uuid,case_id uuid,incident_id uuid,assignee uuid,title text,instructions text,due_at timestamptz,granted_by uuid,granted_at timestamptz,revoked_at timestamptz)
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT * FROM private.gi_real_scope_work(p_scope,p_target,p_after,p_limit) $$;
+DO $$
+DECLARE sch text; sig text;
+BEGIN
+ FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
+  FOREACH sig IN ARRAY ARRAY['gi_real_add_incident_contact(uuid,uuid,text)','gi_real_grant_incident_work(uuid,uuid,uuid,text,text,timestamptz)','gi_real_scope_work(text,uuid,uuid,integer)'] LOOP
+   EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
+   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
+  END LOOP;
+ END LOOP;
+END $$;
 
 COMMIT;

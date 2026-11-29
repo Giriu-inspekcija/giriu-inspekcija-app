@@ -283,6 +283,50 @@ def exercise_real_case_core(chief):
     audit=rows('gi_real_case_events',chief,'select=access_categories,previous_categories&event_type=eq.partial_access_changed')
     assert len(audit)==6,audit
     print('PASS selective categories, inherited choices, full grant independence, scoped file bytes and audit',flush=True)
+    # Incident-scoped contacts and work must never expose a sibling or the
+    # parent-only data. Grant revocation preserves own assigned work.
+    event_contact=str(uuid.uuid4())
+    sibling_contact=str(uuid.uuid4())
+    event_work=str(uuid.uuid4())
+    sibling_work=str(uuid.uuid4())
+    for iid,cid,wid in [(target,event_contact,event_work),(incidents[1],sibling_contact,sibling_work)]:
+        cp={'p_id':cid,'p_incident':iid,'p_details':'Synthetic incident contact'}
+        wp={'p_id':wid,'p_incident':iid,'p_assignee':outsider_id,'p_title':'Synthetic incident work',
+            'p_instructions':'Synthetic work instructions','p_due':None}
+        assert rpc('gi_real_add_incident_contact',cp,other)==cid
+        assert rpc('gi_real_add_incident_contact',cp,chief)==cid
+        assert rpc('gi_real_grant_incident_work',wp,other)==wid
+        assert rpc('gi_real_grant_incident_work',wp,chief)==wid
+        rpc('gi_real_add_incident_contact',cp,fresh,deny)
+        rpc('gi_real_grant_incident_work',wp,fresh,deny)
+    rpc('gi_real_add_contact',{'p_id':event_contact,'p_case':case,'p_details':'Synthetic incident contact'},chief,deny)
+    def scoped_work(scope,target,token=fresh,after=None,limit=50):
+        return rpc('gi_real_scope_work',{'p_scope':scope,'p_target':target,'p_after':after,'p_limit':limit},token)
+    assert scoped_work('incident',target)==[]
+    assert ids('gi_real_case_contacts')==set()
+    assert partial(grant,['contacts','tasks'],other)==['contacts','tasks']
+    assert ids('gi_real_case_contacts')=={event_contact}
+    assert {x['id'] for x in scoped_work('incident',target)}=={event_work}
+    assert scoped_work('incident',incidents[1])==[] and scoped_work('case',case)==[]
+    assert change(grant,True,other) is True
+    assert ids('gi_real_cases')==set() and ids('gi_real_case_contacts')=={event_contact}
+    assert change(grant,False,other) is False
+    assert ids('gi_real_case_contacts')=={event_contact}
+    assert partial(grant,[],other)==[]
+    assert scoped_work('incident',target)==[] and ids('gi_real_case_contacts')==set()
+    assert change(case_grant,True,other) is True
+    assert ids('gi_real_case_contacts')=={contact,event_contact,sibling_contact}
+    all_work=scoped_work('case',case)
+    assert {x['id'] for x in all_work}=={work,event_work,sibling_work}
+    first=scoped_work('case',case,limit=1)
+    assert len(first)==1
+    assert len(scoped_work('case',case,after=first[0]['id']))==2
+    assert change(case_grant,False,other) is False
+    assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={event_work,sibling_work}
+    assert rpc('gi_real_revoke_work',{'p_id':event_work},chief) is True
+    assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={sibling_work}
+    assert scoped_work('incident',target,chief)[0]['revoked_at'] is not None
+    print('PASS incident contacts/work scope, independent assignment, pagination and revocation',flush=True)
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
     assert rows('gi_real_cases',chief,'select=id')==[]
     assert not http.get(paths['event'],headers=headers(chief),timeout=10).ok
