@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "initialization",
+  "status": "held",
+  "owner": "coordination-dry-run-manual-20261129",
+  "mode": "manual",
+  "phase": "lock conflict test",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
