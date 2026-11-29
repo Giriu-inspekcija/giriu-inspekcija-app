@@ -345,12 +345,20 @@ def exercise_access_prototype(chief_email):
     def access_states():
         return {x['user_id']:x['suspended'] for x in rpc('gi_account_access_states',{'p_ids':ids},chief)}
     assert access_states()=={candidate_id:False,coordinator_id:False}
+    def availability(t):
+        return {x['user_id']:x['available'] for x in rpc('gi_assignment_availability',{'p_ids':ids},t)}
+    assert availability(chief)==availability(coordinator_token)=={candidate_id:True,coordinator_id:True}
     for t in (coordinator_token,candidate_token,login(candidate_email),None):
         rpc('gi_account_access_states',{'p_ids':ids},t,{400,401,403,404})
     rpc('gi_account_access_states',{'p_ids':[candidate_id]*101},chief,{400,403})
+    for t in (candidate_token,login(candidate_email),None):
+        rpc('gi_assignment_availability',{'p_ids':ids},t,{400,401,403,404})
+    rpc('gi_assignment_availability',{'p_ids':[candidate_id]*101},chief,{400,403})
     rpc('gi_set_account_access',dict(params,p_user=candidate_id),coordinator_token,{400,403})
     assert rpc('gi_set_account_access',coordinator_params,chief) is True
     assert access_states()=={candidate_id:False,coordinator_id:True}
+    assert availability(chief)=={candidate_id:True,coordinator_id:False}
+    rpc('gi_assignment_availability',{'p_ids':ids},coordinator_token,{400,403})
     for t in (coordinator_token,login(coordinator_email)):
         assert rpc('gi_my_access_state',{},t)=='suspended'
         assert rows('gi_work_logs',t,'select=id&id=eq.'+candidate_log)==[]
@@ -366,6 +374,7 @@ def exercise_access_prototype(chief_email):
     assert access_states()=={candidate_id:False,coordinator_id:False}
     assert rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},coordinator_token)==[]
     restored_coordinator=login(coordinator_email)
+    assert availability(restored_coordinator)=={candidate_id:True,coordinator_id:True}
     assert candidate_log in rpc('gi_reviewable_logs',{'p_ids':[candidate_log]},restored_coordinator)
     review(restored_coordinator,candidate_log)
     assert rows('gi_work_logs',chief,'select=review_status&id=eq.'+candidate_log)==[{'review_status':'approved'}]
