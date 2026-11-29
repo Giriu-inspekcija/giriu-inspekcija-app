@@ -1095,13 +1095,15 @@
     const signature=JSON.stringify([actor,action,selected,reason]);
     if(lifecycleRetry?.signature!==signature)lifecycleRetry={signature,id:crypto.randomUUID()};
     const request=lifecycleRetry.id;
-    const ok=await run(()=>client.rpc('gi_task_lifecycle',{p_ids:selected,p_action:action,p_reason:reason,p_request:request}),
-      n=>labels[action]+': '+Number(n||0)+' užduočių. Istorija išsaugota.');
-    if(ok){lifecycleRetry=null;resetLifecycleSelection();renderTasks();}
+    await run(async()=>{
+      const result=await client.rpc('gi_task_lifecycle',{p_ids:selected,p_action:action,p_reason:reason,p_request:request});
+      if(!result.error&&currentUser?.id===actor){lifecycleRetry=null;lifecycleSelecting=false;lifecycleSelected.clear();}
+      return result;
+    },n=>labels[action]+': '+Number(n||0)+' užduočių. Istorija išsaugota.');
   }
   $('taskBulkToggle').addEventListener('click',()=>{
     if(!staff()||mutationInFlight)return;
-    lifecycleSelecting=!lifecycleSelecting;lifecycleSelected.clear();renderTasks();
+    const state=captureWorkspaceUi();lifecycleSelecting=!lifecycleSelecting;lifecycleSelected.clear();renderTasks();restoreWorkspaceUi(state);
   });
   $('taskBulkArchive').addEventListener('click',()=>performLifecycle('archive',[...lifecycleSelected]));
   $('taskList').addEventListener('change',event=>{
