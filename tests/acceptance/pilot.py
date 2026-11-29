@@ -189,8 +189,41 @@ def main():
         measure(chief)
     return chief_email
 
+def exercise_access_baseline(chief_email):
+    """Existing role revocation contract, isolated after all browser/ALF fixtures.
+
+    Full account suspension, session invalidation, owner history and signed
+    Storage URL checks are separate II.B.1 requirements; role changes alone
+    must not be represented as complete account revocation.
+    """
+    chief=login(chief_email)
+    uid,email,old_token=fixture('access-baseline')
+    assert rows('gi_profiles',old_token,'select=role&id=eq.'+uid)==[{'role':'pending'}]
+    rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    task=submit(chief,'access-baseline')
+    step(task,'publish',chief)
+    rpc('gi_assign_task',{'p_id':task,'p_volunteer':uid},chief)
+    assert rows('gi_tasks',old_token,'select=id&id=eq.'+task)==[{'id':task}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},old_token,{400,401,403})
+    request('PATCH',REST+'/gi_profiles?id=eq.'+uid,old_token,{'role':'admin'},expected={400,401,403,404})
+    assert rows('gi_profiles',chief,'select=role&id=eq.'+uid)==[{'role':'volunteer'}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'pending'},chief)
+    # Existing JWT may still be valid cryptographically; authority is server-side.
+    assert rows('gi_tasks',old_token,'select=id&id=eq.'+task)==[]
+    fresh_token=login(email)
+    assert rows('gi_tasks',fresh_token,'select=id&id=eq.'+task)==[]
+    for token in (old_token,fresh_token):
+        rpc('gi_task_action',{'p_id':task,'p_action':'accept','p_note':None},token,{400,401,403})
+        rpc('gi_set_user_role',{'p_user':uid,'p_role':'admin'},token,{400,401,403})
+    rpc('gi_list_tasks_page',{'p_limit':10},None,{401,403,404})
+    assert rows('gi_tasks',chief,'select=status,assigned_to&id=eq.'+task)==[{'status':'assigned','assigned_to':uid}]
+    rpc('gi_set_user_role',{'p_user':uid,'p_role':'volunteer'},chief)
+    assert rows('gi_tasks',login(email),'select=id&id=eq.'+task)==[{'id':task}]
+    print('PASS access baseline: role escalation denied, old/fresh token loses task access after demotion, history preserved, role restored',flush=True)
+
 if __name__=='__main__':
     user=main()
     if os.environ.get('QA_BROWSER'):
         from screens import exercise
         exercise(user,PASSWORD)
+    exercise_access_baseline(user)
