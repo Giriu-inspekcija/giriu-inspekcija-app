@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "awaiting exact current CI",
+  "status": "held",
+  "owner": "manual-final-preflight-20261129-91d477e460",
+  "mode": "manual",
+  "phase": "integrate tested selective sharing into staging",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
