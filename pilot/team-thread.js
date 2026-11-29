@@ -170,7 +170,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +'</div></details>'
         +(contributors.length?'<p><b>Padeda</b> · '+contributors.map(e=>html(e.actor_name)).join(', ')+'</p>':'')
         +(isStaff()&&incident&&row.status==='submitted'&&!caseRow?'<button type="button" data-do="case">Pradėti atvejo patikrą</button>':'')
-        +(caseRow&&isStaff()?'<details><summary>Sukurti atvejo užduotį</summary><form data-new-task><label class="field">Pavadinimas<input name="title" required minlength="3" maxlength="140"></label><label class="field">Ką reikia atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label><button>Sukurti užduotį</button></form></details>':'')
+        +(incident&&row.status==='submitted'&&isStaff()?'<details><summary>Priskirti susietą užduotį</summary><form data-new-task><label class="field">Vykdytojas<select name="person">'+peopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label><label class="field">Ką reikia atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label><button>Sukurti užduotį</button></form></details>':'')
         +(participate?'<form data-update><label class="field">Papildyti situaciją<textarea name="body" maxlength="2000" placeholder="Kas pasikeitė arba kokios pagalbos reikia?"></textarea></label>'+(incident?'<details><summary>Pridėti koordinates</summary><label class="field">Platuma<input name="lat" type="number" inputmode="decimal" min="-90" max="90" step="any"></label><label class="field">Ilguma<input name="lon" type="number" inputmode="decimal" min="-180" max="180" step="any"></label></details>':'')+'<label class="field">Pridėti nuotrauką arba PDF (iki 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label><button>Paskelbti papildymą</button></form>':'')
         +'<details class="thread-events"><summary><b>Istorija ('+history.length+')</b></summary>'
         +'<ol class="thread-history">'+historyItems(history.slice(0,5))+'</ol>'
@@ -265,7 +265,17 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       })();
     }
     if(form.hasAttribute('data-new-task')){
-      return act(e.submitter,view=>read(client.rpc('gi_case_task',{p_case:view.caseRow.id,p_ref:view.request,p_title:data.get('title'),p_details:data.get('details')})),'Susieta užduotis sukurta.');
+      const person=String(data.get('person')||''),details=String(data.get('details')||'').trim(),signature=JSON.stringify([person,details]);
+      return act(e.submitter,async view=>{
+        if(view.kind!=='incident'||!isStaff())throw Error('Reikia koordinatoriaus teisių.');
+        if(view.caseTaskRetry?.signature!==signature)view.caseTaskRetry={signature,id:crypto.randomUUID()};
+        const ref=view.caseTaskRetry.id;
+        if(person)await read(client.rpc('gi_delegate_incident',{p_incident:view.id,p_ref:ref,p_details:details,p_volunteer:person}));
+        else{
+          const caseId=view.caseRow?.id||await read(client.rpc('gi_open_case',{p_incident:view.id}));
+          await read(client.rpc('gi_case_task',{p_case:caseId,p_ref:ref,p_title:'Patikrinti įvykį',p_details:details}));
+        }
+      },person?'Patikra priskirta savanoriui.':'Susieta užduotis sukurta.');
     }
     let body=String(data.get('body')||'').trim();const file=form.elements.file.files[0];
     const lat=data.get('lat'),lon=data.get('lon');
