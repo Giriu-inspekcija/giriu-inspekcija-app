@@ -205,4 +205,49 @@ $$;
 REVOKE ALL ON FUNCTION private.gi_assignment_availability(uuid[]),public.gi_assignment_availability(uuid[]) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_assignment_availability(uuid[]),public.gi_assignment_availability(uuid[]) TO authenticated;
 
+
+-- Break the thread INSERT -> Storage SELECT -> thread SELECT policy cycle.
+-- Keep the original path, actor and context constraints. This narrow privileged
+-- existence check cannot enumerate Storage or inspect another member's object.
+CREATE FUNCTION private.gi_thread_own_attachment_exists(p_path text)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE v_role text; v_context uuid;
+BEGIN
+  IF auth.uid() IS NULL OR NOT private.gi_access_session_ok()
+     OR p_path IS NULL OR split_part(p_path,'/',1)<>auth.uid()::text
+     OR p_path !~ '^[0-9a-f-]{36}/(incident|task)/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$'
+  THEN RETURN false; END IF;
+  v_role:=private.gi_role();
+  IF v_role NOT IN ('volunteer','coordinator','admin') THEN RETURN false; END IF;
+  v_context:=split_part(p_path,'/',3)::uuid;
+  -- Mirror existing thread visibility, explicitly, because the owner function
+  -- bypasses RLS. Only submitted demo incidents and visible demo tasks qualify.
+  IF split_part(p_path,'/',2)='incident' THEN
+    IF NOT EXISTS(SELECT 1 FROM public.gi_incidents i
+      WHERE i.id=v_context AND i.is_demo AND i.status='submitted'
+        AND (v_role IN ('coordinator','admin') OR i.reporter_id=auth.uid()
+          OR i.team_visible OR private.gi_case_context(i.id,NULL::uuid)))
+    THEN RETURN false; END IF;
+  ELSE
+    IF NOT EXISTS(SELECT 1 FROM public.gi_tasks t
+      WHERE t.id=v_context AND t.is_demo AND
+        (v_role IN ('coordinator','admin') OR t.assigned_to=auth.uid()
+          OR (t.assigned_to IS NULL AND t.status='pool') OR t.team_visible))
+    THEN RETURN false; END IF;
+  END IF;
+  RETURN EXISTS(SELECT 1 FROM storage.objects o
+    WHERE o.bucket_id='gi-thread-files' AND o.name=p_path);
+END $$;
+REVOKE ALL ON FUNCTION private.gi_thread_own_attachment_exists(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_thread_own_attachment_exists(text) TO authenticated;
+
+ALTER POLICY gi_thread_write ON public.gi_thread_entries
+ WITH CHECK (actor_id=(SELECT auth.uid()) AND kind IN ('note','help') AND private.gi_thread_allowed(incident_id,task_id)
+  AND (attachment IS NULL OR (attachment ~ '^[0-9a-f-]{36}/(incident|task)/[0-9a-f-]{36}/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$'
+    AND split_part(attachment,'/',1)=actor_id::text
+    AND split_part(attachment,'/',2)=CASE WHEN incident_id IS NULL THEN 'task' ELSE 'incident' END
+    AND split_part(attachment,'/',3)=coalesce(incident_id,task_id)::text
+    AND split_part(split_part(attachment,'/',4),'.',1)=id::text
+    AND private.gi_thread_own_attachment_exists(attachment))));
+
 COMMIT;
