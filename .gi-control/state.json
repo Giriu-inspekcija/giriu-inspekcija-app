@@ -1,17 +1,58 @@
 {
   "schema": 1,
-  "status": "held",
-  "owner": "manual-night-preflight-20261129T234220",
-  "mode": "manual",
-  "phase": "night preflight",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "awaiting exact current CI",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": 95,
-    "notes": "Both PR integration tests failed at shared SQL line 450; repair parent before reconciling child. Automation not activated.",
+    "notes": "Shared SQL parser fix applied to parent and child; both require new CI. No production changes.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Repair common SQL syntax error in #94 before synchronizing #95; no hourly automation active."
-  },
-  "started_at": "2026-11-29T21:42:20Z"
+    "next": "Read #89/#93 + current actual refs; inspect new CI; release if waiting; otherwise continue next approved work package. #30 NO-GO.",
+    "primary_head": "812021eaa988a0e9667f531e600f644206bf227a",
+    "stacked_head": "5b6ca285a4c1c6c6994e21512a3bb2f9950376a2",
+    "runs": [
+      {
+        "pr": 94,
+        "head": "812021eaa988a0e9667f531e600f644206bf227a",
+        "base": "b8920926a9333fcd885fab593b4c68b40ee892cd",
+        "runs": [
+          {
+            "id": 46313704580,
+            "name": "Synthetic pilot static contract checks",
+            "status": "completed",
+            "conclusion": "success"
+          },
+          {
+            "id": 46313704588,
+            "name": "Pilot user journeys",
+            "status": "queued",
+            "conclusion": null
+          }
+        ]
+      },
+      {
+        "pr": 95,
+        "head": "5b6ca285a4c1c6c6994e21512a3bb2f9950376a2",
+        "base": "812021eaa988a0e9667f531e600f644206bf227a",
+        "runs": [
+          {
+            "id": 46313714776,
+            "name": "Pilot user journeys",
+            "status": "queued",
+            "conclusion": null
+          },
+          {
+            "id": 46313714778,
+            "name": "Synthetic pilot static contract checks",
+            "status": "completed",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ]
+  }
 }
