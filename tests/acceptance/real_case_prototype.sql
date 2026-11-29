@@ -527,4 +527,146 @@ CREATE POLICY gi_real_evidence_update_guard ON storage.objects AS RESTRICTIVE FO
 CREATE POLICY gi_real_evidence_delete_guard ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
  USING (bucket_id<>'gi-real-evidence');
 
+
+-- Selective sharing is a distinct entitlement. Full access does not silently
+-- change these saved selections; revoking full access preserves explicit partial access.
+CREATE TABLE private.gi_real_partial_access(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+ user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ case_id uuid REFERENCES public.gi_real_cases(id),
+ incident_id uuid REFERENCES public.gi_real_incidents(id),
+ categories text[] NOT NULL DEFAULT '{}'::text[]
+   CHECK(cardinality(categories)<=7 AND array_position(categories,NULL) IS NULL AND
+         categories <@ ARRAY['description','photos','documents','tasks','emails','history','contacts']::text[]),
+ changed_by uuid NOT NULL REFERENCES public.gi_profiles(id),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ CHECK(num_nonnulls(case_id,incident_id)=1)
+);
+CREATE UNIQUE INDEX gi_real_partial_case_unique ON private.gi_real_partial_access(user_id,case_id) WHERE case_id IS NOT NULL;
+CREATE UNIQUE INDEX gi_real_partial_incident_unique ON private.gi_real_partial_access(user_id,incident_id) WHERE incident_id IS NOT NULL;
+ALTER TABLE private.gi_real_partial_access ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_partial_access FROM PUBLIC,anon,authenticated;
+
+ALTER TABLE public.gi_real_case_events ADD COLUMN previous_categories text[], ADD COLUMN access_categories text[];
+ALTER TABLE public.gi_real_case_events DROP CONSTRAINT gi_real_case_events_event_type_check;
+ALTER TABLE public.gi_real_case_events ADD CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked','link_added','link_removed','evidence_reserved','partial_access_changed'));
+
+CREATE FUNCTION private.gi_real_can_read_case_category(p_case uuid,p_category text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_can_read_case(p_case) OR (
+    private.gi_real_cases_enabled() AND private.gi_role()='volunteer' AND EXISTS(
+      SELECT 1 FROM private.gi_real_partial_access a
+      WHERE a.user_id=auth.uid() AND a.case_id=p_case AND p_category=ANY(a.categories)))
+$$;
+CREATE FUNCTION private.gi_real_can_read_incident_category(p_incident uuid,p_category text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_can_read_incident(p_incident) OR (
+    private.gi_real_cases_enabled() AND private.gi_role()='volunteer' AND EXISTS(
+      SELECT 1 FROM public.gi_real_incidents i JOIN private.gi_real_partial_access a
+        ON (a.incident_id=i.id OR a.case_id=i.case_id)
+      WHERE i.id=p_incident AND a.user_id=auth.uid() AND p_category=ANY(a.categories)))
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_can_read_case_category(uuid,text),private.gi_real_can_read_incident_category(uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_can_read_case_category(uuid,text),private.gi_real_can_read_incident_category(uuid,text) TO authenticated;
+
+CREATE POLICY gi_real_partial_case_description ON public.gi_real_cases FOR SELECT TO authenticated
+ USING (private.gi_real_can_read_case_category(id,'description'));
+CREATE POLICY gi_real_partial_incident_description ON public.gi_real_incidents FOR SELECT TO authenticated
+ USING (private.gi_real_can_read_incident_category(id,'description'));
+CREATE POLICY gi_real_partial_contacts ON public.gi_real_case_contacts FOR SELECT TO authenticated
+ USING (private.gi_real_can_read_case_category(case_id,'contacts'));
+CREATE POLICY gi_real_partial_history ON public.gi_real_case_events FOR SELECT TO authenticated
+ USING (private.gi_real_can_read_case_category(case_id,'history') OR
+   (incident_id IS NOT NULL AND private.gi_real_can_read_incident_category(incident_id,'history')));
+
+CREATE FUNCTION private.gi_real_set_partial_access(p_scope text,p_target uuid,p_user uuid,p_categories text[])
+RETURNS text[] LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_incident uuid; v_id bigint; v_old text[]; v_new text[]; v_role text; v_state text;
+BEGIN
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_user IS NULL OR p_categories IS NULL OR cardinality(p_categories)>7
+    OR array_position(p_categories,NULL) IS NOT NULL
+    OR NOT(p_categories <@ ARRAY['description','photos','documents','tasks','emails','history','contacts']::text[])
+ THEN RAISE EXCEPTION 'Invalid access categories'; END IF;
+ IF p_scope='incident' THEN v_incident:=p_target; END IF;
+ v_new:=ARRAY(SELECT DISTINCT x FROM unnest(p_categories) AS u(x) ORDER BY x);
+ SELECT role,registration_state INTO v_role,v_state FROM public.gi_profiles WHERE id=p_user FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Unknown GI member'; END IF;
+ IF cardinality(v_new)>0 AND (v_role<>'volunteer' OR v_state<>'active'
+     OR NOT EXISTS(SELECT 1 FROM auth.users u WHERE u.id=p_user AND u.email_confirmed_at IS NOT NULL)
+     OR EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=p_user AND a.suspended))
+ THEN RAISE EXCEPTION 'Eligible active volunteer required'; END IF;
+ SELECT id,categories INTO v_id,v_old FROM private.gi_real_partial_access
+ WHERE user_id=p_user AND ((p_scope='case' AND case_id=p_target) OR (p_scope='incident' AND incident_id=p_target));
+ v_old:=coalesce(v_old,'{}'::text[]);
+ IF v_new=v_old THEN RETURN v_new; END IF;
+ IF v_id IS NULL THEN
+   INSERT INTO private.gi_real_partial_access(user_id,case_id,incident_id,categories,changed_by)
+     VALUES(p_user,CASE WHEN p_scope='case' THEN v_case END,v_incident,v_new,auth.uid());
+ ELSE
+   UPDATE private.gi_real_partial_access SET categories=v_new,changed_by=auth.uid(),changed_at=clock_timestamp() WHERE id=v_id;
+ END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,target_user,event_type,previous_categories,access_categories)
+ VALUES(v_case,v_incident,auth.uid(),p_user,'partial_access_changed',v_old,v_new);
+ RETURN v_new;
+END $$;
+CREATE FUNCTION public.gi_real_set_partial_access(p_scope text,p_target uuid,p_user uuid,p_categories text[])
+RETURNS text[] LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_set_partial_access(p_scope,p_target,p_user,p_categories)
+$$;
+
+CREATE FUNCTION private.gi_real_partial_access_state(p_scope text,p_target uuid,p_user uuid)
+RETURNS TABLE(direct_categories text[],inherited_categories text[]) LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid;
+BEGIN
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_user IS NULL THEN RAISE EXCEPTION 'Member required'; END IF;
+ RETURN QUERY SELECT coalesce((SELECT a.categories FROM private.gi_real_partial_access a WHERE a.user_id=p_user AND
+     ((p_scope='case' AND a.case_id=p_target) OR (p_scope='incident' AND a.incident_id=p_target))),'{}'::text[]),
+   coalesce((SELECT a.categories FROM private.gi_real_partial_access a WHERE p_scope='incident' AND a.user_id=p_user AND a.case_id=v_case),'{}'::text[]);
+END $$;
+CREATE FUNCTION public.gi_real_partial_access_state(p_scope text,p_target uuid,p_user uuid)
+RETURNS TABLE(direct_categories text[],inherited_categories text[]) LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT * FROM private.gi_real_partial_access_state(p_scope,p_target,p_user)
+$$;
+DO $$
+DECLARE sch text; sig text;
+BEGIN
+ FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
+  FOREACH sig IN ARRAY ARRAY['gi_real_set_partial_access(text,uuid,uuid,text[])','gi_real_partial_access_state(text,uuid,uuid)'] LOOP
+   EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
+   EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
+  END LOOP;
+ END LOOP;
+END $$;
+
+-- Documents and email references are different categories; photos do not
+-- unlock PDFs. Read bytes only when the same category authorizes metadata.
+CREATE FUNCTION private.gi_real_resource_read(p_case uuid,p_incident uuid,p_category text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT (p_case IS NOT NULL AND private.gi_real_can_read_case_category(p_case,p_category))
+    OR (p_incident IS NOT NULL AND private.gi_real_can_read_incident_category(p_incident,p_category))
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_resource_read(uuid,uuid,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_resource_read(uuid,uuid,text) TO authenticated;
+ALTER POLICY gi_real_links_read ON public.gi_real_links USING (
+ (removed_at IS NULL OR private.gi_real_staff()) AND
+ private.gi_real_resource_read(case_id,incident_id,CASE WHEN source_kind='gmail_thread' THEN 'emails' ELSE 'documents' END));
+ALTER POLICY gi_real_evidence_read ON public.gi_real_evidence USING (
+ private.gi_real_resource_read(case_id,incident_id,CASE WHEN mime_type='application/pdf' THEN 'documents' ELSE 'photos' END));
+CREATE OR REPLACE FUNCTION private.gi_real_evidence_allowed(p_name text,p_upload boolean)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_cases_enabled() AND EXISTS(
+  SELECT 1 FROM public.gi_real_evidence e WHERE e.object_name=p_name AND
+    CASE WHEN p_upload THEN private.gi_real_staff() AND e.added_by=auth.uid()
+    ELSE private.gi_real_resource_read(e.case_id,e.incident_id,CASE WHEN e.mime_type='application/pdf' THEN 'documents' ELSE 'photos' END) END)
+$$;
+CREATE OR REPLACE FUNCTION private.gi_real_staff_work(p_case uuid)
+RETURNS TABLE(id uuid,case_id uuid,assignee uuid,title text,instructions text,due_at timestamptz,granted_by uuid,granted_at timestamptz,revoked_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT w.id,w.case_id,w.assignee,w.title,w.instructions,w.due_at,w.granted_by,w.granted_at,w.revoked_at
+  FROM private.gi_real_case_work w WHERE private.gi_real_can_read_case_category(p_case,'tasks') AND w.case_id=p_case
+  ORDER BY w.granted_at,w.id LIMIT 100
+$$;
+
 COMMIT;
