@@ -66,11 +66,13 @@ CREATE TABLE public.gi_real_case_events(
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   case_id uuid NOT NULL REFERENCES public.gi_real_cases(id),
   actor_id uuid NOT NULL REFERENCES public.gi_profiles(id),
-  event_type text NOT NULL CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked')),
+  incident_id uuid REFERENCES public.gi_real_incidents(id),
+  target_user uuid REFERENCES public.gi_profiles(id),
+  event_type text NOT NULL CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked')),
   recorded_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX gi_real_events_case ON public.gi_real_case_events(case_id,recorded_at);
--- Full information is staff-only, equally for all coordinators and admins.
+-- Staff have equal full visibility; explicit volunteer scope policies are added below.
 -- No authenticated direct insert/update/delete grants; all mutations use RPC.
 DO $$
 DECLARE t text;
@@ -136,7 +138,7 @@ BEGIN
       OR existing.observed_at IS DISTINCT FROM p_observed THEN RAISE EXCEPTION 'Incident reference already used'; END IF;
     RETURN existing.id;
   END IF;
-  INSERT INTO public.gi_real_case_events(case_id,actor_id,event_type) VALUES(p_case,auth.uid(),'incident_added');
+  INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(p_case,v_id,auth.uid(),'incident_added');
   RETURN v_id;
 END $$;
 CREATE FUNCTION public.gi_real_add_incident(p_id uuid,p_case uuid,p_description text,p_observed timestamptz) RETURNS uuid
@@ -236,4 +238,132 @@ BEGIN
     END LOOP;
   END LOOP;
 END $$;
+
+-- A full grant is an explicit read-only entitlement, independent of work
+-- assignment. A case grant inherits current and future child incidents.
+-- An incident grant does NOT expose the parent case or sibling incidents.
+CREATE TABLE private.gi_real_full_access(
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+  case_id uuid REFERENCES public.gi_real_cases(id),
+  incident_id uuid REFERENCES public.gi_real_incidents(id),
+  granted_by uuid NOT NULL REFERENCES public.gi_profiles(id),
+  granted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  revoked_at timestamptz,
+  CHECK(num_nonnulls(case_id,incident_id)=1)
+);
+CREATE UNIQUE INDEX gi_real_full_case_unique ON private.gi_real_full_access(user_id,case_id) WHERE case_id IS NOT NULL;
+CREATE UNIQUE INDEX gi_real_full_incident_unique ON private.gi_real_full_access(user_id,incident_id) WHERE incident_id IS NOT NULL;
+ALTER TABLE private.gi_real_full_access ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_full_access FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_can_read_case(p_case uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT private.gi_real_staff() OR (
+    private.gi_real_cases_enabled() AND private.gi_role()='volunteer' AND EXISTS(
+      SELECT 1 FROM private.gi_real_full_access a
+      WHERE a.user_id=auth.uid() AND a.case_id=p_case AND a.revoked_at IS NULL))
+$$;
+CREATE FUNCTION private.gi_real_can_read_incident(p_incident uuid) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT private.gi_real_staff() OR (
+    private.gi_real_cases_enabled() AND private.gi_role()='volunteer' AND EXISTS(
+      SELECT 1 FROM public.gi_real_incidents i
+      JOIN private.gi_real_full_access a ON (a.incident_id=i.id OR a.case_id=i.case_id)
+      WHERE i.id=p_incident AND a.user_id=auth.uid() AND a.revoked_at IS NULL))
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_can_read_case(uuid),private.gi_real_can_read_incident(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_can_read_case(uuid),private.gi_real_can_read_incident(uuid) TO authenticated;
+CREATE POLICY gi_real_full_case_read ON public.gi_real_cases FOR SELECT TO authenticated
+  USING (private.gi_real_can_read_case(id));
+CREATE POLICY gi_real_full_incident_read ON public.gi_real_incidents FOR SELECT TO authenticated
+  USING (private.gi_real_can_read_incident(id));
+CREATE POLICY gi_real_full_contact_read ON public.gi_real_case_contacts FOR SELECT TO authenticated
+  USING (private.gi_real_can_read_case(case_id));
+CREATE POLICY gi_real_full_history_read ON public.gi_real_case_events FOR SELECT TO authenticated
+  USING (private.gi_real_can_read_case(case_id) OR
+    (incident_id IS NOT NULL AND private.gi_real_can_read_incident(incident_id)));
+
+-- Serialize changes for the target member using the same profile row lock as
+-- suspension. Granting is staff-only and requires an eligible volunteer.
+-- Revocation also works for inactive/suspended members. No grant duplication.
+CREATE FUNCTION private.gi_real_set_full_access(p_scope text,p_target uuid,p_user uuid,p_grant boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_incident uuid; v_row bigint; v_revoked timestamptz; v_role text; v_state text;
+BEGIN
+  IF NOT private.gi_real_staff() OR p_scope IS NULL OR p_scope NOT IN ('case','incident')
+     OR p_target IS NULL OR p_user IS NULL OR p_grant IS NULL
+    THEN RAISE EXCEPTION 'GI staff and explicit access scope required'; END IF;
+  IF p_scope='case' THEN
+    SELECT id INTO v_case FROM public.gi_real_cases WHERE id=p_target;
+  ELSE
+    SELECT id,case_id INTO v_incident,v_case FROM public.gi_real_incidents WHERE id=p_target;
+  END IF;
+  IF v_case IS NULL THEN RAISE EXCEPTION 'Unknown case or incident'; END IF;
+  SELECT role,registration_state INTO v_role,v_state FROM public.gi_profiles WHERE id=p_user FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown GI member'; END IF;
+  IF p_grant AND (v_role<>'volunteer' OR v_state<>'active'
+      OR NOT EXISTS(SELECT 1 FROM auth.users u WHERE u.id=p_user AND u.email_confirmed_at IS NOT NULL)
+      OR EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=p_user AND a.suspended))
+    THEN RAISE EXCEPTION 'Eligible active volunteer required'; END IF;
+  SELECT id,revoked_at INTO v_row,v_revoked FROM private.gi_real_full_access
+    WHERE user_id=p_user AND ((p_scope='case' AND case_id=p_target) OR
+                              (p_scope='incident' AND incident_id=p_target));
+  IF p_grant THEN
+    IF v_row IS NOT NULL AND v_revoked IS NULL THEN RETURN true; END IF;
+    IF v_row IS NULL THEN
+      INSERT INTO private.gi_real_full_access(user_id,case_id,incident_id,granted_by)
+        VALUES(p_user,CASE WHEN p_scope='case' THEN v_case END,v_incident,auth.uid());
+    ELSE
+      UPDATE private.gi_real_full_access SET revoked_at=NULL,granted_at=clock_timestamp(),granted_by=auth.uid()
+        WHERE id=v_row;
+    END IF;
+  ELSE
+    IF v_row IS NULL OR v_revoked IS NOT NULL THEN RETURN false; END IF;
+    UPDATE private.gi_real_full_access SET revoked_at=clock_timestamp() WHERE id=v_row;
+  END IF;
+  INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,target_user,event_type)
+    VALUES(v_case,v_incident,auth.uid(),p_user,CASE WHEN p_grant THEN 'full_access_granted' ELSE 'full_access_revoked' END);
+  RETURN p_grant;
+END $$;
+CREATE FUNCTION public.gi_real_set_full_access(p_scope text,p_target uuid,p_user uuid,p_grant boolean)
+RETURNS boolean LANGUAGE sql SET search_path='' AS $$
+  SELECT private.gi_real_set_full_access(p_scope,p_target,p_user,p_grant)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_set_full_access(text,uuid,uuid,boolean),
+  public.gi_real_set_full_access(text,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_set_full_access(text,uuid,uuid,boolean),
+  public.gi_real_set_full_access(text,uuid,uuid,boolean) TO authenticated;
+
+-- Used by a selected-member UI: distinguish explicit grant from inherited
+-- case grant so revoking an incident grant cannot falsely claim access ended.
+CREATE FUNCTION private.gi_real_full_access_state(p_scope text,p_target uuid,p_user uuid)
+RETURNS TABLE(direct_access boolean,inherited_access boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid;
+BEGIN
+  IF NOT private.gi_real_staff() OR p_scope IS NULL OR p_scope NOT IN ('case','incident')
+     OR p_target IS NULL OR p_user IS NULL THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+  IF p_scope='incident' THEN SELECT case_id INTO v_case FROM public.gi_real_incidents WHERE id=p_target;
+  ELSE SELECT id INTO v_case FROM public.gi_real_cases WHERE id=p_target; END IF;
+  IF v_case IS NULL THEN RAISE EXCEPTION 'Unknown scope'; END IF;
+  RETURN QUERY SELECT EXISTS(SELECT 1 FROM private.gi_real_full_access a WHERE a.user_id=p_user AND a.revoked_at IS NULL
+    AND ((p_scope='case' AND a.case_id=p_target) OR (p_scope='incident' AND a.incident_id=p_target))),
+    p_scope='incident' AND EXISTS(SELECT 1 FROM private.gi_real_full_access a WHERE a.user_id=p_user AND a.revoked_at IS NULL AND a.case_id=v_case);
+END $$;
+CREATE FUNCTION public.gi_real_full_access_state(p_scope text,p_target uuid,p_user uuid)
+RETURNS TABLE(direct_access boolean,inherited_access boolean)
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT * FROM private.gi_real_full_access_state(p_scope,p_target,p_user) $$;
+REVOKE ALL ON FUNCTION private.gi_real_full_access_state(text,uuid,uuid),public.gi_real_full_access_state(text,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_full_access_state(text,uuid,uuid),public.gi_real_full_access_state(text,uuid,uuid) TO authenticated;
+
+-- Full case readers see all case work, but cannot create, edit or grant it.
+CREATE OR REPLACE FUNCTION private.gi_real_staff_work(p_case uuid)
+RETURNS TABLE(id uuid,case_id uuid,assignee uuid,title text,instructions text,due_at timestamptz,granted_by uuid,granted_at timestamptz,revoked_at timestamptz)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT w.id,w.case_id,w.assignee,w.title,w.instructions,w.due_at,w.granted_by,w.granted_at,w.revoked_at
+  FROM private.gi_real_case_work w WHERE private.gi_real_can_read_case(p_case) AND w.case_id=p_case
+  ORDER BY w.granted_at,w.id LIMIT 100
+$$;
+
 COMMIT;
