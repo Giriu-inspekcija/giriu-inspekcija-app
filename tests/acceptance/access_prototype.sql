@@ -180,4 +180,29 @@ REVOKE ALL ON FUNCTION private.gi_access_role_guard() FROM PUBLIC,anon,authentic
 CREATE TRIGGER gi_access_role_guard BEFORE UPDATE OF role ON public.gi_profiles
 FOR EACH ROW EXECUTE FUNCTION private.gi_access_role_guard();
 
+-- Staff already see member IDs and roles. Expose ONLY task-assignment
+-- availability to staff, not suspension reasons, audit or change dates.
+CREATE FUNCTION private.gi_assignment_availability(p_ids uuid[])
+RETURNS TABLE(user_id uuid,available boolean)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+BEGIN
+  IF private.gi_role() NOT IN ('admin','coordinator') OR p_ids IS NULL OR cardinality(p_ids)>100 THEN
+    RAISE EXCEPTION 'GI staff permission required';
+  END IF;
+  RETURN QUERY SELECT p.id,
+    (p.registration_state='active' AND u.email_confirmed_at IS NOT NULL
+     AND p.role IN ('candidate','volunteer','coordinator','admin')
+     AND NOT coalesce(a.suspended,false))
+  FROM public.gi_profiles p JOIN auth.users u ON u.id=p.id
+  LEFT JOIN private.gi_access_controls a ON a.user_id=p.id
+  WHERE p.id=ANY(p_ids);
+END $$;
+CREATE FUNCTION public.gi_assignment_availability(p_ids uuid[])
+RETURNS TABLE(user_id uuid,available boolean)
+LANGUAGE sql STABLE SET search_path TO '' AS $$
+  SELECT * FROM private.gi_assignment_availability(p_ids)
+$$;
+REVOKE ALL ON FUNCTION private.gi_assignment_availability(uuid[]),public.gi_assignment_availability(uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_assignment_availability(uuid[]),public.gi_assignment_availability(uuid[]) TO authenticated;
+
 COMMIT;
