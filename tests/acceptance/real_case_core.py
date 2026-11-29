@@ -216,6 +216,73 @@ def exercise_real_case_core(chief):
     assert rpc('gi_real_revoke_work',{'p_id':work},chief) is False
     assert rpc('gi_real_my_work',{},fresh)==[]
     assert rpc('gi_real_staff_work',{'p_case':case},chief)[0]['revoked_at'] is not None
+    # Selective settings never convert into full access, and an explicit full
+    # grant may be removed without discarding the separately saved selections.
+    email_id=str(uuid.uuid4())
+    doc_id=str(uuid.uuid4())
+    for lid,kind in [(email_id,'gmail_thread'),(doc_id,'google_doc')]:
+        rpc('gi_real_add_link',{'p_id':lid,'p_scope':'incident','p_target':target,'p_kind':kind,
+            'p_external':'Synthetic_'+kind+'_12345','p_title':'Synthetic '+kind},other)
+    pdf_id=str(uuid.uuid4())
+    pdf_path=rpc('gi_real_reserve_evidence',{'p_id':pdf_id,'p_scope':'incident','p_target':target,
+        'p_filename':'test.pdf','p_mime':'application/pdf'},other)
+    pdf_url=BASE+'/storage/v1/object/gi-real-evidence/'+pdf_path
+    pdf_bytes=b'%PDF-1.4\n% Synthetic MIME fixture, not a validated PDF document\n%%EOF\n'
+    uploaded=http.post(pdf_url,headers={**headers(other),'Content-Type':'application/pdf'},data=pdf_bytes,timeout=10)
+    assert uploaded.ok,(uploaded.status_code,uploaded.text[:200])
+    def partial(scope,cats,token=chief,expected=None):
+        return rpc('gi_real_set_partial_access',dict(scope,p_categories=cats),token,expected)
+    def partial_state(scope):
+        return rpc('gi_real_partial_access_state',scope,chief)
+    def ids(table,token=fresh,query='select=id'):
+        return {x['id'] for x in rows(table,token,query)}
+    for t in (fresh,outsider,candidate,pending):
+        partial(grant,['photos'],t,deny)
+        rpc('gi_real_partial_access_state',grant,t,deny)
+    partial(grant,['unknown'],chief,deny)
+    partial(grant,[None],chief,deny)
+    partial(dict(grant,p_user=candidate_id),['photos'],chief,deny)
+    assert partial(grant,['photos','photos'],other)==['photos']
+    assert partial(grant,['photos'],chief)==['photos']
+    assert ids('gi_real_cases')==set() and ids('gi_real_incidents')==set()
+    assert ids('gi_real_evidence')=={file_ids['event']}
+    assert ids('gi_real_links')==set()
+    assert http.get(paths['event'],headers=headers(fresh),timeout=10).content==png
+    assert not http.get(pdf_url,headers=headers(fresh),timeout=10).ok
+    assert not http.get(paths['sibling'],headers=headers(fresh),timeout=10).ok
+    assert partial(grant,['description','documents','photos'],other)==['description','documents','photos']
+    assert ids('gi_real_incidents')=={target}
+    assert ids('gi_real_cases')==set()
+    assert ids('gi_real_links')=={doc_id}
+    assert ids('gi_real_evidence')=={file_ids['event'],pdf_id}
+    assert http.get(pdf_url,headers=headers(fresh),timeout=10).content==pdf_bytes
+    assert ids('gi_real_case_contacts')==set()
+    assert partial(case_grant,['emails'],other)==['emails']
+    assert partial_state(grant)==[{'direct_categories':['description','documents','photos'],'inherited_categories':['emails']}]
+    assert ids('gi_real_links')=={doc_id,email_id}
+    assert ids('gi_real_incidents')=={target}
+    assert change(case_grant,True,other) is True
+    assert ids('gi_real_cases')=={case}
+    assert ids('gi_real_case_contacts')=={contact}
+    assert change(case_grant,False,other) is False
+    assert ids('gi_real_cases')==set() and ids('gi_real_case_contacts')==set()
+    assert ids('gi_real_links')=={doc_id,email_id}
+    assert partial(grant,[],other)==[]
+    assert ids('gi_real_incidents')==set() and ids('gi_real_evidence')==set()
+    assert ids('gi_real_links')=={email_id}
+    assert not http.get(paths['event'],headers=headers(fresh),timeout=10).ok
+    assert partial(case_grant,['contacts','history','tasks'],other)==['contacts','history','tasks']
+    assert ids('gi_real_cases')==set() and ids('gi_real_case_contacts')=={contact}
+    assert ids('gi_real_links')==set()
+    assert rpc('gi_real_staff_work',{'p_case':case},fresh)[0]['id']==work
+    assert rows('gi_real_case_events',fresh,'select=id')
+    assert partial(case_grant,[],chief)==[]
+    assert ids('gi_real_case_contacts')==set()
+    assert ids('gi_real_case_events')==set()
+    assert rpc('gi_real_staff_work',{'p_case':case},fresh)==[]
+    audit=rows('gi_real_case_events',chief,'select=access_categories,previous_categories&event_type=eq.partial_access_changed')
+    assert len(audit)==6,audit
+    print('PASS selective categories, inherited choices, full grant independence, scoped file bytes and audit',flush=True)
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
     assert rows('gi_real_cases',chief,'select=id')==[]
     assert not http.get(paths['event'],headers=headers(chief),timeout=10).ok
