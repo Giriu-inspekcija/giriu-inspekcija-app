@@ -27,14 +27,6 @@ jobs:
       - name: Start a disposable local Supabase project
         run: |
           supabase init
-          # Temporary PR-only migration preparation. Promote the CLI-generated
-          # migration filename into git before merge; remove this step then.
-          supabase migration new gi_task_lifecycle
-          migration="$(find supabase/migrations -maxdepth 1 -name '*_gi_task_lifecycle.sql' -print)"
-          test -n "$migration"
-          test "$(printf '%s\n' "$migration" | wc -l)" = 1
-          cp supabase/migration-drafts/gi_task_lifecycle.sql "$migration"
-          echo "GI_LIFECYCLE_MIGRATION=$migration"
           python - <<'PY'
           from pathlib import Path
           path=Path('supabase/config.toml')
