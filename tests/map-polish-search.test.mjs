@@ -6,7 +6,7 @@ const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const js=read('pilot/incident-location.js'),html=read('pilot/index.html');
 const snippet=(a,b)=>{const i=js.indexOf(a),j=js.indexOf(b,i+1);assert.ok(i>=0&&j>i);return js.slice(i,j);};
 const ctx={URL,maxLat:85.05112878};
-vm.runInNewContext(snippet('  function searchCoordinates(', '  let placeAbort=')+';this.coords=searchCoordinates;this.convert=lksToWgs;this.places=placeResults;',ctx);
+vm.runInNewContext(snippet('  function attribute(', '  function protectionText(')+snippet('  function searchCoordinates(', '  let placeAbort=')+';this.coords=searchCoordinates;this.convert=lksToWgs;this.places=placeResults;',ctx);
 test('Google Maps decimal coordinates and full Google URL center parse locally',()=>{
  for(const value of ['54.6872, 25.2797','54.6872 25.2797','54.6872;25.2797','https://www.google.com/maps/@54.6872,25.2797,17z','https://www.google.com/maps/search/?api=1&query=54.6872%2C25.2797']){
   assert.deepEqual(Array.from(ctx.coords(value)),[54.6872,25.2797]);
@@ -17,8 +17,8 @@ test('official LKS94 place results are transformed to WGS84, with validated refe
  const refs=[[582510.367297761,6061948.683017084,54.6872,25.2797],[493816.6406509557,6084718.139106567,54.8985,23.9036]];
  for(const [x,y,lat,lon] of refs){const p=ctx.convert(x,y);assert.ok(Math.abs(p[0]-lat)<1e-6);assert.ok(Math.abs(p[1]-lon)<1e-6);}
  assert.equal(ctx.convert(25.27,54.68),null);
- const results=ctx.places({hits:{hits:[{_source:{name:'Vilnius',subtype:'miestas',municipality:'Vilniaus m. sav.',locationx:refs[0][0],locationy:refs[0][1]}},{_source:{name:'Invalid',locationx:0,locationy:0}}]}});
- assert.equal(results.length,1);assert.match(results[0].label,/Vilnius.*miestas/);
+ const results=ctx.places({hits:{hits:[{_source:{name:'Vilnius',subtype:'miestas',municipality:'Vilniaus m. sav.',locationx:refs[0][0],locationy:refs[0][1]}},{_source:{name:'Kaunas',subtype:'miestas',municipality:'Kauno m. sav.',LOCATIONX:'23.91138',LOCATIONY:'54.89519'}},{_source:{name:'Invalid',locationx:0,locationy:0}}]}});
+ assert.equal(results.length,2);assert.match(results[0].label,/Vilnius.*miestas/);assert.deepEqual(Array.from(results[1].point),[54.89519,23.91138]);
  assert.throws(()=>ctx.places({error:'unavailable'}));
 });
 test('search navigates in inspection mode, never modifies recorded incident points',()=>{
