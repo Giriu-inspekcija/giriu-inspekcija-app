@@ -20,7 +20,7 @@ test('ChatGPT inbox has distinct staff-only UI and explicit approval',()=>{
 
 test('inbox reads only unapproved agent proposals, with RLS and pagination',()=>{
   assert.match(app,/client\.from\('gi_tasks'\)/);
-  assert.match(app,/\.eq\('status','proposed'\)\.like\('source_ref','agent:%'\)/);
+  assert.match(app,/\.eq\('status','proposed'\)\.is\('archived_at',null\)\.like\('source_ref','agent:%'\)/);
   assert.match(app,/\.limit\(30\)/);
   assert.match(app,/if\(inbox\.error\|\|people\.error\)throw inbox\.error\|\|people\.error/);
   assert.match(app,/agentProposals=inbox\.data\|\|\[\]/);
