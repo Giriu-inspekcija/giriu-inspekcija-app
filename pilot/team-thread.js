@@ -1,5 +1,5 @@
 'use strict';
-window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh,peopleOptions}){
+window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh,peopleOptions,incidentTaskDetails}){
   const el=id=>document.getElementById(id), dialog=el('threadDialog'), content=el('threadContent');
   const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const mime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
@@ -7,6 +7,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   const entryName={help:'Prisijungė padėti',shared:'Atvėrė kortelę komandai',restricted:'Apribojo kortelės matomumą',note:'Papildė informaciją'};
   const files=()=>client.storage.from('gi-thread-files');
   let active=null,revision=0,working=false,checking=false;
+  const trail=[];
   const read=async query=>{const {data,error}=await query;if(error)throw error;return data;};
   function link(kind,id){
     const url=new URL(location.pathname,location.origin);
@@ -34,7 +35,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
     history.replaceState(null,'',link(saved.kind,saved.id));
   }
   function clear(){
-    revision++;active=null;working=false;
+    revision++;active=null;working=false;trail.length=0;
     if(dialog.open)dialog.close();
     el('threadTitle').textContent='';content.replaceChildren();el('threadStatus').textContent='';
   }
@@ -147,7 +148,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       el('threadName').textContent=caseRow?'Atvejo kortelė':kindName[kind];
       el('threadTitle').textContent=incident?(categories[row.category]||'Įvykis'):row.title;
       const stateLabel=incident?({ongoing:'Vyksta',past:'Jau įvyko',needs_check:'Reikia patikrinti',unknown:'Būsena nežinoma'}[row.event_state]):statuses[row.status];
-      content.innerHTML='<p class="tag">'+html(stateLabel)+'</p>'
+      content.innerHTML=(trail.length?'<button type="button" class="outline thread-back" data-thread-back aria-label="Grįžti į ankstesnę kortelę">← Atgal</button>':'')+'<p class="tag">'+html(stateLabel)+'</p>'
         +(!incident&&row.created_at?'<p class="task-created small">Sukurta: '+html(when(row.created_at))+'</p>':'')
         +'<p class="task-description">'+html(incident?row.description:row.details)+'</p>'
         +(incident&&row.observed_at?'<p>Stebėjimo laikas · '+html(when(row.observed_at))+'</p>':'')
@@ -158,7 +159,8 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +(!incident&&row.result_text?'<p>Rezultatas · '+html(row.result_text)+'</p>':'')
         +(!incident?'<section class="thread-time"><div data-time-summary>'+(timeRows===null?'Laiko įrašų patikrinti nepavyko.':taskTimeSummary(timeRows))+'</div>'
           +(canLogTask(row)?'<details><summary>Pridėti darbo laiką</summary><form data-thread-time><div class="grid"><label class="field">Valandos<input name="hours" type="number" min="0" max="12" value="0" required></label><label class="field">Minutės<input name="minutes" type="number" min="0" max="59" value="30" required></label></div><label class="field">Darbo data<input name="date" type="date" value="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" max="'+window.giDeadlines.inputValue(new Date()).slice(0,10)+'" required></label><label class="field">Kas atlikta?<textarea name="note" maxlength="1000" required></textarea></label><button>Įrašyti laiką</button></form></details>':'')+'</section>':'')
-        +(parent?'<p>'+threadLink('incident',parent.incident_id,'Atverti susietą atvejį')+'</p>':'')
+        +(parent?'<p>'+threadLink('incident',parent.incident_id,'Susietas įvykis ↗')+'</p>':'')
+        +(related.length?'<details class="thread-related"><summary>Susieti darbai ('+related.length+')</summary><ul>'+related.map(t=>'<li>'+threadLink('task',t.id,t.title)+' <span class="small">· '+html(statuses[t.status]||t.status)+'</span></li>').join('')+'</ul></details>':'')
         +originals.map(f=>'<button type="button" class="outline" data-original="'+html(f.name)+'">Pradinė nuotrauka '+html(f.name)+'</button>').join(' ')
         +'<p class="small">'+(row.team_visible?'Kortelę gali atverti patvirtinti GI savanoriai.':'Nuorodą gali atverti turintys prieigą prie šio įrašo.')+'</p>'
         +'<div class="actions thread-primary">'
@@ -170,7 +172,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +'</div></details>'
         +(contributors.length?'<p><b>Padeda</b> · '+contributors.map(e=>html(e.actor_name)).join(', ')+'</p>':'')
         +(isStaff()&&incident&&row.status==='submitted'&&!caseRow?'<button type="button" data-do="case">Pradėti atvejo patikrą</button>':'')
-        +(incident&&row.status==='submitted'&&isStaff()?'<details><summary>Priskirti susietą užduotį</summary><form data-new-task><label class="field">Vykdytojas<select name="person">'+peopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label><label class="field">Ką reikia atlikti?<textarea name="details" required minlength="5" maxlength="6000"></textarea></label><button>Sukurti užduotį</button></form></details>':'')
+        +(incident&&row.status==='submitted'&&isStaff()?'<details><summary>Priskirti susietą užduotį</summary><form data-new-task><label class="field">Vykdytojas<select name="person">'+peopleOptions().replace('Pasirinkite savanorį','Nepaskirta (pasiūlymas)')+'</select></label><label class="field">Papildoma užduotis (nebūtina)<textarea name="details" minlength="5" maxlength="6000" placeholder="Jei tuščia, naudojamas įvykio aprašymas"></textarea></label><button>Sukurti užduotį</button></form></details>':'')
         +(participate?'<form data-update><label class="field">Papildyti situaciją<textarea name="body" maxlength="2000" placeholder="Kas pasikeitė arba kokios pagalbos reikia?"></textarea></label>'+(incident?'<details><summary>Pridėti koordinates</summary><label class="field">Platuma<input name="lat" type="number" inputmode="decimal" min="-90" max="90" step="any"></label><label class="field">Ilguma<input name="lon" type="number" inputmode="decimal" min="-180" max="180" step="any"></label></details>':'')+'<label class="field">Pridėti nuotrauką arba PDF (iki 5 MB)<input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></label><button>Paskelbti papildymą</button></form>':'')
         +'<details class="thread-events"><summary><b>Istorija ('+history.length+')</b></summary>'
         +'<ol class="thread-history">'+historyItems(history.slice(0,5))+'</ol>'
@@ -193,6 +195,13 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   content.addEventListener('click',async e=>{
     const b=e.target.closest('button');if(!active?.row||!b||working)return;
     const {kind,id,row}=active;
+    if(b.hasAttribute('data-thread-back')){
+      if(!trail.length||!await mayLeave())return;
+      const previous=trail.pop();
+      await open(previous.kind,previous.id);
+      if(active?.id===previous.id&&active?.row)dialog.scrollTop=previous.scroll;
+      return;
+    }
     if(b.dataset.expandHistory){
       const section=b.closest('.thread-events');
       const list=section?.querySelector('.thread-history');
@@ -265,7 +274,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       })();
     }
     if(form.hasAttribute('data-new-task')){
-      const person=String(data.get('person')||''),details=String(data.get('details')||'').trim(),signature=JSON.stringify([person,details]);
+      const person=String(data.get('person')||''),details=incidentTaskDetails(data.get('details'),active.row.description),signature=JSON.stringify([person,details]);
       return act(e.submitter,async view=>{
         if(view.kind!=='incident'||!isStaff())throw Error('Reikia koordinatoriaus teisių.');
         if(view.caseTaskRetry?.signature!==signature)view.caseTaskRetry={signature,id:crypto.randomUUID()};
@@ -305,7 +314,13 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   });
   document.addEventListener('click',async e=>{
     const a=e.target.closest('[data-thread]');if(!a||e.metaKey||e.ctrlKey||e.shiftKey)return;
-    e.preventDefault();if(!working&&(!dialog.open||await mayLeave()))void open(a.dataset.thread,a.dataset.key);
+    e.preventDefault();
+    if(working||dialog.open&&!await mayLeave())return;
+    if(dialog.open&&active?.row){
+      if(active.kind===a.dataset.thread&&active.id===a.dataset.key)return;
+      trail.push({kind:active.kind,id:active.id,scroll:dialog.scrollTop});
+    }else trail.length=0;
+    void open(a.dataset.thread,a.dataset.key);
   });
   // Scope polling to the open card and existing RLS; no background or whole-table subscriptions.
   async function checkActive(force=false){
