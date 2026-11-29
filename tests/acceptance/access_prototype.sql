@@ -1,0 +1,130 @@
+-- II.B.1 disposable acceptance prototype, NOT a production migration.
+-- Applied only by the loopback acceptance runner after existing pilot tests.
+BEGIN;
+CREATE TABLE private.gi_access_controls (
+  user_id uuid PRIMARY KEY REFERENCES public.gi_profiles(id) ON DELETE RESTRICT,
+  suspended boolean NOT NULL DEFAULT true,
+  fresh_session_after timestamptz NOT NULL DEFAULT clock_timestamp(),
+  changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  changed_by uuid NOT NULL REFERENCES public.gi_profiles(id) ON DELETE RESTRICT
+);
+CREATE TABLE private.gi_access_events (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  target_id uuid NOT NULL REFERENCES public.gi_profiles(id) ON DELETE RESTRICT,
+  actor_id uuid NOT NULL REFERENCES public.gi_profiles(id) ON DELETE RESTRICT,
+  suspended boolean NOT NULL,
+  reason text NOT NULL CHECK (char_length(reason) BETWEEN 3 AND 500),
+  changed_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE private.gi_access_controls ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.gi_access_events ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_access_controls,private.gi_access_events FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_access_session_ok() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT auth.uid() IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM private.gi_access_controls a
+    WHERE a.user_id=auth.uid() AND (
+      a.suspended OR NOT EXISTS (
+        SELECT 1 FROM auth.sessions s WHERE s.user_id=a.user_id
+          AND s.id=NULLIF(auth.jwt()->>'session_id','')::uuid
+          AND s.created_at>a.fresh_session_after
+      )
+    )
+  )
+$$;
+REVOKE ALL ON FUNCTION private.gi_access_session_ok() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_access_session_ok() TO authenticated;
+
+CREATE OR REPLACE FUNCTION private.gi_role() RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT coalesce((SELECT p.role FROM public.gi_profiles p JOIN auth.users u ON u.id=p.id
+    WHERE p.id=(SELECT auth.uid()) AND p.registration_state='active'
+      AND u.email_confirmed_at IS NOT NULL AND (SELECT private.gi_access_session_ok())),'pending')
+$$;
+
+CREATE OR REPLACE FUNCTION private.gi_may_review_time(p_owner uuid,p_general boolean)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT (SELECT private.gi_access_session_ok()) AND EXISTS (
+    SELECT 1 FROM private.gi_time_reviewers r
+    JOIN public.gi_profiles reviewer ON reviewer.id=r.user_id
+    JOIN auth.users u ON u.id=reviewer.id AND u.email_confirmed_at IS NOT NULL
+    JOIN public.gi_profiles owner ON owner.id=p_owner
+    WHERE reviewer.id=(SELECT auth.uid()) AND reviewer.registration_state='active'
+      AND ((r.appointment='chief' AND reviewer.role='admin' AND (reviewer.id<>owner.id OR p_general))
+        OR (r.appointment='coordinator' AND reviewer.role='coordinator' AND reviewer.id<>owner.id
+          AND owner.role IN ('candidate','volunteer')))
+  )
+$$;
+CREATE OR REPLACE FUNCTION private.gi_project_admin() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT private.gi_role()='admin'
+$$;
+
+-- Restrictive policies preserve existing permissive rules and block owner paths.
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['gi_cases','gi_document_versions','gi_documents','gi_feedback',
+    'gi_feedback_review','gi_incidents','gi_member_events','gi_registration_events',
+    'gi_role_events','gi_task_events','gi_tasks','gi_thread_entries','gi_work_logs']
+  LOOP
+    EXECUTE format('CREATE POLICY gi_access_session_gate ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT private.gi_access_session_ok())) WITH CHECK ((SELECT private.gi_access_session_ok()))',t);
+  END LOOP;
+END $$;
+CREATE POLICY gi_access_session_gate ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated
+USING (bucket_id NOT IN ('gi-pilot-incident-photos','gi-thread-files') OR (SELECT private.gi_access_session_ok()))
+WITH CHECK (bucket_id NOT IN ('gi-pilot-incident-photos','gi-thread-files') OR (SELECT private.gi_access_session_ok()));
+
+-- Own profile remains readable for account status; no other user data is granted.
+CREATE POLICY gi_access_session_gate ON public.gi_profiles AS RESTRICTIVE FOR ALL TO authenticated
+USING (id=(SELECT auth.uid()) OR (SELECT private.gi_access_session_ok()))
+WITH CHECK ((SELECT private.gi_access_session_ok()));
+
+-- Prevent retry of an earlier time submission from exposing a record identifier.
+CREATE OR REPLACE FUNCTION public.gi_record_dated_time(p_task_id uuid,p_minutes integer,
+ p_activity_title text,p_note text,p_date date,p_project text,p_general boolean,p_request uuid DEFAULT NULL)
+RETURNS uuid LANGUAGE plpgsql SET search_path TO '' AS $$
+BEGIN
+  IF NOT private.gi_access_session_ok() THEN RAISE EXCEPTION 'GI account access suspended or sign-in required'; END IF;
+  RETURN private.gi_record_dated_time(p_task_id,p_minutes,p_activity_title,p_note,p_date,p_project,p_general,p_request);
+END $$;
+
+CREATE FUNCTION private.gi_set_account_access(p_user uuid,p_suspend boolean,p_reason text)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO '' AS $$
+DECLARE target_role text; target_state text; prior boolean; has_prior boolean;
+BEGIN
+  IF private.gi_role()<>'admin' OR p_user IS NULL OR p_user=auth.uid()
+      OR p_suspend IS NULL OR char_length(trim(coalesce(p_reason,''))) NOT BETWEEN 3 AND 500
+  THEN RAISE EXCEPTION 'GI administrator approval and reason required'; END IF;
+  SELECT role,registration_state INTO target_role,target_state FROM public.gi_profiles
+  WHERE id=p_user FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Unknown GI account'; END IF;
+  IF p_suspend AND (target_role NOT IN ('candidate','volunteer','coordinator') OR target_state<>'active')
+  THEN RAISE EXCEPTION 'Only active non-administrator members may be suspended'; END IF;
+  SELECT suspended INTO prior FROM private.gi_access_controls WHERE user_id=p_user;
+  has_prior:=FOUND;
+  IF (has_prior AND prior=p_suspend) OR (NOT has_prior AND NOT p_suspend) THEN RETURN p_suspend; END IF;
+  INSERT INTO private.gi_access_controls(user_id,suspended,fresh_session_after,changed_at,changed_by)
+    VALUES(p_user,p_suspend,clock_timestamp(),clock_timestamp(),auth.uid())
+    ON CONFLICT(user_id) DO UPDATE SET suspended=excluded.suspended,
+      fresh_session_after=excluded.fresh_session_after,changed_at=excluded.changed_at,changed_by=excluded.changed_by;
+  INSERT INTO private.gi_access_events(target_id,actor_id,suspended,reason)
+    VALUES(p_user,auth.uid(),p_suspend,trim(p_reason));
+  RETURN p_suspend;
+END $$;
+CREATE FUNCTION public.gi_set_account_access(p_user uuid,p_suspend boolean,p_reason text)
+RETURNS boolean LANGUAGE sql SET search_path TO '' AS $$
+ SELECT private.gi_set_account_access(p_user,p_suspend,p_reason)
+$$;
+CREATE FUNCTION private.gi_my_access_state() RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+ SELECT CASE WHEN auth.uid() IS NULL THEN 'sign_in_required'
+   WHEN EXISTS(SELECT 1 FROM private.gi_access_controls WHERE user_id=auth.uid() AND suspended) THEN 'suspended'
+   WHEN NOT private.gi_access_session_ok() THEN 'sign_in_required' ELSE 'active' END
+$$;
+CREATE FUNCTION public.gi_my_access_state() RETURNS text
+LANGUAGE sql STABLE SET search_path TO '' AS $$ SELECT private.gi_my_access_state() $$;
+REVOKE ALL ON FUNCTION private.gi_set_account_access(uuid,boolean,text),public.gi_set_account_access(uuid,boolean,text),private.gi_my_access_state(),public.gi_my_access_state() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_set_account_access(uuid,boolean,text),public.gi_set_account_access(uuid,boolean,text),private.gi_my_access_state(),public.gi_my_access_state() TO authenticated;
+COMMIT;
