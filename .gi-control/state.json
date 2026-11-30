@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v25-correction-20261201",
-  "mode": "manual",
-  "phase": "authorize corrected launch",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -11,8 +11,8 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Launch V2.5 from preserved mobile receipt block; prioritize direct Workspace Drive/Sheets delivery; tested release handoff; #30 sensitive gate remains closed",
-    "primary_head": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+    "next": "Launch corrected V2.5; mobile receipt and direct Workspace delivery; verified release handoff",
+    "primary_head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
     "stacked_head": null,
     "runs": [
       {
@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+    "agent_target": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
     "api_max_usd": 50.5,
     "api_reserved_usd": 22.1,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -65,8 +65,8 @@
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
-      "session": "gi-v25-20261201-05",
-      "head": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+      "session": "gi-v25-20261201-06",
+      "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
       "phase": "authorized-v25",
       "used_calls": 34,
@@ -115,11 +115,11 @@
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 user authorized 20 additional API requests; preserve 34 reserved, 43 remain, cumulative estimated ceiling $50.50",
-      "previous_run": 46523164096,
+      "previous_run": 46536426033,
       "block_index": 2,
       "reason": null,
       "run_id": null,
-      "heartbeat": "2026-11-30T23:24:44.583Z",
+      "heartbeat": "2026-11-30T23:28:14.630Z",
       "launch_ci": [
         46516523052,
         46516424269,
@@ -128,7 +128,7 @@
       ],
       "block_name": "Private receipt storage mobile workflow",
       "model_seconds": 1003.2,
-      "candidate_head": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+      "candidate_head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "last_ci": [
         {
           "id": 46532408193,
@@ -551,6 +551,115 @@
           "release_limitations": "Synthetic review only. Physical phone camera and file-picker behavior, production deployment, and live Storage integration were not verified. SQL finalization checks recorded size and MIME, not the stored bytes’ digest or malware status."
         },
         "retry_count": 1
+      },
+      {
+        "session": "gi-v25-20261201-05",
+        "head": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+        "base": "bce56ba54aae4476bdc508b034110637459d9056",
+        "phase": "pre-api-failed",
+        "used_calls": 34,
+        "limit_calls": 77,
+        "reserved_cents": 2210,
+        "limit_cents": 5050,
+        "input_tokens": 1974171,
+        "output_tokens": 59147,
+        "blocks": [
+          {
+            "block": "Pilot map point clearing and compact permit information",
+            "status": "accepted-synthetic",
+            "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+            "ci": [
+              46511864202,
+              46511872316,
+              46511879095,
+              46511885724
+            ],
+            "criteria": [
+              "P0a",
+              "P0b",
+              "P0c"
+            ]
+          },
+          {
+            "block": "Private receipt storage backend",
+            "status": "accepted-synthetic",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+            "ci": [
+              46516523052,
+              46516424269,
+              46517498075,
+              46517505275
+            ],
+            "criteria": [
+              "F1",
+              "F2",
+              "F4a"
+            ],
+            "reconciled_review": true,
+            "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
+          }
+        ],
+        "complete": false,
+        "prior_calls": 29,
+        "prior_estimated_reserved_cents": 2521,
+        "authorization": "2026-12-01 user authorized 20 additional API requests; preserve 34 reserved, 43 remain, cumulative estimated ceiling $50.50",
+        "previous_run": 46523164096,
+        "block_index": 2,
+        "reason": "SyntaxError in diagnostic source; no new API reservation",
+        "run_id": 46536426033,
+        "heartbeat": "2026-11-30T23:24:44.583Z",
+        "launch_ci": [
+          46516523052,
+          46516424269,
+          46517498075,
+          46517505275
+        ],
+        "block_name": "Private receipt storage mobile workflow",
+        "model_seconds": 1003.2,
+        "candidate_head": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+        "last_ci": [
+          {
+            "id": 46532408193,
+            "name": "Synthetic pilot static contract checks",
+            "result": "success",
+            "head": "bd571bc9db02bce599bd4f51f8d77ec9fdd4f538"
+          },
+          {
+            "id": 46532415057,
+            "name": "Pilot user journeys",
+            "result": "failure",
+            "head": "bd571bc9db02bce599bd4f51f8d77ec9fdd4f538"
+          }
+        ],
+        "ci_seconds": 3998.4,
+        "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+        "block_base": "79fadf922e49630df529a46e405f45ef0bed7e58",
+        "pending_parent": null,
+        "pending_commit": null,
+        "final_ci": [
+          {
+            "id": 46516523052,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46516424269,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517498075,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517505275,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ],
+        "last_review": null,
+        "retry_count": 1
       }
     ],
     "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618",
@@ -563,15 +672,15 @@
       46519839168
     ],
     "map_release_merge": "bce56ba54aae4476bdc508b034110637459d9056",
-    "v25_prep": "f2eb255e6b0e642750729a1ea8a342f4346ceed7",
-    "v25_launch": "d36f4b9f84e7475c040370f9c697273153f5dd12",
+    "v25_prep": "ac7180ec002976d3895df2b0f4cd4008e845b7b3",
+    "v25_launch": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
     "handover": {
-      "from": 46523164096,
-      "session": "gi-v25-20261201-05",
+      "from": 46536426033,
+      "session": "gi-v25-20261201-06",
       "phase": "authorized",
-      "launch": "d36f4b9f84e7475c040370f9c697273153f5dd12",
-      "reason": "User-authorized root cause fix and 20 extra requests",
-      "old_head": "bd571bc9db02bce599bd4f51f8d77ec9fdd4f538"
+      "launch": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
+      "reason": "Pre-API source syntax correction; original 20-call authorization unchanged",
+      "old_head": "d36f4b9f84e7475c040370f9c697273153f5dd12"
     }
   },
   "recovery": {
@@ -586,6 +695,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-11-30T23:27:57.633Z",
-  "target": "PR #94 staging only"
+  "started_at": null,
+  "target": null
 }
