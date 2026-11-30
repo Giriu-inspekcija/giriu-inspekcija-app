@@ -118,6 +118,31 @@ with sync_playwright() as p:
               if(name==='gi_real_add_incident_with_points')data=args.p_id;
               if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
               if(name==='gi_real_add_incident_contact')data=args.p_id;
+              if(name==='gi_real_scope_work'&&staff&&args.p_scope==='case'&&args.p_target==='case-id'){
+                data=[{id:'case-work',case_id:'case-id',incident_id:null,title:'Reply follow-up',instructions:'Synthetic work'},
+                  {id:'child-work',case_id:'case-id',incident_id:'event-id',title:'Child-only work',instructions:'Synthetic child work'}];
+              }
+              if(name==='gi_real_add_response'){
+                if(!staff||!on||args.p_scope!=='case'||args.p_target!=='case-id'||args.p_work!=='case-work')throw Error('Unexpected response write');
+                const old=sourceLinks.find(x=>x.id===args.p_id);
+                if(old){
+                  if(old.request!==JSON.stringify(args))throw Error('Response retry changed');
+                }else{
+                  if(sourceLinks.some(x=>x.case_id===args.p_target&&x.purpose==='response'&&!x.removed_at&&
+                    x.source_kind===args.p_kind&&x.external_id===args.p_external))return {data:null,error:{code:'GI001'}};
+                  sourceLinks.push({id:args.p_id,case_id:args.p_target,title:args.p_title,source_kind:args.p_kind,
+                    external_id:args.p_external,purpose:'response',removed_at:null,request:JSON.stringify(args)});
+                  return {data:null,error:{message:'Response lost after saving'}};
+                }
+                data=args.p_id;
+              }
+              if(name==='gi_real_response_details'&&on){
+                data=sourceLinks.filter(x=>args.p_ids.includes(x.id)&&x.request&&!x.removed_at&&(staff||cats.includes('emails'))).map(x=>{
+                  const a=JSON.parse(x.request);
+                  return {link_id:x.id,response_type:a.p_type,sender:a.p_sender,received_on:a.p_received,
+                    work_title:staff||cats.includes('tasks')?'Reply follow-up':null};
+                });
+              }
               if(name==='gi_real_add_link'){
                 sourceLinks.push({id:args.p_id,[args.p_scope+'_id']:args.p_target,title:args.p_title,
                   source_kind:args.p_kind,external_id:args.p_external,purpose:args.p_purpose,removed_at:null});
@@ -162,27 +187,45 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Sukurti atvejį',exact=True).click()
         page.get_by_role('heading',name='Synthetic case',exact=True).wait_for()
         assert page.evaluate("calls.find(x=>x[0]==='gi_real_create_case')[1].p_sensitivity")== 'restricted'
-        response_summary=page.locator('summary').filter(has_text='Pridėti originalo nuorodą')
-        response_summary.click()
+        response_summary=page.locator('summary').filter(has_text='Registruoti atsakymą')
         response_form=response_summary.locator('..').locator('form')
-        response_form.get_by_label('Nuorodos paskirtis',exact=True).select_option('response')
-        response_form.get_by_label('Šaltinis',exact=True).select_option('gmail_thread')
         response_source=response_form.get_by_label('Originali nuoroda arba ID',exact=True)
         response_title=response_form.get_by_label('Nuorodos pavadinimas',exact=True)
-        save_response=response_form.get_by_role('button',name='Pridėti originalo nuorodą',exact=True)
-        response_title.fill('Fictional municipality')
-        response_source.fill('https://drive.google.com/file/d/SyntheticResponse123/view')
-        save_response.click()
-        response_form.get_by_role('status').filter(has_text='Įklijuokite pasirinkto Google šaltinio').wait_for()
+        save_response=response_form.get_by_role('button',name='Registruoti atsakymą',exact=True)
+        typed_calls="calls.filter(([name])=>name==='gi_real_add_response').map(([,args])=>args)"
         response_calls="calls.filter(([name])=>name==='gi_real_add_link').map(([,args])=>args)"
-        assert page.evaluate(response_calls)==[]
-        response_source.fill('https://mail.google.com/mail/u/1/#inbox/SyntheticResponse123')
         raw_title='Fictional municipality '.ljust(180,'x')
+
+        def open_reply(source):
+            response_summary.click()
+            response_form.get_by_label('Atsakymo tipas',exact=True).select_option('decision')
+            response_form.get_by_label('Siuntėjas',exact=True).fill('Fictional municipality')
+            response_form.get_by_label('Gavimo data',exact=True).fill('2026-01-02')
+            response_form.get_by_label('Šaltinis',exact=True).select_option('gmail_thread')
+            picker=response_form.get_by_label('Susieta užduotis',exact=True)
+            assert picker.locator('option').all_text_contents()==['Be užduoties','Reply follow-up']
+            picker.select_option('case-work')
+            response_title.fill(raw_title)
+            response_source.fill(source)
+
+        open_reply('https://drive.google.com/file/d/SyntheticResponse123/view')
+        save_response.click()
+        invalid=response_form.get_by_text('Patikrinkite įvestus duomenis.',exact=True)
+        invalid.wait_for()
+        assert page.evaluate(typed_calls)==[]
+        response_source.fill('https://mail.google.com/mail/u/1/#inbox/SyntheticResponse123')
         assert response_title.get_attribute('maxlength')=='180'
-        # Set a value past the native input limit to exercise the submit handler's guard.
-        response_title.evaluate('(input, value) => { input.value=value; input.form.requestSubmit(); }',raw_title+'!')
-        response_form.get_by_text('Nuorodos pavadinimą turi sudaryti nuo 1 iki 180 ženklų.',exact=True).wait_for()
-        assert page.evaluate(response_calls)==[]
+        # Set a value past the native input limit and verify it doesn't reach the RPC.
+        response_title.evaluate('(input, value) => { input.form.querySelector("[role=status]").textContent=""; input.value=value; input.form.requestSubmit(); }',raw_title+'!')
+        invalid.wait_for()
+        assert page.evaluate(typed_calls)==[]
+        response_title.fill(raw_title)
+        save_response.click()
+        response_form.get_by_role('status').filter(has_text='Nepavyko patvirtinti išsaugojimo.').wait_for()
+        response_title.fill('Changed during ambiguous save')
+        save_response.click()
+        response_form.get_by_role('status').filter(has_text='Atkurkite ankstesnes reikšmes').wait_for()
+        assert len(page.evaluate(typed_calls))==1
         response_title.fill(raw_title)
         save_response.click()
         response_link=page.get_by_role('link',name=raw_title,exact=True)
@@ -191,11 +234,34 @@ with sync_playwright() as p:
         assert response_link.get_attribute('href')=='https://mail.google.com/mail/u/0/#all/SyntheticResponse123'
         assert response_link.get_attribute('rel')=='noopener noreferrer'
         response_link.locator('..').locator('span').get_by_text('· Institucijos atsakymas',exact=True).wait_for()
-        response_args,=page.evaluate(response_calls)
-        assert UUID(response_args['p_id']).version==4
+        metadata=page.get_by_text('Sprendimas · Siuntėjas: Fictional municipality · Gauta: 2026-01-02',exact=True)
+        linked_work=page.get_by_text('Susieta užduotis: Reply follow-up',exact=True)
+        metadata.wait_for()
+        linked_work.wait_for()
+        response_args,retry_args=page.evaluate(typed_calls)
+        assert retry_args==response_args and UUID(response_args['p_id']).version==4
         assert response_args=={'p_id':response_args['p_id'],'p_scope':'case','p_target':'case-id',
-                              'p_kind':'gmail_thread','p_external':'SyntheticResponse123',
-                              'p_title':raw_title,'p_purpose':'response'}
+                              'p_kind':'gmail_thread','p_external':'SyntheticResponse123','p_title':raw_title,
+                              'p_type':'decision','p_sender':'Fictional municipality','p_received':'2026-01-02',
+                              'p_work':'case-work'}
+        open_reply('SyntheticResponse123')
+        response_title.fill('Duplicate with a different title')
+        save_response.click()
+        response_form.get_by_text('Šis originalas jau užregistruotas kaip atsakymas šiame objekte.',exact=True).wait_for()
+        duplicate=page.evaluate(typed_calls)[-1]
+        assert duplicate['p_external']==response_args['p_external'] and duplicate['p_id']!=response_args['p_id']
+        assert response_link.count()==1 and page.get_by_role('link',name='Duplicate with a different title').count()==0
+        remove_reply=response_link.locator('..').get_by_role('button',name='Pašalinti nuorodą',exact=True)
+        page.once('dialog',lambda dialog:dialog.dismiss())
+        remove_reply.click()
+        assert page.evaluate("!calls.some(([name])=>name==='gi_real_remove_link')")
+        page.evaluate("staff=false; cats=['emails']; ui.refresh()")
+        metadata.wait_for()
+        assert response_link.count()==1 and linked_work.count()==0
+        assert response_summary.count()==0 and remove_reply.count()==0
+        assert page.evaluate(typed_calls)==[response_args,retry_args,duplicate]
+        page.evaluate("staff=true; cats=[]; ui.refresh()")
+        linked_work.wait_for()
         page.get_by_text('Pridėti failą',exact=True).click()
         evidence_file=page.get_by_label('Originalus failas (iki 10 MB)',exact=True)
         evidence_file.set_input_files({'name':'synthetic.pdf','mimeType':'application/pdf',

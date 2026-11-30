@@ -103,12 +103,18 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         const allowed=await gate();
         if(!live(stamp,uid)||!isStaff())return;
         if(!allowed){status.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Pakeitimai neišsaugoti.';return;}
-        retryArgs=args;result=await rpc(method,args);confirmed=true;
+        retryArgs=args;result=await rpc(method,args);
+        if(method==='gi_real_add_response'&&result!==requestId)throw Error('unconfirmed');
+        confirmed=true;
         if(live(stamp,uid)){status.textContent='Išsaugota serveryje.';retryArgs=null}
-      }catch{
-        if(live(stamp,uid))status.textContent=lockLetterInputs&&retryArgs
-          ?'Nepavyko patvirtinti rašto veiksmo. Pakartokite tą patį veiksmą arba iš naujo atverkite kortelę ir patikrinkite naujausią versiją.'
-          :'Nepavyko patvirtinti išsaugojimo. Patikrinkite ryšį; kartojant naudojamas tas pats užklausos ID.';
+      }catch(error){
+        if(live(stamp,uid)){
+          if(method==='gi_real_add_response'&&retryArgs&&error?.code==='GI001'){
+            retryArgs=null;status.textContent='Šis originalas jau užregistruotas kaip atsakymas šiame objekte.';
+          }else status.textContent=lockLetterInputs&&retryArgs
+            ?'Nepavyko patvirtinti rašto veiksmo. Pakartokite tą patį veiksmą arba iš naujo atverkite kortelę ir patikrinkite naujausią versiją.'
+            :'Nepavyko patvirtinti išsaugojimo. Patikrinkite ryšį; kartojant naudojamas tas pats užklausos ID.';
+        }
       }finally{
         writing=false;
         if(live(stamp,uid)){
@@ -121,6 +127,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       }
       if(confirmed&&live(stamp,uid))await after(result);
     });
+    return inputs;
   }
   function parsePoints(raw){
     const points=raw?raw.split(/\r?\n/).filter(x=>x.trim()).map(x=>{
@@ -280,14 +287,55 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     message(parent,'Gmail ir Drive originalai atidaromi Google sistemoje; nuoroda nesuteikia papildomų Google prieigos teisių.');
     mutationForm(parent,'Pridėti originalo nuorodą',[
       {key:'kind',label:'Šaltinis',options:linkKinds},
-      {key:'purpose',label:'Nuorodos paskirtis',options:[['reference','Kita nuoroda'],['response','Institucijos atsakymas']]},
       textField('title','Nuorodos pavadinimas',180),
       {key:'external',label:'Originali nuoroda arba ID',max:2048,min:5}],
       'gi_real_add_link',(v,id)=>{
         if(!v.title||v.title.length>180)throw new RangeError('title');
         return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,
-          p_external:parseSource(v.kind,v.external),p_title:v.title,p_purpose:v.purpose};
+          p_external:parseSource(v.kind,v.external),p_title:v.title,p_purpose:'reference'};
       },reload,stamp,uid);
+  }
+
+  const responseTypes=[['acknowledgement','Gavimo patvirtinimas'],['decision','Sprendimas'],['other','Kitas atsakymas']];
+  function responseForm(box,scope,work,workArgs,stamp,uid){
+    if(!isStaff())return;
+    const active=()=>live(stamp,uid)&&isStaff();
+    const exact=x=>!x.revoked_at&&(scope.scope_kind==='case'
+      ?x.case_id===scope.id&&x.incident_id===null:x.incident_id===scope.id);
+    const choices=new Map(work.filter(exact).map(x=>[x.id,x.title]));
+    const {work:picker}=mutationForm(box,'Registruoti atsakymą',[
+      {key:'type',label:'Atsakymo tipas',options:[['','Pasirinkite tipą'],...responseTypes]},
+      {key:'sender',label:'Siuntėjas',max:240},
+      {key:'received',label:'Gavimo data',type:'date'},
+      {key:'kind',label:'Šaltinis',options:linkKinds},
+      {key:'title',label:'Nuorodos pavadinimas',max:180},
+      {key:'external',label:'Originali nuoroda arba ID',min:5,max:2048},
+      {key:'work',label:'Susieta užduotis',options:[['','Be užduoties'],...choices],required:false}
+    ],'gi_real_add_response',(v,id)=>{
+      if(!responseTypes.some(([key])=>key===v.type)||!v.sender||v.sender.length>240||!v.title||v.title.length>180
+        ||!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(v.received)||(v.work&&!choices.has(v.work)))throw Error('response');
+      return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,
+        p_external:parseSource(v.kind,v.external),p_title:v.title,p_type:v.type,p_sender:v.sender,
+        p_received:v.received,p_work:v.work||null};
+    },()=>detail(scope),stamp,uid);
+    if(work.length<workArgs.p_limit)return;
+    let after=work.at(-1).id;
+    const status=node('p','',{role:'status'});
+    const more=button('Įkelti daugiau susiejamų užduočių',async()=>{
+      if(!active()||writing||more.disabled)return;
+      more.disabled=true;status.textContent='Įkeliama…';
+      try{
+        const rows=await rpc('gi_real_scope_work',{...workArgs,p_after:after});
+        if(!active())return;
+        for(const x of rows)if(exact(x)&&!choices.has(x.id)){
+          choices.set(x.id,x.title);picker.append(node('option',x.title,{value:x.id}));
+        }
+        after=rows.at(-1)?.id??after;more.hidden=rows.length<workArgs.p_limit;
+        status.textContent=more.hidden?'Daugiau užduočių nėra.':'';
+      }catch{if(active())status.textContent='Nepavyko įkelti užduočių. Bandykite dar kartą.';}
+      finally{if(active())more.disabled=false;}
+    });
+    picker.form.prepend(more,status);
   }
 
   async function officialLetters(scope,stamp,uid){
@@ -464,12 +512,31 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         if(!live(stamp,uid))return;
         if(children.length){const childBox=section('Susiję įvykiai');for(const c of children)childBox.append(button(c.description.slice(0,180),()=>detail({scope_kind:'incident',id:c.id})));root.append(childBox);}
       }
+      const replies=links.filter(x=>x.purpose==='response'&&!x.removed_at);
       for(const [label,items,render] of [
         ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
-        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>renderLink(x,el,scope,stamp,uid)],
+        ['Dokumentai ir laiškai',links.filter(x=>x.purpose!=='response'&&!x.removed_at),(x,el)=>renderLink(x,el,scope,stamp,uid)],
         ['Priedai',evidence,(x,el)=>renderEvidence(x,el,scope,stamp,uid)],
         ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
+      if(replies.length||isStaff()){
+        const sub=section('Institucijų atsakymai');root.append(sub);
+        const cards=new Map();
+        for(const x of replies){const row=node('div');renderLink(x,row,scope,stamp,uid);sub.append(row);cards.set(x.id,row);}
+        responseForm(sub,scope,work,workArgs,stamp,uid);
+        if(replies.length)void (async()=>{
+          try{
+            const details=await rpc('gi_real_response_details',{p_ids:[...cards.keys()]});
+            if(!live(stamp,uid))return;
+            for(const x of details){
+              const card=cards.get(x.link_id);if(!card)continue;
+              const type=responseTypes.find(([key])=>key===x.response_type)?.[1]||'Atsakymas';
+              message(card,`${type} · Siuntėjas: ${x.sender} · Gauta: ${x.received_on}`);
+              if(x.work_title)message(card,'Susieta užduotis: '+x.work_title);
+            }
+          }catch{if(live(stamp,uid))message(sub,'Nepavyko įkelti atsakymų metaduomenų. Atverkite kortelę iš naujo.');}
+        })();
+      }
       if(work.length){
         const sub=section('Užduotys'),items=node('div'),status=node('p','',{role:'status'});
         const append=rows=>{for(const x of rows){

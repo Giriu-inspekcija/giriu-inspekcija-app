@@ -1265,4 +1265,82 @@ LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_finalize_evidence(p
 REVOKE ALL ON FUNCTION private.gi_real_finalize_evidence(uuid),public.gi_real_finalize_evidence(uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_finalize_evidence(uuid),public.gi_real_finalize_evidence(uuid) TO authenticated;
 
+-- Typed replies share link visibility and removal, but work metadata stays
+-- behind a separate tasks check. Legacy response links remain readable.
+CREATE UNIQUE INDEX gi_real_active_response_source ON public.gi_real_links
+ ((case_id IS NOT NULL), (coalesce(case_id,incident_id)), source_kind, external_id)
+ WHERE purpose='response' AND removed_at IS NULL;
+
+CREATE TABLE private.gi_real_response_details(
+ link_id uuid PRIMARY KEY REFERENCES public.gi_real_links(id),
+ response_type text NOT NULL CHECK(response_type IN ('acknowledgement','decision','other')),
+ sender text NOT NULL CHECK(char_length(btrim(sender)) BETWEEN 1 AND 240),
+ received_on date NOT NULL CHECK(received_on BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+ work_id uuid REFERENCES private.gi_real_case_work(id)
+);
+ALTER TABLE private.gi_real_response_details ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_response_details FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_add_response(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,
+ p_title text,p_type text,p_sender text,p_received date,p_work uuid) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_case uuid; v_link_case uuid; v_incident uuid; v_id uuid;
+BEGIN
+ IF private.gi_real_staff() IS NOT TRUE THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_scope='case' THEN v_link_case:=v_case; ELSE v_incident:=p_target; END IF;
+ INSERT INTO public.gi_real_links(id,case_id,incident_id,source_kind,external_id,title,added_by,purpose)
+ VALUES(p_id,v_link_case,v_incident,p_kind,p_external,btrim(p_title),auth.uid(),'response')
+ ON CONFLICT DO NOTHING RETURNING id INTO v_id;
+ IF v_id IS NULL THEN
+   IF EXISTS(SELECT 1 FROM public.gi_real_links l JOIN private.gi_real_response_details d ON d.link_id=l.id
+     WHERE l.id=p_id AND l.added_by=auth.uid() AND l.removed_at IS NULL AND l.purpose='response'
+       AND l.case_id IS NOT DISTINCT FROM v_link_case AND l.incident_id IS NOT DISTINCT FROM v_incident
+       AND l.source_kind=p_kind AND l.external_id=p_external AND l.title=btrim(p_title)
+       AND d.response_type=p_type AND d.sender=btrim(p_sender) AND d.received_on=p_received
+       AND d.work_id IS NOT DISTINCT FROM p_work) THEN RETURN p_id; END IF;
+   IF EXISTS(SELECT 1 FROM public.gi_real_links WHERE id=p_id) THEN
+     RAISE EXCEPTION 'Response request already used';
+   END IF;
+   RAISE EXCEPTION USING ERRCODE='GI001', MESSAGE='Active response already exists for this source in this scope';
+ END IF;
+ IF p_work IS NOT NULL THEN
+   PERFORM 1 FROM private.gi_real_case_work w WHERE w.id=p_work AND w.case_id=v_case
+     AND w.incident_id IS NOT DISTINCT FROM v_incident AND w.revoked_at IS NULL FOR SHARE;
+   IF NOT FOUND THEN RAISE EXCEPTION 'Active work in the same scope required'; END IF;
+ END IF;
+ INSERT INTO private.gi_real_response_details(link_id,response_type,sender,received_on,work_id)
+ VALUES(v_id,p_type,btrim(p_sender),p_received,p_work);
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type)
+ VALUES(v_case,v_incident,auth.uid(),'link_added');
+ RETURN v_id;
+END $$;
+CREATE FUNCTION public.gi_real_add_response(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,
+ p_title text,p_type text,p_sender text,p_received date,p_work uuid) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_add_response(p_id,p_scope,p_target,p_kind,p_external,p_title,p_type,p_sender,p_received,p_work)
+$$;
+
+CREATE FUNCTION private.gi_real_response_details(p_ids uuid[])
+RETURNS TABLE(link_id uuid,response_type text,sender text,received_on date,work_title text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT d.link_id,d.response_type,d.sender,d.received_on,w.title
+ FROM private.gi_real_response_details d JOIN public.gi_real_links l ON l.id=d.link_id
+ LEFT JOIN private.gi_real_case_work w ON w.id=d.work_id AND w.revoked_at IS NULL
+   AND ((l.case_id=w.case_id AND w.incident_id IS NULL) OR l.incident_id=w.incident_id)
+   AND private.gi_real_resource_read(l.case_id,l.incident_id,'tasks') IS TRUE
+ WHERE cardinality(p_ids)<=100 AND d.link_id=ANY(p_ids) AND l.removed_at IS NULL AND l.purpose='response'
+   AND private.gi_real_resource_read(l.case_id,l.incident_id,
+     CASE WHEN l.source_kind='gmail_thread' THEN 'emails' ELSE 'documents' END) IS TRUE
+$$;
+CREATE FUNCTION public.gi_real_response_details(p_ids uuid[])
+RETURNS TABLE(link_id uuid,response_type text,sender text,received_on date,work_title text)
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT * FROM private.gi_real_response_details(p_ids) $$;
+REVOKE ALL ON FUNCTION private.gi_real_add_response(uuid,text,uuid,text,text,text,text,text,date,uuid),
+ public.gi_real_add_response(uuid,text,uuid,text,text,text,text,text,date,uuid),
+ private.gi_real_response_details(uuid[]),public.gi_real_response_details(uuid[]) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_add_response(uuid,text,uuid,text,text,text,text,text,date,uuid),
+ public.gi_real_add_response(uuid,text,uuid,text,text,text,text,text,date,uuid),
+ private.gi_real_response_details(uuid[]),public.gi_real_response_details(uuid[]) TO authenticated;
+
 COMMIT;
