@@ -656,8 +656,66 @@ def exercise_real_case_core(chief):
         assert uploaded.ok,(size,uploaded.status_code,uploaded.text[:200])
         assert rpc(finalize,dict(payload,p_id=rid),fresh)==rid
         assert expenses(other,expense_id=rid)[0]['receipt_size']==size
-    print('PASS private receipt reservation, raw Storage upload, metadata finalization and scoped duplicate claims',flush=True)
+    boundary_url=url
+    def check_original(object_url,token,data):
+        response=http.get(object_url,headers=headers(token),timeout=30)
+        assert response.status_code==200 and response.content==data,response.status_code
+
+    def deny_original(object_url,token):
+        response=http.get(object_url,headers=headers(token) if token else {'apikey':KEY},timeout=10)
+        assert 400<=response.status_code<500,response.status_code
+
+    listing=expenses(other)
+    assert all('receipt_storage_path' not in row for row in listing)
+    stored=[row for row in listing if row.get('receipt_storage')]
+    assert sorted(row['receipt_size'] for row in stored)==[len(original),len(original),limit-1,limit]
+    for row in stored:
+        size=row['receipt_size']
+        data=original if size==len(original) else sized_png(size)
+        for t in (fresh,other):
+            detail,=expenses(t,expense_id=row['id'])
+            check_original(storage_base+bucket+detail['receipt_storage_path'],t,data)
+    for t in (outsider,chief,None):
+        deny_original(boundary_url,t)
+    for t in (fresh,other,outsider):
+        replaced=http.put(boundary_url,headers=headers(t),data=png,timeout=10)
+        deleted=http.delete(boundary_url,headers=headers(t),timeout=10)
+        assert 400<=replaced.status_code<500 and 400<=deleted.status_code<500
+    signed=http.post(storage_base+'sign/'+bucket+path,headers=headers(other),json={'expiresIn':60},timeout=10)
+    assert 400<=signed.status_code<500,signed.status_code
+    check_original(boundary_url,other,sized_png(limit))
+
+    # Each object exists before finalize. A different allowed MIME isolates the metadata check.
+    for mime,filename,data,recorded_mime in (
+        ('image/jpeg','Synthetic.jpg',jpeg,'image/jpeg'),
+        ('application/pdf','Synthetic.pdf',pdf_bytes,'application/pdf'),
+        ('application/pdf','Mismatch.pdf',original,'image/png'),
+    ):
+        file_id=str(uuid.uuid4())
+        file_path=rpc(reserve,dict(reservation,p_id=file_id,p_filename=filename,p_mime=mime,
+                                  p_size=len(data),p_sha256=hashlib.sha256(data).hexdigest()),fresh)
+        file_url=storage_base+bucket+file_path
+        uploaded=http.post(file_url,headers={**headers(fresh),'Content-Type':recorded_mime},data=data,timeout=10)
+        assert uploaded.ok,uploaded.status_code
+        for t in (fresh,other):
+            deny_original(file_url,t)
+        args=dict(payload,p_id=file_id)
+        if mime!=recorded_mime:
+            rpc(finalize,args,fresh,deny)
+            assert expenses(other,expense_id=file_id)==[]
+        else:
+            assert rpc(finalize,args,fresh)==file_id
+            check_original(file_url,other,data)
+
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
+    deny_original(boundary_url,fresh)
+    rpc(finalize,dict(payload,p_id=rid),fresh,deny)
+    check_original(boundary_url,other,sized_png(limit))
+    sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{reviewer}' AND permission='review'")
+    deny_original(boundary_url,other)  # The reviewer still has submit access, but is not the author.
+    sql(f"INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES ('{project}','{reviewer}','review')")
+    print('PASS private receipt reservation, raw Storage upload, metadata finalization and scoped duplicate claims',flush=True)
+    print('PASS finalized receipt byte equality, immutable originals, pending read denial and download revocation',flush=True)
     assert expense_projects(fresh)==[]
     assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]
     assert expenses(fresh,expense_id=pdf_receipt['p_id'])==[]

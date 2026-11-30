@@ -643,8 +643,25 @@ CREATE POLICY gi_real_receipt_insert_guard ON storage.objects AS RESTRICTIVE FOR
        AND current_setting('request.method',true)='POST'
        AND current_setting('request.path',true) IN (
          '/object/gi-real-receipts/'||name,'/storage/v1/object/gi-real-receipts/'||name)))));
+-- Only exact authenticated object GETs qualify; listing and signing do not.
+CREATE FUNCTION private.gi_real_receipt_download_allowed(p_name text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT current_setting('request.method',true)='GET'
+   AND split_part(current_setting('request.path',true),'?',1) IN (
+     '/object/gi-real-receipts/'||p_name,
+     '/object/authenticated/gi-real-receipts/'||p_name,
+     '/storage/v1/object/gi-real-receipts/'||p_name,
+     '/storage/v1/object/authenticated/gi-real-receipts/'||p_name)
+   AND EXISTS(SELECT 1 FROM private.gi_real_expenses e WHERE e.receipt_object=p_name
+     AND (private.gi_real_expense_access(e.project_id,'review') IS TRUE
+       OR (e.author_id=auth.uid() AND private.gi_real_expense_access(e.project_id,'submit') IS TRUE)))
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_receipt_download_allowed(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_receipt_download_allowed(text) TO authenticated;
+CREATE POLICY gi_real_receipt_download ON storage.objects FOR SELECT TO authenticated
+ USING(bucket_id='gi-real-receipts' AND private.gi_real_receipt_download_allowed(name));
 CREATE POLICY gi_real_receipt_read_guard ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
- USING(bucket_id<>'gi-real-receipts');
+ USING(bucket_id<>'gi-real-receipts' OR private.gi_real_receipt_download_allowed(name));
 CREATE POLICY gi_real_receipt_update_guard ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
  USING(bucket_id<>'gi-real-receipts') WITH CHECK(bucket_id<>'gi-real-receipts');
 CREATE POLICY gi_real_receipt_delete_guard ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
@@ -709,6 +726,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
         'duplicate_claimed_sha256',EXISTS(SELECT 1 FROM private.gi_real_expenses d
           WHERE d.project_id=e.project_id AND d.author_id=e.author_id AND d.id<>e.id
             AND (d.receipt_claimed_sha256=e.receipt_claimed_sha256 OR d.receipt_sha256=e.receipt_claimed_sha256)))
+      ELSE '{}'::jsonb END
+    || CASE WHEN p_id IS NOT NULL AND e.receipt_object IS NOT NULL THEN
+      jsonb_build_object('receipt_storage_path',e.receipt_object)
       ELSE '{}'::jsonb END
     || CASE WHEN p_id IS NOT NULL AND e.receipt_bytes IS NOT NULL THEN
       jsonb_build_object('receipt_base64',replace(encode(e.receipt_bytes,'base64'),chr(10),''))
