@@ -7,8 +7,120 @@ from uuid import UUID
 from playwright.sync_api import sync_playwright
 
 JS=Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'
-with sync_playwright() as p:
-    for engine in (p.chromium,p.webkit):
+
+def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token, project_id, revoke_review):
+    """Use a fresh page and an empty disposable project. Revoke only review access."""
+    from hashlib import sha256
+    from urllib.parse import urlsplit
+    from uuid import uuid4
+
+    origin=urlsplit(api_url)
+    assert origin.scheme in ('http','https') and origin.hostname in ('127.0.0.1','localhost','::1')
+    assert not (origin.username or origin.password or origin.query or origin.fragment) and origin.path in ('','/')
+    landing=api_url.rstrip('/')+'/__gi_receipt_acceptance__'
+    page.set_viewport_size({'width':375,'height':667})
+    page.route(landing,lambda route:route.fulfill(content_type='text/html',body='<main id="root"></main>'))
+    page.goto(landing)
+    page.add_script_tag(path=str(JS))
+    page.evaluate('''({key,submit,review}) => {
+      let token=submit,loseFinalize=true;
+      window.trace=[];
+      const liveFetch=(path,options={})=>fetch(path,{...options,cache:'no-store',redirect:'error',
+        headers:{apikey:key,Authorization:'Bearer '+token,...options.headers}});
+      window.realRpc=async (name,args)=>{
+        const r=await liveFetch('/rest/v1/rpc/'+name,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(args??{})});
+        const value=await r.json();
+        return r.ok?{data:value,error:null}:{data:null,error:value};
+      };
+      const object='/storage/v1/object/';
+      window.receiptGet=path=>liveFetch(object+'authenticated/gi-real-receipts/'+path);
+      const client={rpc:async(name,args)=>{
+        const result=await realRpc(name,args);
+        if(!result.error&&['gi_real_reserve_receipt','gi_real_finalize_receipt'].includes(name))trace.push([name,args,result.data]);
+        if(!result.error&&name==='gi_real_finalize_receipt'&&loseFinalize){
+          loseFinalize=false;return {data:null,error:{message:'Synthetic lost finalize response'}};
+        }
+        return result;
+      },storage:{from:bucket=>({
+        upload:async(path,file,{upsert})=>{
+          const body=new FormData();body.append('cacheControl','3600');body.append('',file);
+          const r=await liveFetch(object+bucket+'/'+path,{method:'POST',headers:{'x-upsert':String(upsert)},body});
+          if(r.ok)trace.push(['upload',path]);
+          return {error:r.ok?null:{message:'Storage upload rejected'}};
+        },download:async path=>{
+          if(bucket!=='gi-real-receipts')throw Error('Unexpected bucket');
+          const r=await receiptGet(path);return r.ok?{data:await r.blob(),error:null}:{error:{message:'Storage download denied'}};
+        }
+      })}};
+      const ui=giRealCases({client,user:()=>({id:token===submit?'submitter':'reviewer'}),
+        isStaff:()=>token===review,volunteers:()=>[],root:document.querySelector('#root')});
+      window.asReceiptReviewer=()=>{token=review;return ui.open();};
+      window.asReceiptSubmitter=()=>{token=submit;};
+      return ui.open();
+    }''',{'key':anon_key,'submit':submit_token,'review':review_token})
+    png=b64decode(page.evaluate('''() => {
+      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,480);
+      ctx.fillStyle='black';ctx.font='24px sans-serif';ctx.fillText('Synthetic receipt',32,40);
+      const patch=ctx.createImageData(256,256),noise=crypto.getRandomValues(new Uint8Array(65536));
+      for(let i=0;i<noise.length;i++){
+        patch.data[4*i]=noise[i];patch.data[4*i+1]=(noise[i]+i)%256;patch.data[4*i+2]=noise[i^255];patch.data[4*i+3]=255;
+      }
+      ctx.putImageData(patch,32,64);return canvas.toDataURL('image/png').split(',')[1];
+    }'''))
+    assert 65536<len(png)<=10485760
+    query={'p_project':project_id,'p_id':None,'p_after':None}
+    list_rows=lambda:page.evaluate("args=>realRpc('gi_real_project_expenses',args)",query)
+    assert list_rows()=={'data':[],'error':None}
+    original={'p_filename':'original.png','p_mime':'image/png','p_size':len(png),'p_sha256':sha256(png).hexdigest()}
+    for size in (0,10485761):
+        invalid={**original,'p_project':project_id,'p_id':str(uuid4()),'p_size':size}
+        result=page.evaluate("args=>realRpc('gi_real_reserve_receipt',args)",invalid)
+        assert result['data'] is None and result['error']['code']=='23514'
+    page.get_by_text('Pateikti kvitą',exact=True).click()
+    page.get_by_label('Projektas',exact=True).select_option(project_id)
+    page.get_by_label('Suma (EUR)',exact=True).fill('12,30')
+    page.get_by_label('Išlaidų paskirtis',exact=True).fill('Synthetic private receipt')
+    page.get_by_label('Fotografuoti kvitą',exact=True).evaluate('''(input,encoded)=>{
+      const file=new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],'original.png',{type:''});
+      const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+    }''',b64encode(png).decode())
+    page.get_by_role('button',name='Pateikti išlaidas',exact=True).click()
+    retry=page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True)
+    retry.wait_for()
+    committed,=list_rows()['data']
+    retry.click()
+    success=page.get_by_role('status').filter(has_text='Išlaidos pateiktos serveryje.')
+    success.wait_for()
+    reserve,upload,finalize,reserve_again,finalize_again=page.evaluate('trace')
+    receipt_id,path=reserve[1]['p_id'],reserve[2]
+    assert UUID(path).version==4 and receipt_id in success.inner_text()
+    assert reserve_again==reserve==['gi_real_reserve_receipt',{**original,'p_project':project_id,'p_id':receipt_id},path]
+    assert upload==['upload',path] and finalize_again==finalize==['gi_real_finalize_receipt',{
+        'p_project':project_id,'p_id':receipt_id,'p_amount_eur_cents':1230,
+        'p_purpose':'Synthetic private receipt','p_request_compensation':False},receipt_id]
+    assert list_rows()['data']==[committed] and committed['id']==receipt_id
+    assert committed['receipt_storage'] is True and committed['receipt_size']==len(png)
+    assert not {'receipt_base64','receipt_storage_path'}.intersection(committed)
+    page.evaluate('asReceiptReviewer()')
+    page.get_by_label('Išlaidų peržiūros projektas',exact=True).select_option(project_id)
+    with page.expect_download() as downloaded:
+        page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
+    assert downloaded.value.suggested_filename=='original.png' and downloaded.value.path().read_bytes()==png
+    get_status=lambda:page.evaluate('async path=>(await receiptGet(path)).status',path)
+    assert get_status()==200
+    revoke_review()
+    assert page.evaluate("realRpc('gi_real_workspace_enabled')")=={'data':True,'error':None}
+    assert list_rows()=={'data':[],'error':None} and get_status() in (400,403,404)
+    page.evaluate('asReceiptSubmitter()')
+    assert get_status()==200 and list_rows()['data']==[committed]
+    print('PASS real private receipt Storage: invalid size, same-id retry, original bytes, revoked object GET')
+
+
+from contextlib import nullcontext
+with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
+    for engine in ((p.chromium,p.webkit) if p else ()):
         browser=engine.launch()
         page=browser.new_page()
         page.set_content('<main id="root"></main>')
@@ -639,7 +751,7 @@ with sync_playwright() as p:
             return rpc(name,args);
           };
           client.storage.from=bucket=>bucket!=='gi-real-receipts'?from(bucket):{upload:async (name,file,options)=>{
-            if(name!==path||!(file instanceof File)||file.type!==''||file.name!=='original.png'||
+            if(name!==path||!(file instanceof File)||file.type!=='image/png'||file.name!=='original.png'||
                options.contentType!=='image/png'||options.upsert!==false||!same(new Uint8Array(await file.arrayBuffer())))
               throw Error('Original upload contract violated');
             receiptWrites.push(['upload',name]);uploaded=true;

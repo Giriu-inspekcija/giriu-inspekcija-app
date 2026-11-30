@@ -682,8 +682,11 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       try{return await finalize();}catch{if(!active())return;}
     }
     request.uploadAttempted=true;
-    const result=await client.storage.from('gi-real-receipts').upload(path,receipt.file,
-      {contentType:receipt.metadata.p_mime,upsert:false});
+    const mime=receipt.metadata.p_mime,original=receipt.file;
+    // Storage wraps Files in multipart bodies; the file part needs the inferred MIME too.
+    const upload=original.type===mime?original:new File([original],original.name,{type:mime,lastModified:original.lastModified});
+    const result=await client.storage.from('gi-real-receipts').upload(path,upload,
+      {contentType:mime,upsert:false});
     if(!active())return;
     if(result.error)throw result.error;
     return finalize();
