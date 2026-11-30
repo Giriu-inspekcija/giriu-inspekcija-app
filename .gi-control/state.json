@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v21-launch-20261130",
-  "mode": "manual",
-  "phase": "Authorize isolated V2.1 launch",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "V2.1 exact launch authorized; wait for full CI before paid requests",
   "checkpoint": {
     "main": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
     "active_issue": 93,
@@ -11,8 +11,8 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify deployment and exact V2.1 prep; authorize bounded isolated session, no #30 GO.",
-    "primary_head": "f8ee6007935384597f9da63af3fd23f47745c3c3",
+    "next": "Publish exact launch head; CI before API; no production mutation",
+    "primary_head": "0e80052c23e2294afe749a89544d81c06d53005c",
     "stacked_head": null,
     "runs": [
       {
@@ -56,39 +56,34 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "f8ee6007935384597f9da63af3fd23f47745c3c3",
-    "api_max_usd": 7,
-    "api_reserved_usd": 6,
-    "agent_deadline": "2026-11-30T13:00:00+02:00",
-    "agent_paused": true,
-    "remaining_api_calls": 31,
+    "agent_target": "0e80052c23e2294afe749a89544d81c06d53005c",
+    "api_max_usd": 5,
+    "api_reserved_usd": 0,
+    "agent_deadline": "2026-11-30T23:59:00+02:00",
+    "agent_paused": false,
+    "remaining_api_calls": 7,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
-      "session": "gi-v2-20261130-01",
-      "head": "74a30eb6fc51946da974da4db3e51b0cfdae5169",
-      "base": "5029812efc41707e5271ccf77a033ed766548691",
-      "phase": "authorized-recovery",
-      "used_calls": 1,
-      "limit_calls": 32,
-      "reserved_cents": 65,
-      "limit_cents": 2080,
+      "session": "gi-v21-20261130-01",
+      "head": "0e80052c23e2294afe749a89544d81c06d53005c",
+      "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
+      "phase": "authorized-v21",
+      "used_calls": 0,
+      "limit_calls": 7,
+      "reserved_cents": 0,
+      "limit_cents": 500,
       "input_tokens": 0,
       "output_tokens": 0,
       "blocks": [],
       "complete": false,
-      "prior_calls": 28,
-      "prior_estimated_reserved_cents": 2456,
-      "authorization": "30 additional calls plus 2 unused",
-      "previous_run": 46437258896,
+      "prior_calls": 29,
+      "prior_estimated_reserved_cents": 2521,
+      "authorization": "User authorized next V2.1 session, estimated $5 cap; 7 conservative reservations",
+      "previous_run": 46450223826,
       "block_index": 0,
-      "heartbeat": "2026-11-30T15:30:34.027985+00:00",
-      "run_id": 46450223826,
-      "block_name": "Private receipt storage end to end",
       "reason": null,
-      "recovery_count": 1,
-      "prior_failed_run": 46450223826,
-      "prior_failure": "incomplete model response; medium recovery"
+      "run_id": null
     },
     "release_ci": [
       46457009362,
@@ -104,7 +99,35 @@
       46502796173
     ],
     "hotfix_merge": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-    "v21_launch_candidate": "0e80052c23e2294afe749a89544d81c06d53005c"
+    "v21_launch_candidate": "0e80052c23e2294afe749a89544d81c06d53005c",
+    "agent_v2_history": [
+      {
+        "session": "gi-v2-20261130-01",
+        "head": "74a30eb6fc51946da974da4db3e51b0cfdae5169",
+        "base": "5029812efc41707e5271ccf77a033ed766548691",
+        "phase": "authorized-recovery",
+        "used_calls": 1,
+        "limit_calls": 32,
+        "reserved_cents": 65,
+        "limit_cents": 2080,
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "blocks": [],
+        "complete": false,
+        "prior_calls": 28,
+        "prior_estimated_reserved_cents": 2456,
+        "authorization": "30 additional calls plus 2 unused",
+        "previous_run": 46437258896,
+        "block_index": 0,
+        "heartbeat": "2026-11-30T15:30:34.027985+00:00",
+        "run_id": 46450223826,
+        "block_name": "Private receipt storage end to end",
+        "reason": null,
+        "recovery_count": 1,
+        "prior_failed_run": 46450223826,
+        "prior_failure": "incomplete model response; medium recovery"
+      }
+    ]
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -118,6 +141,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-11-30T22:14:00+02:00",
-  "target": "PR94"
+  "started_at": null,
+  "target": null
 }
