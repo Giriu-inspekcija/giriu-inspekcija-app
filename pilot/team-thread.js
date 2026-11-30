@@ -106,8 +106,8 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   }
   const taskLocked=row=>!!row.archived_at||row.status==='cancelled';
   function canLogTask(row){return !taskLocked(row)&&row.assigned_to===user()?.id&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(row.status);}
-  async function open(kind,id,changeUrl=true){
-    closeMap();
+  async function open(kind,id,changeUrl=true,preserveMap=false){
+    if(!preserveMap)closeMap();
     if(!user()||!Object.hasOwn(kindName,kind)||!uuid.test(id))return;
     if(changeUrl)history.replaceState(null,'',link(kind,id));
     const view={kind,id,actor:user().id,request:crypto.randomUUID()};
@@ -355,11 +355,16 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         if(changed)el('threadStatus').textContent='Yra naujų papildymų. Jūsų nepaskelbtas įrašas išsaugotas ekrane.';
         return;
       }
+      // Do not invalidate a map read in flight. The row access check above still runs.
+      if(content.querySelector('[data-do="map"]:disabled'))return;
       const expanded=[...content.querySelectorAll('details[open] > summary')].map(x=>x.textContent);
       const allHistory=!content.querySelector('[data-expand-history]');
       const scroll=dialog.scrollTop;
-      await open(view.kind,view.id,false);
-      if(active?.id!==view.id||active?.actor!==view.actor||!active?.row)return;
+      const reload=open(view.kind,view.id,false,true);
+      const refreshed=active;
+      await reload;
+      if(active!==refreshed||user()?.id!==view.actor)return;
+      if(!active?.row){closeMap();return;}
       if(allHistory&&active.history?.length>5){
         const list=content.querySelector('.thread-history');
         if(list)list.innerHTML=historyItems(active.history);

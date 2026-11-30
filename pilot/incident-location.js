@@ -999,5 +999,10 @@ window.giIncidentLocation=function(){
   el('savedMapClose')?.addEventListener('click',closeView);
   viewDialog?.addEventListener('cancel',e=>{e.preventDefault();closeView();});
   viewDialog?.addEventListener('close',()=>{if(viewer&&!viewDialog.open)closeView();});
-  return {reset,sync,stop,openView,openPicker,closeView,getExtra:()=>extras.map(p=>[...p])};
+  function openThreadView(points,title){
+    if(!openView(points,title))return false;
+    viewer.threadOwned=true;return true;
+  }
+  return {reset,sync,stop,openView,openThreadView,openPicker,closeView,
+    isThreadView:()=>viewer?.threadOwned===true&&viewDialog.open,getExtra:()=>extras.map(p=>[...p])};
 };

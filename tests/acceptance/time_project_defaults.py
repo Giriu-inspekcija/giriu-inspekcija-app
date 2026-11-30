@@ -76,13 +76,36 @@ def browser_check(admin_email,vol_email,uid,today):
             expect(f.locator('..').locator('summary')).to_contain_text('ALF UI')
             vc,vp=signin(vol_email,'Pixel 7')
             vp.locator('[data-nav=time]').click()
+            expect(vp.locator('#timeSection')).to_be_visible()
+            history=vp.locator('#workLogsList')
+            expect(history).to_contain_text('Projekto testas')
             vp.locator('#timeEntryPanel summary').click()
+            form=vp.locator('#manualTimeForm')
+            expect(form).to_be_visible()
             expect(vp.locator('#timeProject')).to_be_hidden()
+            expect(vp.locator('#manualTimeDate')).to_have_value(today.isoformat())
+            expect(vp.locator('#manualTimeTask')).to_have_value('')
+            form.locator('[data-time-preset="90"]').click()
+            expect(vp.locator('#manualTimeHours')).to_have_value('1')
+            expect(vp.locator('#manualTimeMinutes')).to_have_value('30')
             vp.locator('#manualTimeActivity').fill('UI ALF bandymas')
             vp.locator('#manualTimeNote').fill('Bandomasis įrašas')
-            vp.locator('#manualTimeForm button[type=submit]').click()
-            expect(vp.locator('#workLogsList')).to_contain_text('UI ALF bandymas')
-            assert sql(f"SELECT project_label FROM public.gi_work_logs WHERE volunteer_id='{uid}' AND activity_title='UI ALF bandymas'")=='ALF UI'
+            invalid=form.evaluate('form => Array.from(form.elements).filter(el => el.willValidate && !el.validity.valid).map(el => [el.id || el.name, el.validationMessage])')
+            assert not invalid, f'Mobile time form has invalid fields: {invalid!r}'
+            submit=form.locator('button[type=submit]')
+            expect(submit).to_be_enabled()
+            with vp.expect_response(lambda r: r.request.method=='POST' and r.url.split('?',1)[0].endswith('/rpc/gi_record_dated_time')) as saved:
+                submit.click()
+            response=saved.value
+            assert response.ok, f'gi_record_dated_time returned HTTP {response.status}: {response.text()}'
+            payload=response.request.post_data_json
+            assert payload['p_general'] is True and payload['p_project'] is None, 'Volunteer must leave project assignment to the server'
+            persisted=sql(f"SELECT project_label || '|' || work_date || '|' || minutes || '|' || general_activity || '|' || review_status "
+                          f"FROM public.gi_work_logs WHERE volunteer_id='{uid}' AND activity_title='UI ALF bandymas'")
+            assert persisted==f'ALF UI|{today.isoformat()}|90|false|submitted', f'Unexpected persisted mobile time entry: {persisted!r}'
+            expect(history).to_contain_text('UI ALF bandymas')
+            expect(history.get_by_text('UI ALF bandymas',exact=True)).to_be_visible()
+            expect(history).to_contain_text('Projekto testas')
             vc.close()
             f=ap.locator('form[data-project-default="'+uid+'"]')
             if not f.is_visible(): f.locator('..').locator('summary').click()
