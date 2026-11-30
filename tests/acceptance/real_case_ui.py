@@ -33,7 +33,7 @@ with sync_playwright() as p:
           window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root')});
         }""")
         page.evaluate("ui.open()")
-        page.get_by_text('Sukurti atvejį',exact=True).click()
+        page.locator('summary').filter(has_text='Sukurti atvejį').click()
         page.get_by_label('Registro ID',exact=True).fill('QA-12345')
         page.get_by_label('Atvejo pavadinimas',exact=True).fill('Synthetic case')
         page.get_by_label('Atvejo aprašymas',exact=True).fill('Synthetic case description')
@@ -42,7 +42,7 @@ with sync_playwright() as p:
         assert page.evaluate("calls.find(x=>x[0]==='gi_real_create_case')[1].p_sensitivity")== 'restricted'
         page.get_by_role('button',name='← Atvejų sąrašas').click()
         page.get_by_role('button',name='Įvykis: Synthetic event').click()
-        page.get_by_text('Pridėti kontaktą',exact=True).click()
+        page.locator('summary').filter(has_text='Pridėti kontaktą').click()
         page.get_by_label('Kontaktinė informacija',exact=True).fill('Synthetic contact')
         page.get_by_role('button',name='Pridėti kontaktą',exact=True).click()
         page.get_by_text('Nepavyko patvirtinti išsaugojimo.',exact=False).wait_for()

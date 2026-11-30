@@ -18,6 +18,7 @@ window.giIncidentLocation=function(){
     return [Math.atan(Math.sinh(Math.PI*(1-2*clamp(y,0,size)/size)))*180/Math.PI,wrap(x,size)/size*360-180];
   }
   let center=[55.2,24.0],zoom=8,selected=null,generation=0,drag=null;
+  let viewer=null;const viewDialog=el('savedMapDialog'),viewHost=el('savedMapHost'),mapHome=panel.parentNode;
   let best=null,watch=null,timer=null,searching=false;
   const tileNodes=new Map();
   const orthoService='https://www.geoportal.lt/mapproxy/rest/services/nzt_ort10lt_recent_wm/MapServer';
@@ -155,6 +156,7 @@ window.giIncidentLocation=function(){
     infoKey='';detailKey='';infoPoint=null;
   }
   function setInspectMode(on){
+    if(viewer)on=true;
     inspectMode=on;inspected=null;infoButton.setAttribute('aria-pressed',String(on));
     infoButton.title=on?'Baigti tyrinėti':'Tirti vietą';
     infoButton.setAttribute('aria-label',infoButton.title);
@@ -745,13 +747,14 @@ window.giIncidentLocation=function(){
       const [px,py]=project(...p,zoom),dx=wrap(px-cx+world(zoom)/2,world(zoom))-world(zoom)/2;
       node.style.left=(w/2+dx)+'px';node.style.top=(h/2+py-cy)+'px';node.hidden=false;
     }
-    if(selected){position(pin,selected);pin.textContent='1';}else pin.hidden=true;
+    const shown=viewer?viewer.points:allPoints();
+    if(shown.length){position(pin,shown[0]);pin.textContent='1';}else pin.hidden=true;
     if(inspectMode&&inspected)position(el('mapInspectPin'),inspected);else el('mapInspectPin').hidden=true;
-    extraLayer.replaceChildren(...extras.map((p,i)=>{
+    extraLayer.replaceChildren(...shown.slice(1).map((p,i)=>{
       const marker=document.createElement('span');marker.className='map-extra-pin';marker.textContent=String(i+2);
       position(marker,p);return marker;
     }));
-    if(best){
+    if(best&&!viewer){
       position(gpsDot,best.point);position(gpsCircle,best.point);
       const metresPerPixel=40075016.686*Math.cos(clamp(best.point[0],-maxLat,maxLat)*Math.PI/180)/world(zoom);
       const diameter=clamp(2*best.accuracy/metresPerPixel,10,100000);
@@ -761,7 +764,7 @@ window.giIncidentLocation=function(){
   }
   function choose(p){
     if(basemap==='ortho'&&!orthoReady){status.textContent='Palaukite ortofoto arba pasirinkite įprastą žemėlapį.';return;}
-    if(inspectMode){inspected=p;showPointInfo(p,'Tiriama vieta (ne įvykio taškas)');render();return;}
+    if(viewer||inspectMode){inspected=p;showPointInfo(p,'Tiriama vieta (ne įvykio taškas)');render();return;}
     const index=chooseIndex();if(index<0)return;
     stop();writePoint(p,index);
     gpsStatus.textContent='Vieta pasirinkta žemėlapyje.';
@@ -769,7 +772,7 @@ window.giIncidentLocation=function(){
     render();
   }
   function sync(savedExtras){
-    selected=parse(input.value);
+    closeView();selected=parse(input.value);
     if(Array.isArray(savedExtras))extras=savedExtras.filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180).slice(0,19);
     if(!selected)extras=[];
     updatePoints();
@@ -790,7 +793,7 @@ window.giIncidentLocation=function(){
     gps.disabled=false;gps.textContent='◎ Nustatyti GPS';
   }
   function reset(){
-    stop();best=null;basemap='street';orthoPeriod='recent';permitFilter='active';el('mapPermitFilter').value='active';el('forestPermitFilter').value='active';selectedLayers.clear();for(const k of Object.keys(layerDefs))el('layer-'+k).checked=false;updateLayerButton();overlayCredit.textContent='';updateBasemap();
+    closeView();stop();best=null;basemap='street';orthoPeriod='recent';permitFilter='active';el('mapPermitFilter').value='active';el('forestPermitFilter').value='active';selectedLayers.clear();for(const k of Object.keys(layerDefs))el('layer-'+k).checked=false;updateLayerButton();overlayCredit.textContent='';updateBasemap();
     gpsStatus.textContent='Vieta nepasirinkta.';
     selected=null;extras=[];multi=false;setInspectMode(false);showPointInfo(null);updatePoints();center=[55.2,24.0];zoom=8;drag=null;status.textContent='';closeMap();
   }
@@ -802,6 +805,7 @@ window.giIncidentLocation=function(){
       +(select?' Vieta pasirinkta.':'');
   }
   function startGps(select=true){
+    if(viewer)return;
     if(!navigator.geolocation){gpsStatus.textContent='GPS nepalaikomas. Galite naudoti žemėlapį arba rankines koordinates.';return;}
     const index=select?chooseIndex():0;if(index<0)return;
     stop();best=null;gpsIndex=index;const token=generation;searching=true;
@@ -863,7 +867,7 @@ window.giIncidentLocation=function(){
     if(!panel.hidden)requestAnimationFrame(render);
   }
   el('mapFullscreen').addEventListener('click',()=>fullscreen(!panel.classList.contains('map-fullscreen')));
-  el('mapDone').addEventListener('click',()=>{closeMap();el('incidentMapOpen').focus({preventScroll:true});});
+  el('mapDone').addEventListener('click',()=>{if(viewer){closeView();return;}closeMap();el('incidentMapOpen').focus({preventScroll:true});});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('map-fullscreen')){e.preventDefault();fullscreen(false);}});
   el('incidentLocationClear').addEventListener('click',()=>{input.value='';reset();});
 
@@ -921,5 +925,49 @@ window.giIncidentLocation=function(){
   });
   map.addEventListener('wheel',e=>{if(document.activeElement!==map&&!e.ctrlKey)return;e.preventDefault();zoom=clamp(zoom+(e.deltaY<0?1:-1),3,19);render();},{passive:false});
   window.addEventListener('resize',render);
-  return {reset,sync,stop,getExtra:()=>extras.map(p=>[...p])};
+  // Reuse the same GIS map and controls; saved points never mutate the draft.
+  function fitSaved(points){
+    for(let z=16;z>=3;z--){
+      const xy=points.map(p=>project(...p,z)),xs=xy.map(p=>p[0]),ys=xy.map(p=>p[1]);
+      const a=Math.min(...xs),b=Math.max(...xs),c=Math.min(...ys),d=Math.max(...ys);
+      if(z===3||(b-a<=Math.max(100,map.clientWidth-70)&&d-c<=Math.max(100,map.clientHeight-70))){
+        zoom=z;center=unproject((a+b)/2,(c+d)/2,z);break;
+      }
+    }
+  }
+  function openView(raw,title='Įvykio žemėlapis'){
+    closeView();
+    const points=(Array.isArray(raw)?raw:[]).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180).map(p=>[...p]);
+    if(!points.length||points.length>2000||!viewDialog||!viewHost)return false;
+    stop();closeMap();cancelInfo();infoCard.hidden=true;
+    viewer={points,center:[...center],zoom};
+    el('savedMapTitle').textContent=title;el('savedMapCount').textContent=points.length+' išsaugotų taškų · peržiūra';
+    el('savedMapPoint').replaceChildren(...points.map((p,i)=>new Option((i+1)+'. '+format(p),String(i))));
+    viewHost.append(panel);panel.hidden=false;el('forestInfoInside').append(infoCard);
+    for(const id of ['mapPointMode','mapAddGps','mapMyLocation','mapInspect'])el(id).hidden=true;
+    el('mapDone').textContent='Uždaryti';setInspectMode(true);viewDialog.showModal();
+    fitSaved(points);showPointInfo(points[0],'Išsaugotas taškas 1');render();return true;
+  }
+  function closeView(){
+    if(!viewer)return;
+    const saved=viewer;viewer=null;cancelInfo();inspected=null;inspectMode=false;
+    closeMap();cancelInfo();infoCard.hidden=true;
+    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
+    el('forestProtectionList').replaceChildren();el('forestPermitList').replaceChildren();permitRows=[];
+    mapHome.insertBefore(panel,el('forestInfoOutside'));
+    for(const id of ['mapPointMode','mapMyLocation','mapInspect'])el(id).hidden=false;
+    infoButton.setAttribute('aria-pressed','false');infoButton.title='Tirti vietą';infoButton.setAttribute('aria-label','Tirti vietą');el('mapInspectHint').hidden=true;
+    el('mapDone').textContent='Baigti';center=saved.center;zoom=saved.zoom;updatePoints();
+    el('savedMapPoint').replaceChildren();el('savedMapTitle').textContent='';el('savedMapCount').textContent='';el('mapSearchInput').value='';
+    if(viewDialog.open)viewDialog.close();
+  }
+  el('savedMapPoint')?.addEventListener('change',()=>{
+    const index=Number(el('savedMapPoint').value),p=viewer?.points[index];if(!p)return;
+    center=[...p];zoom=16;inspected=null;showPointInfo(p,'Išsaugotas taškas '+(index+1));render();
+  });
+  el('savedMapFit')?.addEventListener('click',()=>{if(viewer){fitSaved(viewer.points);render();}});
+  el('savedMapClose')?.addEventListener('click',closeView);
+  viewDialog?.addEventListener('cancel',e=>{e.preventDefault();closeView();});
+  viewDialog?.addEventListener('close',()=>{if(viewer&&!viewDialog.open)closeView();});
+  return {reset,sync,stop,openView,closeView,getExtra:()=>extras.map(p=>[...p])};
 };

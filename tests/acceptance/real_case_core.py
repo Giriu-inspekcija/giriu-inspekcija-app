@@ -345,7 +345,35 @@ def exercise_real_case_core(chief):
     first=discover(chief,limit=1)[0]
     assert len(discover(chief,after=first['cursor_key']))==4
     print('PASS scoped discovery, no description leakage, pagination and role gate',flush=True)
+    # Location permissions follow description, never photo-only grants.
+    point_id=str(uuid.uuid4())
+    point_args={'p_id':point_id,'p_case':case,'p_description':'Synthetic location event','p_observed':None,'p_points':[[55.1,24.2],[55.2,24.3]]}
+    for bad in (None,[[91,24]],[[55,181]],[[55,"24"]],[[55,24]]*21):
+        rpc('gi_real_add_incident_with_points',dict(point_args,p_points=bad),chief,deny)
+    rpc('gi_real_add_incident_with_points',point_args,fresh,deny)
+    assert rpc('gi_real_add_incident_with_points',point_args,chief)==point_id
+    assert rpc('gi_real_add_incident_with_points',point_args,other)==point_id
+    rpc('gi_real_add_incident_with_points',dict(point_args,p_points=[[55.3,24.4]]),chief,deny)
+    sibling_id=str(uuid.uuid4())
+    rpc('gi_real_add_incident_with_points',dict(point_args,p_id=sibling_id,p_points=[[55.4,24.5]]),other)
+    point_scope=dict(grant,p_target=point_id)
+    def locations(token):
+        return rows('gi_real_incident_locations',token,'select=incident_id,points&case_id=eq.'+case)
+    assert len(locations(chief))==2 and len(locations(other))==2
+    assert locations(fresh)==[] and locations(candidate)==[] and locations(outsider)==[]
+    partial(point_scope,['photos'],chief)
+    assert locations(fresh)==[]
+    partial(point_scope,['description'],chief)
+    assert locations(fresh)==[{'incident_id':point_id,'points':point_args['p_points']}]
+    assert change(case_grant,True,other) is True
+    assert len(locations(fresh))==2
+    assert change(case_grant,False,other) is False
+    assert len(locations(fresh))==1
+    partial(point_scope,[],chief)
+    assert locations(fresh)==[]
+    print('PASS saved coordinates, validation, idempotency, scope isolation and case aggregation',flush=True)
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert locations(chief)==[]
     assert rpc('gi_real_workspace_enabled',{},chief) is False
     assert discover(chief)==[]
     assert rows('gi_real_cases',chief,'select=id')==[]

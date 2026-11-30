@@ -208,13 +208,13 @@
   const incidentLocation=window.giIncidentLocation();
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
-    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection')})
+    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>incidentLocation.closeView()})
     :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
-  let signInFlight=null, feedbackSending=false, feedbackRetry=null;
+  let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
   function showLoggedOut() {
     $('authLoading').hidden=true;feedbackRetry=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
-    realCases.clear();$('realCasesNav').hidden=true;
+    savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
     feedbackVisibleCount=4;feedbackShowResolved=false;
@@ -251,7 +251,7 @@
     if(currentUser?.id!==actor)return false;
     if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
       $('workspace').hidden=true;
-      realCases.clear();$('realCasesNav').hidden=true;
+      savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
       throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
     }
@@ -355,6 +355,7 @@
   }
   async function refreshWorkspace({appendTasks = false} = {}) {
     if(!currentUser || loading) return false;
+    savedMapSeq++;incidentLocation.closeView();
     const uiState=captureWorkspaceUi();
     loading = true;
     const actor=currentUser.id;
@@ -537,6 +538,7 @@
     if(activePanel==='realCases'&&name!=='realCases')realCases.clear();
     if(name==='documents'&&!canWriteDocuments())name='tasks';
     if(name==='team'&&!staff())name='tasks';
+    if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
     activePanel=name;
     $('quickFeedback').hidden=!approved();
     for(const panel of ['tasks','time','incidents','realCases','documents','team','feedback']){
@@ -732,7 +734,7 @@
       return '<details class="card incident-compact" data-incident-id="'+escapeHTML(v.id)+'"'+(expanded.has(v.id)?' open':'')+'><summary><b>'+escapeHTML(incidentCategoryLabel[v.category]||v.category)+'</b><span class="small">'+escapeHTML(v.status==='draft'?'Juodraštis':'Pateikta')+'</span><span class="incident-preview">'+escapeHTML(v.description||'')+'</span></summary>'
         +(staff()?'<p class="small">Pateikė: '+escapeHTML(owner?personName(owner):v.reporter_id===currentUser?.id?'Aš':'Naudotojas')+'</p>':'')
         +'<p>'+escapeHTML(v.description)+'</p>'
-        +(v.latitude!==null&&v.longitude!==null?'<p class="small">Išsaugota vieta: '+escapeHTML(v.latitude)+'; '+escapeHTML(v.longitude)+(v.extra_points?.length?' · '+(1+v.extra_points.length)+' taškai':'')+'</p>':'')
+        +(v.latitude!==null&&v.longitude!==null?'<p class="small">Išsaugota vieta: '+escapeHTML(v.latitude)+'; '+escapeHTML(v.longitude)+(v.extra_points?.length?' · '+(1+v.extra_points.length)+' taškai':'')+'</p><button type="button" class="outline" data-saved-map="'+escapeHTML(v.id)+'">Atverti žemėlapį</button>':'')
         +(v.status==='submitted'?'<p>'+thread.link('incident',v.id,'Atverti kortelę ir istoriją')+'</p>':'')
         +(v.observed_at?'<p class="small">'+escapeHTML(window.giDeadlines.display(v.observed_at))+' (Vilniaus laiku)</p>':'')
         +'<button class="outline" type="button" data-photos="'+escapeHTML(v.id)+'">Nuotraukos</button><div data-gallery></div>'
@@ -2464,6 +2466,14 @@
   $('incidentsList').addEventListener('click',async event=>{
     const b=event.target.closest('button');
     if(!b)return;
+    if(b.dataset.savedMap){
+      const actor=currentUser?.id,seq=++savedMapSeq,id=b.dataset.savedMap;b.disabled=true;
+      try{const x=await client.from('gi_incidents').select('latitude,longitude,extra_points').eq('id',id).maybeSingle();
+        if(currentUser?.id!==actor||seq!==savedMapSeq||activePanel!=='incidents')return;
+        if(x.error||!x.data||x.data.latitude==null||x.data.longitude==null)throw Error('no access');
+        if(!incidentLocation.openView([[x.data.latitude,x.data.longitude],...(x.data.extra_points||[])],'Įvykio žemėlapis'))throw Error('no points');
+      }catch{if(seq===savedMapSeq)toast('Įvykio koordinatės nepasiekiamos.',true);}finally{b.disabled=false;}return;
+    }
     if(b.dataset.openCase)return run(()=>client.rpc('gi_open_case',{p_incident:b.dataset.openCase}),'Atvejo patikra pradėta.');
     if(b.dataset.removePhoto){
       if(!await ask('Pašalinti šią nuotrauką iš juodraščio?'))return;

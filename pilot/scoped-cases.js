@@ -1,6 +1,6 @@
 // II.C: scoped cases workspace; never stores real case content locally.
 'use strict';
-window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
+window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>false, closeMap=()=>{}}) => {
   const categories=[['description','Aprašymas / vieta'],['photos','Nuotraukos'],['documents','Dokumentai'],['tasks','Užduotys'],['emails','Laiškai'],['history','Istorija'],['contacts','Kontaktai']];
   let epoch=0, selected=null, cursor=null, query='', enabled=false, writing=false;
   const node=(tag,text,props={})=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;Object.assign(el,props);return el};
@@ -9,7 +9,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
   const message=(parent,text)=>parent.append(node('p',text,{className:'small'}));
   const rpc=async(name,args={})=>{const x=await client.rpc(name,args);if(x.error)throw x.error;return x.data};
   const live=(stamp,uid)=>enabled&&stamp===epoch&&user()?.id===uid;
-  const clear=()=>{epoch++;selected=null;cursor=null;query='';enabled=false;writing=false;root.replaceChildren()};
+  const clear=()=>{closeMap();epoch++;selected=null;cursor=null;query='';enabled=false;writing=false;root.replaceChildren()};
   async function gate(){try{return await rpc('gi_real_workspace_enabled')===true}catch{return false}}
   const sourceURL=x=>{
     const id=encodeURIComponent(x.external_id);
@@ -79,8 +79,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
       const d=desc[0];
       mutationForm(parent,'Keisti atvejo būseną',[{key:'status',label:'Būsena',options:statuses,value:d.status}],
         'gi_real_set_status',v=>({p_case:scope.id,p_revision:d.revision,p_status:v.status}),reload,stamp,uid);
-      mutationForm(parent,'Pridėti įvykį',[textField('description','Įvykio aprašymas',6000,5,true)],
-        'gi_real_add_incident',(v,id)=>({p_id:id,p_case:scope.id,p_description:v.description,p_observed:null}),reload,stamp,uid);
+      mutationForm(parent,'Pridėti įvykį',[textField('description','Įvykio aprašymas',6000,5,true),{key:'points',label:'Koordinatės (platuma, ilguma; po vieną tašką eilutėje)',max:1400,multiline:true,required:false}],
+        'gi_real_add_incident_with_points',(v,id)=>{
+          const points=v.points?v.points.split(/\r?\n/).filter(x=>x.trim()).map(x=>{
+            const m=x.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/);
+            if(!m)throw Error('coordinates');const p=[Number(m[1]),Number(m[2])];if(Math.abs(p[0])>90||Math.abs(p[1])>180)throw Error('coordinates');return p;
+          }):[];
+          if(points.length>20)throw Error('too many points');
+          return {p_id:id,p_case:scope.id,p_description:v.description,p_observed:null,p_points:points};
+        },reload,stamp,uid);
     }
     mutationForm(parent,'Pridėti kontaktą',[textField('details','Kontaktinė informacija',2000,1,true)],
       isCase?'gi_real_add_contact':'gi_real_add_incident_contact',
@@ -133,7 +140,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
     select.addEventListener('change',refresh);
   }
   async function detail(scope){
-    const stamp=++epoch,uid=user()?.id;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));
+    closeMap();const stamp=++epoch,uid=user()?.id;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));
     try{
       if(!await gate())throw Error('closed');
       const visible=await rpc('gi_real_scope_list',{p_after:null,p_search:scope.id,p_limit:10});
@@ -152,6 +159,21 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
         table('gi_real_case_events','event_type,recorded_at',filter)
       ]);
       if(!live(stamp,uid))return;
+      if(scope.description_visible){
+        const mapButton=button('Atverti žemėlapį',async()=>{
+          mapButton.disabled=true;
+          try{
+            const rows=[];for(let start=0;start<100;start+=25){
+              const x=await client.from('gi_real_incident_locations').select('incident_id,points').eq(isCase?'case_id':'incident_id',scope.id).order('incident_id').range(start,start+24);
+              if(x.error)throw x.error;if(!live(stamp,uid))return;rows.push(...(x.data||[]));if((x.data||[]).length<25)break;
+            }
+            const points=rows.flatMap(row=>row.points||[]);
+            if(!points.length){message(box,'Prieinamų išsaugotų koordinačių nėra.');return;}
+            if(rows.length===100)message(box,'Rodoma iki 100 įvykių; kitus atverkite atskirai.');
+            if(!showMap(points,isCase?'Atvejo žemėlapis':'Įvykio žemėlapis'))throw Error('map unavailable');
+          }catch{if(live(stamp,uid))message(box,'Žemėlapio duomenys nepasiekiami.');}finally{mapButton.disabled=false;}
+        });box.append(mapButton);
+      }
       for(const d of desc){message(box,d.summary||d.description);if(isCase)message(box,d.external_ref+' · '+(statuses.find(x=>x[0]===d.status)?.[1]||d.status));}
       if(isCase){
         const children=await table('gi_real_incidents','id,description',{case_id:scope.id});
@@ -169,7 +191,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
   async function open(){
-    const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
+    closeMap();const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
     if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
     enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
     if(isStaff())mutationForm(box,'Sukurti atvejį',[

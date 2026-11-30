@@ -794,4 +794,44 @@ $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) TO authenticated;
 
+
+-- Saved locations inherit the description permission at incident scope.
+CREATE TABLE public.gi_real_incident_locations(
+ incident_id uuid PRIMARY KEY,
+ case_id uuid NOT NULL,
+ points jsonb NOT NULL CHECK(jsonb_typeof(points)='array' AND jsonb_array_length(points)<=20),
+ FOREIGN KEY(incident_id,case_id) REFERENCES public.gi_real_incidents(id,case_id)
+);
+CREATE INDEX gi_real_incident_locations_case ON public.gi_real_incident_locations(case_id,incident_id);
+ALTER TABLE public.gi_real_incident_locations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gi_real_incident_locations FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.gi_real_incident_locations TO authenticated;
+CREATE POLICY gi_real_locations_read ON public.gi_real_incident_locations FOR SELECT TO authenticated
+ USING (private.gi_real_can_read_incident_category(incident_id,'description'));
+
+CREATE FUNCTION private.gi_real_add_incident_with_points(p_id uuid,p_case uuid,p_description text,p_observed timestamptz,p_points jsonb) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE p jsonb; v_id uuid; v_points jsonb;
+BEGIN
+ IF NOT private.gi_real_staff() THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ IF p_points IS NULL OR jsonb_typeof(p_points)<>'array' THEN RAISE EXCEPTION 'Invalid point list'; END IF;
+ IF jsonb_array_length(p_points)>20 THEN RAISE EXCEPTION 'Too many points'; END IF;
+ FOR p IN SELECT value FROM jsonb_array_elements(p_points) LOOP
+  IF jsonb_typeof(p)<>'array' THEN RAISE EXCEPTION 'Invalid point'; END IF;
+  IF jsonb_array_length(p)<>2 OR jsonb_typeof(p->0)<>'number' OR jsonb_typeof(p->1)<>'number' THEN RAISE EXCEPTION 'Invalid point'; END IF;
+  IF abs((p->>0)::numeric)>90 OR abs((p->>1)::numeric)>180 THEN RAISE EXCEPTION 'Invalid coordinates'; END IF;
+ END LOOP;
+ v_id:=private.gi_real_add_incident(p_id,p_case,p_description,p_observed);
+ PERFORM 1 FROM public.gi_real_incidents WHERE id=v_id FOR UPDATE;
+ INSERT INTO public.gi_real_incident_locations(incident_id,case_id,points) VALUES(v_id,p_case,p_points)
+ ON CONFLICT(incident_id) DO NOTHING;
+ SELECT points INTO v_points FROM public.gi_real_incident_locations WHERE incident_id=v_id;
+ IF v_points IS DISTINCT FROM p_points THEN RAISE EXCEPTION 'Incident coordinates already saved'; END IF;
+ RETURN v_id;
+END $$;
+CREATE FUNCTION public.gi_real_add_incident_with_points(p_id uuid,p_case uuid,p_description text,p_observed timestamptz,p_points jsonb) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_incident_with_points(p_id,p_case,p_description,p_observed,p_points) $$;
+REVOKE ALL ON FUNCTION private.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb),public.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb),public.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb) TO authenticated;
+
 COMMIT;
