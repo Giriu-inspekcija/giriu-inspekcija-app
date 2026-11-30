@@ -319,7 +319,9 @@ def main():
  if [p['sha'] for p in trigger['parents']]!=[PREP_HEAD] or set(f['filename'] for f in trigger['files'])!={'.github/workflows/gi-bounded-api-worker.yml'}:
   raise RuntimeError('unexpected V2 launch commit')
  prep=gh(ROOT+'/commits/'+PREP_HEAD)
- if [p['sha'] for p in prep['parents']]!=[BASELINE]:raise RuntimeError('unverified V2 preparation base')
+ if [p['sha'] for p in prep['parents']]!=['9be6a7c54efeabb493cda29a9d866522b3120705']:raise RuntimeError('unverified V2 preparation parent')
+ origin=gh(ROOT+'/commits/9be6a7c54efeabb493cda29a9d866522b3120705')
+ if [p['sha'] for p in origin['parents']]!=[BASELINE]:raise RuntimeError('unverified V2 preparation base')
  rr=runs(BASELINE,FINAL_CHECKS)
  if not all(x and x['status']=='completed' and x['conclusion']=='success' for x in rr) or [x['id'] for x in rr]!=[46446857921,46446947290,46446867334,46446877821]:raise RuntimeError('exact baseline full CI not verified')
  prep_checks=runs(PREP_HEAD,['ci.yml',FOCUSED])

@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 8
     env:
       GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gi-playwright
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/gi-playwright
     steps:
       - uses: actions/checkout@v4
         with:
