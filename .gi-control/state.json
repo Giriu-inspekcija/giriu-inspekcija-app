@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-20261130-release381-version",
-  "mode": "manual",
-  "phase": "publish version correction only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "Release #96 corrected version; CI pending",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "Morning 2b0ca3e static PASS; integration and ALF CI running. Protocol v3 eliminates durable lock for routine staging CAS only; all shared/production ops remain guarded.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify #96 exact head all required CI and release preflight; merge only tested UI, then verify Cloudflare live deployment. Keep #94 and real case gate separate.",
+    "next": "Verify exact #96 CI, merge and confirm public deployment; #94 remains draft",
     "primary_head": "85e39bab9a5b39190374efd94a086cd95503dcad",
     "stacked_head": null,
     "runs": [
