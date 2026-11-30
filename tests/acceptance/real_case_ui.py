@@ -694,5 +694,97 @@ with sync_playwright() as p:
         assert expenses.count()==0
         page.evaluate("ui.clear()")
         assert page.locator('#root').inner_text()==''
+        # Test the existing review and work contracts together on a narrow viewport.
+        mobile=browser.new_page(viewport={'width':375,'height':667},timezone_id='Europe/Vilnius')
+        mobile.set_content('<main id="root"></main>')
+        mobile.add_script_tag(path=str(JS))
+        mobile.evaluate("""() => {
+          const scope={id:'retention-case',scope_kind:'case',label:'Synthetic retention case',description_visible:true};
+          const state=window.fixture={staff:true,visible:true,reviews:[],attempts:[],work:null,reads:0};
+          const client={
+            async rpc(name,a){
+              let data=[];
+              if(name==='gi_real_workspace_enabled')data=true;
+              if(name==='gi_real_scope_list')data=state.visible?[scope]:[];
+              if(name==='gi_real_record_retention_review'){
+                if(!state.staff||a.p_case!==scope.id)throw Error('Unexpected review access');
+                state.attempts.push(a);
+                if(state.attempts.length===1){
+                  state.reviews.push({reviewer_id:'reviewer',reviewed_at:'2026-01-01T12:00:00Z',note:a.p_note,next_review_on:a.p_next_review_on});
+                  return {data:null,error:{message:'Lost review response'}};
+                }
+                if(JSON.stringify(a)!==JSON.stringify(state.attempts[0]))throw Error('Changed retry');
+                data=a.p_request;
+              }
+              if(name==='gi_real_grant_work'){
+                if(!state.staff||a.p_case!==scope.id||a.p_assignee!=='vol')throw Error('Unexpected assignment');
+                state.work={id:a.p_id,title:a.p_title,instructions:a.p_instructions,due_at:a.p_due};data=a.p_id;
+              }
+              if(name==='gi_real_scope_work'&&state.staff&&a.p_scope==='case'&&a.p_target===scope.id&&state.work)data=[state.work];
+              if(name==='gi_real_my_work'&&!state.staff&&state.work)data=[state.work];
+              return {data,error:null};
+            },
+            from(name){return {filter:null,ordering:[],select(){return this},eq(k,v){this.filter=[k,v];return this},
+              order(k,o){this.ordering.push([k,o.ascending]);return this},async limit(n){
+                if(name!=='gi_real_retention_reviews')return {data:[],error:null};
+                state.reads++;
+                if(!state.staff||n!==20||String(this.filter)!=='case_id,retention-case'||
+                   String(this.ordering)!=='reviewed_at,false,request_id,false')throw Error('Unexpected review query');
+                const result={data:state.reviews.slice(),error:null};
+                if(state.hold)return new Promise(resolve=>{state.release=()=>resolve(result);});
+                return result;
+              }};}
+          };
+          window.workspace=giRealCases({client,user:()=>({id:state.staff?'reviewer':'vol'}),isStaff:()=>state.staff,
+            volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root')});
+        }""")
+        mobile.evaluate('workspace.open()')
+        mobile.get_by_role('button',name='Atvejis: Synthetic retention case',exact=True).click()
+        review_title='Įrašyti saugojimo peržiūrą'
+        mobile.locator('summary').get_by_text(review_title,exact=True).click()
+        mobile.get_by_label('Saugojimo peržiūros pastaba',exact=True).fill('  Synthetic retention decision  ')
+        mobile.get_by_label('Kita peržiūros data',exact=True).fill('2026-04-15')
+        save_review=mobile.get_by_role('button',name=review_title,exact=True)
+        save_review.click()
+        mobile.get_by_role('status').filter(has_text='Nepavyko patvirtinti išsaugojimo.').wait_for()
+        save_review.click()
+        saved_note=mobile.get_by_text('Synthetic retention decision',exact=True)
+        saved_note.wait_for()
+        assert mobile.get_by_text('Kita peržiūra: 2026-04-15',exact=True).is_visible()
+        first,second=mobile.evaluate('fixture.attempts')
+        assert first==second=={'p_case':'retention-case','p_request':first['p_request'],
+                              'p_note':'Synthetic retention decision','p_next_review_on':'2026-04-15'}
+        assert UUID(first['p_request']).version==4 and saved_note.count()==1
+
+        mobile.locator('summary').get_by_text('Priskirti užduotį',exact=True).click()
+        mobile.get_by_label('Atsakingas savanoris',exact=True).select_option('vol')
+        mobile.get_by_label('Užduoties pavadinimas',exact=True).fill('Synthetic deadline task')
+        mobile.get_by_label('Užduoties instrukcijos',exact=True).fill('Review the synthetic checklist')
+        mobile.get_by_label('Terminas (vietos laiku)',exact=True).fill('2026-01-15T10:30')
+        mobile.get_by_role('button',name='Priskirti užduotį',exact=True).click()
+        deadline=mobile.locator('time[datetime="2026-01-15T08:30:00.000Z"]')
+        deadline.wait_for()
+        assert mobile.evaluate('fixture.work.due_at')=='2026-01-15T08:30:00.000Z'
+
+        refresh_card=mobile.get_by_role('button',name='Atnaujinti atvejo kortelę',exact=True)
+        mobile.evaluate('fixture.hold=true')
+        refresh_card.click()
+        mobile.wait_for_function("typeof fixture.release==='function'")
+        mobile.evaluate('fixture.staff=false; fixture.visible=false')
+        refresh_card.click()
+        mobile.get_by_text('Nėra prieinamų atvejų.',exact=True).wait_for()
+        mine=mobile.locator('section').filter(has=mobile.get_by_role('heading',name='Mano užduotys',exact=True))
+        mine.get_by_text('Synthetic deadline task · Review the synthetic checklist',exact=True).wait_for()
+        assert mine.locator('time').get_attribute('datetime')=='2026-01-15T08:30:00.000Z'
+        reads=mobile.evaluate('fixture.reads')
+        mobile.evaluate('async () => { fixture.release(); await new Promise(resolve=>setTimeout(resolve,0)); }')
+        assert mobile.evaluate('fixture.reads')==reads
+        assert saved_note.count()==0 and save_review.count()==0
+        assert mobile.get_by_role('heading',name='Saugojimo peržiūra',exact=True).count()==0
+        mobile.evaluate('fixture.work=null')
+        mobile.get_by_role('button',name='Atnaujinti darbo vietą',exact=True).click()
+        mine.get_by_text('Priskirtų užduočių nėra.',exact=True).wait_for()
+        assert deadline.count()==0
+        mobile.close()
         browser.close()
         print('PASS scoped cases UI '+engine.name+' one-click full/revoke, independent choices, stale scope removal, closed gate')
