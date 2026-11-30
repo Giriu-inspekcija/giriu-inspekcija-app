@@ -68,7 +68,7 @@
       "session": "gi-v24-20261130-04",
       "head": "111e861297cceefd7d5c0aad03e823758cd05cbc",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 29,
       "limit_calls": 57,
       "reserved_cents": 1885,
@@ -119,7 +119,7 @@
       "block_index": 2,
       "reason": null,
       "run_id": 46523164096,
-      "heartbeat": "2026-11-30T22:45:55.085570+00:00",
+      "heartbeat": "2026-11-30T22:46:03.852180+00:00",
       "launch_ci": [
         46516523052,
         46516424269,
@@ -171,22 +171,22 @@
         }
       ],
       "last_review": {
-        "head": "f4d5cba1496bad58ece68a3dc48a506453f57126",
+        "head": "111e861297cceefd7d5c0aad03e823758cd05cbc",
         "block": "Private receipt storage mobile workflow",
         "criteria": {
           "F3": {
             "verdict": "met",
-            "reference": "`pilot/scoped-cases.js`: `expenseReceipt` enforces the 1-byte–10 MiB range and infers empty MIME from file signatures. `storeExpenseReceipt` uploads unchanged bytes, and `expenseSection` guards async submission and download with session and view checks. The exact-head synthetic SDK browser checks in CI run 46528443522 cover empty MIME, size errors, byte-identical upload and download, and suppression of a delayed Storage download after the session changes.",
+            "reference": "In pilot/scoped-cases.js, expenseReceipt infers empty MIME from file signatures, rejects zero-byte and over-10-MiB files with an explicit error, and preserves the original bytes. storeExpenseReceipt uploads those bytes without conversion. The download handler rechecks the active session and project after each await. The mocked Chromium/WebKit cases in tests/acceptance/real_case_ui.py assert exact upload and download bytes, size errors without writes, and no download after a session change during a pending Storage read. Exact-head CI run 46529520960 passed the mocked-SDK browser step.",
             "gap": ""
           },
           "F4b": {
             "verdict": "missing",
-            "reference": "`tests/acceptance/real_case_ui.py::run_real_receipt_storage` uses disposable Supabase RPC and Storage endpoints. Its assertions match `real_case_prototype.sql`: invalid reservation sizes are rejected, pending objects are unreadable, retry reuses the reservation without reuploading, the >64 KiB PNG downloads byte-for-byte, and revocation denies the reviewer’s object GET while preserving the submitter’s access. Legacy fixtures remain in the default browser suite.",
-            "gap": "The real-Storage scenario is behind the separate `--real-receipt-storage` entry point. No CI invocation for that entry point is shown, and run 46528443522 contains no receipt-Storage pass marker. The green synthetic SDK step does not execute this scenario."
+            "reference": "tests/acceptance/real_case_ui.py defines an opt-in --real-receipt-storage journey matching real_case_prototype.sql: authenticated reserve/upload/finalize/download, a PNG larger than 64 KiB, invalid-size rejection, same-ID retry after a lost finalize response, byte-identical download, and denial at the object GET after reviewer revocation. The default invocation runs the preserved mocked fixtures only.",
+            "gap": "The exact-head CI evidence does not show the opt-in journey being invoked against disposable Supabase or emitting its 'PASS real private receipt Storage' marker. The green mocked browser step and generic journey result do not establish that this Storage contract ran."
           }
         },
-        "summary": "At the supplied exact head, the mobile form meets F3. The real-Storage browser scenario is implemented, but its execution is not established by the supplied CI evidence.",
-        "release_limitations": "Synthetic acceptance only. Physical-phone camera and file-provider behavior, production deployment, and live integrations were not verified."
+        "summary": "The mobile form meets the synthetic UI criterion. The real Storage browser scenario is present and matches the prototype SQL, but its execution is not verified at this SHA.",
+        "release_limitations": "Synthetic acceptance only. Physical-phone capture and file-picker behavior, production Storage configuration, and live deployment were not verified."
       }
     },
     "release_ci": [
