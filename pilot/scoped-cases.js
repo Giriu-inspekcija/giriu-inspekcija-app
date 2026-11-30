@@ -545,6 +545,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const details=node('details'),form=node('form',null,{autocomplete:'off'});
       const field=(title,input)=>{const label=node('label',title,{className:'field'});label.append(input);form.append(label);return input};
       const project=field('Projektas',node('select',null,{required:true}));
+      project.setAttribute('aria-label','Projektas');
       project.append(node('option','Pasirinkite projektą',{value:''}));
       for(const p of projects)project.append(node('option',p.label,{value:p.project_id}));
       const amount=field('Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));

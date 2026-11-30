@@ -411,6 +411,7 @@ with sync_playwright() as p:
         expenses=page.locator('section').filter(has=page.get_by_role('heading',name='Išlaidos',exact=True))
         expenses.get_by_text('Pateikti kvitą',exact=True).click()
         project=expenses.get_by_label('Projektas',exact=True)
+        project.and_(expenses.get_by_role('combobox',name='Projektas',exact=True)).wait_for()
         assert project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
         project_id='00000000-0000-4000-8000-000000000001'
         project.select_option(project_id)
