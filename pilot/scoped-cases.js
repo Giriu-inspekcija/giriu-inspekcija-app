@@ -21,6 +21,82 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
     let q=client.from(name).select(columns);for(const [key,value] of Object.entries(filter))q=q.eq(key,value);
     const x=await q.limit(100);if(x.error)throw x.error;return x.data||[];
   }
+
+  const statuses=[['new','Naujas'],['reviewing','Tikrinamas'],['active','Vykdomas'],['closed','Užbaigtas']];
+  const linkKinds=[['gmail_thread','Gmail laiškų gija'],['drive_file','Drive failas'],['drive_folder','Drive aplankas'],['google_doc','Google dokumentas'],['google_sheet','Google lentelė'],['google_slides','Google skaidrės']];
+  function uuid(){
+    if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID();
+    const bytes=crypto.getRandomValues(new Uint8Array(16));bytes[6]=(bytes[6]&15)|64;bytes[8]=(bytes[8]&63)|128;
+    const hex=Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');
+    return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+  }
+  // Keep one request UUID per form; a retry after an ambiguous network result
+  // uses the identical ID. Server-side idempotency and revision guards remain authoritative.
+  function mutationForm(parent,label,fields,method,payload,after,stamp,uid){
+    if(!isStaff())return;
+    const requestId=uuid(),details=node('details',null,{className:'card'}),form=node('form');
+    details.append(node('summary',label),form);parent.append(details);
+    const inputs={};
+    for(const f of fields){
+      const wrap=node('label',null,{className:'field'});wrap.append(document.createTextNode(f.label));
+      const input=node(f.options?'select':(f.multiline?'textarea':'input'));
+      input.name=f.key;input.required=f.required!==false;
+      if(f.options){for(const [value,title] of f.options)input.append(node('option',title,{value}));}
+      else if(!f.multiline)input.type=f.type||'text';
+      if(f.min)input.minLength=f.min;if(f.max)input.maxLength=f.max;
+      if(f.pattern)input.pattern=f.pattern;if(f.value!=null)input.value=f.value;
+      if(f.multiline)input.rows=3;
+      wrap.append(input);form.append(wrap);inputs[f.key]=input;
+    }
+    const submit=node('button',label,{type:'submit'}),status=node('p','',{role:'status'});form.append(submit,status);
+    let retryArgs=null;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();
+      if(writing||!live(stamp,uid)||!isStaff())return;
+      const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
+      let args;
+      try{args=payload(values,requestId)}catch{status.textContent='Patikrinkite įvestus duomenis.';return}
+      if(retryArgs&&JSON.stringify(retryArgs)!==JSON.stringify(args)){
+        status.textContent='Ankstesnio bandymo rezultatas nepatvirtintas. Atkurkite ankstesnes reikšmes ir pakartokite arba patikrinkite atvejį iš naujo.';return;
+      }
+      writing=true;submit.disabled=true;status.textContent='Išsaugoma…';
+      let confirmed=false,result;
+      try{
+        if(!await gate()||!live(stamp,uid)||!isStaff())return;
+        retryArgs=args;result=await rpc(method,args);confirmed=true;
+        if(live(stamp,uid)){status.textContent='Išsaugota serveryje.';retryArgs=null}
+      }catch{
+        if(live(stamp,uid))status.textContent='Nepavyko patvirtinti išsaugojimo. Patikrinkite ryšį; kartojant naudojamas tas pats užklausos ID.';
+      }finally{writing=false;if(live(stamp,uid))submit.disabled=false}
+      if(confirmed&&live(stamp,uid))await after(result);
+    });
+  }
+  function editCase(parent,scope,desc,stamp,uid){
+    if(!isStaff())return;
+    const isCase=scope.scope_kind==='case',reload=()=>detail(scope);
+    const textField=(key,label,max,min=1,multiline=false)=>({key,label,max,min,multiline});
+    if(isCase&&desc[0]){
+      const d=desc[0];
+      mutationForm(parent,'Keisti atvejo būseną',[{key:'status',label:'Būsena',options:statuses,value:d.status}],
+        'gi_real_set_status',v=>({p_case:scope.id,p_revision:d.revision,p_status:v.status}),reload,stamp,uid);
+      mutationForm(parent,'Pridėti įvykį',[textField('description','Įvykio aprašymas',6000,5,true)],
+        'gi_real_add_incident',(v,id)=>({p_id:id,p_case:scope.id,p_description:v.description,p_observed:null}),reload,stamp,uid);
+    }
+    mutationForm(parent,'Pridėti kontaktą',[textField('details','Kontaktinė informacija',2000,1,true)],
+      isCase?'gi_real_add_contact':'gi_real_add_incident_contact',
+      (v,id)=>({p_id:id,[isCase?'p_case':'p_incident']:scope.id,p_details:v.details}),reload,stamp,uid);
+    const people=volunteers();
+    if(people.length)mutationForm(parent,'Priskirti užduotį',[
+      {key:'assignee',label:'Atsakingas savanoris',options:[['','Pasirinkite savanorį'],...people.map(p=>[p.id,p.display_name||'Savanoris'])]},
+      textField('title','Užduoties pavadinimas',180,5),textField('instructions','Užduoties instrukcijos',4000,5,true)],
+      isCase?'gi_real_grant_work':'gi_real_grant_incident_work',
+      (v,id)=>({p_id:id,[isCase?'p_case':'p_incident']:scope.id,p_assignee:v.assignee,p_title:v.title,p_instructions:v.instructions,p_due:null}),reload,stamp,uid);
+    mutationForm(parent,'Pridėti originalo nuorodą',[
+      {key:'kind',label:'Šaltinis',options:linkKinds},textField('title','Nuorodos pavadinimas',180),
+      {key:'external',label:'Originalo ID (ne visa nuoroda)',max:180,min:5,pattern:'[A-Za-z0-9_\\-]{5,180}'}],
+      'gi_real_add_link',(v,id)=>({p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:v.external,p_title:v.title}),reload,stamp,uid);
+  }
+
   async function sharing(box,scope,stamp,uid){
     if(!isStaff())return;
     const people=volunteers();if(!people.length){message(box,'Nėra tinkamų aktyvių savanorių.');return}
@@ -68,7 +144,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
       const box=section(scope.label);root.append(box);const filter=scope.scope_kind==='case'?{case_id:scope.id}:{incident_id:scope.id};
       const isCase=scope.scope_kind==='case';
       const [desc,contacts,links,evidence,work,events]=await Promise.all([
-        table(isCase?'gi_real_cases':'gi_real_incidents',isCase?'id,title,summary,status,external_ref':'id,description,observed_at',{id:scope.id}),
+        table(isCase?'gi_real_cases':'gi_real_incidents',isCase?'id,title,summary,status,external_ref,revision':'id,description,observed_at',{id:scope.id}),
         table('gi_real_case_contacts','id,contact_details',filter),
         table('gi_real_links','id,title,source_kind,external_id,removed_at',filter),
         table('gi_real_evidence','id,filename,mime_type,object_name',filter),
@@ -76,7 +152,12 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
         table('gi_real_case_events','event_type,recorded_at',filter)
       ]);
       if(!live(stamp,uid))return;
-      for(const d of desc)message(box,d.summary||d.description);
+      for(const d of desc){message(box,d.summary||d.description);if(isCase)message(box,d.external_ref+' · '+(statuses.find(x=>x[0]===d.status)?.[1]||d.status));}
+      if(isCase){
+        const children=await table('gi_real_incidents','id,description',{case_id:scope.id});
+        if(!live(stamp,uid))return;
+        if(children.length){const childBox=section('Susiję įvykiai');for(const c of children)childBox.append(button(c.description.slice(0,180),()=>detail({scope_kind:'incident',id:c.id})));root.append(childBox);}
+      }
       for(const [label,items,render] of [
         ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
         ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('br'))}}],
@@ -84,13 +165,19 @@ window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
         ['Užduotys',work,(x,el)=>message(el,x.title+' · '+x.instructions+(x.revoked_at?' (atšaukta)':''))],
         ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
-      if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid)}
+      if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid);if(!live(stamp,uid))return;const editing=section('Atvejo tvarkymas');root.append(editing);editCase(editing,scope,desc,stamp,uid)}
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
   async function open(){
     const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
     if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
     enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
+    if(isStaff())mutationForm(box,'Sukurti atvejį',[
+      {key:'ref',label:'Registro ID',min:5,max:120},{key:'title',label:'Atvejo pavadinimas',min:5,max:180},
+      {key:'summary',label:'Atvejo aprašymas',min:5,max:6000,multiline:true},
+      {key:'sensitivity',label:'Jautrumas',options:[['restricted','Konfidencialus'],['internal','Vidinis']]}],
+      'gi_real_create_case',v=>({p_ref:v.ref,p_title:v.title,p_summary:v.summary,p_sensitivity:v.sensitivity}),
+      id=>detail({scope_kind:'case',id}),stamp,uid);
     const form=node('form'),search=node('input',null,{type:'search',placeholder:'Pavadinimas arba ID',value:query,ariaLabel:'Ieškoti atvejų'});form.append(search,node('button','Ieškoti',{type:'submit'}));box.append(form);
     const results=node('div'),more=button('Rodyti daugiau',()=>load(false));more.hidden=true;box.append(results,more);let loading=false;
     async function load(reset){

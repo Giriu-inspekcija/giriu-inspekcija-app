@@ -13,12 +13,15 @@ with sync_playwright() as p:
         page.add_script_tag(path=str(JS))
         page.evaluate("""() => {
           window.calls=[]; window.on=true; window.staff=true; window.full=false; window.cats=[];
-          window.visible=true; window.uid='member';
+          window.visible=true; window.uid='member'; window.created=false; window.failContact=true;
           const scope={id:'event-id',scope_kind:'incident',cursor_key:'incident:event-id',label:'Synthetic event',description_visible:true};
           const client={
             rpc:async(name,args)=>{calls.push([name,args]);let data=[];
               if(name==='gi_real_workspace_enabled') data=on;
-              if(name==='gi_real_scope_list') data=visible?[scope]:[];
+              if(name==='gi_real_scope_list') data=visible?(created?[scope,{id:'case-id',scope_kind:'case',cursor_key:'case:case-id',label:'Synthetic case',description_visible:true}]:[scope]):[];
+              if(name==='gi_real_create_case'){created=true;data='case-id'}
+              if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
+              if(name==='gi_real_add_incident_contact')data=args.p_id;
               if(name==='gi_real_full_access_state') data=[{direct_access:full,inherited_access:false}];
               if(name==='gi_real_partial_access_state') data=[{direct_categories:cats,inherited_categories:[]}];
               if(name==='gi_real_set_full_access'){full=args.p_grant;data=full}
@@ -30,7 +33,23 @@ with sync_playwright() as p:
           window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root')});
         }""")
         page.evaluate("ui.open()")
+        page.get_by_text('Sukurti atvejį',exact=True).click()
+        page.get_by_label('Registro ID',exact=True).fill('QA-12345')
+        page.get_by_label('Atvejo pavadinimas',exact=True).fill('Synthetic case')
+        page.get_by_label('Atvejo aprašymas',exact=True).fill('Synthetic case description')
+        page.get_by_role('button',name='Sukurti atvejį',exact=True).click()
+        page.get_by_role('heading',name='Synthetic case',exact=True).wait_for()
+        assert page.evaluate("calls.find(x=>x[0]==='gi_real_create_case')[1].p_sensitivity")== 'restricted'
+        page.get_by_role('button',name='← Atvejų sąrašas').click()
         page.get_by_role('button',name='Įvykis: Synthetic event').click()
+        page.get_by_text('Pridėti kontaktą',exact=True).click()
+        page.get_by_label('Kontaktinė informacija',exact=True).fill('Synthetic contact')
+        page.get_by_role('button',name='Pridėti kontaktą',exact=True).click()
+        page.get_by_text('Nepavyko patvirtinti išsaugojimo.',exact=False).wait_for()
+        page.get_by_role('button',name='Pridėti kontaktą',exact=True).click()
+        page.wait_for_function("calls.filter(x=>x[0]==='gi_real_add_incident_contact').length===2")
+        assert page.evaluate("new Set(calls.filter(x=>x[0]==='gi_real_add_incident_contact').map(x=>x[1].p_id)).size")==1
+        page.get_by_label('Pasirinkti savanorį').wait_for()
         page.get_by_label('Pasirinkti savanorį').select_option('vol')
         page.get_by_role('button',name='Suteikti visą prieigą',exact=True).click()
         page.get_by_role('button',name='Atšaukti visą prieigą',exact=True).wait_for()
@@ -44,6 +63,7 @@ with sync_playwright() as p:
         assert page.evaluate("cats.includes('contacts')")
         page.evaluate("visible=false; staff=false; ui.refresh()")
         page.get_by_text('Nėra prieinamų atvejų.').wait_for()
+        assert page.get_by_text('Sukurti atvejį',exact=True).count()==0
         assert page.get_by_text('Synthetic event').count()==0
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
