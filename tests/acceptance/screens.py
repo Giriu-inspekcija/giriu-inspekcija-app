@@ -483,10 +483,25 @@ def test_forms(page):
     page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
     expect(thread.locator('#threadStatus')).to_contain_text('Yra naujų papildymų',timeout=40000)
     expect(draft).to_have_value('Nepaskelbtas tekstas lieka.')
-    draft.fill('')
-    draft.evaluate('(e)=>e.blur()')
-    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    # Keep the draft until the viewer is open so polling cannot apply the new
+    # note before the map is on screen. Then trigger the refresh explicitly.
+    page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
+    thread.get_by_role('button',name='Atverti žemėlapį').click()
+    expect(page.locator('#savedMapPoint option')).to_have_count(3)
+    page.locator('#savedMapPoint').select_option('2')
+    draft.evaluate("""e => {
+        e.value='';
+        document.dispatchEvent(new Event('visibilitychange'));
+    }""")
     expect(thread.locator('.thread-history')).to_contain_text('Papildymas iš kito lango.',timeout=40000)
+    expect(page.locator('#savedMapDialog')).to_be_visible()
+    expect(page.locator('#savedMapPoint option')).to_have_count(3)
+    expect(page.locator('#savedMapPoint option').last).to_contain_text('54.125000, 25.125000')
+    expect(page.locator('#savedMapPoint')).to_have_value('2')
+    page.locator('#savedMapClose').click()
+    expect(page.locator('#savedMapDialog')).to_be_hidden()
+    expect(thread).to_be_visible()
+    page.unroute('https://tile.openstreetmap.org/**')
     page.reload()
     expect(thread.locator('.thread-history')).to_contain_text('Savanoris papildė patikros istoriją.')
     # Force a workspace refresh with the modal open; wait for the underlying

@@ -208,7 +208,10 @@
   const incidentLocation=window.giIncidentLocation();
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
-    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),pickMap:(points,done)=>incidentLocation.openPicker(points,done),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>incidentLocation.closeView()})
+    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),pickMap:(points,done)=>incidentLocation.openPicker(points,done),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>{
+      // Case-panel cleanup must not dismiss a viewer owned by the open thread.
+      if(!incidentLocation.isThreadView())incidentLocation.closeView();
+    }})
     :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
   let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
   function showLoggedOut() {
