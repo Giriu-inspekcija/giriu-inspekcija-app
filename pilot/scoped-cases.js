@@ -119,7 +119,10 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       writing=true;submit.disabled=true;input.disabled=true;let done=false;
       try{
         const bytes=await checkEvidence(file,file.type);
-        if(!live(stamp,uid)||!await gate()||!live(stamp,uid))return;
+        if(!live(stamp,uid))return;
+        const allowed=await gate();
+        if(!live(stamp,uid))return;
+        if(!allowed){status.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Failas neįkeltas.';return;}
         retry ||= {file,id:uuid()};
         const name=await rpc('gi_real_reserve_evidence',{p_id:retry.id,p_scope:scope.scope_kind,p_target:scope.id,p_filename:file.name,p_mime:file.type});
         if(!live(stamp,uid))return;

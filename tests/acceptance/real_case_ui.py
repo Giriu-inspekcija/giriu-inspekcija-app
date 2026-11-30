@@ -60,6 +60,18 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Sukurti atvejį',exact=True).click()
         page.get_by_role('heading',name='Synthetic case',exact=True).wait_for()
         assert page.evaluate("calls.find(x=>x[0]==='gi_real_create_case')[1].p_sensitivity")== 'restricted'
+        page.get_by_text('Pridėti failą',exact=True).click()
+        evidence_file=page.get_by_label('Originalus failas (iki 10 MB)',exact=True)
+        evidence_file.set_input_files({'name':'synthetic.pdf','mimeType':'application/pdf',
+                                       'buffer':b'%PDF-1.4\nsynthetic\n%%EOF\n'})
+        upload=page.get_by_role('button',name='Įkelti originalą',exact=True)
+        page.evaluate('on=false')
+        upload.click()
+        page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi. Failas neįkeltas.',exact=True).wait_for()
+        assert upload.is_enabled() and evidence_file.is_enabled()
+        assert evidence_file.evaluate('(input) => input.files[0]?.name')=='synthetic.pdf'
+        assert page.evaluate("!calls.some(x=>x[0]==='gi_real_reserve_evidence')")
+        page.evaluate('on=true')
         page.locator('summary').filter(has_text='Pridėti įvykį').click()
         page.get_by_label('Įvykio aprašymas',exact=True).fill('Synthetic event with picked points')
         page.get_by_role('button',name='Pasirinkti taškus žemėlapyje / GPS').click()
