@@ -489,6 +489,29 @@ def test_forms(page):
     expect(thread.locator('.thread-history')).to_contain_text('Papildymas iš kito lango.',timeout=40000)
     page.reload()
     expect(thread.locator('.thread-history')).to_contain_text('Savanoris papildė patikros istoriją.')
+    # Force a workspace refresh with the modal open; wait for the underlying
+    # thread to finish rerendering before checking that the viewer survived.
+    page.route('https://tile.openstreetmap.org/**',lambda route:route.abort())
+    map_button=thread.get_by_role('button',name='Atverti žemėlapį')
+    map_button.click()
+    expect(page.locator('#savedMapPoint option')).to_have_count(3)
+    page.locator('#savedMapPoint').select_option('2')
+    page.evaluate("""() => {
+        window.__giOldThreadMapButton=document.querySelector('#threadContent [data-do=map]');
+        document.querySelector('#refresh').click();
+    }""")
+    page.wait_for_function("""() => {
+        const button=document.querySelector('#threadContent [data-do=map]');
+        return button && button !== window.__giOldThreadMapButton;
+    }""",timeout=20000)
+    expect(page.locator('#savedMapDialog')).to_be_visible()
+    expect(page.locator('#savedMapPoint option')).to_have_count(3)
+    expect(page.locator('#savedMapPoint option').last).to_contain_text('54.125000, 25.125000')
+    expect(page.locator('#savedMapPoint')).to_have_value('2')
+    page.locator('#savedMapClose').click()
+    expect(page.locator('#savedMapDialog')).to_be_hidden()
+    expect(thread).to_be_visible()
+    page.unroute('https://tile.openstreetmap.org/**')
     # The identity provider returns to the allowlisted path without query parameters.
     page.evaluate("""() => sessionStorage.setItem('gi-thread-login-return',JSON.stringify({
         kind:'incident',id:new URL(location.href).searchParams.get('incident'),expires:Date.now()+60000}))""")

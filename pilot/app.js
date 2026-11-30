@@ -204,7 +204,7 @@
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
-    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>incidentLocation.closeView()});
+    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
@@ -355,7 +355,9 @@
   }
   async function refreshWorkspace({appendTasks = false} = {}) {
     if(!currentUser || loading) return false;
-    savedMapSeq++;incidentLocation.closeView();
+    savedMapSeq++;
+    // The open thread rechecks its own row; account and role failures still clear it.
+    if(!incidentLocation.isThreadView())incidentLocation.closeView();
     const uiState=captureWorkspaceUi();
     loading = true;
     const actor=currentUser.id;
