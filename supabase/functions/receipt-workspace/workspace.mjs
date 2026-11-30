@@ -130,6 +130,76 @@ export async function deliverReceipt(deps, receiptId) {
   return {expenseId:receiptId, driveFileId:id, status:"drive_verified"};
 }
 
+// Internal event consumer. authenticateConfirmation verifies a server-issued
+// credential and returns its authenticated claims, never raw request fields.
+// loadConfirmedReceipt returns an immutable snapshot with a lazy private reader.
+// kv is a private server-side Deno.Kv-compatible store; clients cannot access its keys.
+export function createReceiptConfirmationHandler(deps) {
+  const {kv, authenticateConfirmation, loadConfirmedReceipt} = deps;
+  if (![authenticateConfirmation, loadConfirmedReceipt, kv?.get, kv?.atomic].every(fn => typeof fn === "function")) {
+    throw new Error("Receipt confirmation handler not configured");
+  }
+  const key = (...parts) => ["receipt-workspace:v1", ...parts];
+  const get = k => kv.get(k, {consistency:"strong"});
+  async function update(k, decide) {
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const entry = await get(k);
+      const next = await decide(entry.value);
+      if (next === entry.value || (await kv.atomic().check(entry).set(k,next).commit()).ok) return next;
+    }
+    throw new Error("Receipt journal contention; retry required");
+  }
+  const reserveDriveId = (id, binding, generate) => update(key("drive",id), async current =>
+    current ?? {id:await generate(), binding});
+  async function reserveSheetMarker(id, book, binding) {
+    const markerKey = key("marker",id), counterKey = key("sheet-counter",book);
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const marker = await get(markerKey);
+      if (marker.value !== null) {
+        if (marker.value.book !== book || marker.value.binding !== binding) throw new Error("Fuel journey reservation mismatch");
+        return marker.value;
+      }
+      const counter = await get(counterKey);
+      const nextId = (counter.value ?? 0) + 1;
+      if (!Number.isInteger(nextId) || nextId < 1 || nextId > 2147483647) throw new Error("Sheet marker IDs exhausted");
+      const value = {id:nextId, book, binding};
+      const commit = await kv.atomic().check(marker,counter).set(markerKey,value).set(counterKey,nextId).commit();
+      if (commit.ok) return value;
+    }
+    throw new Error("Sheet reservation contention; retry required");
+  }
+  const rank = {pending:0, drive_verified:1, sheets_verified:2};
+  return async function handleConfirmation(eventId, credential) {
+    const denied = () => new Error("Receipt confirmation not authorized");
+    if (!validId(eventId)) throw denied();
+    const event = await authenticateConfirmation(credential);
+    if (event?.eventId !== eventId || event.type !== "receipt.confirmed" ||
+        event.scope !== "receipt.workspace.deliver" || ![event.ownerId,event.expenseId].every(validId)) throw denied();
+    const {ownerId, expenseId} = event;
+    const receipt = await loadConfirmedReceipt(ownerId,expenseId);
+    if (receipt?.ownerId !== ownerId || receipt.expenseId !== expenseId ||
+        receipt.confirmationEventId !== eventId || receipt.confirmed !== true) throw denied();
+    const {deliveryKind, confirmedReceiptDate, mimeType, size, sha256, journeyId, fuelLitres} = receipt;
+    if (deliveryKind !== "original" && deliveryKind !== "fuel") throw new Error("Invalid confirmed delivery kind");
+    const journalKey = key("receipt",expenseId);
+    const binding = JSON.stringify([eventId, ownerId, deliveryKind, confirmedReceiptDate, mimeType, size, sha256,
+      journeyId, fuelLitres, deps.driveId, deps.rootId]);
+    const record = result => update(journalKey, current => {
+      const status = result?.status ?? "pending";
+      if (current && (current.binding !== binding || (result && current.result &&
+          current.result.driveFileId !== result.driveFileId))) throw new Error("Receipt journal binding mismatch");
+      return current && rank[current.status] >= rank[status] ? current : {binding,status,result:result ?? null};
+    });
+    const current = await record();
+    const fuel = deliveryKind === "fuel";
+    if (current.status === (fuel ? "sheets_verified" : "drive_verified")) return current.result;
+    const scoped = {...deps, loadAuthorizedReceipt:async id => id === expenseId ? receipt : null,
+      reserveDriveId, reserveSheetMarker, onDriveVerified:record};
+    const result = await (fuel ? deliverFuelReceipt : deliverReceipt)(scoped,expenseId);
+    return (await record(result)).result;
+  };
+}
+
 // All lookups are server-side. The receipt loader must already be scoped to the
 // authenticated principal or confirmation event. Reserve the marker atomically by
 // journey key, with a unique positive metadata ID per spreadsheet; never recycle it.
@@ -174,6 +244,7 @@ export async function deliverFuelReceipt(deps, receiptId) {
     throw new Error("Fuel journey reservation mismatch");
   }
   const drive = await deliverReceipt({...deps, loadAuthorizedReceipt:async () => receipt}, receiptId);
+  await deps.onDriveVerified?.(drive);
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}`;
   const metadata = {metadataId:marker.id, metadataKey:"gi_fuel_journey_v1", metadataValue:binding,
     location:{sheetId}, visibility:"PROJECT"};

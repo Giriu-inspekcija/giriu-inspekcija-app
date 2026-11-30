@@ -128,7 +128,82 @@ test("cross-user denial touches neither original nor Google; invalid date and ch
   await assert.rejects(deliverReceipt(deps,receipt.expenseId),/Original receipt hash mismatch/);
   assert.equal(state.calls,0);
 });
-import {deliverFuelReceipt, deliverReceipt} from "../../supabase/functions/receipt-workspace/workspace.mjs";
+import {createReceiptConfirmationHandler, deliverFuelReceipt, deliverReceipt} from "../../supabase/functions/receipt-workspace/workspace.mjs";
+import {mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+// Single-process test double: every operation reads the synthetic journal from disk.
+function fileKv(path) {
+  const read = () => JSON.parse(readFileSync(path,"utf8"));
+  const entry = (disk,key) => disk.entries[JSON.stringify(key)] ?? {value:null,versionstamp:null};
+  return {
+    get:async key => ({key,...entry(read(),key)}),
+    atomic() {
+      const checks = [], writes = [];
+      return {
+        check(...items) { checks.push(...items); return this; },
+        set(key,value) { writes.push([key,value]); return this; },
+        async commit() {
+          const disk = read();
+          if (checks.some(check => entry(disk,check.key).versionstamp !== check.versionstamp)) return {ok:false};
+          const versionstamp = String(++disk.version);
+          for (const [key,value] of writes) disk.entries[JSON.stringify(key)] = {value,versionstamp};
+          writeFileSync(`${path}.tmp`,JSON.stringify(disk));
+          renameSync(`${path}.tmp`,path);
+          return {ok:true};
+        }
+      };
+    }
+  };
+}
+
+test("confirmation policy denies a different owner and journal recovery does not repeat delivery",async t=>{
+  const {deps,receipt,receipts,state,history,rows,sheets} = fuelFixture();
+  const dir = mkdtempSync(join(tmpdir(),"receipt-workspace-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const journal = join(dir,"journal.json");
+  writeFileSync(journal,JSON.stringify({version:0,entries:{}}));
+  const eventId = "synthetic-confirmation";
+  Object.assign(receipt,{confirmed:true,confirmationEventId:eventId,deliveryKind:"fuel"});
+  const claim = {eventId,ownerId:receipt.ownerId,expenseId:receipt.expenseId,
+    type:"receipt.confirmed",scope:"receipt.workspace.deliver"};
+  const claims = new Map([["owner-proof",claim],["other-proof",{...claim,ownerId:"fake-other-owner"}]]);
+  const ownersLoaded = [];
+  const consumer = () => createReceiptConfirmationHandler({...deps,kv:fileKv(journal),
+    authenticateConfirmation:async proof => claims.get(proof),
+    loadConfirmedReceipt:async (owner,id) => {
+      ownersLoaded.push(owner);
+      return receipts.get(id); // Deliberately returns the existing foreign record too.
+    }
+  });
+  const statusKey = ["receipt-workspace:v1","receipt",receipt.expenseId];
+  await assert.rejects(consumer()(eventId,"other-proof"),/not authorized/);
+  assert.deepEqual(ownersLoaded,["fake-other-owner"]);
+  assert.equal(await readFileSync(journal,"utf8"),JSON.stringify({version:0,entries:{}}));
+  assert.equal(state.reads + state.calls + sheets.writes,0);
+
+  sheets.failure = "before";
+  await assert.rejects(consumer()(eventId,"owner-proof"),/Sheets append failed \(503\)/);
+  const checkpoint = (await fileKv(journal).get(statusKey)).value;
+  assert.equal(checkpoint.status,"drive_verified");
+  assert.equal(state.uploads,1);
+  assert.deepEqual(rows,[history]);
+  sheets.failure = "after";
+  await assert.rejects(consumer()(eventId,"owner-proof"),/lost Sheets response/);
+  assert.equal(sheets.writes,1);
+  const result = await consumer()(eventId,"owner-proof");
+  assert.equal(result.status,"sheets_verified");
+  assert.equal(result.driveFileId,checkpoint.result.driveFileId);
+  assert.equal(result.fuelLitres,16.5);
+  assert.deepEqual((await fileKv(journal).get(statusKey)).value.result,result);
+  const beforeReplay = {...state};
+  assert.deepEqual(await consumer()(eventId,"owner-proof"),result);
+  assert.deepEqual(state,beforeReplay);
+  assert.equal(state.uploads,1);
+  assert.equal(sheets.writes,1);
+  assert.equal(rows.length,2);
+});
 
 function fuelFixture() {
   const f = fixture();
