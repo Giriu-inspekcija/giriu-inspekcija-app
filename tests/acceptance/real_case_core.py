@@ -700,6 +700,7 @@ def exercise_real_case_core(chief):
     case_query='select=status,revision&id=eq.'+case
     event_query='select=*&'+case_filter+'&order=id.asc'
     evidence_query='select=*&order=id.asc'
+    assert partial(dict(case_grant,p_user=outsider_id),['history'],other)==['history']
     past_events=rows('gi_real_case_events',chief,event_query)
     past_evidence=rows('gi_real_evidence',chief,evidence_query)
     assert rpc('gi_real_set_status',{'p_case':case,'p_revision':2,'p_status':'closed'},other)==3
@@ -709,7 +710,8 @@ def exercise_real_case_core(chief):
             'p_next_review_on':None}
     assert reviews(chief)==[]
     rpc(review_rpc,dict(review,p_note='  '),other,deny)
-    rpc(review_rpc,dict(review,p_case=str(uuid.uuid4())),other,deny)
+    # PostgREST maps the case foreign-key violation to HTTP 409.
+    rpc(review_rpc,dict(review,p_case=str(uuid.uuid4())),other,{409})
     assert rpc(review_rpc,review,other)==review['p_request']
     first_review,=reviews(chief)
     assert first_review['reviewer_id']==other_id and first_review['reviewed_at']
@@ -726,8 +728,10 @@ def exercise_real_case_core(chief):
     assert by_request[followup['p_request']]['next_review_on']==followup['p_next_review_on']
     assert reviews(other)==saved
     assert rows(review_table,chief,'select=*&case_id=eq.'+second)==[]
-    # Full case readers retain ordinary history access but cannot read or write retention reviews.
+    # Neither full nor history-only readers can read or write retention reviews.
     assert rows('gi_real_case_events',fresh,event_query)==closed_events
+    assert rows('gi_real_cases',outsider,case_query)==[]
+    assert rows('gi_real_case_events',outsider,event_query)==closed_events
     for t in (fresh,outsider,candidate,pending,coord):
         assert reviews(t)==[]
         rpc(review_rpc,dict(review,p_request=str(uuid.uuid4())),t,{403})
