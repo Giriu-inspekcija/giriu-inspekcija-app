@@ -14,3 +14,10 @@ test('missing scoped cases module fails closed without preventing login',()=>{
   assert.match(app,/gate:async\(\)=>false/);
   assert.match(app,/\$\('realCasesNav'\)\.hidden=!\(await realCases\.gate\(\)\)/);
 });
+
+test('prototype SQL has intact dollar-quoted function bodies',()=>{
+ const sql=readFileSync(new URL('../tests/acceptance/real_case_prototype.sql',import.meta.url),'utf8');
+ assert.doesNotMatch(sql,/\bAS \$(?=\s|;|$)/m);
+ assert.doesNotMatch(sql,/^\s*\$;\s*$/m);
+ assert.equal((sql.match(/\$\$/g)||[]).length%2,0);
+});

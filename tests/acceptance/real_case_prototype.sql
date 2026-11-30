@@ -758,15 +758,15 @@ END $$;
 -- Workspace gate and minimal discovery projection. A category-only grant
 -- may be discoverable without disclosing title/description or sibling data.
 CREATE FUNCTION public.gi_real_workspace_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  SELECT private.gi_real_cases_enabled() AND private.gi_role() IN ('admin','coordinator','volunteer')
-$;
+$$;
 REVOKE ALL ON FUNCTION public.gi_real_workspace_enabled() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.gi_real_workspace_enabled() TO authenticated;
 
 CREATE FUNCTION private.gi_real_scope_list(p_after text,p_search text,p_limit integer)
 RETURNS TABLE(cursor_key text,scope_kind text,id uuid,label text,description_visible boolean)
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  WITH visible AS (
  SELECT 'case:'||c.id::text AS k,'case'::text AS kind,c.id,
  CASE WHEN private.gi_real_can_read_case_category(c.id,'description') THEN c.title ELSE 'Atvejis · ribota prieiga' END AS label,
@@ -785,12 +785,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
  AND (p_after IS NULL OR v.k>p_after)
  AND (nullif(trim(p_search),'') IS NULL OR v.label ILIKE '%'||left(p_search,120)||'%' OR v.id::text=trim(p_search))
  ORDER BY v.k LIMIT greatest(1,least(coalesce(p_limit,50),100))
-$;
+$$;
 CREATE FUNCTION public.gi_real_scope_list(p_after text,p_search text,p_limit integer)
 RETURNS TABLE(cursor_key text,scope_kind text,id uuid,label text,description_visible boolean)
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  SELECT * FROM private.gi_real_scope_list(p_after,p_search,p_limit)
-$;
+$$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) TO authenticated;
 
