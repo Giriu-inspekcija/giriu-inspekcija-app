@@ -686,6 +686,17 @@ def test_forms(page):
     expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
     expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')
     assert ortho.evaluate(frame)==before, 'Clearing points must preserve the rendered viewport'
+    # Discard the old image so stale pixels cannot mask a reset of center or zoom.
+    basemap=page.locator('#mapBasemap')
+    basemap.click()
+    expect(basemap).to_have_attribute('aria-pressed','false')
+    expect(ortho).to_have_count(0)
+    basemap.click()
+    expect(ortho).to_be_visible()
+    assert ortho.evaluate(frame)==before, 'A fresh render after clearing must use the same center and zoom'
+    expect(page.locator('#mapExtraPins span')).to_have_count(0)
+    for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
+        expect(page.locator(marker)).to_be_hidden()
     reset=page.locator('#incidentClear')
     if not reset.is_visible():
         page.locator('#incidentForm .incident-advanced > summary').click()
@@ -693,7 +704,20 @@ def test_forms(page):
     expect(map_area).to_be_hidden()
     expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','false')
     expect(page.locator('#layer-old120')).not_to_be_checked()
+    page.locator('#incidentMapOpen').click()
+    expect(map_area).to_be_visible()
+    street=page.locator('#mapTiles img[src*="tile.openstreetmap.org/"]').first
+    expect(street).to_have_attribute('src',re.compile(r'^https://tile\.openstreetmap\.org/8/'))
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('recent')
+    page.locator('#mapInspect').click()
+    map_area.press('Enter')
+    expect(page.locator('#forestInfoCoords')).to_have_text('55.200000, 24.000000')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    basemap.click()
+    expect(page.locator('#mapTiles img[src*="nzt_ort10lt_recent_wm"]')).to_be_visible()
+    page.locator('#mapDone').click()
     page.unroute(gis,mock_gis)
+    print('PASS incident point clearing preserves redrawn viewport; full reset restores map defaults',flush=True)
 
 def test_time_report(page):
     page.locator('[data-nav=time]').click()
