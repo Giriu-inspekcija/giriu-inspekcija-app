@@ -727,9 +727,22 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
               const rows=await rpc('gi_real_project_expenses',{...key,p_after:null});
               if(!current())return;
               const file=rows.find(r=>r.id===x.id&&r.project_id===key.p_project&&(canReview||r.author_id===uid));
-              if(!file?.receipt_base64||!file.receipt_filename||!['image/jpeg','image/png','application/pdf'].includes(file.receipt_mime))throw Error('receipt unavailable');
-              const bytes=Uint8Array.from(atob(file.receipt_base64),c=>c.charCodeAt(0));
-              const url=URL.createObjectURL(new Blob([bytes],{type:file.receipt_mime}));
+              if(!file?.receipt_filename||!['image/jpeg','image/png','application/pdf'].includes(file.receipt_mime))throw Error('receipt unavailable');
+              let original;
+              if(file.receipt_storage===true){
+                const path=file.receipt_storage_path,size=file.receipt_size;
+                if(typeof path!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(path)
+                   ||!Number.isInteger(size)||size<1||size>10485760)throw Error('receipt unavailable');
+                const result=await client.storage.from('gi-real-receipts').download(path);
+                if(!current())return;
+                if(result.error||!result.data||result.data.size!==size)throw Error('receipt unavailable');
+                original=result.data;
+              }else{
+                if(!file.receipt_base64)throw Error('receipt unavailable');
+                const bytes=Uint8Array.from(atob(file.receipt_base64),c=>c.charCodeAt(0));
+                original=new Blob([bytes],{type:file.receipt_mime});
+              }
+              const url=URL.createObjectURL(original);
               const link=node('a',null,{href:url,download:file.receipt_filename,hidden:true});
               card.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
               receiptStatus.textContent='';

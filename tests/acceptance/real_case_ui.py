@@ -178,6 +178,7 @@ with sync_playwright() as p:
               }}},
               limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:name==='gi_real_evidence'&&pendingEvidence?[pendingEvidence]:name==='gi_real_links'?sourceLinks.filter(link=>this.filters.every(([key,value])=>link[key]===value)):[],error:null})}})
           };
+          window.receiptFixtureClient=client;
           window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root'),pickMap:(points,done)=>{window.initialPoints=points;done([[55.1,24.2],[55.2,24.3]]);return true;}});
         }""")
         page.evaluate("ui.open()")
@@ -706,6 +707,48 @@ with sync_playwright() as p:
         list_project.select_option(project_id)
         declined.wait_for()
         assert expenses.get_by_label('Sprendimas',exact=True).count()==0
+
+        # Exercise the Storage-backed download branch without replacing the legacy checks.
+        page.evaluate("""encoded => {
+          const client=receiptFixtureClient,rpc=client.rpc,from=client.storage.from;
+          const path='00000000-0000-4000-8000-000000000099';
+          const blob=new Blob([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],{type:'image/png'});
+          const metadata={receipt_storage:true,receipt_size:blob.size,receipt_filename:'storage-original.png',receipt_mime:'image/png'};
+          window.storageReceiptReads=[];
+          client.rpc=async(name,args)=>{
+            const result=await rpc(name,args);
+            if(name!=='gi_real_project_expenses'||result.error)return result;
+            return {...result,data:result.data.map(({receipt_base64,...row})=>({...row,...metadata,
+              ...(args.p_id===null?{}:{receipt_storage_path:path})}))};
+          };
+          client.storage.from=bucket=>bucket!=='gi-real-receipts'?from(bucket):{download:async name=>{
+            storageReceiptReads.push([bucket,name]);
+            if(name!==path||window.denyReceiptStorage)return {data:null,error:{message:'Storage denied'}};
+            const result={data:blob,error:null};
+            if(window.holdReceiptStorage)return new Promise(resolve=>{window.releaseStorageReceipt=()=>resolve(result);});
+            return result;
+          }};
+        }""",b64encode(png).decode())
+        page.evaluate('ui.open()')
+        list_project.select_option(project_id)
+        expenses.get_by_text('Kvito failas: storage-original.png',exact=True).wait_for()
+        assert page.evaluate('storageReceiptReads')==[]
+        with page.expect_download() as stored:
+            receipt.click()
+        assert stored.value.suggested_filename=='storage-original.png'
+        assert stored.value.path().read_bytes()==png
+        page.evaluate('window.denyReceiptStorage=true')
+        receipt.click()
+        expenses.get_by_text('Nepavyko gauti kvito originalo. Bandykite dar kartą.',exact=True).wait_for()
+        assert receipt.is_enabled() and downloads==['receipt.pdf','storage-original.png']
+        page.evaluate('window.denyReceiptStorage=false; window.holdReceiptStorage=true')
+        receipt.click()
+        page.wait_for_function("typeof window.releaseStorageReceipt==='function'")
+        page.evaluate("async () => { uid='different-session'; releaseStorageReceipt(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+        assert downloads==['receipt.pdf','storage-original.png']
+        assert page.evaluate('storageReceiptReads')==[['gi-real-receipts','00000000-0000-4000-8000-000000000099']]*3
+        assert page.evaluate("calls.filter(([n])=>n==='gi_real_project_expenses').slice(-3).map(([,a])=>a)")==[
+            {'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}]*3
 
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
