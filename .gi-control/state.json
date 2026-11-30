@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v24-map-merge",
-  "mode": "manual",
-  "phase": "Merge exact tested map-only release PR100",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "V2.4 authorized; map release merged; two accepted synthetic blocks preserved",
   "checkpoint": {
-    "main": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
+    "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify map-only release CI then merge before V2.4 launch",
-    "primary_head": "5743112f7e1d2475865fc95bbd70002513d878ef",
+    "next": "Publish exact V2.4 launch; continue receipt mobile workflow; #30 stays closed",
+    "primary_head": "79fadf922e49630df529a46e405f45ef0bed7e58",
     "stacked_head": null,
     "runs": [
       {
@@ -56,23 +56,23 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-    "api_max_usd": 24.5,
+    "agent_target": "79fadf922e49630df529a46e405f45ef0bed7e58",
+    "api_max_usd": 37.5,
     "api_reserved_usd": 11.05,
     "agent_deadline": "2026-12-01T02:00:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 20,
+    "remaining_api_calls": 40,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
-      "session": "gi-v23-20261130-03",
-      "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-      "phase": "blocked",
+      "session": "gi-v24-20261130-04",
+      "head": "79fadf922e49630df529a46e405f45ef0bed7e58",
+      "base": "bce56ba54aae4476bdc508b034110637459d9056",
+      "phase": "authorized-v24",
       "used_calls": 17,
-      "limit_calls": 37,
+      "limit_calls": 57,
       "reserved_cents": 1105,
-      "limit_cents": 2450,
+      "limit_cents": 3750,
       "input_tokens": 883008,
       "output_tokens": 28477,
       "blocks": [
@@ -94,27 +94,39 @@
         },
         {
           "block": "Private receipt storage backend",
-          "status": "partial",
-          "reason": "Independent reviewer found gaps: F1, F2, and F4a are met for the isolated private receipt Storage prototype at SHA 4000a523bb0cc5c263a1f7e199f2fbc622da7a05. Stored originals use raw uploads, not a larger Base64 RPC. Duplicate flags for Storage receipts compare client-supplied SHA-256 claims; the server does not verify those claims against the stored bytes. No synthetic acceptance changes required. Production deployment and physical-device testing were outside this review.No new code was publishe",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          "status": "accepted-synthetic",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+          "ci": [
+            46516523052,
+            46516424269,
+            46517498075,
+            46517505275
+          ],
+          "criteria": [
+            "F1",
+            "F2",
+            "F4a"
+          ],
+          "reconciled_review": true,
+          "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
         }
       ],
       "complete": false,
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
-      "authorization": "User authorized 30 extra calls; preserve 5 used and 2 prior unused, 32 remain; estimated cumulative reserve ceiling $24.50",
-      "previous_run": 46509572643,
-      "block_index": 1,
-      "reason": "V2.3 incomplete or blocked; see durable checkpoint; NOT deployed",
-      "run_id": 46511458480,
-      "heartbeat": "2026-11-30T21:33:59.646024+00:00",
+      "authorization": "User authorized 20 additional API requests; 17 used, 40 remain; estimated cumulative reserve ceiling $37.50",
+      "previous_run": 46511458480,
+      "block_index": 2,
+      "reason": null,
+      "run_id": null,
+      "heartbeat": null,
       "launch_ci": [
         46509572422,
         46509572539,
         46509572444,
         46509572620
       ],
-      "block_name": "Private receipt storage backend",
+      "block_name": "Private receipt storage mobile workflow",
       "model_seconds": 497.7,
       "candidate_head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "last_ci": [
@@ -132,8 +144,8 @@
         }
       ],
       "ci_seconds": 1749.4,
-      "verified_ci_source": "b6bd73c907133dac0272731fa8ca2bb4adc7b7a0",
-      "block_base": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+      "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+      "block_base": "79fadf922e49630df529a46e405f45ef0bed7e58",
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": [
@@ -157,7 +169,8 @@
           "result": "success",
           "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
         }
-      ]
+      ],
+      "last_review": null
     },
     "release_ci": [
       46457009362,
@@ -316,6 +329,101 @@
           }
         ],
         "ci_seconds": 494.9
+      },
+      {
+        "session": "gi-v23-20261130-03",
+        "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+        "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
+        "phase": "blocked",
+        "used_calls": 17,
+        "limit_calls": 37,
+        "reserved_cents": 1105,
+        "limit_cents": 2450,
+        "input_tokens": 883008,
+        "output_tokens": 28477,
+        "blocks": [
+          {
+            "block": "Pilot map point clearing and compact permit information",
+            "status": "accepted-synthetic",
+            "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+            "ci": [
+              46511864202,
+              46511872316,
+              46511879095,
+              46511885724
+            ],
+            "criteria": [
+              "P0a",
+              "P0b",
+              "P0c"
+            ]
+          },
+          {
+            "block": "Private receipt storage backend",
+            "status": "partial",
+            "reason": "Independent reviewer found gaps: F1, F2, and F4a are met for the isolated private receipt Storage prototype at SHA 4000a523bb0cc5c263a1f7e199f2fbc622da7a05. Stored originals use raw uploads, not a larger Base64 RPC. Duplicate flags for Storage receipts compare client-supplied SHA-256 claims; the server does not verify those claims against the stored bytes. No synthetic acceptance changes required. Production deployment and physical-device testing were outside this review.No new code was publishe",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ],
+        "complete": false,
+        "prior_calls": 29,
+        "prior_estimated_reserved_cents": 2521,
+        "authorization": "User authorized 30 extra calls; preserve 5 used and 2 prior unused, 32 remain; estimated cumulative reserve ceiling $24.50",
+        "previous_run": 46509572643,
+        "block_index": 1,
+        "reason": "V2.3 incomplete or blocked; see durable checkpoint; NOT deployed",
+        "run_id": 46511458480,
+        "heartbeat": "2026-11-30T21:33:59.646024+00:00",
+        "launch_ci": [
+          46509572422,
+          46509572539,
+          46509572444,
+          46509572620
+        ],
+        "block_name": "Private receipt storage backend",
+        "model_seconds": 497.7,
+        "candidate_head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+        "last_ci": [
+          {
+            "id": 46516523052,
+            "name": "Synthetic pilot static contract checks",
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46516424269,
+            "name": "Pilot user journeys",
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ],
+        "ci_seconds": 1749.4,
+        "verified_ci_source": "b6bd73c907133dac0272731fa8ca2bb4adc7b7a0",
+        "block_base": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+        "pending_parent": null,
+        "pending_commit": null,
+        "final_ci": [
+          {
+            "id": 46516523052,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46516424269,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517498075,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517505275,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ]
       }
     ],
     "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618",
@@ -326,7 +434,8 @@
       46519839095,
       46519839204,
       46519839168
-    ]
+    ],
+    "map_release_merge": "bce56ba54aae4476bdc508b034110637459d9056"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -340,6 +449,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-11-30T21:47:55.337Z",
-  "target": "PR100"
+  "started_at": null,
+  "target": null
 }
