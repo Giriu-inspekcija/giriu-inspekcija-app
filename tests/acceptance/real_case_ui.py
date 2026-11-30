@@ -33,6 +33,17 @@ with sync_playwright() as p:
                   data=[item(31)];
                 }else throw Error('Unexpected pagination cursor');
               }
+              if(name==='gi_real_scope_work'&&staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
+                data=[{id:'assigned-work',title:'Assigned task',instructions:'Staff view',revoked_at:window.workRevokedAt||null}];
+              }
+              if(name==='gi_real_revoke_work'){
+                if(!staff||!on||args.p_id!=='assigned-work')throw Error('Unexpected work revocation');
+                if(!window.workRevokedAt){
+                  window.workRevokedAt='2026-01-01T00:00:00Z';
+                  return {data:null,error:{message:'Response lost after revocation'}};
+                }
+                data=false;
+              }
               if(name==='gi_real_scope_work'&&!staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
                 const work=Array.from({length:31},(_,i)=>({id:'work-'+(i+1),title:'Synthetic task '+(i+1),instructions:'Read only'}));
                 const start=args.p_after===null?0:work.findIndex(x=>x.id===args.p_after)+1;
@@ -183,6 +194,21 @@ with sync_playwright() as p:
         assert page.evaluate("cats.includes('contacts')")
         page.get_by_label('Kontaktai',exact=True).wait_for()
         assert page.get_by_label('Kontaktai',exact=True).is_checked()
+        revoke_work=page.get_by_role('button',name='Atšaukti užduotį',exact=True)
+        page.evaluate('on=false')
+        revoke_work.click()
+        page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi. Atšaukimas neatliktas.',exact=True).wait_for()
+        assert revoke_work.is_enabled()
+        assert page.evaluate("!calls.some(([name])=>name==='gi_real_revoke_work')")
+        page.evaluate('on=true')
+        revoke_work.click()
+        page.get_by_text('Nepavyko patvirtinti užduoties atšaukimo. Bandykite dar kartą.',exact=True).wait_for()
+        assert revoke_work.is_enabled()
+        revoke_work.click()
+        page.get_by_text('Assigned task · Staff view (atšaukta)',exact=True).wait_for()
+        assert revoke_work.count()==0
+        assert page.evaluate("calls.filter(([name])=>name==='gi_real_revoke_work').map(([,args])=>args)")==[
+            {'p_id':'assigned-work'},{'p_id':'assigned-work'}]
         page.evaluate("staff=false; ui.refresh()")
         more_work=page.get_by_role('button',name='Rodyti daugiau užduočių',exact=True)
         more_work.wait_for()
@@ -191,6 +217,7 @@ with sync_playwright() as p:
         assert first_task.count()==1 and last_task.count()==0
         assert page.get_by_label('Pasirinkti savanorį').count()==0
         assert page.get_by_text('Priskirti užduotį',exact=True).count()==0
+        assert revoke_work.count()==0
         assert page.get_by_role('button',name='Pašalinti nuorodą',exact=True).count()==0
         more_work.click()
         last_task.wait_for()

@@ -357,7 +357,29 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
       if(work.length){
         const sub=section('Užduotys'),items=node('div'),status=node('p','',{role:'status'});
-        const append=rows=>{for(const x of rows)message(items,x.title+' · '+x.instructions+(x.revoked_at?' (atšaukta)':''));};
+        const append=rows=>{for(const x of rows){
+          const row=node('div');items.append(row);
+          message(row,x.title+' · '+x.instructions+(x.revoked_at?' (atšaukta)':''));
+          if(!isStaff()||x.revoked_at)continue;
+          const revokeStatus=node('p','',{role:'status'});
+          const revoke=button('Atšaukti užduotį',async()=>{
+            if(writing||!live(stamp,uid)||!isStaff())return;
+            writing=true;revoke.disabled=true;revokeStatus.textContent='Atšaukiama…';
+            let reload=false;
+            try{
+              const allowed=await gate();
+              if(!live(stamp,uid)||!isStaff())return;
+              if(!allowed){revokeStatus.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Atšaukimas neatliktas.';return;}
+              const result=await rpc('gi_real_revoke_work',{p_id:x.id});
+              // False can mean a previous attempt already revoked this task.
+              reload=result===true||result===false;
+              if(!reload)throw Error('unconfirmed');
+            }catch{if(live(stamp,uid))revokeStatus.textContent='Nepavyko patvirtinti užduoties atšaukimo. Bandykite dar kartą.';}
+            finally{writing=false;if(live(stamp,uid))revoke.disabled=false;}
+            if(reload&&live(stamp,uid)&&isStaff())await detail(scope);
+          });
+          row.append(revoke,revokeStatus);
+        }};
         let after=work.at(-1).id;
         const more=button('Rodyti daugiau užduočių',async()=>{
           if(!live(stamp,uid)||more.disabled||more.hidden)return;
