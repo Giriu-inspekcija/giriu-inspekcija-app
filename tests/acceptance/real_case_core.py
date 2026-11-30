@@ -331,8 +331,17 @@ def exercise_real_case_core(chief):
     assert ids('gi_real_case_contacts')==set()
     assert ids('gi_real_case_events')==set()
     assert rpc('gi_real_staff_work',{'p_case':case},fresh)==[]
-    audit=rows('gi_real_case_events',chief,'select=access_categories,previous_categories&event_type=eq.partial_access_changed')
-    assert len(audit)==6,audit
+    audit=rows('gi_real_case_events',chief,'select=incident_id,previous_categories,access_categories&event_type=eq.partial_access_changed&order=id.asc')
+    assert [(e['incident_id'],e['previous_categories'],e['access_categories']) for e in audit]==[
+        (target,[],['emails']),
+        (target,['emails'],[]),
+        (target,[],['photos']),
+        (target,['photos'],['description','documents','photos']),
+        (None,[],['emails']),
+        (target,['description','documents','photos'],[]),
+        (None,['emails'],['contacts','history','tasks']),
+        (None,['contacts','history','tasks'],[]),
+    ],audit
     print('PASS selective categories, inherited choices, full grant independence, scoped file bytes and audit',flush=True)
     # Incident-scoped contacts and work must never expose a sibling or the
     # parent-only data. Grant revocation preserves own assigned work.
