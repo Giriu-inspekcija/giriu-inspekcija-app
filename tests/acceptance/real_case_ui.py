@@ -4,9 +4,10 @@ requires a bootstrapped disposable Supabase stack and runs the real Storage
 journey before the mocked SDK suite. Use --real-receipt-storage for the real
 journey alone or --mocked-sdk-only for standalone SDK fixture checks.
 The real journey requires GI_RECEIPT_ fixture values:
-API_URL, ANON_KEY, DB_PORT, DB_PASSWORD, SUBMIT_USER_ID, SUBMIT_TOKEN,
-REVIEW_USER_ID and REVIEW_TOKEN. Require the real private receipt Storage PASS
-marker; a green mocked SDK run does not verify this contract.
+API_URL, ANON_KEY, DB_PORT, DB_PASSWORD, SUBMIT_TOKEN and REVIEW_TOKEN.
+Optional SUBMIT_USER_ID and REVIEW_USER_ID must match the access token subjects.
+Require the real private receipt Storage PASS marker; a green mocked SDK run
+ does not verify this contract.
 """
 from base64 import b64decode, b64encode
 from pathlib import Path
@@ -196,16 +197,35 @@ def run_disposable_receipt_browser():
     from uuid import uuid4
 
     def fixture(name):
-        return environ['GI_RECEIPT_'+name]
+        key='GI_RECEIPT_'+name
+        value=environ.get(key)
+        if not value:
+            raise SystemExit(f'Missing disposable receipt fixture setting: {key}')
+        return value
 
+    def fixture_user(kind,token):
+        from json import loads
+
+        # Read only the fixture ID; Supabase verifies the token on every request.
+        try:
+            _,payload,_=token.split('.')
+            claims=loads(b64decode(payload+'='*(-len(payload)%4),altchars=b'-_',validate=True))
+            subject=UUID(claims['sub'])
+            explicit=environ.get(f'GI_RECEIPT_{kind}_USER_ID')
+            if explicit is not None and UUID(explicit)!=subject:
+                raise ValueError('fixture mismatch')
+        except (ValueError,KeyError,TypeError,AttributeError):
+            raise SystemExit(f'Invalid or mismatched disposable receipt {kind} fixture identity') from None
+        return str(subject)
+
+    submit_token,review_token=fixture('SUBMIT_TOKEN'),fixture('REVIEW_TOKEN')
     project=str(uuid4())
-    submitter=str(UUID(fixture('SUBMIT_USER_ID')))
-    reviewer=str(UUID(fixture('REVIEW_USER_ID')))
+    submitter=fixture_user('SUBMIT',submit_token)
+    reviewer=fixture_user('REVIEW',review_token)
     assert submitter!=reviewer
     port=int(fixture('DB_PORT'))
     assert 1<=port<=65535
     api_url,anon_key=fixture('API_URL'),fixture('ANON_KEY')
-    submit_token,review_token=fixture('SUBMIT_TOKEN'),fixture('REVIEW_TOKEN')
     db_env={'PATH':environ['PATH'],'PGHOST':'127.0.0.1','PGPORT':str(port),
             'PGDATABASE':'postgres','PGUSER':'postgres','PGPASSWORD':fixture('DB_PASSWORD'),
             'PGCONNECT_TIMEOUT':'5'}
