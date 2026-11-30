@@ -579,6 +579,62 @@ def exercise_real_case_core(chief):
     max_bytes=pdf_bytes.ljust(65536,b' ')
     assert rpc(submit_receipt,dict(bad,p_receipt_base64=receipt_base64(max_bytes)),fresh)==bad_id
     assert base64.b64decode(expenses(other,expense_id=bad_id)[0]['receipt_base64'],validate=True)==max_bytes
+    # Valid RGB PNG with deterministic, poorly compressible synthetic pixels.
+    import hashlib
+    import random
+    import struct
+    import zlib
+
+    def chunk(kind,data):
+        return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data))
+
+    rng=random.Random(2718)
+    pixels=b''.join(b'\0'+rng.randbytes(192*3) for _ in range(160))
+    original=(b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',192,160,8,2,0,0,0))
+              +chunk(b'IDAT',zlib.compress(pixels))+chunk(b'IEND',b''))
+    assert 65536<len(original)<10485760
+    reserve='gi_real_reserve_receipt'
+    finalize='gi_real_finalize_receipt'
+    storage_base=BASE+'/storage/v1/object/'
+    bucket='gi-real-receipts/'
+    reservation=dict(p_project=project,p_id=str(uuid.uuid4()),p_filename='Synthetic receipt.png',
+                     p_mime='image/png',p_size=len(original),p_sha256=hashlib.sha256(original).hexdigest())
+    rpc(reserve,reservation,outsider,deny)
+    for changes in ({'p_size':10485761},{'p_mime':'image/webp'},{'p_sha256':'invalid'}):
+        rpc(reserve,dict(reservation,**changes),fresh,deny)
+    for n in range(3):
+        draft_receipt=dict(reservation,p_id=str(uuid.uuid4()),p_size=len(original)+(n==2))
+        rid=draft_receipt['p_id']
+        payload=dict(p_project=project,p_id=rid,p_amount_eur_cents=2475,
+                     p_purpose='Synthetic Storage receipt',p_request_compensation=False)
+        path=rpc(reserve,draft_receipt,fresh)
+        assert rpc(reserve,draft_receipt,fresh)==path
+        rpc(reserve,dict(draft_receipt,p_filename='Renamed.png'),fresh,deny)
+        rpc(reserve,draft_receipt,other,deny)
+        rpc(finalize,payload,fresh,deny)
+        assert expenses(other,expense_id=rid)==[]
+        url=storage_base+bucket+path
+        assert not http.post(url,headers=headers(other),data=original,timeout=10).ok
+        assert not http.post(storage_base+'upload/sign/'+bucket+path,
+                             headers=headers(fresh),json={},timeout=10).ok
+        uploaded=http.post(url,headers=headers(fresh),data=original,timeout=10)
+        assert uploaded.ok,(uploaded.status_code,uploaded.text[:200])
+        assert not http.post(url,headers={**headers(fresh),'x-upsert':'true'},data=png,timeout=10).ok
+        assert not http.get(url,headers=headers(outsider),timeout=10).ok
+        rpc(finalize,payload,other,deny)
+        if n==2:
+            rpc(finalize,payload,fresh,deny)
+            assert expenses(other,expense_id=rid)==[]
+            continue
+        assert rpc(finalize,payload,fresh)==rid
+        assert rpc(finalize,payload,fresh)==rid
+        rpc(finalize,dict(payload,p_amount_eur_cents=2476),fresh,deny)
+        detail,=expenses(other,expense_id=rid)
+        assert detail['receipt_storage'] is True and detail['receipt_size']==len(original)
+        assert detail['duplicate_claimed_sha256'] is bool(n) and detail['duplicate_original'] is False
+        assert 'receipt_base64' not in detail and 'receipt_claimed_sha256' not in detail
+        assert expenses(outsider,expense_id=rid)==[]
+    print('PASS private receipt reservation, raw Storage upload, metadata finalization and scoped duplicate claims',flush=True)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
     assert expense_projects(fresh)==[]
     assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]

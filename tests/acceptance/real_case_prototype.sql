@@ -577,6 +577,109 @@ END $$;
 CREATE FUNCTION public.gi_real_review_expense(p_project uuid,p_id uuid,p_decision text,p_note text) RETURNS boolean
 LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_review_expense(p_project,p_id,p_decision,p_note) $$;
 
+INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+VALUES('gi-real-receipts','gi-real-receipts',false,10485760,ARRAY['image/jpeg','image/png','application/pdf']);
+
+CREATE TABLE private.gi_real_receipt_reservations(
+ project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+ id uuid NOT NULL,
+ author_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ object_name text UNIQUE NOT NULL DEFAULT gen_random_uuid()::text,
+ filename text NOT NULL CHECK(char_length(filename) BETWEEN 1 AND 180
+   AND btrim(filename)<>'' AND filename !~ '[[:cntrl:]/\\]'),
+ mime_type text NOT NULL CHECK(mime_type IN ('image/jpeg','image/png','application/pdf')),
+ byte_count integer NOT NULL CHECK(byte_count BETWEEN 1 AND 10485760),
+ claimed_sha256 bytea NOT NULL CHECK(octet_length(claimed_sha256)=32),
+ PRIMARY KEY(project_id,id)
+);
+ALTER TABLE private.gi_real_receipt_reservations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_receipt_reservations FROM PUBLIC,anon,authenticated;
+ALTER TABLE private.gi_real_expenses ALTER COLUMN receipt_bytes DROP NOT NULL,
+ ADD COLUMN receipt_object text UNIQUE REFERENCES private.gi_real_receipt_reservations(object_name),
+ ADD COLUMN receipt_size integer CHECK(receipt_size BETWEEN 1 AND 10485760),
+ ADD COLUMN receipt_claimed_sha256 bytea CHECK(octet_length(receipt_claimed_sha256)=32),
+ ADD CHECK((receipt_bytes IS NOT NULL AND num_nonnulls(receipt_object,receipt_size,receipt_claimed_sha256)=0)
+   OR (receipt_bytes IS NULL AND num_nonnulls(receipt_object,receipt_size,receipt_claimed_sha256)=3));
+CREATE INDEX gi_real_expense_claim_scope ON private.gi_real_expenses(project_id,author_id,receipt_claimed_sha256)
+ WHERE receipt_claimed_sha256 IS NOT NULL;
+
+CREATE FUNCTION private.gi_real_reserve_receipt(p_project uuid,p_id uuid,p_filename text,p_mime text,p_size integer,p_sha256 text)
+RETURNS text LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r private.gi_real_receipt_reservations%ROWTYPE; v_hash bytea;
+BEGIN
+ IF private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN RAISE EXCEPTION 'Project submission access required'; END IF;
+ IF p_sha256 IS NULL OR p_sha256 COLLATE "C" !~ '^[0-9a-f]{64}$' THEN RAISE EXCEPTION 'Invalid SHA-256 claim'; END IF;
+ v_hash:=decode(p_sha256,'hex');
+ INSERT INTO private.gi_real_receipt_reservations(project_id,id,author_id,filename,mime_type,byte_count,claimed_sha256)
+ VALUES(p_project,p_id,auth.uid(),p_filename,p_mime,p_size,v_hash) ON CONFLICT(project_id,id) DO NOTHING;
+ SELECT * INTO r FROM private.gi_real_receipt_reservations WHERE project_id=p_project AND id=p_id;
+ IF private.gi_real_expense_access(p_project,'submit') IS NOT TRUE OR r.author_id IS DISTINCT FROM auth.uid()
+    OR (r.filename,r.mime_type,r.byte_count,r.claimed_sha256) IS DISTINCT FROM (p_filename,p_mime,p_size,v_hash)
+ THEN RAISE EXCEPTION 'Receipt reservation conflicts'; END IF;
+ RETURN r.object_name;
+END $$;
+CREATE FUNCTION public.gi_real_reserve_receipt(p_project uuid,p_id uuid,p_filename text,p_mime text,p_size integer,p_sha256 text)
+RETURNS text LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_reserve_receipt(p_project,p_id,p_filename,p_mime,p_size,p_sha256)
+$$;
+
+CREATE FUNCTION private.gi_real_receipt_upload_allowed(p_name text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT EXISTS(SELECT 1 FROM private.gi_real_receipt_reservations r
+   WHERE r.object_name=p_name AND r.author_id=auth.uid()
+     AND private.gi_real_expense_access(r.project_id,'submit') IS TRUE
+     AND NOT EXISTS(SELECT 1 FROM private.gi_real_expenses e WHERE e.project_id=r.project_id AND e.id=r.id))
+$$;
+CREATE POLICY gi_real_receipt_insert ON storage.objects FOR INSERT TO authenticated
+ WITH CHECK(bucket_id='gi-real-receipts' AND private.gi_real_receipt_upload_allowed(name));
+-- Only direct authenticated upload, not creation of a reusable signed upload URL.
+CREATE POLICY gi_real_receipt_insert_guard ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
+ WITH CHECK(bucket_id<>'gi-real-receipts' OR (storage.allow_only_operation('object.upload')
+   AND private.gi_real_receipt_upload_allowed(name)));
+CREATE POLICY gi_real_receipt_read_guard ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
+ USING(bucket_id<>'gi-real-receipts');
+CREATE POLICY gi_real_receipt_update_guard ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated
+ USING(bucket_id<>'gi-real-receipts') WITH CHECK(bucket_id<>'gi-real-receipts');
+CREATE POLICY gi_real_receipt_delete_guard ON storage.objects AS RESTRICTIVE FOR DELETE TO authenticated
+ USING(bucket_id<>'gi-real-receipts');
+CREATE POLICY gi_real_receipt_anon_guard ON storage.objects AS RESTRICTIVE FOR ALL TO anon
+ USING(bucket_id<>'gi-real-receipts') WITH CHECK(bucket_id<>'gi-real-receipts');
+
+CREATE FUNCTION private.gi_real_finalize_receipt(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE r private.gi_real_receipt_reservations%ROWTYPE; m jsonb;
+BEGIN
+ IF private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN RAISE EXCEPTION 'Project submission access required'; END IF;
+ SELECT * INTO r FROM private.gi_real_receipt_reservations WHERE project_id=p_project AND id=p_id
+   AND author_id=auth.uid() FOR UPDATE;
+ IF NOT FOUND OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN RAISE EXCEPTION 'Receipt reservation unavailable'; END IF;
+ -- Storage metadata attests size and recorded type only, not a byte signature or digest.
+ SELECT metadata INTO m FROM storage.objects WHERE bucket_id='gi-real-receipts' AND name=r.object_name;
+ IF m->>'size' IS DISTINCT FROM r.byte_count::text OR m->>'mimetype' IS DISTINCT FROM r.mime_type
+ THEN RAISE EXCEPTION 'Receipt upload incomplete or metadata mismatch'; END IF;
+ INSERT INTO private.gi_real_expenses(project_id,id,author_id,amount_eur_cents,description,receipt_mime,
+   receipt_filename,request_compensation,receipt_object,receipt_size,receipt_claimed_sha256)
+ VALUES(p_project,p_id,auth.uid(),p_amount_eur_cents,btrim(p_purpose),r.mime_type,r.filename,
+   p_request_compensation,r.object_name,r.byte_count,r.claimed_sha256) ON CONFLICT(project_id,id) DO NOTHING;
+ IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_expenses e WHERE e.project_id=p_project AND e.id=p_id
+   AND e.author_id=auth.uid() AND e.receipt_object=r.object_name AND e.amount_eur_cents=p_amount_eur_cents
+   AND e.description=btrim(p_purpose) AND e.request_compensation=p_request_compensation)
+ THEN RAISE EXCEPTION 'Expense request conflicts'; END IF;
+ RETURN p_id;
+END $$;
+CREATE FUNCTION public.gi_real_finalize_receipt(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean)
+RETURNS uuid LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_finalize_receipt(p_project,p_id,p_amount_eur_cents,p_purpose,p_request_compensation)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_receipt_upload_allowed(text),
+ private.gi_real_reserve_receipt(uuid,uuid,text,text,integer,text),public.gi_real_reserve_receipt(uuid,uuid,text,text,integer,text),
+ private.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean),public.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean)
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_receipt_upload_allowed(text),
+ private.gi_real_reserve_receipt(uuid,uuid,text,text,integer,text),public.gi_real_reserve_receipt(uuid,uuid,text,text,integer,text),
+ private.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean),public.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean)
+ TO authenticated;
+
 CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
 
 -- Lists never include bytes or hashes. A match never crosses projects or authors.
@@ -594,7 +697,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
         AND d.receipt_sha256=e.receipt_sha256))
     || CASE WHEN (SELECT private.gi_real_expense_access(p_project,'review')) IS TRUE THEN
       jsonb_build_object('reviewer_id',e.reviewer_id) ELSE '{}'::jsonb END
-    || CASE WHEN p_id IS NOT NULL THEN
+    || CASE WHEN e.receipt_object IS NOT NULL THEN
+      jsonb_build_object('receipt_storage',true,'receipt_size',e.receipt_size,
+        'duplicate_claimed_sha256',EXISTS(SELECT 1 FROM private.gi_real_expenses d
+          WHERE d.project_id=e.project_id AND d.author_id=e.author_id AND d.id<>e.id
+            AND (d.receipt_claimed_sha256=e.receipt_claimed_sha256 OR d.receipt_sha256=e.receipt_claimed_sha256)))
+      ELSE '{}'::jsonb END
+    || CASE WHEN p_id IS NOT NULL AND e.receipt_bytes IS NOT NULL THEN
       jsonb_build_object('receipt_base64',replace(encode(e.receipt_bytes,'base64'),chr(10),''))
       || CASE WHEN e.receipt_mime='image/png' THEN jsonb_build_object('png_base64',encode(e.receipt_bytes,'base64'))
          ELSE '{}'::jsonb END
