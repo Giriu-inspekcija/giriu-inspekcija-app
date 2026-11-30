@@ -231,6 +231,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     const row=node('div');
     row.append(node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'}),
       node('span',' · '+(linkKinds.find(([key])=>key===x.source_kind)?.[1]||'Originalas'),{className:'small'}));
+    if(x.purpose==='response')row.append(node('span',' · Institucijos atsakymas',{className:'small'}));
     if(isStaff()){
       const status=node('p','',{role:'status'});
       const remove=button('Pašalinti nuorodą',async()=>{
@@ -279,15 +280,13 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     message(parent,'Gmail ir Drive originalai atidaromi Google sistemoje; nuoroda nesuteikia papildomų Google prieigos teisių.');
     mutationForm(parent,'Pridėti originalo nuorodą',[
       {key:'kind',label:'Šaltinis',options:linkKinds},
-      {key:'purpose',label:'Nuorodos paskirtis',options:[['reference','Kita nuoroda'],['response','Institucijos atsakymas (žyma pavadinime)']]},
+      {key:'purpose',label:'Nuorodos paskirtis',options:[['reference','Kita nuoroda'],['response','Institucijos atsakymas']]},
       textField('title','Nuorodos pavadinimas',180),
       {key:'external',label:'Originali nuoroda arba ID',max:2048,min:5}],
       'gi_real_add_link',(v,id)=>{
-        const external=parseSource(v.kind,v.external);
         if(!v.title)throw Error('title');
-        const title=v.purpose==='response'?'Institucijos atsakymas: '+v.title:v.title;
-        if(title.length>180)throw new RangeError('link title');
-        return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:external,p_title:title};
+        return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,
+          p_external:parseSource(v.kind,v.external),p_title:v.title,p_purpose:v.purpose};
       },reload,stamp,uid);
   }
 
@@ -438,7 +437,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const [desc,contacts,links,evidence,work,events]=await Promise.all([
         table(isCase?'gi_real_cases':'gi_real_incidents',isCase?'id,title,summary,status,external_ref,revision':'id,description,observed_at',{id:scope.id}),
         table('gi_real_case_contacts','id,contact_details',filter),
-        table('gi_real_links','id,title,source_kind,external_id,removed_at',filter),
+        table('gi_real_links','id,title,source_kind,external_id,removed_at,purpose',filter),
         table('gi_real_evidence','id,filename,mime_type,object_name,added_by,uploaded_at,uploaded_bytes',filter),
         rpc('gi_real_scope_work',workArgs),
         table('gi_real_case_events','event_type,recorded_at',filter)

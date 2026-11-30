@@ -245,9 +245,34 @@ def exercise_real_case_core(chief):
     # grant may be removed without discarding the separately saved selections.
     email_id=str(uuid.uuid4())
     doc_id=str(uuid.uuid4())
-    for lid,kind in [(email_id,'gmail_thread'),(doc_id,'google_doc')]:
-        rpc('gi_real_add_link',{'p_id':lid,'p_scope':'incident','p_target':target,'p_kind':kind,
-            'p_external':'Synthetic_'+kind+'_12345','p_title':'Synthetic '+kind},other)
+    response_link={'p_id':email_id,'p_scope':'incident','p_target':target,'p_kind':'gmail_thread',
+                   'p_external':'Synthetic_gmail_thread_12345','p_title':'Synthetic reply','p_purpose':'response'}
+    for purpose in ('unknown',None):
+        rpc('gi_real_add_link',dict(response_link,p_purpose=purpose),other,deny)
+    rpc('gi_real_add_link',dict(response_link,p_external='https://mail.google.com/mail/u/0/#all/Synthetic_gmail_thread_12345'),other,deny)
+    rpc('gi_real_add_link',response_link,fresh,deny)
+    assert rpc('gi_real_add_link',response_link,other)==email_id
+    assert rpc('gi_real_add_link',response_link,other)==email_id
+    rpc('gi_real_add_link',dict(response_link,p_purpose='reference'),other,deny)
+    doc_link={'p_id':doc_id,'p_scope':'incident','p_target':target,'p_kind':'google_doc',
+              'p_external':'Synthetic_google_doc_12345','p_title':'Synthetic google_doc'}
+    assert rpc('gi_real_add_link',doc_link,other)==doc_id
+
+    def link_metadata(token,lid):
+        return rows('gi_real_links',token,'select=purpose,title,external_id&id=eq.'+lid)
+
+    response_metadata=[{'purpose':'response','title':'Synthetic reply','external_id':'Synthetic_gmail_thread_12345'}]
+    assert link_metadata(other,email_id)==response_metadata
+    assert link_metadata(other,doc_id)==[{'purpose':'reference','title':'Synthetic google_doc',
+                                        'external_id':'Synthetic_google_doc_12345'}]
+    assert link_metadata(fresh,email_id)==[]
+    # Exercise the response metadata with an email-only grant, then restore the fixture.
+    email_grant=dict(grant,p_categories=['emails'])
+    assert rpc('gi_real_set_partial_access',email_grant,other)==['emails']
+    assert link_metadata(fresh,email_id)==response_metadata
+    assert link_metadata(fresh,doc_id)==[]
+    assert rpc('gi_real_set_partial_access',dict(email_grant,p_categories=[]),other)==[]
+    assert link_metadata(fresh,email_id)==[]
     pdf_id=str(uuid.uuid4())
     pdf_path=rpc('gi_real_reserve_evidence',{'p_id':pdf_id,'p_scope':'incident','p_target':target,
         'p_filename':'test.pdf','p_mime':'application/pdf'},other)

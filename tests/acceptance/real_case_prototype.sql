@@ -747,27 +747,30 @@ GRANT EXECUTE ON FUNCTION public.gi_real_scope_letters(text,uuid,uuid),
 ALTER TABLE public.gi_real_case_events DROP CONSTRAINT gi_real_case_events_event_type_check;
 ALTER TABLE public.gi_real_case_events ADD CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked','link_added','link_removed','evidence_reserved'));
 
-CREATE FUNCTION private.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text) RETURNS uuid
+ALTER TABLE public.gi_real_links ADD COLUMN purpose text NOT NULL DEFAULT 'reference'
+ CHECK(purpose IN ('reference','response'));
+
+CREATE FUNCTION private.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text,p_purpose text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_case uuid; v_incident uuid; v_id uuid; old public.gi_real_links%ROWTYPE;
 BEGIN
  v_case:=private.gi_real_scope_case(p_scope,p_target);
  IF p_scope='incident' THEN v_incident:=p_target; END IF;
- INSERT INTO public.gi_real_links(id,case_id,incident_id,source_kind,external_id,title,added_by)
- VALUES(p_id,CASE WHEN p_scope='case' THEN v_case END,v_incident,p_kind,p_external,trim(p_title),auth.uid())
+ INSERT INTO public.gi_real_links(id,case_id,incident_id,source_kind,external_id,title,added_by,purpose)
+ VALUES(p_id,CASE WHEN p_scope='case' THEN v_case END,v_incident,p_kind,p_external,trim(p_title),auth.uid(),p_purpose)
  ON CONFLICT(id) DO NOTHING RETURNING id INTO v_id;
  IF v_id IS NULL THEN
   SELECT * INTO old FROM public.gi_real_links WHERE id=p_id;
   IF old.case_id IS DISTINCT FROM (CASE WHEN p_scope='case' THEN v_case END) OR old.incident_id IS DISTINCT FROM v_incident
     OR old.source_kind IS DISTINCT FROM p_kind OR old.external_id IS DISTINCT FROM p_external OR old.title IS DISTINCT FROM trim(p_title)
-    OR old.removed_at IS NOT NULL THEN RAISE EXCEPTION 'Link reference already used'; END IF;
+    OR old.purpose IS DISTINCT FROM p_purpose OR old.removed_at IS NOT NULL THEN RAISE EXCEPTION 'Link reference already used'; END IF;
   RETURN old.id;
  END IF;
  INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(v_case,v_incident,auth.uid(),'link_added');
  RETURN v_id;
 END $$;
-CREATE FUNCTION public.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text) RETURNS uuid
-LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_link(p_id,p_scope,p_target,p_kind,p_external,p_title) $$;
+CREATE FUNCTION public.gi_real_add_link(p_id uuid,p_scope text,p_target uuid,p_kind text,p_external text,p_title text,p_purpose text DEFAULT 'reference') RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_link(p_id,p_scope,p_target,p_kind,p_external,p_title,p_purpose) $$;
 
 CREATE FUNCTION private.gi_real_remove_link(p_id uuid) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -811,7 +814,7 @@ DO $$
 DECLARE sch text; sig text;
 BEGIN
  FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
-  FOREACH sig IN ARRAY ARRAY['gi_real_add_link(uuid,text,uuid,text,text,text)','gi_real_remove_link(uuid)','gi_real_reserve_evidence(uuid,text,uuid,text,text)'] LOOP
+  FOREACH sig IN ARRAY ARRAY['gi_real_add_link(uuid,text,uuid,text,text,text,text)','gi_real_remove_link(uuid)','gi_real_reserve_evidence(uuid,text,uuid,text,text)'] LOOP
    EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
    EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
   END LOOP;
