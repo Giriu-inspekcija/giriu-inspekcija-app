@@ -45,6 +45,22 @@ BEGIN
          WHERE uploaded_at IS NOT NULL AND uploaded_bytes > 0) < 5 THEN
     RAISE EXCEPTION 'Completed synthetic real-case fixture is missing';
   END IF;
+  IF (SELECT count(DISTINCT receipt_mime) FROM private.gi_real_expenses
+      WHERE receipt_mime IN ('image/jpeg', 'image/png', 'application/pdf')
+        AND octet_length(receipt_bytes) > 0) <> 3 THEN
+    RAISE EXCEPTION 'Expected nonempty JPEG, PNG and PDF receipt originals';
+  END IF;
+  IF NOT EXISTS (SELECT FROM public.gi_real_letter_versions WHERE action = 'approve')
+     OR NOT EXISTS (SELECT FROM private.gi_real_letter_enabled_volunteers) THEN
+    RAISE EXCEPTION 'Expected approved letter history and volunteer letter enablement';
+  END IF;
+  IF NOT EXISTS (
+    SELECT FROM private.gi_real_response_details d
+    JOIN public.gi_real_links l ON l.id = d.link_id
+    WHERE l.purpose = 'response' AND l.removed_at IS NULL AND d.work_id IS NOT NULL
+  ) THEN
+    RAISE EXCEPTION 'Expected an active typed response linked to work';
+  END IF;
   IF NOT EXISTS (SELECT FROM storage.buckets
                  WHERE id = 'gi-real-evidence' AND public IS FALSE) THEN
     RAISE EXCEPTION 'Expected the private gi-real-evidence bucket';
@@ -80,6 +96,11 @@ WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
   AND c.relkind IN ('r', 'p')
 ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
 \gexec
+-- Hash the stored originals themselves, independently of the generated digest column.
+SELECT 'receipt-original', project_id, id, octet_length(receipt_bytes),
+       encode(pg_catalog.sha256(receipt_bytes), 'hex')
+FROM private.gi_real_expenses
+ORDER BY project_id, id;
 SELECT 'rls', n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
@@ -93,7 +114,7 @@ SQL
 }
 real_case_snapshot "$source_db" > "$tmp/real-case-source.txt"
 psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
-  SELECT jsonb_object_agg(id::text, uploaded_bytes)
+  SELECT jsonb_object_agg(object_name, uploaded_bytes)
   FROM public.gi_real_evidence WHERE uploaded_at IS NOT NULL AND uploaded_bytes > 0
 " > "$tmp/real-case-evidence.json"
 
@@ -178,12 +199,11 @@ matched=set()
 for item in manifest['objects']:
     if item['bucket']!='gi-real-evidence':
         continue
-    # The real fixture reserves scope/target/<evidence-id>.<extension> keys.
-    evidence_id=item['key'].rsplit('/',1)[-1].rsplit('.',1)[0]
-    if evidence_id in expected:
-        if evidence_id in matched or item['size']!=expected[evidence_id]:
+    object_name=item['key']
+    if object_name in expected:
+        if object_name in matched or item['size']!=expected[object_name]:
             raise SystemExit('Duplicate evidence object or manifest size mismatch')
-        matched.add(evidence_id)
+        matched.add(object_name)
 if matched!=set(expected):
     raise SystemExit('Storage backup is missing finalized real-case evidence objects')
 api=os.environ['GI_SUPABASE_URL']

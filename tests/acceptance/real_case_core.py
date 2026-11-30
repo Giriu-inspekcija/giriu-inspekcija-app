@@ -692,6 +692,17 @@ def exercise_real_case_core(chief):
     letter_change(dict(assigned_draft,p_target=target,p_letter=str(uuid.uuid4())),outsider,deny)
     assert letters(outsider)==[]  # The revoked target assignment does not qualify.
 
+    # Keep a typed response and its exact-scope work association for isolated restore.
+    response_id=str(uuid.uuid4())
+    typed_response={'p_id':response_id,'p_scope':'incident','p_target':incidents[1],
+                    'p_kind':'gmail_thread','p_external':'Synthetic_typed_response_12345',
+                    'p_title':'Synthetic acknowledgement','p_type':'acknowledgement',
+                    'p_sender':'Fictional municipality','p_received':'2025-01-15','p_work':sibling_work}
+    assert rpc('gi_real_add_response',typed_response,other)==response_id
+    assert rpc('gi_real_response_details',{'p_ids':[response_id]},chief)==[
+        {'link_id':response_id,'response_type':'acknowledgement','sender':'Fictional municipality',
+         'received_on':'2025-01-15','work_title':'Synthetic incident work'}]
+
     # Close without deleting or revoking case data, then record two independent reviews.
     review_rpc='gi_real_record_retention_review'
     review_table='gi_real_retention_reviews'
