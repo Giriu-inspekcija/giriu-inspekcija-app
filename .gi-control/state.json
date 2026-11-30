@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-incident-hotfix-20261130",
-  "mode": "manual",
-  "phase": "prepare isolated incident dialog hotfix",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "Mobile dialog hotfix prepared; await CI",
   "checkpoint": {
-    "main": "5029812efc41707e5271ccf77a033ed766548691",
+    "main": "5b6b0e427b4bc1683ebe1957b59cd30feffdd66b",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
@@ -95,7 +95,9 @@
       46457009321,
       46457009302
     ],
-    "restore_scope": "Risk-based UI-only release: DB, migrations, backup and restore scripts unchanged; prior full source restore 46450223946 success. No exact-head restore triggered, not claimed."
+    "restore_scope": "Risk-based UI-only release: DB, migrations, backup and restore scripts unchanged; prior full source restore 46450223946 success. No exact-head restore triggered, not claimed.",
+    "hotfix_pr": 99,
+    "hotfix_head": "c820af105dd8b5a5bd4aad6ed31595f6d4d0d811"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -109,6 +111,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-11-30T21:30:00+02:00",
-  "target": "fix/incident-mobile-dialog-20261130"
+  "started_at": null,
+  "target": null
 }
