@@ -4,109 +4,39 @@ REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
 END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=180)
-MAX_CALLS=30
+MAX_CALLS=20
 RESERVE_USD=0.45
-PREVIOUS_USD=11.96 # prior reservation estimates, not actual charges
-BASELINE='d4d750af21f1b8b5d340986f1462aa336494698c'
+PREVIOUS_USD=16.46 # prior reservation estimates, not actual charges
+BASELINE='95f95c33071206daa17eedca58b51f9f04f81d8f'
 QUICK=['ci.yml','pilot-acceptance.yml']
 CHECKS=QUICK+['gi-time-project-defaults.yml']
 FINAL_CHECKS=CHECKS+['gi-isolated-restore.yml']
 PLAN=[
  [
-  "III.3 project discovery: implement server-gated RPC listing ONLY synthetic project memberships available to current user with submit/review flags and safe project labels. Add fixture/negative tests. Do not create another live ledger or invent live projects.",
+  "Resume package 5 on failed exact head. Verified CI log run 46420668904 job 141854707288: tests/acceptance/real_case_ui.py line 501 TimeoutError waiting for 'Išlaidos pateiktos serveryje.' after selecting a camera PNG >65536 bytes. Previous UI silently compressed to JPEG; last commit intentionally rejects >64 KiB to preserve original. Fix this real contract mismatch without weakening coverage: assert oversize rejection, no additional submission RPC, then submit a small valid camera PNG and verify original bytes/MIME unchanged, count/ID/amount/compensation and downstream assertions. Keep duplicate detection and role boundaries. 64 KiB is synthetic-only; real receipts need private Storage architecture and practical file size, explicitly record blocker. No fake production success.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_ui.py",
+   "tests/acceptance/real_case_prototype.sql"
+  ]
+ ],
+ [
+  "Complete scoped letter authorization: explicitly enabled active volunteer with relevant scoped work/document permission, server-side authorization per action, distinct staff reviewer and closed gate. Add direct negative tests for other scopes, revocation and no reviewer self-approval. Keep existing staff behavior.",
   [
    "tests/acceptance/real_case_prototype.sql",
    "tests/acceptance/real_case_core.py"
   ]
  ],
  [
-  "III.3 receipt formats: extend isolated expense model with original JPEG/PNG/PDF bytes, MIME, filename, compensation request, explicit amount and purpose; preserve existing PNG RPC compatibility/tests; bounded size, reject unsupported types. Preserve original bytes and idempotency. No claim of malware scanning or production storage. Direct API tests.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "III.3 expense mobile submission UI: separate expenses section accessible from gated workspace to eligible users, not restricted to staff. Server project list; actual receipt RPC; phone camera/gallery/PDF input, amount validation in cents, purpose, compensation if supported, retry identical UUID and payload, no local persistent storage; server confirmation. Browser tests.",
+  "Complete letter UI and export: accessible permitted volunteer author workflow and staff review, selected saved version using existing giDocumentExport.docx/printDocument, clear author and status, accurate recipient and subject, wording Rašto projektas, no signatures or send. Browser regression. Do not grant extra scope visibility.",
   [
    "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_ui.py"
+   "tests/acceptance/real_case_ui.py",
+   "pilot/document-export.js"
   ]
  ],
  [
-  "III.3 expense review/list: own state and reviewer list only with explicit membership, authorized original receipt retrieval, no auto download or payments; clear stale view, preserve state on network failure, explicit accept/decline note. Chromium/WebKit tests.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_ui.py"
-  ]
- ],
- [
-  "III.3 project/expense gaps: useful duplicate-original detection and safe user status/metadata handling; avoid another accounting register. Original hash and scope, no cross-user disclosure. If live project mapping or Google archive needs owner credentials, identify blocker, do not simulate success.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py",
-   "pilot/scoped-cases.js"
-  ]
- ],
- [
-  "III.1 authorized writers: reconcile scoped letters with #7; explicitly can_prepare_documents-enabled active volunteers ONLY with relevant scope/document permission, no global visibility; server checks each action, distinct staff reviewer, closed gate and revocation. Negative API tests.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "III.1 letter UI: surface permitted scoped authorship to eligible volunteers, no volunteer review, understandable author and history. Server-enforced permissions and clear stale access; role-specific browser tests.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_ui.py"
-  ]
- ],
- [
-  "III.1 document export: existing giDocumentExport.docx/printDocument for explicitly selected saved version, accurate recipient and subject, visible unsigned/unsubmitted status; no fabricated registry number/signature/send. Use wording Rašto projektas rather than juodraštis where practical. Tests.",
-  [
-   "pilot/scoped-cases.js",
-   "pilot/document-export.js",
-   "tests/acceptance/real_case_ui.py"
-  ]
- ],
- [
-  "III.2 typed institution response: replace title-prefix-only with durable typed metadata or explicit related letter/task linkage on existing gi_real_links, preserve canonical Google ID, scope and external ACL. Test persisted type and scope. No Gmail send or live import.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py",
-   "pilot/scoped-cases.js"
-  ]
- ],
- [
-  "III.2 UI for replies: render persisted type and linked letter/work if allowed, safe add/remove, avoid duplicates, preserve canonical links; tests invalid input/retries/read-only roles. No new register.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_ui.py"
-  ]
- ],
- [
-  "II.C retention/records: staff-only retention review metadata and audited review action without auto-deletion or invented legal duration. Preserve gate, minimization, evidence/history; direct negative API tests.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py",
-   "pilot/scoped-cases.js"
-  ]
- ],
- [
-  "II.C mobile case management: retention UI, access revocation refresh, clear stale details and async results on account change. Focused browser tests; preserve maps/original bytes. No fake malware scan.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_ui.py"
-  ]
- ],
- [
-  "II.C work/history: improve related case/event task follow-through, deadlines or existing-work linkage with current model; preserve audit and ALF; no parallel live task register; authorization/idempotency tests. Concrete functionality rather than test-only polish.",
+  "Persist institution response type or explicit related letter/work linkage within existing scoped links, canonical Google IDs, no new register, no external ACL or live import. Direct API tests and render stored metadata in UI if feasible.",
   [
    "pilot/scoped-cases.js",
    "tests/acceptance/real_case_prototype.sql",
@@ -114,7 +44,30 @@ PLAN=[
   ]
  ],
  [
-  "III.4 end-to-end mobile consistency: close actual UI gaps in expense and document flows; two browsers, labels, retry and no unauthorized operations. Reuse existing tests; no cosmetic-only changes if functional gaps remain.",
+  "Complete replies UI: typed metadata and linked work where authorized, safe add/remove, duplicates, canonical links; browser tests of invalid input/retry/read-only scope.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_ui.py",
+   "tests/acceptance/real_case_prototype.sql"
+  ]
+ ],
+ [
+  "Complete retention and case workflow: staff-only retention review metadata/audited action with no automatic deletion or invented period, preserve history and evidence, direct negative authorization tests. No production migration.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "Complete mobile case UI: retention review, access revocation/stale async handling, usable work/deadlines where supported, preserve maps and ALF. Browser regression. Do not invent integration or bypass server rules.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "Audit functional gaps in all new flows, make one concrete remaining correction with end-to-end tests, especially mobile file handling, stale permissions and original bytes. Do not claim 64 KiB is usable in production. No weakening tests or cosmetic polish.",
   [
    "pilot/scoped-cases.js",
    "tests/acceptance/real_case_ui.py",
@@ -122,7 +75,7 @@ PLAN=[
   ]
  ],
  [
-  "II.D targeted restore regression: ensure new receipt metadata/bytes and letter/response state covered by row fingerprints and private evidence integrity checks, fixture coverage and closed gate; change only if needed. No remote access.",
+  "Ensure isolated restore verifies new receipt and letter/response data and original bytes, nonempty fixture, closed gate. No remote access. Update test only if needed.",
   [
    "tests/acceptance/isolated_restore_smoke.sh",
    "tests/acceptance/real_case_core.py",
@@ -130,7 +83,7 @@ PLAN=[
   ]
  ],
  [
-  "Release readiness: actionable truthful checklist in existing release docs for clean reviewed release (exclude agent secret-bearing workflow/worker from production merge); migration candidate review from schema, fixture separation, closed gate, rollback, public deployment verification, remaining phone/registry/Drive/security blockers. Distinguish tested synthetic features from unfinished. No production migration, credentials, gate, workflow or main changes.",
+  "Document release readiness in existing release guide: exact tested vs remaining functionality, private Storage practical 10 MB candidate (not fake migration), real project mapping/Drive, reviewed migration, fixture separation, closed gate, rollback and public deploy verification, exclude API worker/secret-bearing workflow from production merge, required device and registry checks. No real data, production migration, live credentials or main changes.",
   [
    "docs/GI-RELEASE-VERSIONS.md",
    "tests/acceptance/real_case_prototype.sql",
@@ -195,7 +148,10 @@ def failures(rr):
   for j in gh(ROOT+'/actions/runs/'+str(run['id'])+'/jobs?per_page=30')['jobs']:
    if j['conclusion']!='failure':continue
    out.append('Failed '+run['name']+' '+j['name'])
-   z=subprocess.run(['gh','api',ROOT+'/actions/jobs/'+str(j['id'])+'/logs'],capture_output=True,text=True,timeout=45)
+   for retry in range(3):
+    z=subprocess.run(['gh','api',ROOT+'/actions/jobs/'+str(j['id'])+'/logs'],capture_output=True,text=True,timeout=45)
+    if not z.returncode:break
+    if retry<2:time.sleep(10)
    if z.returncode:
     out.append('Detailed job log unavailable; use the verified prior failure described in the task when applicable.');continue
    lines=[x for x in z.stdout.splitlines() if re.search(r'Traceback|File "/home/runner/|AssertionError|TimeoutError|not ok |ERROR:|SyntaxError|intercepts pointer events|waiting for locator|assert |Actual value:|unexpected value|expect\(page.locator|locator resolved|to_have_count|to_be_visible',x)]
@@ -263,18 +219,20 @@ def publish(observed,changed,summary):
   time.sleep(2)
  else:raise RuntimeError('publish reconciliation timed out; inspect commit '+co['sha'])
  log('Published '+co['sha']+' '+', '.join(changed));return co['sha']
+def observed_baseline_failure(head):return head==BASELINE
+
 def main():
- log('Authorized completion session: up to 180 minutes and 30 NEW API calls; $13.50 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
+ log('Authorized completion session: up to 180 minutes and 20 remaining authorized API calls; $9.00 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
  # Only configuration changed in the trigger commit. Reuse verified functional baseline.
  trigger=gh(ROOT+'/commits/'+head)
  if [p['sha'] for p in trigger['parents']]!=[BASELINE] or set(f['filename'] for f in trigger['files'])!={'scripts/gi-bounded-api-worker.py','.github/workflows/gi-bounded-api-worker.yml'}:
   raise RuntimeError('unexpected trigger commit')
- rr=runs(BASELINE,FINAL_CHECKS)
- if not all(x and x['status']=='completed' and x['conclusion']=='success' for x in rr):
-  raise RuntimeError('prior exact-head functional baseline not verified')
- log('Reusing verified functional baseline '+BASELINE[:12]+'; no redundant initial checks')
+ rr=runs(BASELINE,QUICK)
+ if not all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr) or [x['id'] for x in rr]!=[46420659674,46420668904] or [x['conclusion'] for x in rr]!=['success','failure']:
+  raise RuntimeError('prior exact-head failure baseline not verified')
+ log('Reusing exact failed baseline '+BASELINE[:12]+' and externally verified traceback; no redundant initial checks')
  pending=[]
  index=0;repairs=0;no_progress=0;feedback=''
  while alive() and rr and calls<MAX_CALLS and index<len(PLAN) and dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=195)<END:
@@ -285,7 +243,9 @@ def main():
    if repairs>3:raise RuntimeError('three unsuccessful repair cycles')
   else:repairs=0
   task,paths=PLAN[index];err=failures(rr) if failed else ''
-  if failed:task='Repair current failed CI first; do not remove tests. '+task
+  if failed:
+   task='Repair current failed CI first; do not remove tests. '+task
+   if index==0 and observed_baseline_failure(head):err+='\nVerified traceback: real_case_ui.py line 501 TimeoutError awaiting Išlaidos pateiktos serveryje. after >65536-byte PNG camera upload, old test expected lossy JPEG conversion; UI now rejects oversized originals.'
   observed=current()
   if observed[0]!=head:raise RuntimeError('concurrent head changed')
   src={p:content(p,head) for p in paths}
