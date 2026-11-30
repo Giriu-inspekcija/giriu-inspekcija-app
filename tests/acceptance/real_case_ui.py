@@ -20,6 +20,11 @@ with sync_playwright() as p:
             rpc:async(name,args)=>{calls.push([name,args]);let data=[];
               if(name==='gi_real_workspace_enabled') data=on;
               if(name==='gi_real_scope_list') data=visible?(created?[scope,{id:'case-id',scope_kind:'case',cursor_key:'case:case-id',label:'Synthetic case',description_visible:true}]:[scope]):[];
+              if(name==='gi_real_scope_work'&&!staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
+                const work=Array.from({length:31},(_,i)=>({id:'work-'+(i+1),title:'Synthetic task '+(i+1),instructions:'Read only'}));
+                const start=args.p_after===null?0:work.findIndex(x=>x.id===args.p_after)+1;
+                data=work.slice(start,start+args.p_limit);
+              }
               if(name==='gi_real_create_case'){created=true;data='case-id'}
               if(name==='gi_real_add_incident_with_points')data=args.p_id;
               if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
@@ -80,6 +85,22 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Atšaukti visą prieigą',exact=True).click()
         page.get_by_role('button',name='Suteikti visą prieigą',exact=True).wait_for()
         assert page.evaluate("cats.includes('contacts')")
+        page.get_by_label('Kontaktai',exact=True).wait_for()
+        assert page.get_by_label('Kontaktai',exact=True).is_checked()
+        page.evaluate("staff=false; ui.refresh()")
+        more_work=page.get_by_role('button',name='Rodyti daugiau užduočių',exact=True)
+        more_work.wait_for()
+        first_task=page.get_by_text('Synthetic task 1 · Read only',exact=True)
+        last_task=page.get_by_text('Synthetic task 31 · Read only',exact=True)
+        assert first_task.count()==1 and last_task.count()==0
+        assert page.get_by_label('Pasirinkti savanorį').count()==0
+        assert page.get_by_text('Priskirti užduotį',exact=True).count()==0
+        more_work.click()
+        last_task.wait_for()
+        more_work.wait_for(state='hidden')
+        assert first_task.count()==1
+        assert page.evaluate("calls.filter(x=>x[0]==='gi_real_scope_work').at(-1)[1]")=={
+            'p_scope':'incident','p_target':'event-id','p_after':'work-30','p_limit':30}
         page.evaluate("visible=false; staff=false; ui.refresh()")
         page.get_by_text('Nėra prieinamų atvejų.').wait_for()
         assert page.get_by_text('Sukurti atvejį',exact=True).count()==0
