@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "969bd5a096c227d30d3689da27d6a4fd1dbfe559",
+    "agent_target": "a94bd106a02fe7903ba0b6d9e9d1dd13b382b529",
     "api_max_usd": 37.5,
     "api_reserved_usd": 15.6,
     "agent_deadline": "2026-12-01T02:00:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v24-20261130-04",
-      "head": "969bd5a096c227d30d3689da27d6a4fd1dbfe559",
+      "head": "a94bd106a02fe7903ba0b6d9e9d1dd13b382b529",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 24,
       "limit_calls": 57,
       "reserved_cents": 1560,
@@ -119,7 +119,7 @@
       "block_index": 2,
       "reason": null,
       "run_id": 46523164096,
-      "heartbeat": "2026-11-30T22:28:00.984178+00:00",
+      "heartbeat": "2026-11-30T22:28:15.025932+00:00",
       "launch_ci": [
         46516523052,
         46516424269,
@@ -128,7 +128,7 @@
       ],
       "block_name": "Private receipt storage mobile workflow",
       "model_seconds": 768.3,
-      "candidate_head": "969bd5a096c227d30d3689da27d6a4fd1dbfe559",
+      "candidate_head": "a94bd106a02fe7903ba0b6d9e9d1dd13b382b529",
       "last_ci": [
         {
           "id": 46526258776,
@@ -146,8 +146,8 @@
       "ci_seconds": 2564.8,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "79fadf922e49630df529a46e405f45ef0bed7e58",
-      "pending_parent": "969bd5a096c227d30d3689da27d6a4fd1dbfe559",
-      "pending_commit": "a94bd106a02fe7903ba0b6d9e9d1dd13b382b529",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
