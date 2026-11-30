@@ -398,6 +398,13 @@ body.map-lock{overflow:hidden}
 #mapOverlays img,#mapOverlays .map-vector{inset:auto;transform-origin:0 0}
 .permit-point-filter select{width:auto;max-width:100%;min-height:34px;font-size:13px;padding:4px 8px;margin:4px 0}
 .forest-permit-entry.major-cut{border-left:3px solid #c81e1e;padding-left:7px}
+@media(max-width:540px){
+  #forestPermitDetails{padding-inline:7px}
+  #forestPermitDetails .permit-compact-preview{line-height:1.3;overflow-wrap:anywhere}
+  #forestPermitDetails .forest-permit-entry{padding-block:4px}
+  #forestInfoCard .forest-permit-entry dl{grid-template-columns:fit-content(42%) minmax(0,1fr);gap:2px 8px;margin:0;padding:0;line-height:1.3}
+  #forestInfoCard .forest-permit-entry dt{overflow-wrap:anywhere}
+}
 @media(max-width:360px){.map-quick-layers label{font-size:10px}.map-quick-layers .map-legend-dot{display:none}.map-quick-layers #mapPermitFilter{font-size:10px}}
 .quick-owner{display:flex;gap:6px;align-items:center;margin:5px 0 8px}.quick-owner[hidden]{display:none}.quick-owner select{min-width:0;flex:1;width:auto;min-height:40px}.quick-owner button{flex:none;width:40px;min-height:40px;padding:0;font-size:20px}.quick-owner button[hidden]{display:none}
 .member-work-link,.thread-back{width:auto;min-height:36px;font-size:13px;padding:6px 10px}.thread-related ul{padding-left:1.25rem;margin:6px 0}.thread-related li{margin:5px 0}.permit-compact-preview{display:block;font-size:12px;font-weight:500;color:#293e33;line-height:1.45}.permit-compact-preview:empty{display:none}

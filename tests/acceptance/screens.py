@@ -244,9 +244,83 @@ def exercise(user,password):
                     field.fill('neteisingas-adresas')
                     assert not field.evaluate('(field)=>field.checkValidity()')
                     print('PASS J double click, invalid date/email, disconnected API, simulated expired session and role denials')
+                else:
+                    test_phone_permits(page)
                 browser.close()
     finally:
         server.shutdown()
+
+def test_phone_permits(page):
+    import re
+    from urllib.parse import parse_qs, urlsplit
+
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    layer='/lkmp_data/FeatureServer/0'
+    long_type='SintetinisDokumentoTipas'*3
+    rows=[
+        dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
+             galioja_nuo='2020-04-05',galioja_iki='2021-04-05',leid_busena='Išduotas',
+             tipas=long_type,kertamas_plotas=1.25,nuosavybes_forma='Privati'),
+        dict(id='QA-PERMIT-B',kirtimo_rusis='Atrankinis',galioja_nuo='2020-06-07',
+             galioja_iki='2021-06-07',leid_busena='Užregistruotas',tipas='Pranešimas',
+             kertamas_plotas=0.5,nuosavybes_forma='Privati'),
+    ]
+
+    def mock_gis(route):
+        url=urlsplit(route.request.url)
+        headers={'access-control-allow-origin':'*'}
+        if url.hostname=='tile.openstreetmap.org':
+            route.fulfill(headers=headers,content_type='image/svg+xml',
+                          body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+            return
+        payload={'features':[]}
+        if url.hostname=='services6.arcgis.com':
+            if url.path.endswith(layer):
+                payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
+                                   {'name':'issue_stamp','alias':'Leidimo išdavimo data'}]}
+            elif url.path.endswith(layer+'/query'):
+                fields=parse_qs(url.query)['outFields'][0].split(',')
+                payload={'features':[{'attributes':{k:row[k] for k in fields if k in row}} for row in rows]}
+        route.fulfill(headers=headers,json=payload)
+
+    page.route(gis,mock_gis)
+    assert page.evaluate('innerWidth <= 540')
+    page.locator('#captureIncident').click()
+    page.locator('#incidentMapOpen').click()
+    page.locator('#incidentMap').press('Enter')
+    details=page.locator('#forestPermitDetails')
+    summary=details.locator('summary')
+    entries=details.locator('.forest-permit-entry')
+    expect(summary).to_contain_text('(0)')
+    summary.click()
+    details.locator('#forestPermitFilter').select_option('all')
+    expect(entries).to_have_count(2)
+    summary.click()
+    expect(entries.first).to_be_hidden()
+    expect(details.locator('#forestPermitPreview')).to_have_text(
+        'Plynasis · 1.25 ha · Išduota 2020-03-02 | Atrankinis · 0.5 ha · Išdavimo data nenurodyta')
+    summary.click()
+    for entry,labels,values in [
+        (entries.first,['Nr.','Kirtimo rūšis','Išduotas','Galioja nuo','Galioja iki','Būsena','Dokumento tipas','Kertamas plotas'],
+         ['QA-PERMIT-A','Plynasis','2020-03-02','2020-04-05','2021-04-05','Išduotas',long_type,'1.25 ha']),
+        (entries.last,['Nr.','Kirtimo rūšis','Galioja nuo','Galioja iki','Būsena','Dokumento tipas','Kertamas plotas'],
+         ['QA-PERMIT-B','Atrankinis','2020-06-07','2021-06-07','Užregistruotas','Pranešimas','0.5 ha']),
+    ]:
+        expect(entry).to_be_visible()
+        expect(entry.locator('dt')).to_have_text(labels)
+        expect(entry.locator('dd')).to_have_text(values)
+        assert entry.locator('dl').evaluate('''dl => {
+            const s=getComputedStyle(dl), dt=dl.querySelector('dt'), dd=dl.querySelector('dd');
+            return parseFloat(s.fontSize)>=12 && parseFloat(s.rowGap)<=3 &&
+                Math.abs(dt.getBoundingClientRect().top-dd.getBoundingClientRect().top)<1 &&
+                [...dl.children].every(cell=>cell.scrollWidth<=cell.clientWidth+1) &&
+                dl.scrollWidth<=dl.clientWidth+1;
+        }'''), 'Phone permit facts must fit in compact, readable rows without clipping'
+    page.locator('#forestMainDetails > summary').click()
+    expect(page.locator('#forestInfoState')).to_be_visible()
+    expect(page.locator('#forestInfoState')).to_have_text('Privatus')
+    print('PASS phone permit preview, complete facts, source dates and compact layout',flush=True)
+
 
 def test_forms(page):
     import base64
@@ -565,6 +639,85 @@ def test_forms(page):
     doc.get_by_role('button',name='Pateikti peržiūrai').click()
     expect(doc).to_contain_text('Peržiūrima')
     print('PASS browser incident, private photo, case task, document review submission, DOCX and print PDF',flush=True)
+
+    # Exercise point clearing separately so the saved-map fixture above stays intact.
+    import re
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    def mock_gis(route):
+        headers={'access-control-allow-origin':'*'}
+        if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:
+            route.fulfill(headers=headers,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+        else:
+            route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
+    page.route(gis,mock_gis)
+    page.locator('#captureIncident').click()
+    page.evaluate("""() => Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+      watchPosition: callback=>{window.__giClearFix=callback;return 73;},
+      clearWatch: id=>{window.__giClearedWatch=id;}
+    }})""")
+    page.locator('#incidentMapOpen').click()
+    map_area=page.locator('#incidentMap')
+    map_area.press('Enter')
+    page.locator('#mapPointMode').click()
+    page.locator('#mapAddGps').click()
+    page.evaluate('window.__giClearFix({coords:{latitude:54.1,longitude:25.1,accuracy:40}})')
+    expect(page.locator('#mapExtraPins span')).to_have_count(1)
+    expect(page.locator('#mapGpsDot')).to_be_visible()
+    map_area.press('ArrowRight')
+    map_area.press('=')
+    page.locator('#layer-old120').check()
+    page.locator('#mapBasemap').click()
+    page.locator('#mapOrthoPeriod').select_option('2021-2023')
+    ortho=page.locator('#mapTiles img[src*="2021_2023"]')
+    expect(ortho).to_be_visible()
+    frame='img=>[img.src,img.style.cssText]'
+    before=ortho.evaluate(frame)
+    if not page.locator('#incidentPointsDetails').evaluate('e=>e.open'):
+        page.locator('#incidentPointsDetails > summary').click()
+    page.locator('#incidentLocationClear').click()
+    assert page.evaluate('window.__giClearedWatch')==73
+    page.evaluate('window.__giClearFix({coords:{latitude:54.2,longitude:25.2,accuracy:5}})')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#incidentPointList .point-row, #mapExtraPins span')).to_have_count(0)
+    for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
+        expect(page.locator(marker)).to_be_hidden()
+    expect(map_area).to_be_visible()
+    expect(page.locator('#layer-old120')).to_be_checked()
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')
+    assert ortho.evaluate(frame)==before, 'Clearing points must preserve the rendered viewport'
+    # Discard the old image so stale pixels cannot mask a reset of center or zoom.
+    basemap=page.locator('#mapBasemap')
+    basemap.click()
+    expect(basemap).to_have_attribute('aria-pressed','false')
+    expect(ortho).to_have_count(0)
+    basemap.click()
+    expect(ortho).to_be_visible()
+    assert ortho.evaluate(frame)==before, 'A fresh render after clearing must use the same center and zoom'
+    expect(page.locator('#mapExtraPins span')).to_have_count(0)
+    for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
+        expect(page.locator(marker)).to_be_hidden()
+    reset=page.locator('#incidentClear')
+    if not reset.is_visible():
+        page.locator('#incidentForm .incident-advanced > summary').click()
+    reset.click()
+    expect(map_area).to_be_hidden()
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#layer-old120')).not_to_be_checked()
+    page.locator('#incidentMapOpen').click()
+    expect(map_area).to_be_visible()
+    street=page.locator('#mapTiles img[src*="tile.openstreetmap.org/"]').first
+    expect(street).to_have_attribute('src',re.compile(r'^https://tile\.openstreetmap\.org/8/'))
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('recent')
+    page.locator('#mapInspect').click()
+    map_area.press('Enter')
+    expect(page.locator('#forestInfoCoords')).to_have_text('55.200000, 24.000000')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    basemap.click()
+    expect(page.locator('#mapTiles img[src*="nzt_ort10lt_recent_wm"]')).to_be_visible()
+    page.locator('#mapDone').click()
+    page.unroute(gis,mock_gis)
+    print('PASS incident point clearing preserves redrawn viewport; full reset restores map defaults',flush=True)
 
 def test_time_report(page):
     page.locator('[data-nav=time]').click()
