@@ -68,13 +68,13 @@
       "session": "gi-v24-20261130-04",
       "head": "39b56654330bea32d98d5a5efe644954501269c2",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 19,
       "limit_calls": 57,
       "reserved_cents": 1235,
       "limit_cents": 3750,
-      "input_tokens": 941968,
-      "output_tokens": 30981,
+      "input_tokens": 1002980,
+      "output_tokens": 31462,
       "blocks": [
         {
           "block": "Pilot map point clearing and compact permit information",
@@ -119,7 +119,7 @@
       "block_index": 2,
       "reason": null,
       "run_id": 46523164096,
-      "heartbeat": "2026-11-30T22:11:06.354232+00:00",
+      "heartbeat": "2026-11-30T22:11:29.508794+00:00",
       "launch_ci": [
         46516523052,
         46516424269,
@@ -127,7 +127,7 @@
         46517505275
       ],
       "block_name": "Private receipt storage mobile workflow",
-      "model_seconds": 536.3,
+      "model_seconds": 547.9,
       "candidate_head": "39b56654330bea32d98d5a5efe644954501269c2",
       "last_ci": [
         {
