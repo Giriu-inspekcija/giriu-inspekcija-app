@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "Release #96 corrected version; CI pending",
+  "status": "held",
+  "owner": "manual-20261130-release381-merge",
+  "mode": "manual",
+  "phase": "authorized UI-only merge #96; DB unchanged",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -36,7 +36,25 @@
     ],
     "release_candidate": "b2e063f890f5753b2c32fcc47b990c384b17952c",
     "release_branch": "release/v3.8.1-saved-maps",
-    "release_pr": 96
+    "release_pr": 96,
+    "rollback": "revert UI-only release; no DB migration",
+    "ci": [
+      {
+        "id": 46384315146,
+        "name": "Synthetic pilot static contract checks",
+        "conclusion": "success"
+      },
+      {
+        "id": 46384315027,
+        "name": "GI automatic project attribution acceptance",
+        "conclusion": "success"
+      },
+      {
+        "id": 46384315108,
+        "name": "Pilot user journeys",
+        "conclusion": "success"
+      }
+    ]
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
