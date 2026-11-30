@@ -685,6 +685,19 @@ def exercise_real_case_core(chief):
     assert 400<=signed.status_code<500,signed.status_code
     check_original(boundary_url,other,sized_png(limit))
 
+    # Reuse the known matching claim while changing only one scope dimension at a time.
+    sql(f"INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES ('{unrelated}','{author}','submit')")
+    for scoped_project, token, expected_author in ((project, other, reviewer), (unrelated, fresh, author)):
+        scoped_id=str(uuid.uuid4())
+        scoped_path=rpc(reserve,dict(reservation,p_project=scoped_project,p_id=scoped_id),token)
+        uploaded=http.post(storage_base+bucket+scoped_path,headers=headers(token),data=original,timeout=10)
+        assert uploaded.ok,uploaded.status_code
+        assert rpc(finalize,dict(payload,p_project=scoped_project,p_id=scoped_id),token)==scoped_id
+        scoped_detail,=expenses(token,scoped_project,scoped_id)
+        assert scoped_detail['author_id']==expected_author and scoped_detail['project_id']==scoped_project
+        assert scoped_detail['duplicate_claimed_sha256'] is False,(scoped_project,expected_author)
+    sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{unrelated}' AND user_id='{author}' AND permission='submit'")
+
     # Each object exists before finalize. A different allowed MIME isolates the metadata check.
     for mime,filename,data,recorded_mime in (
         ('image/jpeg','Synthetic.jpg',jpeg,'image/jpeg'),
@@ -707,7 +720,11 @@ def exercise_real_case_core(chief):
             assert rpc(finalize,args,fresh)==file_id
             check_original(file_url,other,data)
 
+    # An unused reservation must not retain upload rights after its submit grant is revoked.
+    unused_path=rpc(reserve,dict(reservation,p_id=str(uuid.uuid4())),fresh)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
+    revoked_upload=http.post(storage_base+bucket+unused_path,headers=headers(fresh),data=original,timeout=10)
+    assert 400<=revoked_upload.status_code<500,revoked_upload.status_code
     deny_original(boundary_url,fresh)
     rpc(finalize,dict(payload,p_id=rid),fresh,deny)
     check_original(boundary_url,other,sized_png(limit))
