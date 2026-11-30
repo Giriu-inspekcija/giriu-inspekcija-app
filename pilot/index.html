@@ -405,7 +405,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.8.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v3.8.1</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -781,6 +781,14 @@ body.map-lock{overflow:hidden}
 <dialog id="threadDialog" aria-labelledby="threadTitle">
  <div class="thread-top"><strong id="threadName">Darbo kortelė</strong><span class="actions"><button type="button" class="outline" id="threadQuickFeedback">✎ Pastaba</button><button type="button" class="outline" id="closeThread">Uždaryti</button></span></div>
  <h2 id="threadTitle">Kraunama…</h2><p id="threadStatus" role="status"></p><div id="threadContent"></div>
+</dialog>
+<dialog id="savedMapDialog" aria-labelledby="savedMapTitle" style="width:min(96vw,900px);max-width:96vw;max-height:94vh;overflow:auto">
+  <div class="thread-top"><h2 id="savedMapTitle">Žemėlapis</h2><button type="button" class="outline" id="savedMapClose">Uždaryti žemėlapį</button></div>
+  <p id="savedMapCount" class="small"></p>
+  <p id="savedMapModeHint" class="small">Taškai nekeičiami. GIS patikroms koordinatės perduodamos išoriniams žemėlapių šaltiniams.</p><div id="savedMapPickerControls" hidden><button type="button" id="savedMapGps">Pridėti GPS tašką</button> <button type="button" id="savedMapRemove">Pašalinti pasirinktą tašką</button> <button type="button" id="savedMapApply">Naudoti taškus</button></div>
+  <label class="field">Pasirinkti išsaugotą tašką <select id="savedMapPoint"></select></label>
+  <button type="button" class="outline" id="savedMapFit">Rodyti visus taškus</button>
+  <div id="savedMapHost"></div>
 </dialog>
 <dialog id="decision" aria-labelledby="decisionTitle" aria-describedby="decisionText">
  <form method="dialog"><h2 id="decisionTitle"></h2><p id="decisionText"></p>
