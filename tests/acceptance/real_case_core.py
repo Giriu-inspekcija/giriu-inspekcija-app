@@ -415,10 +415,23 @@ def exercise_real_case_core(chief):
     # Expense permissions are independent of the live full case grant and staff role alone.
     project, unrelated, expense = (str(uuid.uuid4()) for _ in range(3))
     author, reviewer, nonmember = (str(uuid.UUID(x)) for x in (vol_id, other_id, outsider_id))
-    sql(f"INSERT INTO private.gi_real_expense_projects(id) VALUES ('{project}'),('{unrelated}'); "
+    candidate_member=str(uuid.UUID(candidate_id))
+    sql(f"INSERT INTO private.gi_real_expense_projects(id,label) VALUES "
+        f"('{project}','Synthetic Project A'),('{unrelated}','Synthetic Project B'); "
         "INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES "
         f"('{project}','{author}','submit'),('{project}','{reviewer}','review'),"
-        f"('{project}','{reviewer}','submit'),('{unrelated}','{nonmember}','submit')")
+        f"('{project}','{reviewer}','submit'),('{unrelated}','{nonmember}','submit'),"
+        f"('{unrelated}','{author}','review'),('{project}','{candidate_member}','submit')")
+    def expense_projects(token):
+        return rpc('gi_real_my_expense_projects',{},token)
+    project_a={'project_id':project,'label':'Synthetic Project A','can_submit':True,'can_review':False}
+    assert expense_projects(fresh)==[project_a]
+    assert expense_projects(other)==[dict(project_a,can_review=True)]
+    assert expense_projects(outsider)==[{'project_id':unrelated,'label':'Synthetic Project B',
+                                        'can_submit':True,'can_review':False}]
+    for t in (chief,candidate,pending):
+        assert expense_projects(t)==[]
+    rpc('gi_real_my_expense_projects',{},None,{401,403,404})
     submit_expense='gi_real_submit_expense'
     review_expense='gi_real_review_expense'
     list_expenses='gi_real_project_expenses'
@@ -458,6 +471,7 @@ def exercise_real_case_core(chief):
     reviewed=expenses(fresh,expense_id=expense)[0]
     assert reviewed['state']=='accepted' and reviewed['reviewer_id']==other_id and reviewed['reviewed_at']
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
+    assert expense_projects(fresh)==[]
     assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]
     rpc(submit_expense,submission,fresh,deny)
     print('PASS project expense submission, private receipt bytes, separate staff review and grant revocation',flush=True)
@@ -514,6 +528,7 @@ def exercise_real_case_core(chief):
     assert letters(chief,'incident',incidents[1])==[] and letters(chief,'case',second)==[]
     assert letters(fresh)==[] and rows('gi_real_letter_versions',fresh,history_query)==[]
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert expense_projects(other)==[] and expense_projects(outsider)==[]
     assert letters(chief)==[] and rows('gi_real_letter_versions',chief,history_query)==[]
     letter_change(approval,chief,deny)
     print('PASS scoped official letters, distinct reviewer, explicit approval, immutable versions and closed gate',flush=True)

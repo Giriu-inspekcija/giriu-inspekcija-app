@@ -432,7 +432,10 @@ END $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
 
 -- III.3: synthetic projects and project permissions; populated only by acceptance fixtures.
-CREATE TABLE private.gi_real_expense_projects(id uuid PRIMARY KEY);
+CREATE TABLE private.gi_real_expense_projects(
+  id uuid PRIMARY KEY,
+  label text NOT NULL CHECK(label COLLATE "C" ~ '^Synthetic [A-Za-z0-9][A-Za-z0-9 -]{0,49}$' AND label=btrim(label))
+);
 CREATE TABLE private.gi_real_expense_members(
   project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
   user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
@@ -471,6 +474,29 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       WHERE m.project_id=p_project AND m.user_id=auth.uid() AND m.permission=p_permission)
 $$;
 REVOKE ALL ON FUNCTION private.gi_real_expense_access(uuid,text) FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_my_expense_projects()
+RETURNS TABLE(project_id uuid,label text,can_submit boolean,can_review boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  WITH available AS (
+    SELECT p.id,p.label,
+      private.gi_real_expense_access(p.id,'submit') IS TRUE AS can_submit,
+      private.gi_real_expense_access(p.id,'review') IS TRUE AS can_review
+    FROM private.gi_real_expense_projects p
+    WHERE (SELECT private.gi_real_cases_enabled()) IS TRUE
+      AND EXISTS(SELECT 1 FROM private.gi_real_expense_members m
+        WHERE m.project_id=p.id AND m.user_id=(SELECT auth.uid()))
+  )
+  SELECT a.id,a.label,a.can_submit,a.can_review FROM available a
+  WHERE a.can_submit OR a.can_review ORDER BY a.id
+$$;
+CREATE FUNCTION public.gi_real_my_expense_projects()
+RETURNS TABLE(project_id uuid,label text,can_submit boolean,can_review boolean)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+  SELECT * FROM private.gi_real_my_expense_projects()
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() TO authenticated;
 
 CREATE FUNCTION private.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
