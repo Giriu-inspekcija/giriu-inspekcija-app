@@ -470,6 +470,55 @@ def exercise_real_case_core(chief):
     rpc(review_expense,dict(decision,p_decision='declined'),other,deny)
     reviewed=expenses(fresh,expense_id=expense)[0]
     assert reviewed['state']=='accepted' and reviewed['reviewer_id']==other_id and reviewed['reviewed_at']
+    submit_receipt='gi_real_submit_expense_receipt'
+    def receipt_base64(data):
+        return base64.b64encode(data).decode('ascii')
+    # Marker fixtures exercise acceptance and exact bytes, not rendering or scanning.
+    jpeg=b'\xff\xd8\xff\xe0Synthetic JPEG fixture\x00\xff\xd9'
+    receipts={}
+    for mime,filename,data,wants_compensation in (
+        ('image/jpeg','Original travel.jpg',jpeg,False),
+        ('image/png','Original parking.png',png,True),
+        ('application/pdf','Original fare.pdf',pdf_bytes,True),
+    ):
+        rid=str(uuid.uuid4())
+        payload={'p_project':project,'p_id':rid,'p_amount_eur_cents':2475,
+                 'p_purpose':'Synthetic receipt purpose','p_receipt_base64':receipt_base64(data),
+                 'p_mime':mime,'p_filename':filename,'p_request_compensation':wants_compensation}
+        receipts[mime]=payload
+        assert rpc(submit_receipt,payload,fresh)==rid
+        assert rpc(submit_receipt,payload,fresh)==rid
+        rpc(submit_receipt,payload,other,deny)
+        for t in (fresh,other):
+            detail,=expenses(t,expense_id=rid)
+            assert (detail['receipt_mime'],detail['receipt_filename'],detail['request_compensation'],
+                    detail['amount_eur_cents'],detail['purpose'])==(mime,filename,wants_compensation,2475,payload['p_purpose'])
+            assert base64.b64decode(detail['receipt_base64'],validate=True)==data
+            assert ('png_base64' in detail)==(mime=='image/png')
+        assert expenses(outsider,expense_id=rid)==[] and expenses(chief,expense_id=rid)==[]
+    for t in (fresh,other):
+        listing=expenses(t)
+        assert {p['p_id'] for p in receipts.values()} <= {row['id'] for row in listing}
+        assert all('receipt_base64' not in row and 'png_base64' not in row for row in listing)
+    pdf_receipt=receipts['application/pdf']
+    for changes in ({'p_filename':'Renamed.pdf'}, {'p_request_compensation':False},
+                    {'p_amount_eur_cents':2476}, {'p_purpose':'Different purpose'},
+                    {'p_receipt_base64':receipt_base64(pdf_bytes+b'\n')},
+                    {'p_mime':'image/jpeg','p_receipt_base64':receipt_base64(jpeg)}):
+        rpc(submit_receipt,dict(pdf_receipt,**changes),fresh,deny)
+    bad_id=str(uuid.uuid4())
+    bad=dict(pdf_receipt,p_id=bad_id)
+    rpc(submit_receipt,bad,outsider,deny)
+    rpc(submit_receipt,bad,None,{401,403,404})
+    for changes in ({'p_mime':'image/webp'}, {'p_mime':'image/png'}, {'p_filename':'../fare.pdf'},
+                    {'p_receipt_base64':'!!!!'}, {'p_receipt_base64':''},
+                    {'p_receipt_base64':receipt_base64(pdf_bytes.ljust(65537,b' '))},
+                    {'p_amount_eur_cents':0}, {'p_purpose':' '}, {'p_request_compensation':None}):
+        rpc(submit_receipt,dict(bad,**changes),fresh,deny)
+    assert expenses(other,expense_id=bad_id)==[]
+    max_bytes=pdf_bytes.ljust(65536,b' ')
+    assert rpc(submit_receipt,dict(bad,p_receipt_base64=receipt_base64(max_bytes)),fresh)==bad_id
+    assert base64.b64decode(expenses(other,expense_id=bad_id)[0]['receipt_base64'],validate=True)==max_bytes
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
     assert expense_projects(fresh)==[]
     assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]
@@ -529,6 +578,8 @@ def exercise_real_case_core(chief):
     assert letters(fresh)==[] and rows('gi_real_letter_versions',fresh,history_query)==[]
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
     assert expense_projects(other)==[] and expense_projects(outsider)==[]
+    assert expenses(other,expense_id=pdf_receipt['p_id'])==[]
+    rpc(submit_receipt,dict(pdf_receipt,p_id=str(uuid.uuid4())),other,deny)
     assert letters(chief)==[] and rows('gi_real_letter_versions',chief,history_query)==[]
     letter_change(approval,chief,deny)
     print('PASS scoped official letters, distinct reviewer, explicit approval, immutable versions and closed gate',flush=True)

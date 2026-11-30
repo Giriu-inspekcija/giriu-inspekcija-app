@@ -448,7 +448,11 @@ CREATE TABLE private.gi_real_expenses(
   author_id uuid NOT NULL REFERENCES public.gi_profiles(id),
   amount_eur_cents integer NOT NULL CHECK(amount_eur_cents BETWEEN 1 AND 10000000),
   description text NOT NULL CHECK(char_length(description) BETWEEN 1 AND 500),
-  evidence_png bytea NOT NULL CHECK(octet_length(evidence_png) BETWEEN 45 AND 65536),
+  receipt_bytes bytea NOT NULL CHECK(octet_length(receipt_bytes) BETWEEN 1 AND 65536),
+  receipt_mime text NOT NULL CHECK(receipt_mime IN ('image/jpeg','image/png','application/pdf')),
+  receipt_filename text NOT NULL CHECK(char_length(receipt_filename) BETWEEN 1 AND 180
+    AND btrim(receipt_filename)<>'' AND receipt_filename !~ '[[:cntrl:]/\\]'),
+  request_compensation boolean NOT NULL,
   submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   decision text CHECK(decision IN ('accepted','declined')),
   reviewer_id uuid REFERENCES public.gi_profiles(id),
@@ -498,29 +502,54 @@ $$;
 REVOKE ALL ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() TO authenticated;
 
-CREATE FUNCTION private.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
+CREATE FUNCTION private.gi_real_submit_expense_receipt(p_project uuid,p_id uuid,p_amount_eur_cents integer,
+  p_purpose text,p_receipt_base64 text,p_mime text,p_filename text,p_request_compensation boolean) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_png bytea;
+DECLARE v_bytes bytea;
 BEGIN
   IF private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
     RAISE EXCEPTION 'Project submission access required';
   END IF;
-  -- Small synthetic fixture only; structural markers are not a full PNG validation or malware scan.
-  IF p_png_base64 IS NULL OR octet_length(p_png_base64)>87384 THEN RAISE EXCEPTION 'Invalid receipt evidence'; END IF;
-  v_png:=decode(p_png_base64,'base64');
-  IF octet_length(v_png) NOT BETWEEN 45 AND 65536
-     OR substring(v_png FROM 1 FOR 16)<>decode('89504e470d0a1a0a0000000d49484452','hex')
-     OR substring(v_png FROM octet_length(v_png)-11)<>decode('0000000049454e44ae426082','hex')
-    THEN RAISE EXCEPTION 'Invalid receipt evidence'; END IF;
-  INSERT INTO private.gi_real_expenses(project_id,id,author_id,amount_eur_cents,description,evidence_png)
-    VALUES(p_project,p_id,auth.uid(),p_amount_eur_cents,trim(p_description),v_png)
+  IF p_mime IS NULL OR p_mime NOT IN ('image/jpeg','image/png','application/pdf') THEN
+    RAISE EXCEPTION 'Unsupported receipt type';
+  END IF;
+  IF p_receipt_base64 IS NULL OR octet_length(p_receipt_base64)>87384 THEN
+    RAISE EXCEPTION 'Invalid receipt evidence';
+  END IF;
+  v_bytes:=decode(p_receipt_base64,'base64');
+  -- Format markers only: not full file validation or malware scanning.
+  IF octet_length(v_bytes) NOT BETWEEN 1 AND 65536 OR NOT (CASE p_mime
+    WHEN 'image/png' THEN octet_length(v_bytes)>=45
+      AND substring(v_bytes FROM 1 FOR 16)=decode('89504e470d0a1a0a0000000d49484452','hex')
+      AND substring(v_bytes FROM octet_length(v_bytes)-11)=decode('0000000049454e44ae426082','hex')
+    WHEN 'image/jpeg' THEN substring(v_bytes FROM 1 FOR 3)=decode('ffd8ff','hex')
+    WHEN 'application/pdf' THEN substring(v_bytes FROM 1 FOR 5)=decode('255044462d','hex')
+    ELSE false END) THEN RAISE EXCEPTION 'Invalid receipt evidence'; END IF;
+  INSERT INTO private.gi_real_expenses(project_id,id,author_id,amount_eur_cents,description,
+    receipt_bytes,receipt_mime,receipt_filename,request_compensation)
+    VALUES(p_project,p_id,auth.uid(),p_amount_eur_cents,trim(p_purpose),
+      v_bytes,p_mime,p_filename,p_request_compensation)
     ON CONFLICT(project_id,id) DO NOTHING;
   IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_expenses e
     WHERE e.project_id=p_project AND e.id=p_id AND e.author_id=auth.uid()
-      AND e.amount_eur_cents=p_amount_eur_cents AND e.description=trim(p_description) AND e.evidence_png=v_png)
+      AND e.amount_eur_cents=p_amount_eur_cents AND e.description=trim(p_purpose)
+      AND e.receipt_bytes=v_bytes AND e.receipt_mime=p_mime AND e.receipt_filename=p_filename
+      AND e.request_compensation=p_request_compensation)
     THEN RAISE EXCEPTION 'Expense request conflicts'; END IF;
   RETURN p_id;
 END $$;
+CREATE FUNCTION public.gi_real_submit_expense_receipt(p_project uuid,p_id uuid,p_amount_eur_cents integer,
+  p_purpose text,p_receipt_base64 text,p_mime text,p_filename text,p_request_compensation boolean) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$
+  SELECT private.gi_real_submit_expense_receipt(p_project,p_id,p_amount_eur_cents,
+    p_purpose,p_receipt_base64,p_mime,p_filename,p_request_compensation)
+$$;
+
+CREATE FUNCTION private.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$
+  SELECT private.gi_real_submit_expense_receipt(p_project,p_id,p_amount_eur_cents,
+    p_description,p_png_base64,'image/png','receipt.png',true)
+$$;
 CREATE FUNCTION public.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
 LANGUAGE sql SET search_path='' AS $$
   SELECT private.gi_real_submit_expense(p_project,p_id,p_amount_eur_cents,p_description,p_png_base64)
@@ -551,8 +580,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   SELECT jsonb_build_object('id',e.id,'project_id',e.project_id,'author_id',e.author_id,
     'amount_eur_cents',e.amount_eur_cents,'description',e.description,'submitted_at',e.submitted_at,
     'state',coalesce(e.decision,'submitted'),'reviewer_id',e.reviewer_id,
-    'review_note',e.review_note,'reviewed_at',e.reviewed_at)
-    || CASE WHEN p_id IS NOT NULL THEN jsonb_build_object('png_base64',encode(e.evidence_png,'base64')) ELSE '{}'::jsonb END
+    'review_note',e.review_note,'reviewed_at',e.reviewed_at,
+    'purpose',e.description,'receipt_mime',e.receipt_mime,'receipt_filename',e.receipt_filename,
+    'request_compensation',e.request_compensation)
+    || CASE WHEN p_id IS NOT NULL THEN
+      jsonb_build_object('receipt_base64',replace(encode(e.receipt_bytes,'base64'),chr(10),''))
+      || CASE WHEN e.receipt_mime='image/png' THEN jsonb_build_object('png_base64',encode(e.receipt_bytes,'base64'))
+         ELSE '{}'::jsonb END
+      ELSE '{}'::jsonb END
   FROM private.gi_real_expenses e
   WHERE e.project_id=p_project AND (p_id IS NULL OR e.id=p_id) AND (p_after IS NULL OR e.id>p_after)
     AND ((SELECT private.gi_real_expense_access(p_project,'review'))
@@ -567,6 +602,7 @@ DECLARE sch text; sig text;
 BEGIN
   FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
     FOREACH sig IN ARRAY ARRAY['gi_real_submit_expense(uuid,uuid,integer,text,text)',
+      'gi_real_submit_expense_receipt(uuid,uuid,integer,text,text,text,text,boolean)',
       'gi_real_review_expense(uuid,uuid,text,text)','gi_real_project_expenses(uuid,uuid,uuid)'] LOOP
       EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
       EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
