@@ -475,6 +475,13 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   async function detail(scope){
     closeMap();const stamp=++epoch,uid=user()?.id;selected=scope;
     root.replaceChildren(button('← Atvejų sąrašas',()=>open()),button('Atnaujinti atvejo kortelę',()=>{
+      if(stamp!==epoch||!enabled)return;
+      const currentUid=user()?.id;
+      if(currentUid!==uid){
+        clear();
+        if(currentUid)void open();
+        return;
+      }
       if(live(stamp,uid))void detail(scope);
     }));
     try{

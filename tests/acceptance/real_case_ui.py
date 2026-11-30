@@ -705,7 +705,10 @@ with sync_playwright() as p:
             async rpc(name,a){
               let data=[];
               if(name==='gi_real_workspace_enabled')data=true;
-              if(name==='gi_real_scope_list')data=state.visible?[scope]:[];
+              if(name==='gi_real_scope_list'){
+                if(!state.staff)(state.volunteerSearches??=[]).push(a.p_search);
+                data=state.visible?[scope]:[];
+              }
               if(name==='gi_real_record_retention_review'){
                 if(!state.staff||a.p_case!==scope.id)throw Error('Unexpected review access');
                 state.attempts.push(a);
@@ -773,6 +776,8 @@ with sync_playwright() as p:
         mobile.evaluate('fixture.staff=false; fixture.visible=false')
         refresh_card.click()
         mobile.get_by_text('Nėra prieinamų atvejų.',exact=True).wait_for()
+        assert mobile.evaluate('fixture.volunteerSearches')==['']
+        assert refresh_card.count()==0
         mine=mobile.locator('section').filter(has=mobile.get_by_role('heading',name='Mano užduotys',exact=True))
         mine.get_by_text('Synthetic deadline task · Review the synthetic checklist',exact=True).wait_for()
         assert mine.locator('time').get_attribute('datetime')=='2026-01-15T08:30:00.000Z'
