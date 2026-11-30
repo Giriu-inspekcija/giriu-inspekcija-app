@@ -128,7 +128,105 @@ test("cross-user denial touches neither original nor Google; invalid date and ch
   await assert.rejects(deliverReceipt(deps,receipt.expenseId),/Original receipt hash mismatch/);
   assert.equal(state.calls,0);
 });
-import {deliverReceipt} from "../../supabase/functions/receipt-workspace/workspace.mjs";
+import {deliverFuelReceipt, deliverReceipt} from "../../supabase/functions/receipt-workspace/workspace.mjs";
+
+function fuelFixture() {
+  const f = fixture();
+  const {deps,receipt} = f;
+  Object.assign(receipt,{ownerId:"fake-owner",journeyId:"fake-journey",fuelLitres:16.5});
+  const receipts = new Map([[receipt.expenseId,receipt]]);
+  const journey = {id:receipt.journeyId,ownerId:receipt.ownerId,actualDate:"2025-02-28",
+    purpose:"=not a formula",route:"Synthetic A → B",actualKm:42.75,vehicleId:"fake-vehicle"};
+  const vehicle = {id:journey.vehicleId,ownerId:receipt.ownerId,verified:true};
+  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1"};
+  const history = ["2025-02-01","Historical purpose","Historical route",12,{formulaValue:"=SUM(D1:D1)"}];
+  const rows = [structuredClone(history)];
+  const reservations = new Map(), metadata = new Map();
+  const sheets = {failure:null,writes:0};
+  const driveTransport = deps.transport;
+  Object.assign(deps,{
+    loadAuthorizedReceipt:async id=>receipts.get(id),
+    loadFuelJourney:async(owner,id)=>owner === journey.ownerId && id === journey.id ? journey : null,
+    loadVerifiedVehicle:async(owner,id)=>owner === vehicle.ownerId && id === vehicle.id ? vehicle : null,
+    loadPersonalSheet:async()=>target,
+    reserveSheetMarker:async(key,book,binding)=>{
+      assert.equal(book,"fake-sheet");
+      if (!reservations.has(key)) reservations.set(key,{id:reservations.size+1,binding});
+      return reservations.get(key);
+    },
+    transport:async(raw,init)=>{
+      const url = new URL(raw);
+      if (url.origin !== "https://sheets.googleapis.com") return driveTransport(raw,init);
+      assert.equal(init.redirect,"error");
+      if (url.pathname === "/v4/spreadsheets/fake-sheet:batchUpdate") {
+        assert.equal(init.method,"POST");
+        const {requests} = JSON.parse(init.body);
+        assert.equal(requests.length,2);
+        const [{appendCells},{createDeveloperMetadata:{developerMetadata:marker}}] = requests;
+        assert.equal(appendCells.sheetId,0);
+        assert.equal(appendCells.fields,"userEnteredValue");
+        assert.equal(appendCells.rows.length,1);
+        assert.equal(appendCells.rows[0].values.length,4);
+        assert.deepEqual(marker.location,{sheetId:0});
+        if (sheets.failure === "before") {sheets.failure = null; return new Response(null,{status:503});}
+        if (metadata.has(marker.metadataId)) return new Response(null,{status:400});
+        metadata.set(marker.metadataId,marker);
+        rows.push(appendCells.rows[0].values.map(cell=>cell.userEnteredValue));
+        sheets.writes++;
+        if (sheets.failure === "after") {sheets.failure = null; throw new Error("synthetic lost Sheets response");}
+        return Response.json({replies:[{},{}]});
+      }
+      assert.match(url.pathname,/^\/v4\/spreadsheets\/fake-sheet\/developerMetadata\/\d+$/);
+      const marker = metadata.get(Number(url.pathname.split("/").at(-1)));
+      return marker ? Response.json(marker) : new Response(null,{status:404});
+    }
+  });
+  return {...f,receipts,journey,vehicle,target,history,rows,sheets};
+}
+
+test("fuel retries after Drive succeeds and appends kilometres once across two receipts",async()=>{
+  const {deps,receipt,receipts,state,files,history,rows,sheets} = fuelFixture();
+  sheets.failure = "before";
+  await assert.rejects(deliverFuelReceipt(deps,receipt.expenseId),/Sheets append failed \(503\)/);
+  assert.equal(state.uploads,1);
+  assert.deepEqual(rows,[history]);
+  sheets.failure = "after";
+  await assert.rejects(deliverFuelReceipt({...deps},receipt.expenseId),/lost Sheets response/);
+  assert.equal(sheets.writes,1);
+  const first = await deliverFuelReceipt({...deps},receipt.expenseId);
+  assert.equal(first.status,"sheets_verified");
+  assert.equal(first.fuelLitres,16.5);
+  assert.equal(state.uploads,1);
+  const second = {...receipt,expenseId:"synthetic-second-expense",confirmedReceiptDate:"2025-04-01",fuelLitres:8.25};
+  receipts.set(second.expenseId,second);
+  const result = await deliverFuelReceipt(deps,second.expenseId);
+  assert.equal(result.journeyId,first.journeyId);
+  assert.equal(result.fuelLitres,8.25);
+  assert.notEqual(result.driveFileId,first.driveFileId);
+  assert.equal(files.get(files.get(first.driveFileId).parents[0]).name,"03. kovas");
+  assert.equal(files.get(files.get(result.driveFileId).parents[0]).name,"04. balandis");
+  assert.equal(state.uploads,2);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula"},
+    {stringValue:"Synthetic A → B"},{numberValue:42.75}]]);
+});
+
+test("fuel rejects unconfirmed values and mismatched owner mappings before reading the original",async()=>{
+  for (const [change,error] of [
+    [({journey})=>{journey.actualDate = "2025-02-29";},/Invalid confirmed fuel journey/],
+    [({journey})=>{delete journey.actualKm;},/Invalid confirmed fuel journey/],
+    [({journey})=>{journey.route = " ";},/Invalid confirmed fuel journey/],
+    [({receipt})=>{receipt.fuelLitres = "16.5";},/Invalid fuel receipt linkage or litres/],
+    [({vehicle})=>{vehicle.verified = false;},/Vehicle not verified/],
+    [({target})=>{target.ownerId = "fake-other-owner";},/No verified personal fuel sheet mapping/]
+  ]) {
+    const f = fuelFixture();
+    change(f);
+    await assert.rejects(deliverFuelReceipt(f.deps,f.receipt.expenseId),error);
+    assert.equal(f.state.reads + f.state.calls + f.sheets.writes,0);
+    assert.deepEqual(f.rows,[f.history]);
+  }
+});
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
 });

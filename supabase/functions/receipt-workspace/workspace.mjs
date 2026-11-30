@@ -129,3 +129,77 @@ export async function deliverReceipt(deps, receiptId) {
   if (downloaded.byteLength !== size || await hash(downloaded) !== sha256) throw new Error("Drive original byte integrity mismatch");
   return {expenseId:receiptId, driveFileId:id, status:"drive_verified"};
 }
+
+// All lookups are server-side. The receipt loader must already be scoped to the
+// authenticated principal or confirmation event. Reserve the marker atomically by
+// journey key, with a unique positive metadata ID per spreadsheet; never recycle it.
+export async function deliverFuelReceipt(deps, receiptId) {
+  const {loadAuthorizedReceipt, loadFuelJourney, loadVerifiedVehicle, loadPersonalSheet,
+    reserveSheetMarker, transport, crypto = globalThis.crypto} = deps;
+  if (!validId(receiptId) || !crypto?.subtle || ![loadAuthorizedReceipt, loadFuelJourney,
+    loadVerifiedVehicle, loadPersonalSheet, reserveSheetMarker, transport].every(fn => typeof fn === "function")) {
+    throw new Error("Fuel delivery not configured or invalid receipt ID");
+  }
+  const receipt = await loadAuthorizedReceipt(receiptId);
+  if (receipt?.expenseId !== receiptId || !validId(receipt.ownerId)) throw new Error("Receipt delivery not authorized");
+  const {ownerId, journeyId, fuelLitres} = receipt;
+  const positive = value => Number.isFinite(value) && value > 0;
+  if (!validId(journeyId) || !positive(fuelLitres)) throw new Error("Invalid fuel receipt linkage or litres");
+  const journey = await loadFuelJourney(ownerId, journeyId);
+  const text = value => typeof value === "string" && value.trim().length > 0 && value.length <= 1000;
+  const day = journey?.actualDate;
+  const date = typeof day === "string" ? new Date(`${day}T00:00:00Z`) : new Date(NaN);
+  if (journey?.id !== journeyId || journey.ownerId !== ownerId || !validId(journey.vehicleId) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith("0000") || !Number.isFinite(+date) ||
+      date.toISOString().slice(0, 10) !== day || !text(journey.purpose) || !text(journey.route) || !positive(journey.actualKm)) {
+    throw new Error("Invalid confirmed fuel journey");
+  }
+  const vehicle = await loadVerifiedVehicle(ownerId, journey.vehicleId);
+  if (vehicle?.id !== journey.vehicleId || vehicle.ownerId !== ownerId || vehicle.verified !== true) {
+    throw new Error("Vehicle not verified for receipt owner");
+  }
+  const target = await loadPersonalSheet(ownerId);
+  if (target?.ownerId !== ownerId || target.template !== "fuel-a-d-v1" || !validId(target.spreadsheetId) ||
+      !Number.isInteger(target.sheetId) || target.sheetId < 0 || target.sheetId > 2147483647) {
+    throw new Error("No verified personal fuel sheet mapping");
+  }
+  const {spreadsheetId, sheetId} = target;
+  const cells = [day, journey.purpose, journey.route, journey.actualKm];
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(
+    [target.template, ownerId, journeyId, vehicle.id, spreadsheetId, sheetId, ...cells]
+  )));
+  const binding = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const marker = await reserveSheetMarker(JSON.stringify(["fuel-journey:v1", journeyId]), spreadsheetId, binding);
+  if (!Number.isInteger(marker?.id) || marker.id < 1 || marker.id > 2147483647 || marker.binding !== binding) {
+    throw new Error("Fuel journey reservation mismatch");
+  }
+  const drive = await deliverReceipt({...deps, loadAuthorizedReceipt:async () => receipt}, receiptId);
+  const base = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}`;
+  const metadata = {metadataId:marker.id, metadataKey:"gi_fuel_journey_v1", metadataValue:binding,
+    location:{sheetId}, visibility:"PROJECT"};
+  async function hasMarker() {
+    const response = await transport(`${base}/developerMetadata/${marker.id}`, {redirect:"error"});
+    if (response.status === 404) return false;
+    if (!response.ok) throw new Error(`Sheets marker lookup failed (${response.status})`);
+    const found = await response.json();
+    if (found.metadataId !== metadata.metadataId || found.metadataKey !== metadata.metadataKey ||
+        found.metadataValue !== binding || found.location?.sheetId !== sheetId || found.visibility !== metadata.visibility) {
+      throw new Error("Sheets journey marker mismatch");
+    }
+    return true;
+  }
+  if (!await hasMarker()) {
+    // Sheets applies this batch atomically. Reusing the unique metadata ID prevents
+    // a second append even if two workers read 404 or the first response is lost.
+    const values = cells.map(value => ({userEnteredValue:typeof value === "number" ? {numberValue:value} : {stringValue:value}}));
+    const response = await transport(`${base}:batchUpdate`, {method:"POST", redirect:"error",
+      headers:{"content-type":"application/json"}, body:JSON.stringify({requests:[
+        {appendCells:{sheetId, rows:[{values}], fields:"userEnteredValue"}},
+        {createDeveloperMetadata:{developerMetadata:metadata}}
+      ]})
+    });
+    if (!response.ok) throw new Error(`Sheets append failed (${response.status}); retry required`);
+    if (!await hasMarker()) throw new Error("Sheets append not verified; retry required");
+  }
+  return {...drive, status:"sheets_verified", journeyId, fuelLitres};
+}
