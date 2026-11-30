@@ -3,16 +3,16 @@
   "status": "free",
   "owner": null,
   "mode": null,
-  "phase": "Owner authorized staging resume; email delivery still pending",
+  "phase": "V2 owner-authorized launch, no production mutation",
   "checkpoint": {
     "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "Owner requested restart after diagnostic changes. Independent email PR97 pending and real delivery not verified; no claim it is active. ALF browser failure verified, other exact head checks passed. Staging only.",
+    "notes": "V1 completed 10/12, 28/30 cumulative calls used. Owner explicitly added 30: 32 remaining. V2 scoped preflight must pass or exact safe fallback before first API request. Independent Resend email and cross-run recovery remain unverified. #30 NO-GO.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify worker start and exact CI; alert channel remains pending; no production mutation.",
-    "primary_head": "f3cbbd5983e3dcbd0ecd7d11e1182d7b8f7c70a0",
+    "next": "Verify actual V2 workflow start and durable reservations. Separate trusted release review required.",
+    "primary_head": "7932816adb8c40278410611f789318d493fc3001",
     "stacked_head": null,
     "runs": [
       {
@@ -56,14 +56,32 @@
       }
     ],
     "release_merge": "c18eac58ca719547312ea01e9f14669d6a6f4287",
-    "agent_target": "f8f89ea7ec8b83cf48137c01deeeea5e62b06628",
+    "agent_target": "fc3b61e3c2b4a8e9f19f70cd1c68cee0f82b6135",
     "api_max_usd": 7,
     "api_reserved_usd": 6,
     "agent_deadline": "2026-11-30T13:00:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 12,
+    "remaining_api_calls": 32,
     "watch_pr": 97,
-    "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2"
+    "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
+    "agent_v2": {
+      "session": "gi-v2-20261130-01",
+      "head": "fc3b61e3c2b4a8e9f19f70cd1c68cee0f82b6135",
+      "base": "c18eac58ca719547312ea01e9f14669d6a6f4287",
+      "phase": "authorized",
+      "used_calls": 0,
+      "limit_calls": 32,
+      "reserved_cents": 0,
+      "limit_cents": 2080,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "blocks": [],
+      "complete": false,
+      "prior_calls": 28,
+      "prior_estimated_reserved_cents": 2456,
+      "authorization": "30 additional calls plus 2 unused",
+      "previous_run": 46437258896
+    }
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
