@@ -24,3 +24,7 @@ Previous run 46386632351 completed failure, no published edits, two calls: 39,27
 
 ## Sol retry with structured proposal diagnostics
 Run 46387781622 ended after two ValueError rejections with no commits. Verified usage 57,320 input and 10,013 output tokens, approximately $0.215 plus earlier $0.030. Rounded cumulative usage up to $0.26. New exact-head first-attempt session uses strict JSON-schema output, smaller verbatim anchors and safe validation feedback to model; does not relax path, uniqueness or test checks. Max 13 further calls, $0.45 reserve each = $6.11 cumulative ceiling estimate. Prior agent confirmed stopped. No automatic production writes.
+
+
+## III original reference completion
+Original reference UI accepts pasted canonical HTTPS Gmail, Drive file/folder and Google Docs/Sheets/Slides links, or existing provider IDs. Only the validated ID is written using existing scoped RPC; no content copying, external access changes or automatic sending. Browser tests cover supported URLs and reject incorrect provider/type, lookalike hostname, userinfo, HTTP and ambiguous IDs. All references in tests are synthetic. The #30 production data gate stays closed; SQL remains test-only. Final CI and release review required.

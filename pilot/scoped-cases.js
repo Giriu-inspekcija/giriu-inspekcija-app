@@ -17,6 +17,32 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     const bases={gmail_thread:'https://mail.google.com/mail/u/0/#all/',drive_file:'https://drive.google.com/open?id=',drive_folder:'https://drive.google.com/drive/folders/',google_doc:'https://docs.google.com/document/d/',google_sheet:'https://docs.google.com/spreadsheets/d/',google_slides:'https://docs.google.com/presentation/d/'};
     return bases[x.source_kind]?bases[x.source_kind]+id:null;
   };
+  // Accept only canonical HTTPS Google URLs or an existing provider ID.
+  // Never fetch the URL, copy the original, or change its Google permissions.
+  function parseSource(kind,raw){
+    const valid=/^[A-Za-z0-9_-]{5,180}$/;
+    if(!linkKinds.some(([key])=>key===kind))throw Error('source');
+    if(valid.test(raw))return raw;
+    const url=new URL(raw);
+    if(url.protocol!=='https:'||url.username||url.password||url.port)throw Error('source');
+    let id=null;
+    if(kind==='gmail_thread'&&url.hostname==='mail.google.com'&&/^\/mail\/(?:u\/\d+\/?)?$/.test(url.pathname)){
+      id=url.hash.match(/^#(?:all|inbox|sent|starred|important|drafts|spam|trash)\/([A-Za-z0-9_-]+)$/)?.[1]||null;
+    }else if(url.hostname==='drive.google.com'){
+      if(kind==='drive_file'){
+        id=url.pathname.match(/^\/file\/d\/([A-Za-z0-9_-]+)(?:\/(?:view|edit|preview))?\/?$/)?.[1]||null;
+        if(url.pathname==='/open'&&url.searchParams.getAll('id').length===1)id=url.searchParams.get('id');
+      }else if(kind==='drive_folder'){
+        id=url.pathname.match(/^\/drive\/(?:u\/\d+\/)?folders\/([A-Za-z0-9_-]+)\/?$/)?.[1]||null;
+      }
+    }else if(url.hostname==='docs.google.com'){
+      const types={google_doc:'document',google_sheet:'spreadsheets',google_slides:'presentation'};
+      const match=url.pathname.match(/^\/(document|spreadsheets|presentation)\/d\/([A-Za-z0-9_-]+)(?:\/(?:edit|view|preview|present))?\/?$/);
+      if(match&&types[kind]===match[1])id=match[2];
+    }
+    if(!id||!valid.test(id))throw Error('source');
+    return id;
+  }
   async function table(name,columns,filter){
     let q=client.from(name).select(columns);for(const [key,value] of Object.entries(filter))q=q.eq(key,value);
     const x=await q.limit(100);if(x.error)throw x.error;return x.data||[];
@@ -60,7 +86,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(writing||!live(stamp,uid)||!isStaff())return;
       const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
       let args;
-      try{args=payload(values,requestId)}catch{status.textContent='Patikrinkite įvestus duomenis.';return}
+      try{args=payload(values,requestId)}catch{status.textContent=method==='gi_real_add_link'?'Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.':'Patikrinkite įvestus duomenis.';return}
       if(retryArgs&&JSON.stringify(retryArgs)!==JSON.stringify(args)){
         status.textContent='Ankstesnio bandymo rezultatas nepatvirtintas. Atkurkite ankstesnes reikšmes ir pakartokite arba patikrinkite atvejį iš naujo.';return;
       }
@@ -206,10 +232,11 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       textField('title','Užduoties pavadinimas',180,5),textField('instructions','Užduoties instrukcijos',4000,5,true)],
       isCase?'gi_real_grant_work':'gi_real_grant_incident_work',
       (v,id)=>({p_id:id,[isCase?'p_case':'p_incident']:scope.id,p_assignee:v.assignee,p_title:v.title,p_instructions:v.instructions,p_due:null}),reload,stamp,uid);
+    message(parent,'Gmail ir Drive originalai atidaromi Google sistemoje; nuoroda nesuteikia papildomų Google prieigos teisių.');
     mutationForm(parent,'Pridėti originalo nuorodą',[
       {key:'kind',label:'Šaltinis',options:linkKinds},textField('title','Nuorodos pavadinimas',180),
-      {key:'external',label:'Originalo ID (ne visa nuoroda)',max:180,min:5,pattern:'[A-Za-z0-9_\\-]{5,180}'}],
-      'gi_real_add_link',(v,id)=>({p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:v.external,p_title:v.title}),reload,stamp,uid);
+      {key:'external',label:'Originali nuoroda arba ID',max:2048,min:5}],
+      'gi_real_add_link',(v,id)=>({p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:parseSource(v.kind,v.external),p_title:v.title}),reload,stamp,uid);
   }
 
   async function sharing(box,scope,stamp,uid){
@@ -298,7 +325,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       }
       for(const [label,items,render] of [
         ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
-        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('br'))}}],
+        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('span',' · '+(linkKinds.find(([key])=>key===x.source_kind)?.[1]||'Originalas'),{className:'small'}),node('br'))}}],
         ['Priedai',evidence,(x,el)=>renderEvidence(x,el,scope,stamp,uid)],
         ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
