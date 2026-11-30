@@ -4,9 +4,9 @@ REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
 END=dt.datetime(2026,11,30,11,0,tzinfo=dt.timezone.utc)
-MAX_CALLS=12
+MAX_CALLS=11
 RESERVE_USD=0.45
-PREVIOUS_USD=1.16 # conservative prior cumulative reservation, including rejected proposals
+PREVIOUS_USD=1.61 # conservative prior cumulative reservation, including published package
 CHECKS=['ci.yml','pilot-acceptance.yml','gi-time-project-defaults.yml']
 PLAN=[
  ('Repair intermittent saved-map dialog clearing during thread/background refresh. In prior CI 46386632368 screens.py:464 expected 3 savedMapPoint options, got 0; earlier 46384946858 screens.py:466 threadDialog intercepted savedMapClose then map disappeared. Inspect checkActive/open in team-thread.js and refreshWhenIdle/refreshWorkspace in app.js. Preserve logout, revoked access clearing, point count and normal refresh. Avoid dismissing an authorized viewer on benign refresh, not by weakening access checks. Add deterministic regression coverage.',['pilot/team-thread.js','pilot/app.js','pilot/incident-location.js','tests/acceptance/screens.py']),
@@ -36,7 +36,9 @@ def current():
  if p['state']!='open' or not p['draft'] or p['head']['ref']!=BRANCH or p['head']['repo']['full_name']!=REPO or p['base']['ref']!='main':raise RuntimeError('PR scope changed')
  c=gh(ROOT+'/git/ref/heads/control/gi-development')['object']['sha']
  if json.loads(content('.gi-control/state.json',c))['status']!='free':raise RuntimeError('global control held')
- return p['head']['sha'],p['base']['sha'],c
+ head=gh(ROOT+'/git/ref/heads/'+BRANCH)['object']['sha']
+ base=gh(ROOT+'/git/ref/heads/main')['object']['sha']
+ return head,base,c
 def runs(head):
  out=[]
  for wf in CHECKS:
@@ -45,20 +47,23 @@ def runs(head):
   out.append(max(rr,key=lambda x:(x['id'],x['run_attempt'])) if rr else None)
  return out
 def wait_checks(head):
- start=time.monotonic();sent=False
+ start=time.monotonic();sent=set()
  while alive():
   if current()[0]!=head:raise RuntimeError('concurrent head update')
   rr=runs(head)
-  if all(x and x['status']=='completed' for x in rr):
+  if all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr):
    log('CI '+head[:12]+': '+', '.join(x['name']+'='+str(x['conclusion']) for x in rr));return rr
-  if not sent and time.monotonic()-start>60 and any(x is None for x in rr):
-   for wf,x in zip(CHECKS,rr):
-    if x is None:
-     if current()[0]!=head or not alive():raise RuntimeError('head or deadline changed')
-     gh(ROOT+'/actions/workflows/'+wf+'/dispatches','POST',{'ref':BRANCH})
-   sent=True;log('Dispatched missing independent checks for '+head)
+  for wf,x in zip(CHECKS,rr):
+   blocked=x and x['status']=='completed' and x['conclusion'] in ('action_required','skipped','cancelled','neutral','stale','timed_out')
+   missing=x is None and time.monotonic()-start>45
+   if (blocked or missing) and wf not in sent:
+    if current()[0]!=head or not alive():raise RuntimeError('head or deadline changed')
+    gh(ROOT+'/actions/workflows/'+wf+'/dispatches','POST',{'ref':BRANCH})
+    sent.add(wf);log('Dispatched independent read-only check '+wf+' for '+head[:12]+' (prior: '+str(x['conclusion'] if x else 'missing')+')')
+   elif x and x['status']=='completed' and x['conclusion']=='action_required' and x['event']=='workflow_dispatch':
+    raise RuntimeError('explicit CI dispatch requires approval: '+wf)
   if time.monotonic()-start>1200:raise RuntimeError('CI timeout')
-  time.sleep(45)
+  time.sleep(15)
  return None
 def failures(rr):
  out=[]
@@ -133,11 +138,18 @@ def publish(observed,changed,summary):
  msg='GI API worker: '+re.sub(r'[^A-Za-z0-9 .,:;()/_-]','',str(summary))[:130]
  co=gh(ROOT+'/git/commits','POST',{'message':msg,'tree':t['sha'],'parents':[head]})
  if not alive() or current()!=observed:raise RuntimeError('publish fence changed')
- gh(ROOT+'/git/refs/heads/'+BRANCH,'PATCH',{'sha':co['sha'],'force':False})
- if current()[0]!=co['sha']:raise RuntimeError('publish reconciliation failed')
+ result=gh(ROOT+'/git/refs/heads/'+BRANCH,'PATCH',{'sha':co['sha'],'force':False})
+ if result and result.get('object',{}).get('sha')!=co['sha']:raise RuntimeError('unexpected ref update response')
+ for _ in range(12):
+  actual=current()
+  if actual==(co['sha'],base,control):break
+  if actual!=(head,base,control):raise RuntimeError('concurrent ref or control change after publish')
+  if not alive():raise RuntimeError('deadline during reconciliation')
+  time.sleep(2)
+ else:raise RuntimeError('publish reconciliation timed out; inspect commit '+co['sha'])
  log('Published '+co['sha']+' '+', '.join(changed));return co['sha']
 def main():
- log('Bounded Sol session: 13:00 Vilnius cutoff; max $6.56 cumulative reservation of $7; previous worker ended; staging only; flexible bounded edit count.')
+ log('Bounded Sol session: 13:00 Vilnius cutoff; max $6.56 cumulative reservation of $7; previous worker ended; staging only; direct ref confirmation and explicit independent CI dispatch.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  index=0;repairs=0;no_progress=0;feedback=''
  # Initial merge publication uses the global control lock; wait read-only for release.

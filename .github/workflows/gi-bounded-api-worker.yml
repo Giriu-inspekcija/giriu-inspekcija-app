@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   develop:
-    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '89799ef34c7deb4f0dbfbb10dca9090e437fd34f' && github.run_attempt == 1
+    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '33c9d46d24dc33d19472125c89365141a19e1b67' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 120
     permissions:
@@ -25,4 +25,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: python3 scripts/gi-bounded-api-worker.py
+        run: |
+          python3 -m py_compile scripts/gi-bounded-api-worker.py
+          python3 scripts/gi-bounded-api-worker.py
