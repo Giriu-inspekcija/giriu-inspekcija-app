@@ -67,7 +67,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       writing=true;submit.disabled=true;status.textContent='Išsaugoma…';
       let confirmed=false,result;
       try{
-        if(!await gate()||!live(stamp,uid)||!isStaff())return;
+        const allowed=await gate();
+        if(!live(stamp,uid)||!isStaff())return;
+        if(!allowed){status.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Pakeitimai neišsaugoti.';return;}
         retryArgs=args;result=await rpc(method,args);confirmed=true;
         if(live(stamp,uid)){status.textContent='Išsaugota serveryje.';retryArgs=null}
       }catch{
