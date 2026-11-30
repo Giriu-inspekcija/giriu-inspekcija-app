@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "preflight",
+      "phase": "running",
       "used_calls": 34,
       "limit_calls": 77,
       "reserved_cents": 2210,
@@ -119,12 +119,12 @@
       "block_index": 2,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:28:45.461053+00:00",
+      "heartbeat": "2026-11-30T23:32:59.962140+00:00",
       "launch_ci": [
-        46516523052,
-        46516424269,
-        46517498075,
-        46517505275
+        46536942993,
+        46536943292,
+        46536943063,
+        46536943001
       ],
       "block_name": "Private receipt storage mobile workflow",
       "model_seconds": 1003.2,
