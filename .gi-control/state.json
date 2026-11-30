@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "staging UI CI pending",
+  "status": "held",
+  "owner": "manual-ui-build-fix-20261130-382ed5ba",
+  "mode": "manual",
+  "phase": "staging-only atomic build fix",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -38,5 +38,6 @@
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
     "reason": "User authorized safe recovery. Night task disabled; last run completed; current main and staging heads unchanged since pre-night, both latest CI completed success, main deployment success. No evidence of pending production write; staging-only recovery."
-  }
+  },
+  "target_head": "bb79f1beb35209117175f34f5922e1f0cc777772"
 }
