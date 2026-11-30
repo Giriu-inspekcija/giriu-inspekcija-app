@@ -89,7 +89,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       let args;
       try{args=payload(values,requestId)}catch(error){
         status.textContent=method==='gi_real_add_link'
-          ?(error instanceof RangeError?'Sutrumpinkite pavadinimą: su atsakymo žyma jis turi neviršyti 180 ženklų.':'Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.')
+          ?(error instanceof RangeError?'Nuorodos pavadinimą turi sudaryti nuo 1 iki 180 ženklų.':'Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.')
           :'Patikrinkite įvestus duomenis.';
         return;
       }
@@ -284,7 +284,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       textField('title','Nuorodos pavadinimas',180),
       {key:'external',label:'Originali nuoroda arba ID',max:2048,min:5}],
       'gi_real_add_link',(v,id)=>{
-        if(!v.title)throw Error('title');
+        if(!v.title||v.title.length>180)throw new RangeError('title');
         return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,
           p_external:parseSource(v.kind,v.external),p_title:v.title,p_purpose:v.purpose};
       },reload,stamp,uid);

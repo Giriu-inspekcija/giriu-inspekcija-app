@@ -3,6 +3,7 @@ Real authorization is exercised separately by real_case_core.py.
 """
 from base64 import b64decode, b64encode
 from pathlib import Path
+from uuid import UUID
 from playwright.sync_api import sync_playwright
 
 JS=Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'
@@ -119,7 +120,7 @@ with sync_playwright() as p:
               if(name==='gi_real_add_incident_contact')data=args.p_id;
               if(name==='gi_real_add_link'){
                 sourceLinks.push({id:args.p_id,[args.p_scope+'_id']:args.p_target,title:args.p_title,
-                  source_kind:args.p_kind,external_id:args.p_external,removed_at:null});
+                  source_kind:args.p_kind,external_id:args.p_external,purpose:args.p_purpose,removed_at:null});
                 data=args.p_id;
               }
               if(name==='gi_real_remove_link'){const link=sourceLinks.find(x=>x.id===args.p_id);data=!!link&&!link.removed_at;if(data)link.removed_at='2026-01-01T00:00:00Z';}
@@ -173,19 +174,28 @@ with sync_playwright() as p:
         response_source.fill('https://drive.google.com/file/d/SyntheticResponse123/view')
         save_response.click()
         response_form.get_by_role('status').filter(has_text='Įklijuokite pasirinkto Google šaltinio').wait_for()
+        response_calls="calls.filter(([name])=>name==='gi_real_add_link').map(([,args])=>args)"
+        assert page.evaluate(response_calls)==[]
         response_source.fill('https://mail.google.com/mail/u/1/#inbox/SyntheticResponse123')
-        response_title.fill('x'*180)
+        raw_title='Fictional municipality '.ljust(180,'x')
+        assert response_title.get_attribute('maxlength')=='180'
+        # Set a value past the native input limit to exercise the submit handler's guard.
+        response_title.evaluate('(input, value) => { input.value=value; input.form.requestSubmit(); }',raw_title+'!')
+        response_form.get_by_text('Nuorodos pavadinimą turi sudaryti nuo 1 iki 180 ženklų.',exact=True).wait_for()
+        assert page.evaluate(response_calls)==[]
+        response_title.fill(raw_title)
         save_response.click()
-        response_form.get_by_role('status').filter(has_text='Sutrumpinkite pavadinimą').wait_for()
-        assert page.evaluate("!calls.some(([name])=>name==='gi_real_add_link')")
-        response_title.fill('Fictional municipality')
-        save_response.click()
-        response_link=page.get_by_role('link',name='Institucijos atsakymas: Fictional municipality',exact=True)
+        response_link=page.get_by_role('link',name=raw_title,exact=True)
         response_link.wait_for()
+        assert response_link.inner_text()==raw_title
         assert response_link.get_attribute('href')=='https://mail.google.com/mail/u/0/#all/SyntheticResponse123'
-        assert page.evaluate("calls.filter(([name])=>name==='gi_real_add_link').map(([, {p_id,...args}])=>args)")==[
-            {'p_scope':'case','p_target':'case-id','p_kind':'gmail_thread','p_external':'SyntheticResponse123',
-             'p_title':'Institucijos atsakymas: Fictional municipality'}]
+        assert response_link.get_attribute('rel')=='noopener noreferrer'
+        response_link.locator('..').locator('span').get_by_text('· Institucijos atsakymas',exact=True).wait_for()
+        response_args,=page.evaluate(response_calls)
+        assert UUID(response_args['p_id']).version==4
+        assert response_args=={'p_id':response_args['p_id'],'p_scope':'case','p_target':'case-id',
+                              'p_kind':'gmail_thread','p_external':'SyntheticResponse123',
+                              'p_title':raw_title,'p_purpose':'response'}
         page.get_by_text('Pridėti failą',exact=True).click()
         evidence_file=page.get_by_label('Originalus failas (iki 10 MB)',exact=True)
         evidence_file.set_input_files({'name':'synthetic.pdf','mimeType':'application/pdf',
@@ -273,7 +283,9 @@ with sync_playwright() as p:
             link.wait_for()
             assert link.get_attribute('href')==href
             assert link.get_attribute('rel')=='noopener noreferrer'
-            assert page.evaluate("calls.filter(x=>x[0]==='gi_real_add_link').at(-1)[1].p_external")==external
+            assert link.locator('..').get_by_text('· Institucijos atsakymas',exact=True).count()==0
+            ordinary_args=page.evaluate(response_calls)[-1]
+            assert ordinary_args['p_external']==external and ordinary_args['p_purpose']=='reference'
         first_link=page.get_by_role('link',name='Original 0',exact=True)
         remove_link=first_link.locator('..').get_by_role('button',name='Pašalinti nuorodą')
         page.once('dialog',lambda dialog:dialog.dismiss())
