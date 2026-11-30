@@ -43,7 +43,8 @@ with sync_playwright() as p:
               }
               if(name==='gi_real_project_expenses'||name==='gi_real_review_expense'){
                 const transit='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
-                const reviewer=on&&staff&&uid==='expense-reviewer'&&[transit,other].includes(args.p_project);
+                const reviewer=on&&staff&&uid==='expense-reviewer'&&[transit,other].includes(args.p_project)&&
+                  !(args.p_project===transit&&window.transitReviewRevoked);
                 const owner=on&&!staff&&uid==='expense-volunteer'&&args.p_project===transit;
                 const saved=JSON.parse(window.savedExpense||'null');
                 const source=saved&&args.p_project===transit?saved:null;
@@ -573,6 +574,16 @@ with sync_playwright() as p:
         status.filter(has_text='ne daugiau kaip du skaitmenis').wait_for()
         assert page.evaluate(expense_calls)==[]
         amount.fill('12,30')
+        # A plausible extension never overrides the bytes or an explicit MIME type.
+        for mime,body in (('application/octet-stream',b'not a supported receipt'),('image/png',pdf)):
+            picker.set_input_files({'name':'receipt.pdf','mimeType':mime,'buffer':body})
+            send.click()
+            status.filter(has_text='Failo turinys neatitinka').wait_for()
+            assert page.evaluate(expense_calls)==[] and send.is_enabled()
+        # Model a mobile document provider returning a generic MIME type. The same
+        # original must survive submission, retry and the reviewer download below.
+        picker.set_input_files({'name':'receipt.pdf','mimeType':'application/octet-stream','buffer':pdf})
+        assert picker.evaluate('(input) => input.files[0].type')=='application/octet-stream'
         page.evaluate('on=false')
         send.click()
         status.filter(has_text='Užklausa nesiųsta.').wait_for()
@@ -684,6 +695,13 @@ with sync_playwright() as p:
         assert page.evaluate(review_calls)==[{'p_project':project_id,'p_id':attempts[0]['p_id'],
             'p_decision':'declined','p_note':'Synthetic receipt needs clarification'}]*2
         assert downloads==['receipt.pdf']
+        # Revoke project permission without changing the staff role, UID or open pane.
+        page.evaluate('window.transitReviewRevoked=true')
+        receipt.click()
+        expenses.get_by_text('Nepavyko gauti kvito originalo. Bandykite dar kartą.',exact=True).wait_for()
+        assert declined.is_visible() and receipt.is_enabled() and downloads==['receipt.pdf']
+        assert page.evaluate("calls.filter(([n,a])=>n==='gi_real_project_expenses'&&a.p_id!==null).at(-1)[1]")=={
+            'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
         list_project.select_option(project_id)
         declined.wait_for()

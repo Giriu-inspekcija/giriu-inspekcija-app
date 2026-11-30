@@ -582,6 +582,8 @@ def exercise_real_case_core(chief):
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
     assert expense_projects(fresh)==[]
     assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]
+    assert expenses(fresh,expense_id=pdf_receipt['p_id'])==[]
+    rpc(submit_receipt,pdf_receipt,fresh,deny)
     rpc(submit_expense,submission,fresh,deny)
     print('PASS project expense submission, private receipt bytes, separate staff review and grant revocation',flush=True)
     # Test letters with a live full volunteer grant, not just an unentitled reader.

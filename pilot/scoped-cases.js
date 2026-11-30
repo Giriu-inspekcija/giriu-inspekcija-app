@@ -644,13 +644,19 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     }catch{if(active())status.textContent='Nepavyko įkelti priskirtų užduočių. Atnaujinkite darbo vietą.';}
   }
   async function expenseReceipt(file){
-    if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
-    if(file.size>65536)throw Error('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.');
+    const allowed=['image/jpeg','image/png','application/pdf'];
+    const declared=file?.type;
+    const unknown=declared===''||declared==='application/octet-stream';
+    if(!file||(!unknown&&!allowed.includes(declared)))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
+    if(file.size<1||file.size>65536)throw Error('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.');
     const filename=file.name;
     if(!filename.trim()||[...filename].length>180||/[\x00-\x1f\x7f/\\]/.test(filename))throw Error('Netinkamas kvito failo pavadinimas.');
-    const bytes=await checkEvidence(file,file.type);
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    // Some mobile providers omit the MIME type. Use the original bytes, not the extension.
+    const mime=unknown?allowed.find(type=>evidenceSignature(bytes,type)):declared;
+    if(!mime||(!unknown&&!evidenceSignature(bytes,mime)))throw Error('Failo turinys neatitinka JPG, PNG, WebP ar PDF formato.');
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-    return {p_receipt_base64:btoa(binary),p_mime:file.type,p_filename:filename};
+    return {p_receipt_base64:btoa(binary),p_mime:mime,p_filename:filename};
   }
   function expenseSection(stamp,uid){
     const active=()=>live(stamp,uid),box=section('Išlaidos');
