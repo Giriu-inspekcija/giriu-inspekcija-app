@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "status": "free",
   "owner": null,
   "mode": null,
@@ -9,9 +9,9 @@
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "Static build failure fixed by separate allowlisted scoped-cases.js, SW asset, stale-scope revalidation and browser smoke test. Atomic push confirmed. Tool-call limit interrupted finally; release recovered immediately.",
+    "notes": "Morning 2b0ca3e static PASS; integration and ALF CI running. Protocol v3 eliminates durable lock for routine staging CAS only; all shared/production ops remain guarded.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Check current #94 CI, fix any remaining test failure. Production unchanged.",
+    "next": "Check exact latest #94 CI; continue scoped case browser and file safety/restore. Keep #30 NO-GO.",
     "primary_head": "2b0ca3eedbf96bfb9c283f84a9cd9445b43a4098",
     "stacked_head": null,
     "runs": [
@@ -38,5 +38,13 @@
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
     "reason": "User authorized safe recovery. Night task disabled; last run completed; current main and staging heads unchanged since pre-night, both latest CI completed success, main deployment success. No evidence of pending production write; staging-only recovery."
+  },
+  "staging_write_policy": {
+    "mode": "atomic_ref_cas_without_persistent_lock",
+    "allowed_branch": "feat/stage2c-case-management-20261129",
+    "draft_pr": 94,
+    "production": false,
+    "requires_control_free": true,
+    "force": false
   }
 }
