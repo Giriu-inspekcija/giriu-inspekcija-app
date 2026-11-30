@@ -7,9 +7,12 @@ END=min(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=175),dt.datetime.f
 MAX_CALLS=37
 MAX_CENTS=2450
 RESUME_USED=5
-SESSION='gi-v22-20261130-02'
-PREP_HEAD=os.environ.get('GI_V22_PREP_HEAD','')
-LAUNCH_HEAD=os.environ.get('GI_V22_LAUNCH_HEAD','')
+SESSION='gi-v23-20261130-03'
+PREP_HEAD=os.environ.get('GI_V23_PREP_HEAD','')
+LAUNCH_HEAD=os.environ.get('GI_V23_LAUNCH_HEAD','')
+TESTED_HEAD='b6bd73c907133dac0272731fa8ca2bb4adc7b7a0'
+TESTED_RUNS=[46509572422,46509572539,46509572444,46509572620]
+INFRA_ONLY={'.github/workflows/gi-bounded-api-worker.yml','scripts/gi-bounded-api-worker.py','docs/GI-AGENT-V2-SESSION.md'}
 MAP_BASE='0e80052c23e2294afe749a89544d81c06d53005c'
 FOCUSED='gi-scoped-feedback.yml'
 V2_CONTROL='control/gi-development'
@@ -137,49 +140,175 @@ def log(s):
  if os.getenv('GITHUB_STEP_SUMMARY'):
   with open(os.environ['GITHUB_STEP_SUMMARY'],'a',encoding='utf8') as f:f.write(str(s)+'\n\n')
 def alive():return dt.datetime.now(dt.timezone.utc)<END
+class InfrastructureError(RuntimeError):
+ pass
+class GitHubError(RuntimeError):
+ pass
+def classify_failure(status,message=''):
+ low=message.lower()
+ if status in (408,425,429,500,502,503,504) or status==403 and ('rate limit' in low or 'abuse' in low):
+  return 'temporary'
+ if status in (401,403,422,409):return 'permanent'
+ if status==404:return 'missing'
+ return 'permanent' if status else 'temporary'
+def retry_delay(attempt,retry_after=None):
+ try:delay=max(1,int(retry_after or 0))
+ except (ValueError,TypeError):delay=0
+ return max(delay,min(2**(attempt+1),90))
+def pause_retry(attempt,retry_after=None):
+ seconds=retry_delay(attempt,retry_after)
+ if dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=seconds)>=END:raise InfrastructureError('retry would exceed session deadline')
+ time.sleep(seconds)
 def gh(path,method='GET',body=None):
- cmd=['gh','api',path,'--method',method]
- data=None
- if body is not None:cmd+=['--input','-'];data=json.dumps(body)
- z=subprocess.run(cmd,input=data,text=True,capture_output=True,timeout=45)
- if z.returncode:raise RuntimeError('GitHub operation failed: '+method+' '+path.split('?')[0])
- return json.loads(z.stdout) if z.stdout.strip() else None
+ # Direct REST avoids gh CLI subprocess failures. Never log response bodies or tokens.
+ # GET is safe to retry; git object creation is content-addressed. Ref updates and
+ # CI dispatch are reconciled explicitly, never blindly retried.
+ safe=method=='GET' or method=='POST' and path in (ROOT+'/git/blobs',ROOT+'/git/trees',ROOT+'/git/commits')
+ attempts=7 if safe else 1
+ label=method+' '+path.split('?')[0]
+ payload=json.dumps(body).encode() if body is not None else None
+ for attempt in range(attempts):
+  if not alive():raise InfrastructureError('session deadline reached during '+label)
+  retry_after=None;kind='temporary';status=None
+  req=urllib.request.Request('https://api.github.com/'+path,data=payload,method=method,headers={'Authorization':'Bearer '+os.environ['GH_TOKEN'],'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','User-Agent':'GI-bounded-worker/2.3','Content-Type':'application/json'})
+  try:
+   with urllib.request.urlopen(req,timeout=40) as response:
+    raw=response.read()
+    return json.loads(raw) if raw else None
+  except urllib.error.HTTPError as e:
+   status=e.code
+   msg=e.read(8192).decode('utf-8','replace')
+   kind=classify_failure(status,msg)
+   retry_after=e.headers.get('Retry-After')
+   if e.headers.get('X-RateLimit-Remaining')=='0':
+    try:retry_after=max(int(retry_after or 0),int(e.headers.get('X-RateLimit-Reset','0'))-int(time.time())+2)
+    except ValueError:pass
+  except (TimeoutError,urllib.error.URLError,OSError,json.JSONDecodeError):
+   kind='temporary'
+  # 404 on an immutable new Git object/contents may be eventual consistency.
+  retryable=kind=='temporary' or kind=='missing' and method=='GET'
+  if not retryable:raise GitHubError('GitHub '+label+' HTTP '+str(status))
+  if attempt+1==attempts:raise InfrastructureError('GitHub '+label+' temporarily unavailable HTTP '+str(status))
+  log('GitHub retry '+str(attempt+1)+'/'+str(attempts-1)+' '+label+' HTTP '+str(status))
+  pause_retry(attempt,retry_after)
+ raise InfrastructureError('GitHub retry exhausted '+label)
+_CONTENT_CACHE={}
 def content(path,ref):
- return base64.b64decode(gh(ROOT+'/contents/'+path+'?ref='+ref)['content']).decode('utf8')
+ # Cache only immutable commit-addressed content. Never cache branch refs.
+ key=(path,ref)
+ immutable=bool(re.fullmatch(r'[0-9a-f]{40}',ref))
+ if immutable and key in _CONTENT_CACHE:return _CONTENT_CACHE[key]
+ # Git Data is an independent fallback for the control contents endpoint.
+ if path=='.gi-control/state.json' and immutable:
+  co=gh(ROOT+'/git/commits/'+ref)
+  root=gh(ROOT+'/git/trees/'+co['tree']['sha'])
+  folder=next((x for x in root['tree'] if x['path']=='.gi-control' and x['type']=='tree'),None)
+  if not folder:raise GitHubError('control directory absent')
+  tree=gh(ROOT+'/git/trees/'+folder['sha'])
+  item=next((x for x in tree['tree'] if x['path']=='state.json' and x['type']=='blob'),None)
+  if not item:raise GitHubError('control state absent')
+  obj=gh(ROOT+'/git/blobs/'+item['sha'])
+ else:
+  obj=gh(ROOT+'/contents/'+path+'?ref='+ref)
+ raw=base64.b64decode(obj['content']).decode('utf8')
+ if immutable:
+  if len(_CONTENT_CACHE)>=32:_CONTENT_CACHE.pop(next(iter(_CONTENT_CACHE)))
+  _CONTENT_CACHE[key]=raw
+ return raw
+def ref_sha(branch):
+ return gh(ROOT+'/git/ref/heads/'+branch)['object']['sha']
+def advance_ref(branch,old,new):
+ # A lost response is not a failed write. Resolve the actual ref before retrying.
+ for attempt in range(5):
+  actual=ref_sha(branch)
+  if actual==new:return
+  if actual!=old:raise GitHubError('concurrent ref changed: '+branch)
+  try:
+   result=gh(ROOT+'/git/refs/heads/'+branch,'PATCH',{'sha':new,'force':False})
+   if result and result.get('object',{}).get('sha')!=new:raise GitHubError('unexpected ref update response')
+  except InfrastructureError:
+   log('Ambiguous ref response; reconcile '+branch)
+  actual=ref_sha(branch)
+  if actual==new:return
+  if actual!=old:raise GitHubError('concurrent ref changed after update: '+branch)
+  pause_retry(attempt)
+ raise InfrastructureError('ref update not confirmed: '+branch)
 def current():
  p=gh(ROOT+'/pulls/94')
  if p['state']!='open' or not p['draft'] or p['head']['ref']!=BRANCH or p['head']['repo']['full_name']!=REPO or p['base']['ref']!='main':raise RuntimeError('PR scope changed')
- c=gh(ROOT+'/git/ref/heads/control/gi-development')['object']['sha']
+ c=ref_sha(V2_CONTROL)
  state=json.loads(content('.gi-control/state.json',c))
  if state['status']!='free' or state.get('checkpoint',{}).get('agent_paused') or state.get('checkpoint',{}).get('agent_v2',{}).get('session')!=SESSION:raise RuntimeError('global control held, agent paused or session changed')
- head=gh(ROOT+'/git/ref/heads/'+BRANCH)['object']['sha']
- base=gh(ROOT+'/git/ref/heads/main')['object']['sha']
+ head=ref_sha(BRANCH)
+ base=ref_sha('main')
  return head,base,c
+_CI_CACHE={}
+_EQUIV_CACHE={}
+def workflow_path(run):
+ return run.get('path','').split('/')[-1].split('@')[0]
+def usable_run(run,head):
+ return run['head_sha']==head and run['head_branch']==BRANCH and run['head_repository']['full_name']==REPO and run['event'] in ('pull_request','workflow_dispatch')
 def runs(head,checks=CHECKS):
- out=[]
- for wf in checks:
-  rr=gh(ROOT+'/actions/workflows/'+wf+'/runs?head_sha='+head+'&per_page=30')['workflow_runs']
-  rr=[x for x in rr if x['head_sha']==head and x['head_branch']==BRANCH and x['head_repository']['full_name']==REPO and x['event'] in ('pull_request','workflow_dispatch')]
-  out.append(max(rr,key=lambda x:(x['id'],x['run_attempt'])) if rr else None)
- return out
+ # One repository-level query instead of one request per workflow every poll.
+ missing=[wf for wf in checks if (head,wf) not in _CI_CACHE]
+ if missing:
+  rr=gh(ROOT+'/actions/runs?head_sha='+head+'&per_page=100')['workflow_runs']
+  rr=[x for x in rr if usable_run(x,head)]
+  for wf in missing:
+   matches=[x for x in rr if workflow_path(x)==wf]
+   if matches:
+    x=max(matches,key=lambda x:(x['id'],x['run_attempt']))
+    if x['status']=='completed' and x['conclusion']=='success':_CI_CACHE[(head,wf)]=x
+  return [_CI_CACHE.get((head,wf)) or max((x for x in rr if workflow_path(x)==wf),key=lambda x:(x['id'],x['run_attempt']),default=None) for wf in checks]
+ return [_CI_CACHE[(head,wf)] for wf in checks]
+def tree_manifest(head):
+ tree=gh(ROOT+'/git/trees/'+head+'?recursive=1')
+ if tree.get('truncated'):raise GitHubError('cannot verify complete source tree')
+ return {x['path']:(x['sha'],x['mode'],x['type']) for x in tree['tree'] if x['type']!='tree' and x['path'] not in INFRA_ONLY}
+def equivalent_app(head,tested):
+ if head==tested:return True
+ key=(head,tested)
+ if key not in _EQUIV_CACHE:_EQUIV_CACHE[key]=tree_manifest(head)==tree_manifest(tested)
+ return _EQUIV_CACHE[key]
+def proven_runs(head,rr,checks):
+ if not rr or not set(checks)<=set(workflow_path(x) for x in rr):return False
+ return all(x['status']=='completed' and x['conclusion']=='success' and equivalent_app(head,x['head_sha']) for x in rr)
+def reuse_prior(head,checks):
+ if not equivalent_app(head,TESTED_HEAD):return None
+ prior=[]
+ for rid in TESTED_RUNS:
+  r=_CI_CACHE.get((TESTED_HEAD,str(rid))) or gh(ROOT+'/actions/runs/'+str(rid))
+  if not usable_run(r,TESTED_HEAD) or r['status']!='completed' or r['conclusion']!='success':raise GitHubError('prior CI identity mismatch')
+  _CI_CACHE[(TESTED_HEAD,str(rid))]=r;prior.append(r)
+ chosen=[x for wf in checks for x in prior if workflow_path(x)==wf]
+ if len(chosen)==len(checks) and proven_runs(head,chosen,checks):
+  log('Reused verified CI on equivalent unchanged app tree '+TESTED_HEAD[:12]+' for '+head[:12]);return chosen
+ return None
 def wait_checks(head,checks=CHECKS):
- start=time.monotonic();sent=set()
+ # Reuse completed checks for identical app/test tree; never dispatch them again.
+ prior=reuse_prior(head,checks)
+ if prior:return prior
+ start=time.monotonic();sent=set();last_fence=0
  while alive():
-  if current()[0]!=head:raise RuntimeError('concurrent head update')
+  if time.monotonic()-last_fence>=60:
+   if current()[0]!=head:raise GitHubError('concurrent head update')
+   last_fence=time.monotonic()
   rr=runs(head,checks)
   if all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr):
    log('CI '+head[:12]+': '+', '.join(x['name']+'='+str(x['conclusion']) for x in rr));return rr
   for wf,x in zip(checks,rr):
    blocked=x and x['status']=='completed' and x['conclusion'] in ('action_required','skipped','cancelled','neutral','stale','timed_out')
-   missing=x is None and time.monotonic()-start>45
+   missing=x is None and time.monotonic()-start>75
    if (blocked or missing) and wf not in sent:
-    if current()[0]!=head or not alive():raise RuntimeError('head or deadline changed')
-    gh(ROOT+'/actions/workflows/'+wf+'/dispatches','POST',{'ref':BRANCH})
-    sent.add(wf);log('Dispatched independent read-only check '+wf+' for '+head[:12]+' (prior: '+str(x['conclusion'] if x else 'missing')+')')
+    if current()[0]!=head or not alive():raise GitHubError('head or deadline changed')
+    sent.add(wf)
+    try:gh(ROOT+'/actions/workflows/'+wf+'/dispatches','POST',{'ref':BRANCH})
+    except InfrastructureError:log('CI dispatch response uncertain; poll for actual run before any retry')
+    else:log('Dispatched independent check '+wf+' for '+head[:12])
    elif x and x['status']=='completed' and x['conclusion']=='action_required' and x['event']=='workflow_dispatch':
-    raise RuntimeError('explicit CI dispatch requires approval: '+wf)
-  if time.monotonic()-start>1200:raise RuntimeError('CI timeout')
-  time.sleep(15)
+    raise GitHubError('explicit CI dispatch requires approval: '+wf)
+  if time.monotonic()-start>1800:raise InfrastructureError('CI timeout; reconcile existing runs on retry')
+  time.sleep(30)
  return None
 def diagnostic_artifact(run):
  # No execution of CI artifacts. Read only a bounded JSON record for exact run/attempt/head.
@@ -282,8 +411,11 @@ def publish(observed,changed,summary):
  msg='GI API worker: '+re.sub(r'[^A-Za-z0-9 .,:;()/_-]','',str(summary))[:130]
  co=gh(ROOT+'/git/commits','POST',{'message':msg,'tree':t['sha'],'parents':[head]})
  if not alive() or current()!=observed:raise RuntimeError('publish fence changed')
- result=gh(ROOT+'/git/refs/heads/'+BRANCH,'PATCH',{'sha':co['sha'],'force':False})
- if result and result.get('object',{}).get('sha')!=co['sha']:raise RuntimeError('unexpected ref update response')
+ ledger_update({'phase':'publish-pending','pending_parent':head,'pending_commit':co['sha']},head)
+ observed_now=current()
+ if observed_now[:2]!=(head,base):raise GitHubError('publish checkpoint fence changed')
+ control=observed_now[2]
+ advance_ref(BRANCH,head,co['sha'])
  for _ in range(12):
   actual=current()
   if actual==(co['sha'],base,control):break
@@ -314,7 +446,7 @@ def ledger_update(fields, expected_head=None):
  tree=gh(ROOT+'/git/trees','POST',{'base_tree':old['tree']['sha'],'tree':[{'path':'.gi-control/state.json','mode':'100644','type':'blob','sha':blob['sha']}]})
  co=gh(ROOT+'/git/commits','POST',{'message':'V2 checkpoint '+str(fields.get('phase','state'))[:50],'tree':tree['sha'],'parents':[control]})
  if current()!=(head,base,control):raise RuntimeError('checkpoint CAS fence changed')
- gh(ROOT+'/git/refs/heads/'+V2_CONTROL,'PATCH',{'sha':co['sha'],'force':False})
+ advance_ref(V2_CONTROL,control,co['sha'])
  if current()!=(head,base,co['sha']):raise RuntimeError('checkpoint CAS not verified')
  return v
 def session_ledger():
@@ -356,7 +488,15 @@ def self_test():
  assert should_review(True,False,True)==False
  assert all('scripts/gi-bounded-api-worker.py' not in b['paths'] for b in BLOCKS)
  assert all(not p.startswith('.github/') and not p.startswith('supabase/migrations/') for p in ALLOWED)
- print('PASS V2.2 review transition, risk routing, cumulative budget and completeness policy')
+ assert classify_failure(503)=='temporary'
+ assert classify_failure(429)=='temporary'
+ assert classify_failure(403,'API rate limit exceeded')=='temporary'
+ assert classify_failure(403,'Resource not accessible')=='permanent'
+ assert classify_failure(401)=='permanent'
+ assert classify_failure(404)=='missing'
+ assert retry_delay(0,60)==60 and retry_delay(4)>=32
+ assert not proven_runs('x',None,QUICK)
+ print('PASS V2.3 transport classification, retry budget, CI reuse and review policy')
 def targeted_checks(head,checks):
  # A new workflow may not yet be dispatchable from default branch. Fail safe to full pilot.
  if FOCUSED in checks:
@@ -374,11 +514,11 @@ def should_review(changed,already_reviewed,failed_ci):
 
 def verified_evidence(head,rr,baseline,paths):
  # Only exact-ref CI metadata and bounded synthetic PASS markers, never raw logs.
- if not rr or any(x['head_sha']!=head or x['status']!='completed' or x['conclusion']!='success' for x in rr):
-  raise RuntimeError('review requires exact-head successful CI')
+ if not proven_runs(head,rr,[workflow_path(x) for x in rr]):
+  raise RuntimeError('review requires verified successful CI for same application tree')
  result={'head':head,'scope':'isolated synthetic tests; not physical devices or production','runs':[]}
  for run in rr:
-  item={'id':run['id'],'name':run['name'],'attempt':run['run_attempt'],'result':run['conclusion'],'head':head,'jobs':[]}
+  item={'id':run['id'],'name':run['name'],'attempt':run['run_attempt'],'result':run['conclusion'],'tested_head':run['head_sha'],'equivalent_app_tree':equivalent_app(head,run['head_sha']),'jobs':[]}
   jobs=gh(ROOT+'/actions/runs/'+str(run['id'])+'/jobs?per_page=50')['jobs']
   for job in jobs:
    item['jobs'].append({'name':job['name'],'result':job['conclusion'],'steps':[{'name':step['name'],'result':step['conclusion']} for step in job.get('steps',[])]})
@@ -396,7 +536,7 @@ def verified_evidence(head,rr,baseline,paths):
      item['synthetic_pass_markers']=[]
   result['runs'].append(item)
  compare=gh(ROOT+'/compare/'+baseline+'...'+head)
- if compare.get('merge_base_commit',{}).get('sha')!=baseline:
+ if baseline!=head and compare.get('merge_base_commit',{}).get('sha')!=baseline:
   raise RuntimeError('review baseline is not an ancestor')
  result['change_manifest']={'baseline':baseline,'files':[{'path':x['filename'],'status':x['status'],'additions':x.get('additions',0),'deletions':x.get('deletions',0),'in_block':x['filename'] in paths} for x in compare.get('files',[])]}
  # For small patches include concrete diff evidence, omitting raw huge files.
@@ -406,30 +546,51 @@ def verified_evidence(head,rr,baseline,paths):
 
 def main():
  global calls
- log('V2.2: resume 5/37 used, 32 remaining; exact-head CI evidence and review-first; staging only.')
+ log('V2.3: resilient GitHub transport; durable same-run resume and verified CI reuse; staging only.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
- if not re.fullmatch(r'[0-9a-f]{40}',PREP_HEAD) or head!=LAUNCH_HEAD:raise RuntimeError('launch identity mismatch')
- trigger=gh(ROOT+'/commits/'+head)
+ if not re.fullmatch(r'[0-9a-f]{40}',PREP_HEAD) or not re.fullmatch(r'[0-9a-f]{40}',LAUNCH_HEAD):raise GitHubError('launch identity missing')
+ trigger=gh(ROOT+'/commits/'+LAUNCH_HEAD)
  if [p['sha'] for p in trigger['parents']]!=[PREP_HEAD] or set(f['filename'] for f in trigger['files'])!={'.github/workflows/gi-bounded-api-worker.yml'}:
-  raise RuntimeError('unexpected V2.2 launch commit')
+  raise GitHubError('unexpected V2.3 launch commit')
  v=session_ledger()
- if v['head']!=head or v['used_calls']!=RESUME_USED or v.get('complete') or v.get('phase')!='authorized-v22' or v['limit_calls']!=MAX_CALLS or v['limit_cents']!=MAX_CENTS:
-  raise RuntimeError('unexpected V2.2 authorization ledger')
- # The exact launch head must pass all checks, not a stale preparation SHA.
- ledger_update({'phase':'preflight'},head)
- launch_ci=wait_checks(head,FINAL_CHECKS)
- if not launch_ci or any(x['conclusion']!='success' for x in launch_ci):raise RuntimeError('exact launch CI failed; zero paid requests')
- v=session_ledger()
- if v['head']!=head or v['used_calls']!=RESUME_USED:raise RuntimeError('reservation changed in preflight')
+ if v.get('complete') or not RESUME_USED<=v['used_calls']<=MAX_CALLS or v['limit_calls']!=MAX_CALLS or v['limit_cents']!=MAX_CENTS:
+  raise GitHubError('unexpected authorization ledger')
+ if v.get('run_id') not in (None,int(os.environ['GITHUB_RUN_ID'])):raise GitHubError('different active run')
+ if head!=LAUNCH_HEAD:
+  ancestry=gh(ROOT+'/compare/'+LAUNCH_HEAD+'...'+head)
+  if ancestry.get('merge_base_commit',{}).get('sha')!=LAUNCH_HEAD or any(x['filename'] not in ALLOWED for x in ancestry.get('files',[])):raise GitHubError('resume scope changed')
+ if v['head']!=head:
+  # Resume only a precisely checkpointed publication, never an unknown write.
+  if v.get('pending_commit')!=head or v.get('pending_parent')!=v['head']:raise GitHubError('unreconciled head; manual review required')
+  v=ledger_update({'phase':'testing','candidate_head':head,'pending_commit':None,'pending_parent':None},head)
+ first=v.get('phase')=='authorized-v23'
+ results=[x for x in v.get('blocks',[]) if x.get('status')=='accepted-synthetic']
+ if len(results)>len(BLOCKS) or [x['block'] for x in results]!=[x['title'] for x in BLOCKS[:len(results)]]:raise GitHubError('non-prefix accepted checkpoint')
  calls=v['used_calls']
- ledger_update({'phase':'running','blocks':[],'block_index':0,'launch_ci':[x['id'] for x in launch_ci]},head)
- results=[];baseline_green=True;last_green=launch_ci
+ last_green=None
+ if first:
+  ledger_update({'phase':'preflight'},head)
+  launch_ci=wait_checks(head,FINAL_CHECKS)
+  if not launch_ci or not proven_runs(head,launch_ci,FINAL_CHECKS):raise GitHubError('verified launch CI missing')
+  last_green=launch_ci
+  ledger_update({'phase':'running','blocks':results,'block_index':len(results),'launch_ci':[x['id'] for x in launch_ci]},head)
+ else:
+  log('Resume same run from durable head '+head[:12]+' calls '+str(calls)+' accepted '+str(len(results)))
+ baseline_green=True
  for index,block in enumerate(BLOCKS):
+  if index<len(results):continue
   task=block['title'];paths=block['paths'];criteria=block['criteria']
   feedback='';err='';repairs=0;no_progress=0;accepted=False;reviewed_head=None
-  block_base=MAP_BASE if index==0 else head
-  ledger_update({'phase':'block-start','block_index':index,'block_name':task,'block_base':block_base},head)
+  v=session_ledger()
+  block_base=MAP_BASE if index==0 else v.get('block_base',head) if v.get('block_index')==index and v.get('block_name')==task else head
+  resume_review=index==0 or block_base!=head
+  if resume_review and not last_green:
+   rr=wait_checks(head,FINAL_CHECKS if index==0 else QUICK)
+   if not rr:raise InfrastructureError('resume CI interrupted')
+   if any(x['conclusion']!='success' for x in rr):err=failures(rr);resume_review=False
+   else:last_green=rr
+  ledger_update({'phase':'block-start','block_index':index,'block_name':task,'block_base':block_base,'blocks':results},head)
   # Resume the already implemented map block by reviewing it before spending on edits.
   for iteration in range(12):
    if not alive() or calls>=MAX_CALLS:raise RuntimeError('time or call limit, incomplete block')
@@ -437,8 +598,8 @@ def main():
    if observed[0]!=head:raise RuntimeError('concurrent head changed')
    src={p:content(p,head) for p in paths}
    if err and not has_diagnosis(err):raise RuntimeError('failed CI has no verified diagnosis; no speculative API call')
-   trusted=verified_evidence(head,last_green,block_base,paths) if last_green and all(x['head_sha']==head for x in last_green) else None
-   if index==0 and iteration==0:
+   trusted=verified_evidence(head,last_green,block_base,paths) if last_green and proven_runs(head,last_green,[workflow_path(x) for x in last_green]) else None
+   if resume_review and iteration==0:
     p={'status':'implemented','summary':'Resume existing green map changes; independent review first','next_step':'','edits':[]}
     changed={}
    else:
@@ -458,11 +619,11 @@ def main():
     if now[:2]!=observed[:2]:raise RuntimeError('stale proposal base/head')
     head=publish(now,changed,p['summary'])
     last_green=None
-    ledger_update({'phase':'testing','candidate_head':head},head)
+    ledger_update({'phase':'testing','candidate_head':head,'pending_commit':None,'pending_parent':None},head)
     checks=route(list(changed),'block',baseline_green)
     begin=time.monotonic()
     rr=targeted_checks(head,checks)
-    if not rr:raise RuntimeError('CI interrupted')
+    if not rr:raise InfrastructureError('CI interrupted')
     ledger_update({'phase':'tested','last_ci':[{'id':x['id'],'name':x['name'],'result':x['conclusion'],'head':x['head_sha']} for x in rr],'ci_seconds':session_ledger().get('ci_seconds',0)+round(time.monotonic()-begin,1)},head)
     if any(x['conclusion']!='success' for x in rr):
      err=failures(rr);repairs+=1
@@ -482,8 +643,8 @@ def main():
     continue
    # Review green partial implementations too; authors do not run CI themselves.
    required=FINAL_CHECKS if index==0 or 'restore' in task.lower() else QUICK
-   rr=last_green if last_green and all(x['head_sha']==head for x in last_green) and set(required)<=set(x['path'].split('/')[-1].split('@')[0] for x in last_green) else wait_checks(head,required)
-   if not rr:raise RuntimeError('block CI interrupted')
+   rr=last_green if proven_runs(head,last_green,required) else wait_checks(head,required)
+   if not rr:raise InfrastructureError('block CI interrupted')
    if any(x['conclusion']!='success' for x in rr):
     last_green=None;err=failures(rr);repairs+=1
     if repairs>=4:raise RuntimeError('bounded repair limit')
@@ -523,12 +684,16 @@ def main():
  green=bool(final and all(x['conclusion']=='success' for x in final))
  finished=green and len(results)==len(BLOCKS) and all(x['status']=='accepted-synthetic' for x in results)
  ledger_update({'phase':'review-required' if finished else 'incomplete','complete':finished,'blocks':results,'final_ci':[{'id':x['id'],'result':x['conclusion'],'head':x['head_sha']} for x in (final or [])]},head)
- if not finished:raise RuntimeError('V2 incomplete or blocked; see durable checkpoint; NOT deployed')
+ if not finished:raise RuntimeError('V2.3 incomplete or blocked; see durable checkpoint; NOT deployed')
  log('V2 synthetic functional candidate accepted; separate trusted release review, #30 GO and real-world checks remain; NOT deployed')
 if __name__=='__main__':
  import sys
  if sys.argv[1:]==['--self-test']:self_test();raise SystemExit(0)
  try:main()
+ except InfrastructureError as e:
+  log('RECOVERABLE INFRASTRUCTURE: '+str(e)[:250])
+  # The workflow retries only this exit code. Keep reservations and checkpoint.
+  raise SystemExit(75)
  except Exception as e:
   log('BLOCKED: '+str(e)[:250])
   try:
