@@ -754,4 +754,44 @@ BEGIN
  END LOOP;
 END $$;
 
+
+-- Workspace gate and minimal discovery projection. A category-only grant
+-- may be discoverable without disclosing title/description or sibling data.
+CREATE FUNCTION public.gi_real_workspace_enabled() RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+ SELECT private.gi_real_cases_enabled() AND private.gi_role() IN ('admin','coordinator','volunteer')
+$;
+REVOKE ALL ON FUNCTION public.gi_real_workspace_enabled() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gi_real_workspace_enabled() TO authenticated;
+
+CREATE FUNCTION private.gi_real_scope_list(p_after text,p_search text,p_limit integer)
+RETURNS TABLE(cursor_key text,scope_kind text,id uuid,label text,description_visible boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+ WITH visible AS (
+ SELECT 'case:'||c.id::text AS k,'case'::text AS kind,c.id,
+ CASE WHEN private.gi_real_can_read_case_category(c.id,'description') THEN c.title ELSE 'Atvejis · ribota prieiga' END AS label,
+ private.gi_real_can_read_case_category(c.id,'description') AS descr
+ FROM public.gi_real_cases c WHERE private.gi_real_can_read_case(c.id) OR EXISTS(
+ SELECT 1 FROM private.gi_real_partial_access a WHERE a.user_id=auth.uid() AND a.case_id=c.id AND cardinality(a.categories)>0)
+ UNION ALL
+ SELECT 'incident:'||i.id::text,'incident'::text,i.id,
+ CASE WHEN private.gi_real_can_read_incident_category(i.id,'description') THEN left(i.description,180) ELSE 'Įvykis · ribota prieiga' END,
+ private.gi_real_can_read_incident_category(i.id,'description')
+ FROM public.gi_real_incidents i WHERE private.gi_real_can_read_incident(i.id) OR EXISTS(
+ SELECT 1 FROM private.gi_real_partial_access a WHERE a.user_id=auth.uid() AND (a.incident_id=i.id OR a.case_id=i.case_id) AND cardinality(a.categories)>0)
+ )
+ SELECT v.k,v.kind,v.id,v.label,v.descr FROM visible v
+ WHERE public.gi_real_workspace_enabled()
+ AND (p_after IS NULL OR v.k>p_after)
+ AND (nullif(trim(p_search),'') IS NULL OR v.label ILIKE '%'||left(p_search,120)||'%' OR v.id::text=trim(p_search))
+ ORDER BY v.k LIMIT greatest(1,least(coalesce(p_limit,50),100))
+$;
+CREATE FUNCTION public.gi_real_scope_list(p_after text,p_search text,p_limit integer)
+RETURNS TABLE(cursor_key text,scope_kind text,id uuid,label text,description_visible boolean)
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+ SELECT * FROM private.gi_real_scope_list(p_after,p_search,p_limit)
+$;
+REVOKE ALL ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_scope_list(text,text,integer),public.gi_real_scope_list(text,text,integer) TO authenticated;
+
 COMMIT;

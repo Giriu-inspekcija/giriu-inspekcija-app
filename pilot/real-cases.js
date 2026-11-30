@@ -1,0 +1,105 @@
+// II.C: scoped cases workspace; never stores real case content locally.
+window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
+  'use strict';
+  const categories=[['description','Aprašymas / vieta'],['photos','Nuotraukos'],['documents','Dokumentai'],['tasks','Užduotys'],['emails','Laiškai'],['history','Istorija'],['contacts','Kontaktai']];
+  let epoch=0, selected=null, cursor=null, query='', enabled=false, writing=false;
+  const node=(tag,text,props={})=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;Object.assign(el,props);return el};
+  const button=(text,fn)=>{const el=node('button',text,{type:'button'});el.addEventListener('click',fn);return el};
+  const section=(title)=>{const el=node('section',null,{className:'card'});el.append(node('h3',title));return el};
+  const message=(parent,text)=>parent.append(node('p',text,{className:'small'}));
+  const rpc=async(name,args={})=>{const x=await client.rpc(name,args);if(x.error)throw x.error;return x.data};
+  const live=(stamp,uid)=>enabled&&stamp===epoch&&user()?.id===uid;
+  const clear=()=>{epoch++;selected=null;cursor=null;enabled=false;writing=false;root.replaceChildren()};
+  async function gate(){try{return await rpc('gi_real_workspace_enabled')===true}catch{return false}}
+  const sourceURL=x=>{
+    const id=encodeURIComponent(x.external_id);
+    if(!/^[A-Za-z0-9_-]{5,180}$/.test(x.external_id))return null;
+    const bases={gmail_thread:'https://mail.google.com/mail/u/0/#all/',drive_file:'https://drive.google.com/open?id=',drive_folder:'https://drive.google.com/drive/folders/',google_doc:'https://docs.google.com/document/d/',google_sheet:'https://docs.google.com/spreadsheets/d/',google_slides:'https://docs.google.com/presentation/d/'};
+    return bases[x.source_kind]?bases[x.source_kind]+id:null;
+  };
+  async function table(name,columns,filter){
+    let q=client.from(name).select(columns);for(const [key,value] of Object.entries(filter))q=q.eq(key,value);
+    const x=await q.limit(100);if(x.error)throw x.error;return x.data||[];
+  }
+  async function sharing(box,scope,stamp,uid){
+    if(!isStaff())return;
+    const people=volunteers();if(!people.length){message(box,'Nėra tinkamų aktyvių savanorių.');return}
+    const select=node('select',null,{ariaLabel:'Pasirinkti savanorį'});select.append(node('option','Pasirinkite savanorį',{value:''}));
+    for(const p of people)select.append(node('option',p.display_name||'Savanoris',{value:p.id}));box.append(select);
+    const controls=node('div');box.append(controls);let seq=0;
+    async function refresh(){
+      const n=++seq,target=select.value;controls.replaceChildren();
+      if(!target)return;
+      const args={p_scope:scope.scope_kind,p_target:scope.id,p_user:target};
+      try{
+        const [f,p]=await Promise.all([rpc('gi_real_full_access_state',args),rpc('gi_real_partial_access_state',args)]);
+        if(!live(stamp,uid)||n!==seq||select.value!==target)return;
+        const full=f[0],partial=p[0],name=select.selectedOptions[0]?.textContent||'';
+        message(controls,name+' · '+scope.label);
+        if(full.inherited_access)message(controls,'Visa prieiga paveldėta iš atvejo. Įvykio leidimo atšaukimas jos nepanaikins.');
+        const status=node('p','',{role:'status'}),details=node('details');details.append(node('summary','Pasirinktinė prieiga'));
+        const defaults=['description','photos'],initial=partial.direct_categories.length?partial.direct_categories:defaults;
+        const inputs=categories.map(([key,label])=>{const wrap=node('label');const input=node('input',null,{type:'checkbox',checked:initial.includes(key),value:key});wrap.append(input,document.createTextNode(' '+label));if(partial.inherited_categories.includes(key))wrap.append(document.createTextNode(' (paveldėta)'));details.append(wrap,node('br'));return input});
+        async function change(method,payload){
+          if(writing||!live(stamp,uid)||select.value!==target)return;
+          writing=true;select.disabled=true;for(const btn of controls.querySelectorAll('button'))btn.disabled=true;
+          status.textContent='Išsaugoma…';
+          try{await rpc(method,{...args,...payload});if(live(stamp,uid)){await refresh();message(controls,'Prieiga atnaujinta serverio pusėje.')}}catch{if(live(stamp,uid))status.textContent='Nepavyko patvirtinti pakeitimo. Atnaujinkite ir bandykite dar kartą.'}
+          finally{writing=false;if(live(stamp,uid)){select.disabled=false;for(const btn of controls.querySelectorAll('button'))btn.disabled=false}}
+        }
+        controls.append(button(full.direct_access?'Atšaukti visą prieigą':'Suteikti visą prieigą',()=>change('gi_real_set_full_access',{p_grant:!full.direct_access})));
+        message(controls,'Visa konkretaus objekto informacija, įskaitant konfidencialius duomenis. Tik skaitymas.');
+        details.append(button('Išsaugoti pasirinktinę prieigą',()=>change('gi_real_set_partial_access',{p_categories:inputs.filter(x=>x.checked).map(x=>x.value)})),button('Atšaukti pasirinktinę prieigą',()=>change('gi_real_set_partial_access',{p_categories:[]})));
+        controls.append(details,status);
+      }catch{if(live(stamp,uid)&&n===seq)message(controls,'Nepavyko patikrinti prieigos. Pakeitimai negalimi.')}
+    }
+    select.addEventListener('change',refresh);
+  }
+  async function detail(scope){
+    selected=scope;const stamp=++epoch,uid=user()?.id;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));
+    const box=section(scope.label);root.append(box);const filter=scope.scope_kind==='case'?{case_id:scope.id}:{incident_id:scope.id};
+    try{
+      if(!await gate())throw Error('closed');
+      const isCase=scope.scope_kind==='case';
+      const [desc,contacts,links,evidence,work,events]=await Promise.all([
+        table(isCase?'gi_real_cases':'gi_real_incidents',isCase?'id,title,summary,status,external_ref':'id,description,observed_at',{id:scope.id}),
+        table('gi_real_case_contacts','id,contact_details',filter),
+        table('gi_real_links','id,title,source_kind,external_id,removed_at',filter),
+        table('gi_real_evidence','id,filename,mime_type,object_name',filter),
+        rpc('gi_real_scope_work',{p_scope:scope.scope_kind,p_target:scope.id,p_after:null,p_limit:100}),
+        table('gi_real_case_events','event_type,recorded_at',filter)
+      ]);
+      if(!live(stamp,uid))return;
+      for(const d of desc)message(box,d.summary||d.description);
+      for(const [label,items,render] of [
+        ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
+        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('br'))}}],
+        ['Priedai',evidence,(x,el)=>el.append(button(x.filename,async()=>{try{const v=await client.storage.from('gi-real-evidence').download(x.object_name);if(v.error||!live(stamp,uid))return;const url=URL.createObjectURL(v.data);const a=node('a',null,{href:url,download:x.filename});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch{if(live(stamp,uid))message(el,'Nepavyko atsisiųsti priedo.')}}))],
+        ['Užduotys',work,(x,el)=>message(el,x.title+' · '+x.instructions+(x.revoked_at?' (atšaukta)':''))],
+        ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
+      ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
+      if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid)}
+    }catch{if(live(stamp,uid)){root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
+  }
+  async function open(){
+    const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;root.replaceChildren();
+    if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
+    enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
+    const form=node('form'),search=node('input',null,{type:'search',placeholder:'Pavadinimas arba ID',value:query,ariaLabel:'Ieškoti atvejų'});form.append(search,node('button','Ieškoti',{type:'submit'}));box.append(form);
+    const results=node('div'),more=button('Rodyti daugiau',()=>load(false));more.hidden=true;box.append(results,more);let loading=false;
+    async function load(reset){
+      if(loading||!live(stamp,uid))return;loading=true;more.disabled=true;
+      if(reset){cursor=null;results.replaceChildren()}
+      try{
+        const data=await rpc('gi_real_scope_list',{p_after:cursor,p_search:query,p_limit:30});if(!live(stamp,uid))return;
+        for(const item of data)results.append(button((item.scope_kind==='case'?'Atvejis: ':'Įvykis: ')+item.label,()=>detail(item)));
+        if(!data.length&&reset)message(results,'Nėra prieinamų atvejų.');
+        cursor=data.at(-1)?.cursor_key||cursor;more.hidden=data.length<30;
+      }catch{if(live(stamp,uid))message(results,'Nepavyko gauti atvejų sąrašo.')}
+      finally{loading=false;more.disabled=false}
+    }
+    form.addEventListener('submit',e=>{e.preventDefault();query=search.value.trim();load(true)});
+    await load(true);
+  }
+  return {clear,gate,open,refresh:()=>selected?detail(selected):open()};
+};

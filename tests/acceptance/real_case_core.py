@@ -327,7 +327,27 @@ def exercise_real_case_core(chief):
     assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={sibling_work}
     assert scoped_work('incident',target,chief)[0]['revoked_at'] is not None
     print('PASS incident contacts/work scope, independent assignment, pagination and revocation',flush=True)
+    # Discover only entitled scopes; partial-only access does not disclose descriptions.
+    def discover(token,after=None,search=None,limit=50):
+        return rpc('gi_real_scope_list',{'p_after':after,'p_search':search,'p_limit':limit},token)
+    assert rpc('gi_real_workspace_enabled',{},chief) is True
+    assert rpc('gi_real_workspace_enabled',{},candidate) is False
+    assert discover(fresh)==[]
+    assert discover(candidate)==[]
+    assert partial(grant,['photos'],chief)==['photos']
+    seen=discover(fresh)
+    assert len(seen)==1 and seen[0]['id']==target and not seen[0]['description_visible']
+    assert seen[0]['label']=='Įvykis · ribota prieiga'
+    assert discover(fresh,search='Synthetic event')==[]
+    assert partial(grant,[],chief)==[]
+    assert discover(fresh)==[]
+    assert len(discover(chief,limit=1))==1
+    first=discover(chief,limit=1)[0]
+    assert len(discover(chief,after=first['cursor_key']))==4
+    print('PASS scoped discovery, no description leakage, pagination and role gate',flush=True)
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert rpc('gi_real_workspace_enabled',{},chief) is False
+    assert discover(chief)==[]
     assert rows('gi_real_cases',chief,'select=id')==[]
     assert not http.get(paths['event'],headers=headers(chief),timeout=10).ok
     rpc('gi_real_create_case',params,chief,deny)
