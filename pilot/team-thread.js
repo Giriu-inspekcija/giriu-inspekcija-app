@@ -1,5 +1,5 @@
 'use strict';
-window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh,peopleOptions,incidentTaskDetails}){
+window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,actions,categories,busy,ask,copyText,refresh,peopleOptions,incidentTaskDetails,showMap=()=>false,closeMap=()=>{}}){
   const el=id=>document.getElementById(id), dialog=el('threadDialog'), content=el('threadContent');
   const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
   const mime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','application/pdf':'pdf'};
@@ -35,7 +35,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
     history.replaceState(null,'',link(saved.kind,saved.id));
   }
   function clear(){
-    revision++;active=null;working=false;trail.length=0;
+    closeMap();revision++;active=null;working=false;trail.length=0;
     if(dialog.open)dialog.close();
     el('threadTitle').textContent='';content.replaceChildren();el('threadStatus').textContent='';
   }
@@ -107,6 +107,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
   const taskLocked=row=>!!row.archived_at||row.status==='cancelled';
   function canLogTask(row){return !taskLocked(row)&&row.assigned_to===user()?.id&&['assigned','accepted','in_progress','submitted','returned','approved'].includes(row.status);}
   async function open(kind,id,changeUrl=true){
+    closeMap();
     if(!user()||!Object.hasOwn(kindName,kind)||!uuid.test(id))return;
     if(changeUrl)history.replaceState(null,'',link(kind,id));
     const view={kind,id,actor:user().id,request:crypto.randomUUID()};
@@ -156,6 +157,7 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
         +(incident&&row.latitude!==null?'<p>Koordinatės · '+html(row.latitude)+', '+html(row.longitude)+'</p>':'')
         +(incident&&row.extra_points?.length?'<ol>'+row.extra_points.map(p=>'<li>'+html(p[0])+', '+html(p[1])+'</li>').join('')+'</ol>':'')
         +(incident&&updates.some(e=>e.kind==='note'&&pointFromNote(e.body))?'<details><summary>Savanorių pridėtos koordinatės</summary><ul>'+updates.filter(e=>e.kind==='note'&&pointFromNote(e.body)).map(e=>'<li>'+html(pointFromNote(e.body))+' · '+html(e.actor_name||'GI komandos narys')+'</li>').join('')+'</ul></details>':'')
+        +(incident&&(row.latitude!=null&&row.longitude!=null||updates.some(e=>e.kind==='note'&&pointFromNote(e.body)))?'<button type="button" class="outline" data-do="map">Atverti žemėlapį</button>':'')
         +(!incident&&row.due_at?'<p>Terminas · '+html(when(row.due_at))+'</p>':'')
         +(!incident&&row.result_text?'<p>Rezultatas · '+html(row.result_text)+'</p>':'')
         +(!incident&&taskLocked(row)?'<p class="small">Užduotis nebevykdoma. Ankstesni įrašai išsaugoti.</p>':'')
@@ -211,7 +213,18 @@ window.giTeamThread=function({client,user,isStaff,role,html,when,statuses,action
       b.remove();
       return;
     }
-    if(b.dataset.do==='copy'){
+    if(b.dataset.do==='map'){
+      if(kind!=='incident')return;
+      const view=active,restore=busy(b,'Atveriama…');
+      try{
+        const fresh=await read(client.from('gi_incidents').select('latitude,longitude,extra_points').eq('id',id).maybeSingle());
+        if(!fresh)throw Error('Kortelė nebeprieinama');
+        const entries=await allPages(()=>client.from('gi_thread_entries').select('kind,body').eq('incident_id',id).eq('kind','note').order('created_at').order('id'));
+        if(active!==view||user()?.id!==view.actor||!dialog.open)return;
+        const points=[...(fresh.latitude!=null&&fresh.longitude!=null?[[fresh.latitude,fresh.longitude],...(fresh.extra_points||[])]:[]),...entries.map(e=>pointFromNote(e.body)).filter(Boolean).map(p=>p.split(',').map(Number))];
+        if(!showMap(points,'Įvykio žemėlapis'))throw Error('Nėra prieinamų taškų arba viršyta peržiūros riba');
+      }catch(e){if(active===view)el('threadStatus').textContent='Žemėlapis nepasiekiamas: '+e.message;}finally{restore();}
+    }else if(b.dataset.do==='copy'){
       if(await copyText(link(kind,id),'Užverti'))el('threadStatus').textContent='Nuoroda nukopijuota. Galite ją įklijuoti į komandos pokalbį.';
     }else if(b.dataset.do==='share'){
       try{await navigator.share({title:'GI komanda',url:link(kind,id)});}
