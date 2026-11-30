@@ -1,9 +1,9 @@
 {
   "schema": 1,
   "status": "held",
-  "owner": "auto-20261130-035747-ccdf29ff5f81",
-  "mode": "auto",
-  "phase": "verify current CI",
+  "owner": "manual-recovery-20261130-0907",
+  "mode": "manual",
+  "phase": "staging UI implementation",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -29,5 +29,9 @@
       }
     ]
   },
-  "started_at": "2026-11-30T03:57:47+02:00"
+  "started_at": "2026-11-30T09:07:00+02:00",
+  "recovery": {
+    "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
+    "reason": "User authorized safe recovery. Night task disabled; last run completed; current main and staging heads unchanged since pre-night, both latest CI completed success, main deployment success. No evidence of pending production write; staging-only recovery."
+  }
 }
