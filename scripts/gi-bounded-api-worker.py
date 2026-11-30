@@ -3,18 +3,15 @@ import base64, datetime as dt, json, os, re, subprocess, time, urllib.request, u
 REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
-END=dt.datetime(2026,11,30,11,0,tzinfo=dt.timezone.utc)
-MAX_CALLS=11
+END=min(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=14,seconds=30),dt.datetime(2026,11,30,11,30,tzinfo=dt.timezone.utc))
+MAX_CALLS=4
 RESERVE_USD=0.45
-PREVIOUS_USD=1.61 # conservative prior cumulative reservation, including published package
+PREVIOUS_USD=6.56 # previous cumulative reservation, not actual charges
 CHECKS=['ci.yml','pilot-acceptance.yml','gi-time-project-defaults.yml']
 PLAN=[
- ('Repair intermittent saved-map dialog clearing during thread/background refresh. In prior CI 46386632368 screens.py:464 expected 3 savedMapPoint options, got 0; earlier 46384946858 screens.py:466 threadDialog intercepted savedMapClose then map disappeared. Inspect checkActive/open in team-thread.js and refreshWhenIdle/refreshWorkspace in app.js. Preserve logout, revoked access clearing, point count and normal refresh. Avoid dismissing an authorized viewer on benign refresh, not by weakening access checks. Add deterministic regression coverage.',['pilot/team-thread.js','pilot/app.js','pilot/incident-location.js','tests/acceptance/screens.py']),
- ('II.C improve evidence upload validation and recovery UI without weakening storage rules. Preserve originals; do not call magic bytes malware scanning.',['pilot/scoped-cases.js','tests/acceptance/real_case_ui.py','tests/evidence-signature.test.mjs']),
- ('II.C improve scoped work and permission UX; preserve category independence and staff/volunteer separation.',['pilot/scoped-cases.js','tests/acceptance/real_case_ui.py','tests/acceptance/real_case_core.py']),
- ('II.D add meaningful negative tests for gate, evidence and scoped authorization; no production changes.',['tests/acceptance/real_case_core.py','tests/acceptance/real_case_prototype.sql','tests/acceptance/real_case_ui.py']),
- ('III improve original Drive/Gmail reference and task UX without copying, sending, importing or ACL changes. Add tests.',['pilot/scoped-cases.js','tests/acceptance/real_case_ui.py']),
- ('Review staged application for a concrete correctness or usability improvement. Add tests.',['pilot/scoped-cases.js','pilot/team-thread.js','tests/acceptance/real_case_ui.py'])]
+ ('Finish the failing III original Google reference browser acceptance. Exact prior failure run 46403437774, real_case_ui.py:124, Locator.select_option timeout waiting for get_by_label("Šaltinis", exact=True) after contact retry. Inspect accessible name of wrapped select, closed details and asynchronous rerender after mutation. Prefer stable field selector scoped to visible form and explicit wait for new form after prior refresh; do not skip or weaken any checks. Preserve all provider URL rejection, canonical link, removal and authorization checks. Fix actual UI if necessary.',['pilot/scoped-cases.js','tests/acceptance/real_case_ui.py','tests/acceptance/real_case_core.py']),
+ ('Complete III reference and related task acceptance: verify role-scoped Google links, removal audit and existing original source identity; improve a concrete missing test or task UX if necessary. Never copy or send content, change external ACL, or activate real data.',['pilot/scoped-cases.js','tests/acceptance/real_case_ui.py','tests/acceptance/real_case_core.py']),
+ ('II.D verify new-schema private storage and restoration test gaps; add a focused synthetic acceptance test for a concrete missing negative condition without hosted migration or credentials. If full restore cannot be implemented safely, report the blocker and stop rather than claim release.',['tests/acceptance/real_case_core.py','tests/acceptance/real_case_ui.py'])]
 ALLOWED=set(p for _,paths in PLAN for p in paths)
 calls=0
 def log(s):
@@ -149,7 +146,7 @@ def publish(observed,changed,summary):
  else:raise RuntimeError('publish reconciliation timed out; inspect commit '+co['sha'])
  log('Published '+co['sha']+' '+', '.join(changed));return co['sha']
 def main():
- log('Bounded Sol session: 13:00 Vilnius cutoff; max $6.56 cumulative reservation of $7; previous worker ended; staging only; direct ref confirmation and explicit independent CI dispatch.')
+ log('15-minute authorized completion session; prior reserved $6.56 plus at most $1.80; deadline '+END.isoformat()+'; staging only; production review separate.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  index=0;repairs=0;no_progress=0;feedback=''
  # Initial merge publication uses the global control lock; wait read-only for release.
@@ -163,8 +160,8 @@ def main():
  else:raise RuntimeError('control was not released')
  rr=wait_checks(head)
  if rr and all(x['conclusion']=='success' for x in rr):
-  index=1;log('Baseline CI green; move past prior saved-map repair to evidence workflow; not a release approval.')
- while alive() and rr and calls<MAX_CALLS:
+  index=1;log('Baseline CI green; move to remaining reference acceptance; not a release approval.')
+ while alive() and rr and calls<MAX_CALLS and index<len(PLAN) and dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=195)<END:
   if any(x['conclusion'] not in ('success','failure') for x in rr):raise RuntimeError('unexpected CI conclusion')
   failed=any(x['conclusion']=='failure' for x in rr)
   if failed:

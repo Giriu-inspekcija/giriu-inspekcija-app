@@ -28,3 +28,7 @@ Run 46387781622 ended after two ValueError rejections with no commits. Verified 
 
 ## III original reference completion
 Original reference UI accepts pasted canonical HTTPS Gmail, Drive file/folder and Google Docs/Sheets/Slides links, or existing provider IDs. Only the validated ID is written using existing scoped RPC; no content copying, external access changes or automatic sending. Browser tests cover supported URLs and reject incorrect provider/type, lookalike hostname, userinfo, HTTP and ambiguous IDs. All references in tests are synthetic. The #30 production data gate stays closed; SQL remains test-only. Final CI and release review required.
+
+
+## Authorized 15-minute completion session
+Previous worker ended success at 12:27; latest manual reference browser CI failed at exact select locator (run 46403437774). User authorizes another 15 minutes. New worker targets this concrete failure, remaining reference/task acceptance and isolated security tests only. At most 4 further calls; $1.80 additional conservative reservation; runner timeout 15 minutes and same-day absolute cutoff. No repeated general polish. Production release requires independent exact-head checks, migration/restore review, and trusted separate release path; #30 stays closed. Broad III document, email and finance workflows remain distinct from the reference subtask. Do not merge the experimental worker into main.
