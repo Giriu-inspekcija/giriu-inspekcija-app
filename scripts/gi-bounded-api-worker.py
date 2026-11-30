@@ -3,17 +3,31 @@ import base64, datetime as dt, json, os, re, subprocess, time, urllib.request, u
 REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
-END=min(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=108),dt.datetime(2026,11,30,14,0,tzinfo=dt.timezone.utc))
-MAX_CALLS=12
+END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=180)
+MAX_CALLS=30
 RESERVE_USD=0.45
-PREVIOUS_USD=8.36 # previous cumulative reservation, not actual charges
-BASELINE='a3d2bd3b8e229149edf09a2ce2da274bcc014476'
+PREVIOUS_USD=11.96 # prior reservation estimates, not actual charges
+BASELINE='d4d750af21f1b8b5d340986f1462aa336494698c'
 QUICK=['ci.yml','pilot-acceptance.yml']
 CHECKS=QUICK+['gi-time-project-defaults.yml']
 FINAL_CHECKS=CHECKS+['gi-isolated-restore.yml']
 PLAN=[
  [
-  "II.C complete concrete remaining scoped-case workflow gaps: retention metadata, access revocation and stale UI, private evidence validation and recoverable retries. Preserve closed server gate, full staff visibility, explicit full/partial volunteer sharing, original evidence bytes. Implement a meaningful missing feature, not test-only polish; add focused regression.",
+  "III.3 project discovery: implement server-gated RPC listing ONLY synthetic project memberships available to current user with submit/review flags and safe project labels. Add fixture/negative tests. Do not create another live ledger or invent live projects.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "III.3 receipt formats: extend isolated expense model with original JPEG/PNG/PDF bytes, MIME, filename, compensation request, explicit amount and purpose; preserve existing PNG RPC compatibility/tests; bounded size, reject unsupported types. Preserve original bytes and idempotency. No claim of malware scanning or production storage. Direct API tests.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "III.3 expense mobile submission UI: separate expenses section accessible from gated workspace to eligible users, not restricted to staff. Server project list; actual receipt RPC; phone camera/gallery/PDF input, amount validation in cents, purpose, compensation if supported, retry identical UUID and payload, no local persistent storage; server confirmation. Browser tests.",
   [
    "pilot/scoped-cases.js",
    "tests/acceptance/real_case_prototype.sql",
@@ -21,42 +35,106 @@ PLAN=[
   ]
  ],
  [
-  "II.D extend existing isolated_restore_smoke.sh to verify the new gi_real_* public/private rows and RLS and private evidence object hashes against two disposable local Supabase databases, using the existing restore workflow and real fixture. No remote access or actual personal data. Ensure fixture presence, not empty-table success; check gate remains closed on restore. Keep old restore checks.",
+  "III.3 expense review/list: own state and reviewer list only with explicit membership, authorized original receipt retrieval, no auto download or payments; clear stale view, preserve state on network failure, explicit accept/decline note. Chromium/WebKit tests.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "III.3 project/expense gaps: useful duplicate-original detection and safe user status/metadata handling; avoid another accounting register. Original hash and scope, no cross-user disclosure. If live project mapping or Google archive needs owner credentials, identify blocker, do not simulate success.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py",
+   "pilot/scoped-cases.js"
+  ]
+ ],
+ [
+  "III.1 authorized writers: reconcile scoped letters with #7; explicitly can_prepare_documents-enabled active volunteers ONLY with relevant scope/document permission, no global visibility; server checks each action, distinct staff reviewer, closed gate and revocation. Negative API tests.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "III.1 letter UI: surface permitted scoped authorship to eligible volunteers, no volunteer review, understandable author and history. Server-enforced permissions and clear stale access; role-specific browser tests.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "III.1 document export: existing giDocumentExport.docx/printDocument for explicitly selected saved version, accurate recipient and subject, visible unsigned/unsubmitted status; no fabricated registry number/signature/send. Use wording Rašto projektas rather than juodraštis where practical. Tests.",
+  [
+   "pilot/scoped-cases.js",
+   "pilot/document-export.js",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "III.2 typed institution response: replace title-prefix-only with durable typed metadata or explicit related letter/task linkage on existing gi_real_links, preserve canonical Google ID, scope and external ACL. Test persisted type and scope. No Gmail send or live import.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py",
+   "pilot/scoped-cases.js"
+  ]
+ ],
+ [
+  "III.2 UI for replies: render persisted type and linked letter/work if allowed, safe add/remove, avoid duplicates, preserve canonical links; tests invalid input/retries/read-only roles. No new register.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "II.C retention/records: staff-only retention review metadata and audited review action without auto-deletion or invented legal duration. Preserve gate, minimization, evidence/history; direct negative API tests.",
+  [
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py",
+   "pilot/scoped-cases.js"
+  ]
+ ],
+ [
+  "II.C mobile case management: retention UI, access revocation refresh, clear stale details and async results on account change. Focused browser tests; preserve maps/original bytes. No fake malware scan.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_ui.py"
+  ]
+ ],
+ [
+  "II.C work/history: improve related case/event task follow-through, deadlines or existing-work linkage with current model; preserve audit and ALF; no parallel live task register; authorization/idempotency tests. Concrete functionality rather than test-only polish.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_prototype.sql",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "III.4 end-to-end mobile consistency: close actual UI gaps in expense and document flows; two browsers, labels, retry and no unauthorized operations. Reuse existing tests; no cosmetic-only changes if functional gaps remain.",
+  [
+   "pilot/scoped-cases.js",
+   "tests/acceptance/real_case_ui.py",
+   "tests/acceptance/real_case_core.py"
+  ]
+ ],
+ [
+  "II.D targeted restore regression: ensure new receipt metadata/bytes and letter/response state covered by row fingerprints and private evidence integrity checks, fixture coverage and closed gate; change only if needed. No remote access.",
   [
    "tests/acceptance/isolated_restore_smoke.sh",
-   "tests/acceptance/real_case_core.py"
+   "tests/acceptance/real_case_core.py",
+   "tests/acceptance/real_case_prototype.sql"
   ]
  ],
  [
-  "III.1 implement practical scoped official-letter drafting/review and version history using existing GI document workflow as reference; keep author and role boundaries, explicit approval, no automatic signature or send. Prefer coherent synthetic prototype with persisted state, not cosmetic placeholder. Existing DOCX export may be reused.",
+  "Release readiness: actionable truthful checklist in existing release docs for clean reviewed release (exclude agent secret-bearing workflow/worker from production merge); migration candidate review from schema, fixture separation, closed gate, rollback, public deployment verification, remaining phone/registry/Drive/security blockers. Distinguish tested synthetic features from unfinished. No production migration, credentials, gate, workflow or main changes.",
   [
-   "pilot/scoped-cases.js",
+   "docs/GI-RELEASE-VERSIONS.md",
    "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "III.2 extend scoped document and original Gmail/Drive reference workflow to support institution responses and linking to the case and related work; preserve provider validation, no external ACL change, copying or sending. Implement only missing functionality, not another duplicate register. Add focused UI acceptance where feasible.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_ui.py",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "III.3 prepare scoped receipt/expense submission with project association, private evidence and staff review, using synthetic fixtures and server-enforced permissions; no financial transfers, no automated email, no new external service. If too large, implement one coherent secure vertical slice and report remaining requirements.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "III.4 finish usable mobile UI and concrete end-to-end tests for implemented new workflows, especially authorization, idempotency, stale sessions, failure/retry, and explicit review. Do not reimplement passing reference checks or claim partial functionality is complete.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_ui.py",
-   "tests/acceptance/real_case_core.py"
+   "pilot/scoped-cases.js"
   ]
  ]
 ]
@@ -127,17 +205,9 @@ def failures(rr):
     out.append(line[:350])
  return '\n'.join(out)[-4500:]
 def excerpts(s):
- if len(s.encode())<=30000:return s
- terms=['checkActive','refreshWhenIdle','refreshWorkspace','savedMap','openView','closeView','evidence','realCases','checkAccessState','gi_real_','function clear','function restore','async function open','async function checkAccessState','document','receipt','expense','review','retention','restore','sourceURL','sharing']
- ls=s.splitlines(True);keep=set(range(min(25,len(ls))))
- for i,line in enumerate(ls):
-  if any(k in line for k in terms):keep.update(range(max(0,i-12),min(len(ls),i+34)))
- result='';last=-2
- for i in sorted(keep):
-  if i!=last+1:result+='\n/* excerpt gap */\n'
-  result+=ls[i];last=i
-  if len(result.encode())>28000:break
- return result
+ # All allowlisted source files are public code or synthetic fixtures only.
+ if len(s.encode())>120000:raise RuntimeError('source exceeds bounded context; split package')
+ return s
 def proposal(task,src,err,feedback):
  global calls
  if dt.datetime.now(dt.timezone.utc)+dt.timedelta(seconds=195)>=END or calls>=MAX_CALLS:raise RuntimeError('time or budget cap')
@@ -145,7 +215,7 @@ def proposal(task,src,err,feedback):
  body={'model':'gpt-6.2-sol','service_tier':'default','input':[{'role':'developer','content':system},{'role':'user','content':task+'\nSynthetic failures:\n'+err+'\nPrevious proposal rejection (if any): '+feedback+'\nSOURCE EXCERPTS:\n'+json.dumps({p:excerpts(s) for p,s in src.items()},ensure_ascii=False)}],'max_output_tokens':12000,'reasoning':{'effort':'medium'},'store':False}
  body['text']={'format':{'type':'json_schema','name':'gi_exact_edits','strict':True,'schema':{'type':'object','properties':{'summary':{'type':'string'},'edits':{'type':'array','items':{'type':'object','properties':{'path':{'type':'string','enum':sorted(src)},'old':{'type':'string'},'new':{'type':'string'}},'required':['path','old','new'],'additionalProperties':False}}},'required':['summary','edits'],'additionalProperties':False}}}
  raw=json.dumps(body,ensure_ascii=False).encode()
- if len(raw)>150000:raise RuntimeError('request byte cap')
+ if len(raw)>250000:raise RuntimeError('request byte cap')
  calls+=1;log('API attempt '+str(calls)+'/'+str(MAX_CALLS)+'; reserved cumulative $'+format(PREVIOUS_USD+calls*RESERVE_USD,'.2f')+'; model gpt-6.2-sol medium')
  req=urllib.request.Request('https://api.openai.com/v1/responses',data=raw,headers={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY'],'Content-Type':'application/json'},method='POST')
  try:
@@ -194,14 +264,14 @@ def publish(observed,changed,summary):
  else:raise RuntimeError('publish reconciliation timed out; inspect commit '+co['sha'])
  log('Published '+co['sha']+' '+', '.join(changed));return co['sha']
 def main():
- log('Authorized completion session: up to 108 minutes and 12 API calls; $5.40 additional estimated reservation, staging only. Deployment requires separate trusted release review.')
+ log('Authorized completion session: up to 180 minutes and 30 NEW API calls; $13.50 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
  # Only configuration changed in the trigger commit. Reuse verified functional baseline.
  trigger=gh(ROOT+'/commits/'+head)
  if [p['sha'] for p in trigger['parents']]!=[BASELINE] or set(f['filename'] for f in trigger['files'])!={'scripts/gi-bounded-api-worker.py','.github/workflows/gi-bounded-api-worker.yml'}:
   raise RuntimeError('unexpected trigger commit')
- rr=runs(BASELINE,CHECKS)
+ rr=runs(BASELINE,FINAL_CHECKS)
  if not all(x and x['status']=='completed' and x['conclusion']=='success' for x in rr):
   raise RuntimeError('prior exact-head functional baseline not verified')
  log('Reusing verified functional baseline '+BASELINE[:12]+'; no redundant initial checks')
@@ -212,7 +282,7 @@ def main():
   failed=any(x['conclusion']=='failure' for x in rr)
   if failed:
    repairs+=1
-   if repairs>2:raise RuntimeError('two unsuccessful repair cycles')
+   if repairs>3:raise RuntimeError('three unsuccessful repair cycles')
   else:repairs=0
   task,paths=PLAN[index];err=failures(rr) if failed else ''
   if failed:task='Repair current failed CI first; do not remove tests. '+task
@@ -231,13 +301,14 @@ def main():
     log('No bounded change: '+re.sub(r'[^A-Za-z0-9 .,:;()/_-]','',str(p.get('summary','unspecified')))[:180])
    if no_progress>=2:
     if failed:raise RuntimeError('unresolved failing CI')
-    pending.append(index+1);index+=1;no_progress=0;feedback=''
+    pending.append(index+1);log('UNRESOLVED package '+str(index+1)+'; continue independent work');index+=1;no_progress=0;feedback=''
    continue
   no_progress=0;feedback=''
+  log('Package proposal: '+re.sub(r'[^A-Za-z0-9 .,:;()/_-]','',str(p.get('summary','bounded package')))[:1000])
   head=publish(observed,changed,p.get('summary','bounded package'))
   # A restore-only script edit needs its own full check once at the final candidate,
   # not a redundant pilot run now. Any UI/SQL change needs the relevant pilot checks.
-  if set(changed)<= {'tests/acceptance/isolated_restore_smoke.sh'} and not failed:
+  if set(changed)<= {'tests/acceptance/isolated_restore_smoke.sh','docs/GI-RELEASE-VERSIONS.md'} and not failed:
    log('Restore check deferred to final candidate; no application behavior changed')
    index+=1;continue
   rr=wait_checks(head,QUICK)
