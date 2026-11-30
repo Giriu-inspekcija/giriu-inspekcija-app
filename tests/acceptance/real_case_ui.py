@@ -619,11 +619,64 @@ with sync_playwright() as p:
         project.select_option(project_id)
         amount.fill('0.01')
         purpose.fill('Synthetic photographed receipt')
-        camera.set_input_files({'name':'oversize-camera.png','mimeType':'image/png','buffer':png})
+        from hashlib import sha256
+        expected_hash=sha256(png).hexdigest()
+        page.evaluate("""({encoded,hash}) => {
+          const client=receiptFixtureClient,rpc=client.rpc,from=client.storage.from;
+          const path='00000000-0000-4000-8000-000000000098',original=atob(encoded);
+          const same=bytes=>bytes.length===original.length&&bytes.every((v,i)=>v===original.charCodeAt(i));
+          const shim=!crypto.subtle; // set_content can leave this test on an insecure origin
+          if(shim)Object.defineProperty(crypto,'subtle',{configurable:true,value:{digest:async (algorithm,bytes)=>{
+            if(algorithm!=='SHA-256'||!same(bytes))throw Error('Wrong digest input');
+            return Uint8Array.from(hash.match(/../g),v=>parseInt(v,16)).buffer;
+          }}});
+          window.receiptWrites=[];let uploaded=false;
+          client.rpc=async(name,args)=>{
+            if(name==='gi_real_reserve_receipt'||name==='gi_real_finalize_receipt'){
+              receiptWrites.push([name,args]);
+              return {data:name==='gi_real_reserve_receipt'?path:uploaded?args.p_id:null,error:null};
+            }
+            return rpc(name,args);
+          };
+          client.storage.from=bucket=>bucket!=='gi-real-receipts'?from(bucket):{upload:async (name,file,options)=>{
+            if(name!==path||!(file instanceof File)||file.type!==''||file.name!=='original.png'||
+               options.contentType!=='image/png'||options.upsert!==false||!same(new Uint8Array(await file.arrayBuffer())))
+              throw Error('Original upload contract violated');
+            receiptWrites.push(['upload',name]);uploaded=true;
+            return {error:{message:'Synthetic response lost after Storage accepted the original'}};
+          }};
+          window.restoreReceiptWrites=()=>{client.rpc=rpc;client.storage.from=from;if(shim)delete crypto.subtle;};
+          window.chooseReceiptBytes=(input,n)=>{
+            const bytes=n===null?Uint8Array.from(original,c=>c.charCodeAt(0)):new Uint8Array(n);
+            const transfer=new DataTransfer();transfer.items.add(new File([bytes],'original.png',{type:''}));
+            input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+          };
+        }""",{'encoded':b64encode(png).decode(),'hash':expected_hash})
+        for size in (0,10485761):
+            camera.evaluate('(input,n) => chooseReceiptBytes(input,n)',size)
+            send.click()
+            status.filter(has_text='Kvito failas negali būti tuščias arba didesnis nei 10 MiB.').wait_for()
+            assert page.evaluate('receiptWrites')==[] and camera.is_enabled() and send.is_enabled()
+        camera.evaluate('input => chooseReceiptBytes(input,null)')
+        assert camera.evaluate('input => input.files[0].type')==''
         send.click()
-        expenses.get_by_text('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.',exact=True).wait_for()
-        assert page.evaluate(expense_calls)==attempts
-        assert camera.is_enabled() and send.is_enabled()
+        status.filter(has_text='Nepavyko patvirtinti pateikimo.').wait_for()
+        assert camera.is_disabled()
+        expenses.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True).click()
+        status.filter(has_text='Išlaidos pateiktos serveryje.').wait_for()
+        first,upload_call,second,finalized=page.evaluate('receiptWrites')
+        args=first[1]
+        assert UUID(args['p_id']).version==4 and args['p_id'] in status.inner_text()
+        assert first==second==['gi_real_reserve_receipt',{'p_project':project_id,'p_id':args['p_id'],
+            'p_filename':'original.png','p_mime':'image/png','p_size':len(png),'p_sha256':expected_hash}]
+        assert upload_call==['upload','00000000-0000-4000-8000-000000000098']
+        assert finalized==['gi_real_finalize_receipt',{'p_project':project_id,'p_id':args['p_id'],
+            'p_amount_eur_cents':1,'p_purpose':'Synthetic photographed receipt','p_request_compensation':False}]
+        assert page.evaluate(expense_calls)==attempts and camera.input_value()==''
+        page.evaluate('restoreReceiptWrites()')
+        project.select_option(project_id)
+        amount.fill('0.01')
+        purpose.fill('Synthetic photographed receipt')
 
         small_png=b64decode(page.evaluate("""() => {
           const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;

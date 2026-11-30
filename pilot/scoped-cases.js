@@ -648,15 +648,45 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     const declared=file?.type;
     const unknown=declared===''||declared==='application/octet-stream';
     if(!file||(!unknown&&!allowed.includes(declared)))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
-    if(file.size<1||file.size>65536)throw Error('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.');
+    if(file.size<1||file.size>10485760)throw Error('Kvito failas negali būti tuščias arba didesnis nei 10 MiB.');
     const filename=file.name;
     if(!filename.trim()||[...filename].length>180||/[\x00-\x1f\x7f/\\]/.test(filename))throw Error('Netinkamas kvito failo pavadinimas.');
     const bytes=new Uint8Array(await file.arrayBuffer());
     // Some mobile providers omit the MIME type. Use the original bytes, not the extension.
     const mime=unknown?allowed.find(type=>evidenceSignature(bytes,type)):declared;
-    if(!mime||(!unknown&&!evidenceSignature(bytes,mime)))throw Error('Failo turinys neatitinka JPG, PNG, WebP ar PDF formato.');
+    if(!mime||(!unknown&&!evidenceSignature(bytes,mime)))throw Error('Failo turinys neatitinka JPG, PNG ar PDF formato.');
+    const metadata={p_mime:mime,p_filename:filename};
+    if(file.size>65536){
+      if(!crypto.subtle)throw Error('Norint įkelti kvito originalą, reikia saugaus ryšio.');
+      const digest=await crypto.subtle.digest('SHA-256',bytes);
+      const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+      return {file,metadata:{...metadata,p_size:file.size,p_sha256:hash}};
+    }
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-    return {p_receipt_base64:btoa(binary),p_mime:mime,p_filename:filename};
+    return {metadata:{...metadata,p_receipt_base64:btoa(binary)}};
+  }
+  async function storeExpenseReceipt(request,active){
+    const {args,receipt}=request;
+    const {p_project,p_id}=args;
+    const path=await rpc('gi_real_reserve_receipt',{p_project,p_id,...receipt.metadata});
+    if(!active())return;
+    if(typeof path!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(path))throw Error('Invalid reservation');
+    const finalize=async()=>{
+      const result=await rpc('gi_real_finalize_receipt',args);
+      if(result!==p_id)throw Error('unconfirmed');
+      return result;
+    };
+    if(request.uploadAttempted){
+      // A lost upload or finalize response may have followed a successful write.
+      // Let SQL check the stored object; pending originals are not readable.
+      try{return await finalize();}catch{if(!active())return;}
+    }
+    request.uploadAttempted=true;
+    const result=await client.storage.from('gi-real-receipts').upload(path,receipt.file,
+      {contentType:receipt.metadata.p_mime,upsert:false});
+    if(!active())return;
+    if(result.error)throw result.error;
+    return finalize();
   }
   function expenseSection(stamp,uid){
     const active=()=>live(stamp,uid),box=section('Išlaidos');
@@ -795,7 +825,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const picker=field('Pasirinkti kvito nuotrauką arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
       camera.addEventListener('change',()=>{if(camera.files.length)picker.value=''});
       picker.addEventListener('change',()=>{if(picker.files.length)camera.value=''});
-      message(form,'JPG, PNG arba PDF iki 64 KiB. Failas nekeičiamas. Įsitikinkite, kad kvitas įskaitomas.');
+      message(form,'JPG, PNG arba PDF iki 10 MiB. Failas nekeičiamas. Įsitikinkite, kad kvitas įskaitomas.');
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
       const title='Pateikti išlaidas',submit=node('button',title,{type:'submit'}),status=node('p','',{role:'status'});
       form.append(submit,status);details.append(node('summary','Pateikti kvitą'),form);box.append(details);
@@ -812,18 +842,22 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         busy=true;submit.disabled=true;for(const input of inputs)input.disabled=true;
         status.textContent='Pateikiama…';
         try{
-          let args=retry;
-          if(!args){
+          let request=retry;
+          if(!request){
             let receipt;
             try{receipt=await expenseReceipt(file)}
             catch(error){if(active())status.textContent=error instanceof DOMException?'Nepavyko paruošti kvito. Pasirinkite kitą failą.':error.message;return}
-            args={...fields,...receipt,p_id:uuid()};
+            request={args:{...fields,p_id:uuid()},receipt};
           }
           if(!active())return;
           const allowed=await gate();if(!active())return;
           if(!allowed){status.textContent='Darbo vieta šiuo metu neaktyvi. Užklausa nesiųsta.';return}
-          retry=args;
-          if(await rpc('gi_real_submit_expense_receipt',args)!==args.p_id)throw Error('unconfirmed');
+          retry=request;
+          const {args,receipt}=request;
+          const id=receipt.file?await storeExpenseReceipt(request,active)
+            :await rpc('gi_real_submit_expense_receipt',{...args,...receipt.metadata});
+          if(!active())return;
+          if(id!==args.p_id)throw Error('unconfirmed');
           if(!active())return;
           retry=null;form.reset();status.textContent='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
         }catch{if(active())status.textContent='Nepavyko patvirtinti pateikimo. Neišeikite iš formos: pakartojus bus siunčiama ta pati užklausa.'}
