@@ -566,6 +566,61 @@ def test_forms(page):
     expect(doc).to_contain_text('Peržiūrima')
     print('PASS browser incident, private photo, case task, document review submission, DOCX and print PDF',flush=True)
 
+    # Exercise point clearing separately so the saved-map fixture above stays intact.
+    import re
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    def mock_gis(route):
+        headers={'access-control-allow-origin':'*'}
+        if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:
+            route.fulfill(headers=headers,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+        else:
+            route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
+    page.route(gis,mock_gis)
+    page.locator('#captureIncident').click()
+    page.evaluate("""() => Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
+      watchPosition: callback=>{window.__giClearFix=callback;return 73;},
+      clearWatch: id=>{window.__giClearedWatch=id;}
+    }})""")
+    page.locator('#incidentMapOpen').click()
+    map_area=page.locator('#incidentMap')
+    map_area.press('Enter')
+    page.locator('#mapPointMode').click()
+    page.locator('#mapAddGps').click()
+    page.evaluate('window.__giClearFix({coords:{latitude:54.1,longitude:25.1,accuracy:40}})')
+    expect(page.locator('#mapExtraPins span')).to_have_count(1)
+    expect(page.locator('#mapGpsDot')).to_be_visible()
+    map_area.press('ArrowRight')
+    map_area.press('=')
+    page.locator('#layer-old120').check()
+    page.locator('#mapBasemap').click()
+    page.locator('#mapOrthoPeriod').select_option('2021-2023')
+    ortho=page.locator('#mapTiles img[src*="2021_2023"]')
+    expect(ortho).to_be_visible()
+    frame='img=>[img.src,img.style.cssText]'
+    before=ortho.evaluate(frame)
+    if not page.locator('#incidentPointsDetails').evaluate('e=>e.open'):
+        page.locator('#incidentPointsDetails > summary').click()
+    page.locator('#incidentLocationClear').click()
+    assert page.evaluate('window.__giClearedWatch')==73
+    page.evaluate('window.__giClearFix({coords:{latitude:54.2,longitude:25.2,accuracy:5}})')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#incidentPointList .point-row, #mapExtraPins span')).to_have_count(0)
+    for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
+        expect(page.locator(marker)).to_be_hidden()
+    expect(map_area).to_be_visible()
+    expect(page.locator('#layer-old120')).to_be_checked()
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')
+    assert ortho.evaluate(frame)==before, 'Clearing points must preserve the rendered viewport'
+    reset=page.locator('#incidentClear')
+    if not reset.is_visible():
+        page.locator('#incidentForm .incident-advanced > summary').click()
+    reset.click()
+    expect(map_area).to_be_hidden()
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#layer-old120')).not_to_be_checked()
+    page.unroute(gis,mock_gis)
+
 def test_time_report(page):
     page.locator('[data-nav=time]').click()
     page.locator('#staffTimePanel > summary').click()
