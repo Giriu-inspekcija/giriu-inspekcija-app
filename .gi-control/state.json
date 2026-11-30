@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "status": "held",
-  "owner": "manual-ui-build-fix-20261130-382ed5ba",
-  "mode": "manual",
-  "phase": "staging-only atomic build fix",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "latest staging CI pending",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "Night no app changes; 487bf5f8 CI PASS. New scoped UI+discovery committed, CI pending. Production unchanged.",
+    "notes": "Static build failure fixed by separate allowlisted scoped-cases.js, SW asset, stale-scope revalidation and browser smoke test. Atomic push confirmed. Tool-call limit interrupted finally; release recovered immediately.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify #94 actual CI, fix errors; browser test and remaining scope/revocation/file validation/restore. Follow #30 NO-GO and protocol v2.",
-    "primary_head": "bb79f1beb35209117175f34f5922e1f0cc777772",
+    "next": "Check current #94 CI, fix any remaining test failure. Production unchanged.",
+    "primary_head": "2b0ca3eedbf96bfb9c283f84a9cd9445b43a4098",
     "stacked_head": null,
     "runs": [
       {
@@ -38,6 +38,5 @@
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
     "reason": "User authorized safe recovery. Night task disabled; last run completed; current main and staging heads unchanged since pre-night, both latest CI completed success, main deployment success. No evidence of pending production write; staging-only recovery."
-  },
-  "target_head": "bb79f1beb35209117175f34f5922e1f0cc777772"
+  }
 }
