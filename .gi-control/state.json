@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "16c26a4de37e8378227445c8d244e3876dd9bedb",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 37,
       "limit_calls": 77,
       "reserved_cents": 2405,
@@ -134,7 +134,7 @@
       "block_index": 3,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:41:13.695337+00:00",
+      "heartbeat": "2026-11-30T23:41:20.246519+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -198,22 +198,27 @@
         }
       ],
       "last_review": {
-        "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
-        "block": "Private receipt storage mobile workflow",
+        "head": "16c26a4de37e8378227445c8d244e3876dd9bedb",
+        "block": "Receipt Workspace accounting delivery",
         "criteria": {
-          "F3": {
+          "D1": {
             "verdict": "met",
-            "reference": "`pilot/scoped-cases.js` (`expenseReceipt`, `storeExpenseReceipt`, `expenseSection`) infers empty MIME from file signatures, displays the 10 MiB limit and validation errors, and preserves original bytes. Epoch, user, and pane checks stop stale operations from continuing or triggering a download. `tests/acceptance/real_case_ui.py` checks empty-MIME upload, zero-byte and oversized rejection without writes, byte-identical downloads, and suppression of a delayed Storage download after an identity change.",
+            "reference": "workspace.mjs: deliverReceipt verifies the configured Shared Drive and root, resolves Lithuanian year/month folders from the confirmed receipt date, rejects ambiguous normalized names, and checks original size and SHA-256 before upload and after download. tests/acceptance/receipt_workspace.mjs verifies wrong-drive/root rejection, whitespace normalization, missing and duplicate month handling, unchanged bytes, and one upload after a lost response using an injected reservation store. Exact-head CI run 46538110503 passed the synthetic Workspace suite. The supplied candidate contains no live credentials or destination IDs.",
             "gap": ""
           },
-          "F4b": {
-            "verdict": "met",
-            "reference": "`tests/acceptance/real_case_ui.py::run_real_receipt_storage`, invoked by `receipt_browser_fixture.py`, uses authenticated RPCs and real disposable Supabase Storage. It uploads a >64 KiB PNG, checks invalid reservation sizes and pending-read denial, verifies same-ID retry after a lost finalize response without a second upload, compares downloaded bytes, and verifies reviewer revocation at the object GET while owner access remains. This matches the reservation, finalize, and exact-GET policies in `real_case_prototype.sql`; legacy inline fixtures remain covered. Exact-head CI run 46536943292 passed the dedicated real Storage browser step.",
-            "gap": ""
+          "D2": {
+            "verdict": "missing",
+            "reference": "workspace.mjs ends at drive_verified. The receipt_workspace.mjs fixture supplies different receipt and journey dates, but the test only asserts which Drive month is used.",
+            "gap": "No fuel journey validation or Sheets adapter exists. The candidate does not use the actual journey date, purpose, route, actual kilometres or litres, verify the vehicle, resolve a stable user-to-personal-sheet mapping, or append to A:D while preserving history and formulas. It does not support multiple receipts on one journey without counting its kilometres twice."
+          },
+          "D3": {
+            "verdict": "missing",
+            "reference": "index.ts always returns 503. workspace.mjs delegates authorization and Drive ID reservation to callbacks and returns drive_verified without persisting it. The fake Google tests cover wrong drive, missing and duplicate month folders, receipt-date routing and validation, a denied loader, retry after a lost Drive response, and byte integrity. The Workspace release section documents the proposed restricted server identity and deployment blockers.",
+            "gap": "No scoped server authorization or confirmation-event handler is wired, and no durable reservation or delivery-status store is implemented. The denial test stubs the loader to return null rather than proving one user cannot access another user's receipt. There is no Sheets failure-and-retry test proving recovery after Drive succeeds without a duplicate row."
           }
         },
-        "summary": "Both criteria are met at 02bfda26d3a9252555fc5b677228c7b7c129ab01 within isolated synthetic acceptance.",
-        "release_limitations": "No physical-device camera or file-provider testing, production deployment, or live integration was verified."
+        "summary": "Exact-head synthetic CI passed at 16c26a4de37e8378227445c8d244e3876dd9bedb. The Drive adapter is verified with injected dependencies; fuel accounting and durable, event-triggered delivery are not implemented.",
+        "release_limitations": "Synthetic review only: no live Workspace writes, deployment, or physical-device testing. Keep the endpoint disabled. Before any authorized deployment, verify the organization-approved server identity, least-privilege access to the restricted Shared Drive and root, and access to the explicitly mapped Sheets templates."
       },
       "retry_count": 1
     },
