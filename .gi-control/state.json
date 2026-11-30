@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 41,
       "limit_calls": 77,
       "reserved_cents": 2665,
@@ -134,7 +134,7 @@
       "block_index": 3,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:54:56.112197+00:00",
+      "heartbeat": "2026-11-30T23:55:02.347213+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -198,27 +198,27 @@
         }
       ],
       "last_review": {
-        "head": "b8085fe0b15088553a01ba828094717b03bbda40",
+        "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
         "block": "Receipt Workspace accounting delivery",
         "criteria": {
           "D1": {
             "verdict": "met",
-            "reference": "`workspace.mjs:deliverReceipt` uses Drive v3 directly through injected transport, verifies the configured Shared Drive and root, and resolves normalized year/month folders from the confirmed receipt date. It binds the reserved file ID to the expense and original metadata, then checks size and SHA-256 before upload and after download. The passing `receipt_workspace.mjs` tests cover a wrong drive/root, a missing month, whitespace-equivalent duplicate months, unchanged bytes, and one upload after a lost response. The supplied source contains no live credentials or destination IDs.",
+            "reference": "In `supabase/functions/receipt-workspace/workspace.mjs`, `deliverReceipt` verifies the configured Shared Drive and root, resolves normalized Lithuanian year/month folders from the confirmed receipt date, rejects ambiguous matches, and binds a reserved Drive file ID to the stable expense ID. It checks byte length and SHA-256 before upload and after download. `tests/acceptance/receipt_workspace.mjs` verifies wrong-drive/root rejection, missing and duplicate month handling, unchanged bytes, and a lost-response retry with one upload. The reviewed source uses injected configuration; the tests use synthetic IDs and no live credentials.",
             "gap": ""
           },
           "D2": {
             "verdict": "met",
-            "reference": "`workspace.mjs:deliverFuelReceipt` checks the owner-scoped vehicle and personal-sheet mapping, appends actual journey date, purpose, route, and actual kilometres to A:D, and returns validated litres per receipt. The passing two-receipt test asserts different receipt-date Drive folders, one journey row, exact actual kilometres, separate litre values, and unchanged history and formulas. Negative cases reject missing kilometres, an unverified vehicle, and a mismatched sheet owner.",
+            "reference": "`deliverFuelReceipt` in `workspace.mjs` uses owner-scoped journey, verified-vehicle, and personal-sheet lookups. It appends the actual journey date, purpose, route, and recorded kilometres to A:D, while using the confirmed receipt date for Drive and retaining litres per receipt. In `tests/acceptance/receipt_workspace.mjs`, two receipts in different Drive months produce two original files but one journey row; the historical row and formula remain unchanged. Negative cases reject missing kilometres, invalid litres, an unverified vehicle, and a foreign sheet mapping.",
             "gap": ""
           },
           "D3": {
-            "verdict": "missing",
-            "reference": "`index.ts` always returns 503. `workspace.mjs` returns delivery statuses and delegates authorization and ID reservations to injected functions. The passing fake-API tests cover Drive and Sheets retries with in-memory reservations, and `docs/GI-RELEASE-VERSIONS.md` explicitly says the confirmation event and status recovery are not connected.",
-            "gap": "No authorized confirmation-event handler invokes delivery, and no durable store records per-receipt status or reservations for recovery after restart. The cross-user test stubs the receipt loader to return null; it does not exercise a server authorization policy that denies one principal access to another principal’s receipt."
+            "verdict": "met",
+            "reference": "`createReceiptConfirmationHandler` in `workspace.mjs` checks the confirmation event, delivery scope, and receipt owner, then records delivery progress through atomic KV updates. The disk-backed recovery test in `tests/acceptance/receipt_workspace.mjs` recreates the handler after Sheets failures before and after commit, verifies the Drive checkpoint, and finishes with one upload and one appended row. The same suite covers cross-user denial, wrong drive, missing and duplicate months, dates, and byte integrity through injected fake Google transport. The candidate performs no approval or payment. `docs/GI-RELEASE-VERSIONS.md` documents the intended server identity, restricted Shared Drive, and deployment blockers.",
+            "gap": ""
           }
         },
-        "summary": "Orchestrator-verified CI run 46539166058 passed the Receipt Workspace synthetic tests at `b8085fe0b15088553a01ba828094717b03bbda40`. The Drive and fuel adapters meet the synthetic component criteria; the durable, event-triggered server workflow is not implemented.",
-        "release_limitations": "No live Workspace writes, production deployment, or physical-device testing were verified. Deployment remains gated on an approved server service account with short-lived OAuth tokens, verified least-privilege access to the restricted Shared Drive and root, validation of the real A:D template, and private, version-pinned original reads."
+        "summary": "Orchestrator-verified CI run 46540087724 passed the Receipt Workspace synthetic integration tests at exact SHA `6193e731653bfbf6a4891e8d6b7a9fba2be25720`.",
+        "release_limitations": "The Edge entry point remains disabled and returns 503. Release requires wiring the authorized confirmation event, private version-pinned original reads, and durable server storage; provisioning an approved server service account with short-lived OAuth tokens; and verifying least-privilege access to the restricted Shared Drive, root, and actual sheet templates. No live Workspace writes, production deployment, or physical-device testing were performed."
       },
       "retry_count": 1
     },
