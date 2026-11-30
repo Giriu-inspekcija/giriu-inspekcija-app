@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "b8085fe0b15088553a01ba828094717b03bbda40",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 39,
       "limit_calls": 77,
       "reserved_cents": 2535,
@@ -134,7 +134,7 @@
       "block_index": 3,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:48:01.703307+00:00",
+      "heartbeat": "2026-11-30T23:48:08.077203+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -198,27 +198,27 @@
         }
       ],
       "last_review": {
-        "head": "16c26a4de37e8378227445c8d244e3876dd9bedb",
+        "head": "b8085fe0b15088553a01ba828094717b03bbda40",
         "block": "Receipt Workspace accounting delivery",
         "criteria": {
           "D1": {
             "verdict": "met",
-            "reference": "workspace.mjs: deliverReceipt verifies the configured Shared Drive and root, resolves Lithuanian year/month folders from the confirmed receipt date, rejects ambiguous normalized names, and checks original size and SHA-256 before upload and after download. tests/acceptance/receipt_workspace.mjs verifies wrong-drive/root rejection, whitespace normalization, missing and duplicate month handling, unchanged bytes, and one upload after a lost response using an injected reservation store. Exact-head CI run 46538110503 passed the synthetic Workspace suite. The supplied candidate contains no live credentials or destination IDs.",
+            "reference": "`workspace.mjs:deliverReceipt` uses Drive v3 directly through injected transport, verifies the configured Shared Drive and root, and resolves normalized year/month folders from the confirmed receipt date. It binds the reserved file ID to the expense and original metadata, then checks size and SHA-256 before upload and after download. The passing `receipt_workspace.mjs` tests cover a wrong drive/root, a missing month, whitespace-equivalent duplicate months, unchanged bytes, and one upload after a lost response. The supplied source contains no live credentials or destination IDs.",
             "gap": ""
           },
           "D2": {
-            "verdict": "missing",
-            "reference": "workspace.mjs ends at drive_verified. The receipt_workspace.mjs fixture supplies different receipt and journey dates, but the test only asserts which Drive month is used.",
-            "gap": "No fuel journey validation or Sheets adapter exists. The candidate does not use the actual journey date, purpose, route, actual kilometres or litres, verify the vehicle, resolve a stable user-to-personal-sheet mapping, or append to A:D while preserving history and formulas. It does not support multiple receipts on one journey without counting its kilometres twice."
+            "verdict": "met",
+            "reference": "`workspace.mjs:deliverFuelReceipt` checks the owner-scoped vehicle and personal-sheet mapping, appends actual journey date, purpose, route, and actual kilometres to A:D, and returns validated litres per receipt. The passing two-receipt test asserts different receipt-date Drive folders, one journey row, exact actual kilometres, separate litre values, and unchanged history and formulas. Negative cases reject missing kilometres, an unverified vehicle, and a mismatched sheet owner.",
+            "gap": ""
           },
           "D3": {
             "verdict": "missing",
-            "reference": "index.ts always returns 503. workspace.mjs delegates authorization and Drive ID reservation to callbacks and returns drive_verified without persisting it. The fake Google tests cover wrong drive, missing and duplicate month folders, receipt-date routing and validation, a denied loader, retry after a lost Drive response, and byte integrity. The Workspace release section documents the proposed restricted server identity and deployment blockers.",
-            "gap": "No scoped server authorization or confirmation-event handler is wired, and no durable reservation or delivery-status store is implemented. The denial test stubs the loader to return null rather than proving one user cannot access another user's receipt. There is no Sheets failure-and-retry test proving recovery after Drive succeeds without a duplicate row."
+            "reference": "`index.ts` always returns 503. `workspace.mjs` returns delivery statuses and delegates authorization and ID reservations to injected functions. The passing fake-API tests cover Drive and Sheets retries with in-memory reservations, and `docs/GI-RELEASE-VERSIONS.md` explicitly says the confirmation event and status recovery are not connected.",
+            "gap": "No authorized confirmation-event handler invokes delivery, and no durable store records per-receipt status or reservations for recovery after restart. The cross-user test stubs the receipt loader to return null; it does not exercise a server authorization policy that denies one principal access to another principal’s receipt."
           }
         },
-        "summary": "Exact-head synthetic CI passed at 16c26a4de37e8378227445c8d244e3876dd9bedb. The Drive adapter is verified with injected dependencies; fuel accounting and durable, event-triggered delivery are not implemented.",
-        "release_limitations": "Synthetic review only: no live Workspace writes, deployment, or physical-device testing. Keep the endpoint disabled. Before any authorized deployment, verify the organization-approved server identity, least-privilege access to the restricted Shared Drive and root, and access to the explicitly mapped Sheets templates."
+        "summary": "Orchestrator-verified CI run 46539166058 passed the Receipt Workspace synthetic tests at `b8085fe0b15088553a01ba828094717b03bbda40`. The Drive and fuel adapters meet the synthetic component criteria; the durable, event-triggered server workflow is not implemented.",
+        "release_limitations": "No live Workspace writes, production deployment, or physical-device testing were verified. Deployment remains gated on an approved server service account with short-lived OAuth tokens, verified least-privilege access to the restricted Shared Drive and root, validation of the real A:D template, and private, version-pinned original reads."
       },
       "retry_count": 1
     },
