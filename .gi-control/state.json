@@ -68,7 +68,7 @@
       "session": "gi-v23-20261130-03",
       "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-      "phase": "block-accepted",
+      "phase": "block-start",
       "used_calls": 8,
       "limit_calls": 37,
       "reserved_cents": 520,
@@ -98,17 +98,17 @@
       "prior_estimated_reserved_cents": 2521,
       "authorization": "User authorized 30 extra calls; preserve 5 used and 2 prior unused, 32 remain; estimated cumulative reserve ceiling $24.50",
       "previous_run": 46509572643,
-      "block_index": 0,
+      "block_index": 1,
       "reason": null,
       "run_id": 46511458480,
-      "heartbeat": "2026-11-30T21:04:08.699986+00:00",
+      "heartbeat": "2026-11-30T21:04:16.664450+00:00",
       "launch_ci": [
         46509572422,
         46509572539,
         46509572444,
         46509572620
       ],
-      "block_name": "Pilot map point clearing and compact permit information",
+      "block_name": "Private receipt storage backend",
       "model_seconds": 212.6,
       "candidate_head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "last_ci": [
@@ -139,7 +139,7 @@
       ],
       "ci_seconds": 755.8,
       "verified_ci_source": "b6bd73c907133dac0272731fa8ca2bb4adc7b7a0",
-      "block_base": "0e80052c23e2294afe749a89544d81c06d53005c",
+      "block_base": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "pending_parent": null,
       "pending_commit": null
     },
