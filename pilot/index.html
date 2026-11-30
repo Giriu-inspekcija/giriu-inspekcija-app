@@ -787,7 +787,7 @@ body.map-lock{overflow:hidden}
 <dialog id="savedMapDialog" aria-labelledby="savedMapTitle" style="width:min(96vw,900px);max-width:96vw;max-height:94vh;overflow:auto">
   <div class="thread-top"><h2 id="savedMapTitle">Žemėlapis</h2><button type="button" class="outline" id="savedMapClose">Uždaryti žemėlapį</button></div>
   <p id="savedMapCount" class="small"></p>
-  <p class="small">Taškai nekeičiami. GIS patikroms koordinatės perduodamos išoriniams žemėlapių šaltiniams.</p>
+  <p id="savedMapModeHint" class="small">Taškai nekeičiami. GIS patikroms koordinatės perduodamos išoriniams žemėlapių šaltiniams.</p><div id="savedMapPickerControls" hidden><button type="button" id="savedMapGps">Pridėti GPS tašką</button> <button type="button" id="savedMapRemove">Pašalinti pasirinktą tašką</button> <button type="button" id="savedMapApply">Naudoti taškus</button></div>
   <label class="field">Pasirinkti išsaugotą tašką <select id="savedMapPoint"></select></label>
   <button type="button" class="outline" id="savedMapFit">Rodyti visus taškus</button>
   <div id="savedMapHost"></div>

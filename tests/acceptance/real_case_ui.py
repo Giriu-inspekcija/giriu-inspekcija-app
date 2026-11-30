@@ -20,6 +20,7 @@ with sync_playwright() as p:
               if(name==='gi_real_workspace_enabled') data=on;
               if(name==='gi_real_scope_list') data=visible?(created?[scope,{id:'case-id',scope_kind:'case',cursor_key:'case:case-id',label:'Synthetic case',description_visible:true}]:[scope]):[];
               if(name==='gi_real_create_case'){created=true;data='case-id'}
+              if(name==='gi_real_add_incident_with_points')data=args.p_id;
               if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
               if(name==='gi_real_add_incident_contact')data=args.p_id;
               if(name==='gi_real_full_access_state') data=[{direct_access:full,inherited_access:false}];
@@ -28,9 +29,9 @@ with sync_playwright() as p:
               if(name==='gi_real_set_partial_access'){cats=args.p_categories;data=cats}
               return {data,error:null}
             },
-            from:()=>({select(){return this},eq(){return this},limit(){return Promise.resolve({data:[],error:null})}})
+            from:(name)=>({select(){return this},eq(){return this},limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:[],error:null})}})
           };
-          window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root')});
+          window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root'),pickMap:(points,done)=>{window.initialPoints=points;done([[55.1,24.2],[55.2,24.3]]);return true;}});
         }""")
         page.evaluate("ui.open()")
         page.locator('summary').filter(has_text='Sukurti atvejį').click()
@@ -40,6 +41,14 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Sukurti atvejį',exact=True).click()
         page.get_by_role('heading',name='Synthetic case',exact=True).wait_for()
         assert page.evaluate("calls.find(x=>x[0]==='gi_real_create_case')[1].p_sensitivity")== 'restricted'
+        page.locator('summary').filter(has_text='Pridėti įvykį').click()
+        page.get_by_label('Įvykio aprašymas',exact=True).fill('Synthetic event with picked points')
+        page.get_by_role('button',name='Pasirinkti taškus žemėlapyje / GPS').click()
+        assert page.evaluate('initialPoints')==[]
+        assert page.locator('[name=points]').input_value()=='55.100000, 24.200000\n55.200000, 24.300000'
+        page.get_by_role('button',name='Pridėti įvykį',exact=True).click()
+        page.wait_for_function("calls.some(x=>x[0]==='gi_real_add_incident_with_points')")
+        assert page.evaluate("calls.find(x=>x[0]==='gi_real_add_incident_with_points')[1].p_points")==[[55.1,24.2],[55.2,24.3]]
         page.get_by_role('button',name='← Atvejų sąrašas').click()
         page.get_by_role('button',name='Įvykis: Synthetic event').click()
         page.locator('summary').filter(has_text='Pridėti kontaktą').click()

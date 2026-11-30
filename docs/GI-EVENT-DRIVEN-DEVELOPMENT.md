@@ -1,0 +1,9 @@
+# Event-driven development — draft preview (2026-11-30)
+
+Goal: launch the next bounded development package when all required CI runs for the exact current draft PR #94 head finish, not on a periodic timer. Failed CI selects repair, green selects next package. Cancelled/unknown results stop. Old events, external repositories, missing checks, non-draft PR and occupied global control fail closed.
+
+This PR adds a **read-only** workflow_run preview and tested decision function. GitHub requires workflow_run definitions on the default branch; this draft does not activate it. No AI provider calls, publication, secret access, or production actions. The workflow checks out the trusted default-branch SHA, never PR code in a privileged context.
+
+Before live worker activation: approve provider and hard budget, verify credential and GitHub App/PR event permissions, isolate model from secrets and Git credentials, constrain writes to approved app paths, validate patch and tests in disposable environment. Persist one reservation per exact head and bounded daily attempts in CAS ledger; reclaim only proven stopped jobs, never on age alone. Publish only through staging CAS protocol v3; trigger checks with an approved GitHub App token or explicit dispatch where supported; GITHUB_TOKEN may suppress or require approval for subsequent PR runs. Stop on duplicate, no diff, no budget, two failed repairs, change of plan or human-only gate. Validate end-to-end with synthetic failed and green test cycles and worker interruption before enabling. No real case activation or production deployment (#30 NO-GO).
+
+Prior gi-automation orchestrator targets synthetic Apps Script tasks only; do not reuse LIVE mode blindly. OpenAI Codex action requires provider configuration and metered usage unless a separately verified execution entitlement covers it. No provider or GitHub permissions have been changed by this preview.

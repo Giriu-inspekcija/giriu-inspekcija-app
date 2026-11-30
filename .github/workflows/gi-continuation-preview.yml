@@ -1,0 +1,41 @@
+name: GI development continuation (read-only preview)
+on:
+  workflow_run:
+    workflows: [Synthetic pilot static contract checks, Pilot user journeys, GI automatic project attribution acceptance]
+    types: [completed]
+    branches: [feat/stage2c-case-management-20261129]
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: gi-continuation-preview-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Evaluate exact current head (no agent calls)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/Giriu-inspekcija/giriu-inspekcija-app/pulls/94 > "$RUNNER_TEMP/gi-pr.json"
+          sha=$(jq -r .head.sha "$RUNNER_TEMP/gi-pr.json")
+          [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          gh api "repos/Giriu-inspekcija/giriu-inspekcija-app/actions/runs?head_sha=$sha&event=pull_request&per_page=100" > "$RUNNER_TEMP/gi-runs.json"
+          gh api "repos/Giriu-inspekcija/giriu-inspekcija-app/contents/.gi-control/state.json?ref=control%2Fgi-development" --jq .content | base64 -d > "$RUNNER_TEMP/gi-control.json"
+          node --input-type=module <<'NODE' >> "$GITHUB_STEP_SUMMARY"
+          import {readFileSync} from 'node:fs';
+          import {decide} from './scripts/gi-ci-continuation.mjs';
+          const read=p=>JSON.parse(readFileSync(p,'utf8'));
+          const tmp=process.env.RUNNER_TEMP;
+          const decision=decide({pr:read(tmp+'/gi-pr.json'),event:read(process.env.GITHUB_EVENT_PATH).workflow_run,runs:read(tmp+'/gi-runs.json').workflow_runs,control:read(tmp+'/gi-control.json')});
+          console.log('Read-only continuation preview (no AI invoked)');
+          console.log(JSON.stringify(decision,null,2));
+          NODE

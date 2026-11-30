@@ -1,6 +1,6 @@
 // II.C: scoped cases workspace; never stores real case content locally.
 'use strict';
-window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>false, closeMap=()=>{}}) => {
+window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>false, pickMap=()=>false, closeMap=()=>{}}) => {
   const categories=[['description','Aprašymas / vieta'],['photos','Nuotraukos'],['documents','Dokumentai'],['tasks','Užduotys'],['emails','Laiškai'],['history','Istorija'],['contacts','Kontaktai']];
   let epoch=0, selected=null, cursor=null, query='', enabled=false, writing=false;
   const node=(tag,text,props={})=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;Object.assign(el,props);return el};
@@ -47,6 +47,11 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(f.pattern)input.pattern=f.pattern;if(f.value!=null)input.value=f.value;
       if(f.multiline)input.rows=3;
       wrap.append(input);form.append(wrap);inputs[f.key]=input;
+      if(f.key==='points')form.append(button('Pasirinkti taškus žemėlapyje / GPS',()=>{
+        if(!live(stamp,uid)||writing||retryArgs)return;
+        let points;try{points=parsePoints(input.value);}catch{status.textContent='Pataisykite koordinates prieš atverdami žemėlapį.';return;}
+        if(!pickMap(points,result=>{if(live(stamp,uid)&&input.isConnected)input.value=result.map(p=>p.map(n=>Number(n).toFixed(6)).join(', ')).join('\n');}))status.textContent='Žemėlapis nepasiekiamas.';
+      }));
     }
     const submit=node('button',label,{type:'submit'}),status=node('p','',{role:'status'});form.append(submit,status);
     let retryArgs=null;
@@ -71,6 +76,14 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(confirmed&&live(stamp,uid))await after(result);
     });
   }
+  function parsePoints(raw){
+    const points=raw?raw.split(/\r?\n/).filter(x=>x.trim()).map(x=>{
+      const m=x.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/);
+      if(!m)throw Error('coordinates');const p=[Number(m[1]),Number(m[2])];if(Math.abs(p[0])>90||Math.abs(p[1])>180)throw Error('coordinates');return p;
+    }):[];
+    if(points.length>20)throw Error('too many points');
+    return points;
+  }
   function editCase(parent,scope,desc,stamp,uid){
     if(!isStaff())return;
     const isCase=scope.scope_kind==='case',reload=()=>detail(scope);
@@ -81,11 +94,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         'gi_real_set_status',v=>({p_case:scope.id,p_revision:d.revision,p_status:v.status}),reload,stamp,uid);
       mutationForm(parent,'Pridėti įvykį',[textField('description','Įvykio aprašymas',6000,5,true),{key:'points',label:'Koordinatės (platuma, ilguma; po vieną tašką eilutėje)',max:1400,multiline:true,required:false}],
         'gi_real_add_incident_with_points',(v,id)=>{
-          const points=v.points?v.points.split(/\r?\n/).filter(x=>x.trim()).map(x=>{
-            const m=x.trim().match(/^(-?\d+(?:\.\d+)?)\s*[,;]\s*(-?\d+(?:\.\d+)?)$/);
-            if(!m)throw Error('coordinates');const p=[Number(m[1]),Number(m[2])];if(Math.abs(p[0])>90||Math.abs(p[1])>180)throw Error('coordinates');return p;
-          }):[];
-          if(points.length>20)throw Error('too many points');
+          const points=parsePoints(v.points);
           return {p_id:id,p_case:scope.id,p_description:v.description,p_observed:null,p_points:points};
         },reload,stamp,uid);
     }
