@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-20261130-api-launch",
-  "mode": "manual",
-  "phase": "reconcile draft with released main and launch bounded API worker",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "API worker trigger published; verify run",
   "checkpoint": {
     "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
@@ -11,8 +11,8 @@
     "stacked_pr": null,
     "notes": "Morning 2b0ca3e static PASS; integration and ALF CI running. Protocol v3 eliminates durable lock for routine staging CAS only; all shared/production ops remain guarded.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify public deployment exact main SHA; reconcile #94 against new main; continue API worker, no DB mutation.",
-    "primary_head": "e2bdde53c91efc969d381dd49334951e5ca74e27",
+    "next": "Inspect bounded worker run, exact HEAD CI and usage; manual release gate; no production schema changes.",
+    "primary_head": "c083561fa3d1396eda714ba5f33f5c34d278c96c",
     "stacked_head": null,
     "runs": [
       {
