@@ -68,13 +68,13 @@
       "session": "gi-v21-20261130-01",
       "head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c",
       "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 4,
       "limit_calls": 7,
       "reserved_cents": 260,
       "limit_cents": 500,
-      "input_tokens": 173413,
-      "output_tokens": 7089,
+      "input_tokens": 232897,
+      "output_tokens": 7681,
       "blocks": [],
       "complete": false,
       "prior_calls": 29,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46504079995,
-      "heartbeat": "2026-11-30T20:32:41.219812+00:00",
+      "heartbeat": "2026-11-30T20:33:06.290199+00:00",
       "launch_ci": [
         46504079986,
         46504079881,
@@ -92,7 +92,7 @@
         46504080011
       ],
       "block_name": "Pilot map point clearing and compact permit information",
-      "model_seconds": 122.1,
+      "model_seconds": 136.9,
       "candidate_head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c",
       "last_ci": [
         {
