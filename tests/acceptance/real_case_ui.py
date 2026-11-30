@@ -14,6 +14,7 @@ with sync_playwright() as p:
         page.evaluate("""() => {
           window.calls=[]; window.on=true; window.staff=true; window.full=false; window.cats=[];
           window.visible=true; window.uid='member'; window.created=false; window.failContact=true;
+          window.pendingEvidence=null; window.failFinalize=true;
           const scope={id:'event-id',scope_kind:'incident',cursor_key:'incident:event-id',label:'Synthetic event',description_visible:true};
           const client={
             rpc:async(name,args)=>{calls.push([name,args]);let data=[];
@@ -23,13 +24,22 @@ with sync_playwright() as p:
               if(name==='gi_real_add_incident_with_points')data=args.p_id;
               if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
               if(name==='gi_real_add_incident_contact')data=args.p_id;
+              if(name==='gi_real_finalize_evidence'){
+                data=!failFinalize;
+                failFinalize=false;
+                if(data)pendingEvidence.uploaded_at='2026-01-01T00:00:00Z';
+              }
               if(name==='gi_real_full_access_state') data=[{direct_access:full,inherited_access:false}];
               if(name==='gi_real_partial_access_state') data=[{direct_categories:cats,inherited_categories:[]}];
               if(name==='gi_real_set_full_access'){full=args.p_grant;data=full}
               if(name==='gi_real_set_partial_access'){cats=args.p_categories;data=cats}
               return {data,error:null}
             },
-            from:(name)=>({select(){return this},eq(){return this},limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:[],error:null})}})
+            storage:{from:(bucket)=>({download:async(name)=>{
+              if(bucket!=='gi-real-evidence'||name!==pendingEvidence?.object_name)throw Error('Unexpected evidence object');
+              return {data:new Blob(['%PDF-1.4\\nsynthetic\\n%%EOF\\n']),error:null};
+            }})},
+            from:(name)=>({select(){return this},eq(){return this},limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:name==='gi_real_evidence'&&pendingEvidence?[pendingEvidence]:[],error:null})}})
           };
           window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root'),pickMap:(points,done)=>{window.initialPoints=points;done([[55.1,24.2],[55.2,24.3]]);return true;}});
         }""")

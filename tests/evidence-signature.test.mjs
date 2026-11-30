@@ -16,3 +16,14 @@ test('reject spoofed MIME, empty and truncated signatures',()=>{
  assert.equal(signature(png,'image/jpeg'),false);
  assert.equal(signature(png.slice(0,-8),'image/png'),false);
 });
+
+test('reject PNG markers with invalid IHDR or IEND lengths',()=>{
+ const png=bytes(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=','base64'));
+ assert.equal(signature(png,'image/png'),true);
+ for(const [offset,value] of [[11,12],[png.length-9,1]]){
+   const malformed=png.slice();
+   malformed[offset]=value;
+   assert.equal(signature(malformed,'image/png'),false);
+ }
+ assert.equal(signature(bytes(Buffer.concat([png.slice(0,16),png.slice(-12)])),'image/png'),false);
+});

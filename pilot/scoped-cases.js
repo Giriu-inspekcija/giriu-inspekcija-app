@@ -92,7 +92,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     const n=bytes.length;
     if(n<12||n>10485760)return false;
     if(mime==='image/jpeg')return at(0,[255,216,255])&&at(n-2,[255,217]);
-    if(mime==='image/png')return at(0,[137,80,78,71,13,10,26,10])&&ascii(12,'IHDR')&&ascii(n-8,'IEND');
+    if(mime==='image/png')return n>=45&&at(0,[137,80,78,71,13,10,26,10])&&at(8,[0,0,0,13])&&ascii(12,'IHDR')&&at(n-12,[0,0,0,0])&&ascii(n-8,'IEND');
     if(mime==='image/webp')return n>=16&&ascii(0,'RIFF')&&ascii(8,'WEBP')&&new DataView(bytes.buffer,bytes.byteOffset,n).getUint32(4,true)+8===n;
     if(mime==='application/pdf')return ascii(0,'%PDF-')&&new TextDecoder().decode(bytes.slice(-1024)).trimEnd().endsWith('%%EOF');
     return false;
@@ -140,18 +140,26 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   function renderEvidence(x,el,scope,stamp,uid){
     if(!x.uploaded_at){
       message(el,x.filename+' · nebaigtas įkėlimas');
-      if(isStaff()&&x.added_by===uid)el.append(button('Patikrinti ir užbaigti įkėlimą',async()=>{
-        if(writing||!live(stamp,uid))return;
-        writing=true;let done=false;
-        try{
-          const v=await evidenceBucket().download(x.object_name);if(v.error)throw Error('Failas dar neįkeltas.');
-          await checkEvidence(v.data,x.mime_type);
-          if(!live(stamp,uid))return;
-          done=await rpc('gi_real_finalize_evidence',{p_id:x.id})===true;
-        }catch(e){if(live(stamp,uid))message(el,e.message||'Nepavyko užbaigti įkėlimo.');}
-        finally{writing=false;}
-        if(done&&live(stamp,uid))await detail(scope);
-      }));
+      if(isStaff()&&x.added_by===uid){
+        const status=node('p','',{role:'status'});
+        const recover=button('Patikrinti ir užbaigti įkėlimą',async()=>{
+          if(writing||!live(stamp,uid)||!isStaff())return;
+          writing=true;recover.disabled=true;status.textContent='Tikrinamas failo formatas ir bandoma užbaigti įkėlimą…';
+          let done=false;
+          try{
+            if(!await gate())throw Error('Atvejų darbo vieta šiuo metu neaktyvi.');
+            if(!live(stamp,uid)||!isStaff())return;
+            const v=await evidenceBucket().download(x.object_name);if(v.error)throw Error('Nepavyko gauti įkelto failo. Patikrinkite ryšį ir bandykite dar kartą.');
+            await checkEvidence(v.data,x.mime_type);
+            if(!live(stamp,uid)||!isStaff())return;
+            done=await rpc('gi_real_finalize_evidence',{p_id:x.id})===true;
+            if(!done)throw Error('Įkėlimo užbaigimas nepatvirtintas. Bandykite dar kartą.');
+          }catch(e){if(live(stamp,uid))status.textContent=e.message||'Nepavyko užbaigti įkėlimo.';}
+          finally{writing=false;if(live(stamp,uid))recover.disabled=false;}
+          if(done&&live(stamp,uid))await detail(scope);
+        });
+        el.append(recover,status);
+      }
       return;
     }
     el.append(button(x.filename,async()=>{
