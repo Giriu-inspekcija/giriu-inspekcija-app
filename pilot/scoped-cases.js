@@ -86,7 +86,12 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(writing||!live(stamp,uid)||!isStaff())return;
       const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
       let args;
-      try{args=payload(values,requestId)}catch{status.textContent=method==='gi_real_add_link'?'Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.':'Patikrinkite įvestus duomenis.';return}
+      try{args=payload(values,requestId)}catch(error){
+        status.textContent=method==='gi_real_add_link'
+          ?(error instanceof RangeError?'Sutrumpinkite pavadinimą: su atsakymo žyma jis turi neviršyti 180 ženklų.':'Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.')
+          :'Patikrinkite įvestus duomenis.';
+        return;
+      }
       if(retryArgs&&JSON.stringify(retryArgs)!==JSON.stringify(args)){
         status.textContent='Ankstesnio bandymo rezultatas nepatvirtintas. Atkurkite ankstesnes reikšmes ir pakartokite arba patikrinkite atvejį iš naujo.';return;
       }
@@ -260,9 +265,17 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       (v,id)=>({p_id:id,[isCase?'p_case':'p_incident']:scope.id,p_assignee:v.assignee,p_title:v.title,p_instructions:v.instructions,p_due:null}),reload,stamp,uid);
     message(parent,'Gmail ir Drive originalai atidaromi Google sistemoje; nuoroda nesuteikia papildomų Google prieigos teisių.');
     mutationForm(parent,'Pridėti originalo nuorodą',[
-      {key:'kind',label:'Šaltinis',options:linkKinds},textField('title','Nuorodos pavadinimas',180),
+      {key:'kind',label:'Šaltinis',options:linkKinds},
+      {key:'purpose',label:'Nuorodos paskirtis',options:[['reference','Kita nuoroda'],['response','Institucijos atsakymas (žyma pavadinime)']]},
+      textField('title','Nuorodos pavadinimas',180),
       {key:'external',label:'Originali nuoroda arba ID',max:2048,min:5}],
-      'gi_real_add_link',(v,id)=>({p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:parseSource(v.kind,v.external),p_title:v.title}),reload,stamp,uid);
+      'gi_real_add_link',(v,id)=>{
+        const external=parseSource(v.kind,v.external);
+        if(!v.title)throw Error('title');
+        const title=v.purpose==='response'?'Institucijos atsakymas: '+v.title:v.title;
+        if(title.length>180)throw new RangeError('link title');
+        return {p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:external,p_title:title};
+      },reload,stamp,uid);
   }
 
   async function officialLetters(scope,stamp,uid){
