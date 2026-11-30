@@ -1,7 +1,8 @@
 """Focused browser contract for scoped-case UI with synthetic mocked SDK.
 General authorization is exercised by real_case_core.py. The default invocation
-runs mocked SDK tests only. On the bootstrapped disposable Supabase stack, run
-this file separately with --real-receipt-storage and GI_RECEIPT_ fixture values:
+runs mocked SDK tests only. On the bootstrapped disposable Supabase stack,
+set GI_RECEIPT_REQUIRED=1 to require the real Storage journey in the same run,
+or use --real-receipt-storage for the real journey alone. Both require GI_RECEIPT_ fixture values:
 API_URL, ANON_KEY, DB_PORT, DB_PASSWORD, SUBMIT_USER_ID, SUBMIT_TOKEN,
 REVIEW_USER_ID and REVIEW_TOKEN. Require the real private receipt Storage PASS
 marker; a green mocked SDK run does not verify this contract.
@@ -136,8 +137,14 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
         'p_purpose':'Synthetic private receipt','p_request_compensation':False},receipt_id]
     assert list_rows()['data']==[committed] and committed['id']==receipt_id
     assert committed['receipt_storage'] is True and committed['receipt_size']==len(png)
-    assert not {'receipt_base64','receipt_storage_path'}.intersection(committed)
+    assert not {'receipt_base64','png_base64','receipt_storage_path'}.intersection(committed)
     page.evaluate('asReceiptReviewer()')
+    lookup=page.evaluate("args=>realRpc('gi_real_project_expenses',args)",{**query,'p_id':receipt_id})
+    assert lookup['error'] is None
+    detail,=lookup['data']
+    assert detail['id']==receipt_id and detail['receipt_storage_path']==path
+    assert detail['receipt_filename']==original['p_filename'] and detail['receipt_mime']==original['p_mime']
+    assert not {'receipt_base64','png_base64'}.intersection(detail)
     page.get_by_label('Išlaidų peržiūros projektas',exact=True).select_option(project_id)
     with page.expect_download() as downloaded:
         page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
@@ -225,10 +232,17 @@ def run_disposable_receipt_browser():
 
 
 from contextlib import nullcontext
+from os import environ
 import sys
-if __name__=='__main__' and sys.argv[1:]==['--real-receipt-storage']:
-    run_disposable_receipt_browser()
-    raise SystemExit(0)
+if __name__=='__main__':
+    required=environ.get('GI_RECEIPT_REQUIRED','0')
+    if required not in ('0','1'):
+        raise SystemExit('GI_RECEIPT_REQUIRED must be 0 or 1')
+    storage_only=sys.argv[1:]==['--real-receipt-storage']
+    if storage_only or required=='1':
+        run_disposable_receipt_browser()
+    if storage_only:
+        raise SystemExit(0)
 
 with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
     for engine in ((p.chromium,p.webkit) if p else ()):
