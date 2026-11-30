@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-20261130-release381",
-  "mode": "manual",
-  "phase": "create UI-only release PR; no production DB mutation or merge",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "UI-only release PR #96 created; CI pending",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "Morning 2b0ca3e static PASS; integration and ALF CI running. Protocol v3 eliminates durable lock for routine staging CAS only; all shared/production ops remain guarded.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Create isolated UI-only release PR and release lock before CI",
+    "next": "Verify #96 exact head all required CI and release preflight; merge only tested UI, then verify Cloudflare live deployment. Keep #94 and real case gate separate.",
     "primary_head": "85e39bab9a5b39190374efd94a086cd95503dcad",
     "stacked_head": null,
     "runs": [
@@ -35,7 +35,8 @@
       }
     ],
     "release_candidate": "b9ccfbf104c2ab4e52afeb436768aef2a4385c25",
-    "release_branch": "release/v3.8.1-saved-maps"
+    "release_branch": "release/v3.8.1-saved-maps",
+    "release_pr": 96
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -48,6 +49,5 @@
     "production": false,
     "requires_control_free": true,
     "force": false
-  },
-  "started_at": "2026-11-30T08:42:22.659Z"
+  }
 }
