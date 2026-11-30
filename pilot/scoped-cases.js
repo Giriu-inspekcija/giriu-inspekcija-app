@@ -323,19 +323,21 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       'gi_real_create_case',v=>({p_ref:v.ref,p_title:v.title,p_summary:v.summary,p_sensitivity:v.sensitivity}),
       id=>detail({scope_kind:'case',id}),stamp,uid);
     const form=node('form'),search=node('input',null,{type:'search',placeholder:'Pavadinimas arba ID',value:query,ariaLabel:'Ieškoti atvejų'});form.append(search,node('button','Ieškoti',{type:'submit'}));box.append(form);
-    const results=node('div'),more=button('Rodyti daugiau',()=>load(false));more.hidden=true;box.append(results,more);let loading=false;
+    const results=node('div'),more=button('Rodyti daugiau',()=>load(false));more.hidden=true;box.append(results,more);let loading=false,request=0;
     async function load(reset){
-      if(loading||!live(stamp,uid))return;loading=true;more.disabled=true;
-      if(reset){cursor=null;results.replaceChildren()}
+      if(!live(stamp,uid)||(!reset&&loading))return;
+      const id=++request,current=()=>id===request&&live(stamp,uid);
+      loading=true;more.disabled=true;
+      if(reset){query=search.value.trim();cursor=null;more.hidden=true;results.replaceChildren()}
       try{
-        const data=await rpc('gi_real_scope_list',{p_after:cursor,p_search:query,p_limit:30});if(!live(stamp,uid))return;
+        const data=await rpc('gi_real_scope_list',{p_after:cursor,p_search:query,p_limit:30});if(!current())return;
         for(const item of data)results.append(button((item.scope_kind==='case'?'Atvejis: ':'Įvykis: ')+item.label,()=>detail(item)));
         if(!data.length&&reset)message(results,'Nėra prieinamų atvejų.');
         cursor=data.at(-1)?.cursor_key||cursor;more.hidden=data.length<30;
-      }catch{if(live(stamp,uid))message(results,'Nepavyko gauti atvejų sąrašo.')}
-      finally{loading=false;more.disabled=false}
+      }catch{if(current())message(results,'Nepavyko gauti atvejų sąrašo.')}
+      finally{if(current()){loading=false;more.disabled=false}}
     }
-    form.addEventListener('submit',e=>{e.preventDefault();query=search.value.trim();load(true)});
+    form.addEventListener('submit',e=>{e.preventDefault();load(true)});
     await load(true);
   }
   return {clear,gate,open,refresh:()=>selected?detail(selected):open()};

@@ -20,6 +20,10 @@ with sync_playwright() as p:
             rpc:async(name,args)=>{calls.push([name,args]);let data=[];
               if(name==='gi_real_workspace_enabled') data=on;
               if(name==='gi_real_scope_list') data=visible?(created?[scope,{id:'case-id',scope_kind:'case',cursor_key:'case:case-id',label:'Synthetic case',description_visible:true}]:[scope]):[];
+              if(name==='gi_real_scope_list'&&args.p_search==='older search'){
+                return new Promise(resolve=>{window.finishOlderSearch=()=>resolve({data:[{...scope,label:'Older match'}],error:null});});
+              }
+              if(name==='gi_real_scope_list'&&args.p_search==='latest search')data=[{...scope,label:'Latest match'}];
               if(name==='gi_real_scope_work'&&!staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
                 const work=Array.from({length:31},(_,i)=>({id:'work-'+(i+1),title:'Synthetic task '+(i+1),instructions:'Read only'}));
                 const start=args.p_after===null?0:work.findIndex(x=>x.id===args.p_after)+1;
@@ -114,6 +118,20 @@ with sync_playwright() as p:
         page.get_by_text('Nėra prieinamų atvejų.').wait_for()
         assert page.get_by_text('Sukurti atvejį',exact=True).count()==0
         assert page.get_by_text('Synthetic event').count()==0
+        search=page.get_by_role('searchbox',name='Ieškoti atvejų')
+        search.fill('older search')
+        search.press('Enter')
+        page.wait_for_function("typeof window.finishOlderSearch==='function'")
+        search.fill('latest search')
+        search.press('Enter')
+        latest_match=page.get_by_role('button',name='Įvykis: Latest match',exact=True)
+        latest_match.wait_for()
+        assert page.evaluate("calls.filter(x=>x[0]==='gi_real_scope_list').at(-1)[1]")=={
+            'p_after':None,'p_search':'latest search','p_limit':30}
+        # Yield one browser task so the released RPC and its UI continuation settle.
+        page.evaluate("async () => { finishOlderSearch(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+        assert latest_match.count()==1
+        assert page.get_by_role('button',name='Įvykis: Older match',exact=True).count()==0
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
         page.evaluate("ui.clear()")
