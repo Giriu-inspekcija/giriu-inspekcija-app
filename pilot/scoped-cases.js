@@ -60,6 +60,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   // uses the identical ID. Server-side idempotency and revision guards remain authoritative.
   function mutationForm(parent,label,fields,method,payload,after,stamp,uid){
     if(!isStaff())return;
+    const lockLetterInputs=method==='gi_real_letter_change';
     const requestId=uuid(),details=node('details',null,{className:'card'}),form=node('form');
     details.append(node('summary',label),form);parent.append(details);
     const inputs={};
@@ -96,6 +97,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         status.textContent='Ankstesnio bandymo rezultatas nepatvirtintas. Atkurkite ankstesnes reikšmes ir pakartokite arba patikrinkite atvejį iš naujo.';return;
       }
       writing=true;submit.disabled=true;status.textContent='Išsaugoma…';
+      if(lockLetterInputs)for(const input of Object.values(inputs))input.disabled=true;
       let confirmed=false,result;
       try{
         const allowed=await gate();
@@ -104,8 +106,19 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         retryArgs=args;result=await rpc(method,args);confirmed=true;
         if(live(stamp,uid)){status.textContent='Išsaugota serveryje.';retryArgs=null}
       }catch{
-        if(live(stamp,uid))status.textContent='Nepavyko patvirtinti išsaugojimo. Patikrinkite ryšį; kartojant naudojamas tas pats užklausos ID.';
-      }finally{writing=false;if(live(stamp,uid))submit.disabled=false}
+        if(live(stamp,uid))status.textContent=lockLetterInputs&&retryArgs
+          ?'Nepavyko patvirtinti rašto veiksmo. Pakartokite tą patį veiksmą arba iš naujo atverkite kortelę ir patikrinkite naujausią versiją.'
+          :'Nepavyko patvirtinti išsaugojimo. Patikrinkite ryšį; kartojant naudojamas tas pats užklausos ID.';
+      }finally{
+        writing=false;
+        if(live(stamp,uid)){
+          submit.disabled=false;
+          if(lockLetterInputs){
+            submit.textContent=retryArgs?'Pakartoti tą patį veiksmą':label;
+            for(const input of Object.values(inputs))input.disabled=!!retryArgs;
+          }
+        }
+      }
       if(confirmed&&live(stamp,uid))await after(result);
     });
   }

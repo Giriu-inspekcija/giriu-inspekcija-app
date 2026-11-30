@@ -18,7 +18,34 @@ with sync_playwright() as p:
           const scope={id:'event-id',scope_kind:'incident',cursor_key:'incident:event-id',label:'Synthetic event',description_visible:true};
           const client={
             rpc:async(name,args)=>{calls.push([name,args]);let data=[];
-              if(name==='gi_real_workspace_enabled') data=on;
+              if(name==='gi_real_workspace_enabled'){
+                if(window.holdLetterGate){
+                  window.holdLetterGate=false;
+                  return new Promise(resolve=>{window.releaseLetterGate=()=>resolve({data:on,error:null});});
+                }
+                data=on;
+              }
+              if(name==='gi_real_scope_letters'&&staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
+                data=window.letter?[window.letter]:[];
+              }
+              if(name==='gi_real_letter_change'){
+                if(!staff||!on||args.p_scope!=='incident'||args.p_target!=='event-id')throw Error('Unexpected letter write');
+                const old=window.letter;
+                if(old&&uid===old.actor_id&&args.p_request===old.request_id){
+                  if(JSON.stringify(args)!==old.request_args)throw Error('Retry changed the reviewed request');
+                  return {data:old.revision,error:null};
+                }
+                if(args.p_revision!==(old?.revision??0)||(old&&args.p_letter!==old.letter_id))throw Error('Stale letter revision');
+                const action=args.p_action;
+                if(!((action==='save'&&!old)||(action==='submit'&&old?.action==='save'&&old.author_id===uid)||
+                     (action==='approve'&&old?.action==='submit'&&old.author_id!==uid)))throw Error('Unexpected letter transition');
+                window.letter={letter_id:args.p_letter,revision:args.p_revision+1,action,author_id:old?.author_id??uid,
+                  actor_id:uid,recorded_at:'2026-01-01T00:00:00Z',recipient:args.p_recipient??old?.recipient,
+                  subject:args.p_subject??old?.subject,body:args.p_body??old?.body,note:args.p_note,
+                  request_id:args.p_request,request_args:JSON.stringify(args)};
+                if(action==='approve')return {data:null,error:{message:'Response lost after approval'}};
+                data=window.letter.revision;
+              }
               if(name==='gi_real_scope_list') data=visible?(created?[scope,{id:'case-id',scope_kind:'case',cursor_key:'case:case-id',label:'Synthetic case',description_visible:true}]:[scope]):[];
               if(name==='gi_real_scope_list'&&args.p_search==='older search'){
                 return new Promise(resolve=>{window.finishOlderSearch=()=>resolve({data:[{...scope,label:'Older match'}],error:null});});
@@ -307,6 +334,61 @@ with sync_playwright() as p:
         more_cases.wait_for(state='hidden')
         assert list_error.count()==0 and first_case.count()==1
         assert page.evaluate("calls.filter(([name,a])=>name==='gi_real_scope_list'&&a.p_search==='paged search').map(([,a])=>a.p_after)")==[None]+['incident:page-30']*3
+        # Official letters: a narrow viewport, two staff identities and an interrupted review.
+        page.set_viewport_size({'width':375,'height':667})
+        page.evaluate("visible=true; staff=true; uid='letter-author'; ui.clear(); ui.open()")
+        page.get_by_role('button',name='Įvykis: Synthetic event',exact=True).click()
+        letters=page.locator('section').filter(has=page.get_by_role('heading',name='Oficialūs raštai',exact=True))
+        letters.get_by_text('Kurti rašto juodraštį',exact=True).click()
+        letters.get_by_label('Adresatas',exact=True).fill('Fictional municipality')
+        letters.get_by_label('Tema',exact=True).fill('Synthetic official letter')
+        letters.get_by_label('Rašto tekstas',exact=True).fill('Synthetic text for separate review.')
+        letters.get_by_role('button',name='Kurti rašto juodraštį',exact=True).click()
+        letters.get_by_text('Synthetic official letter · Juodraštis',exact=True).click()
+        assert letters.get_by_text('Synthetic text for separate review.',exact=True).is_visible()
+        submit_letter='Pateikti šią išsaugotą versiją peržiūrai'
+        letters.get_by_text(submit_letter,exact=True).click()
+        letters.get_by_role('button',name=submit_letter,exact=True).click()
+        submitted=letters.get_by_text('Synthetic official letter · Pateikta peržiūrai',exact=True)
+        submitted.click()
+        assert letters.get_by_text('Patvirtinti v2',exact=True).count()==0
+
+        page.evaluate("uid='letter-reviewer'; ui.refresh()")
+        submitted.click()
+        approval_summary=letters.get_by_text('Patvirtinti v2',exact=True)
+        approval_summary.click()
+        approve=letters.get_by_role('button',name='Patvirtinti v2',exact=True)
+        confirmation=letters.get_by_label('Peržiūrėtos versijos patvirtinimas',exact=True)
+        approval_calls="calls.filter(([name,a])=>name==='gi_real_letter_change'&&a.p_action==='approve')"
+        assert letters.get_by_text('Synthetic text for separate review.',exact=True).is_visible()
+        approve.click()
+        assert page.evaluate(approval_calls)==[]
+        confirmation.select_option('yes')
+        page.evaluate('window.holdLetterGate=true')
+        approve.click()
+        page.wait_for_function("typeof window.releaseLetterGate==='function'")
+        page.evaluate("async () => { uid='fresh-reviewer'; releaseLetterGate(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+        assert page.evaluate(approval_calls)==[]
+        assert page.evaluate('letter.revision')==2
+
+        page.evaluate('ui.refresh()')
+        submitted.click()
+        approval_summary.click()
+        confirmation.select_option('yes')
+        approve.click()
+        letters.get_by_role('status').filter(has_text='Nepavyko patvirtinti rašto veiksmo.').wait_for()
+        assert confirmation.is_disabled() and confirmation.input_value()=='yes'
+        retry=letters.get_by_role('button',name='Pakartoti tą patį veiksmą',exact=True)
+        retry.click()
+        letters.get_by_text('Synthetic official letter · Patvirtinta (nepasirašyta)',exact=True).wait_for()
+        attempts=page.evaluate(approval_calls)
+        assert len(attempts)==2 and attempts[0]==attempts[1]
+        assert attempts[0][1]['p_revision']==2 and attempts[0][1]['p_request']
+        assert page.evaluate('letter.revision')==3
+        page.evaluate("staff=false; uid='letter-volunteer'; ui.refresh()")
+        first_task.wait_for()
+        assert letters.count()==0
+
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
         page.evaluate("ui.clear()")
