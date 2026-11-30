@@ -248,6 +248,7 @@
     if(currentUser?.id!==actor)return false;
     if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
       $('workspace').hidden=true;
+      realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
       throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
     }
@@ -515,6 +516,7 @@
       renderFeedback();
       $('workspace').hidden=false;
       restoreWorkspaceUi(uiState);thread.restore();
+      if(activePanel==='realCases')await realCases.refresh();
       return true;
     } catch(error) {
       if(currentUser?.id!==actor)return false;
