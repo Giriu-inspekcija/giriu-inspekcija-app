@@ -1,8 +1,9 @@
 """Focused browser contract for scoped-case UI with synthetic mocked SDK.
 General authorization is exercised by real_case_core.py. The default invocation
-runs mocked SDK tests only. On the bootstrapped disposable Supabase stack,
-set GI_RECEIPT_REQUIRED=1 to require the real Storage journey in the same run,
-or use --real-receipt-storage for the real journey alone. Both require GI_RECEIPT_ fixture values:
+requires a bootstrapped disposable Supabase stack and runs the real Storage
+journey before the mocked SDK suite. Use --real-receipt-storage for the real
+journey alone or --mocked-sdk-only for standalone SDK fixture checks.
+The real journey requires GI_RECEIPT_ fixture values:
 API_URL, ANON_KEY, DB_PORT, DB_PASSWORD, SUBMIT_USER_ID, SUBMIT_TOKEN,
 REVIEW_USER_ID and REVIEW_TOKEN. Require the real private receipt Storage PASS
 marker; a green mocked SDK run does not verify this contract.
@@ -56,6 +57,12 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
             // Storage has accepted the bytes, but the expense is not finalized yet.
             const pending=await receiptGet(path);
             if(![400,403,404].includes(pending.status))throw Error('Pending receipt GET was not denied');
+            const [,reservation]=trace.find(([step,,reservedPath])=>step==='gi_real_reserve_receipt'&&reservedPath===path);
+            const lookup=await realRpc('gi_real_project_expenses',{
+              p_project:reservation.p_project,p_id:reservation.p_id,p_after:null
+            });
+            if(lookup.error||!Array.isArray(lookup.data)||lookup.data.length!==0)
+              throw Error('Pending receipt appeared in exact expense lookup');
           }
           return {error:r.ok?null:{message:'Storage upload rejected'}};
         },download:async path=>{
@@ -238,10 +245,15 @@ if __name__=='__main__':
     required=environ.get('GI_RECEIPT_REQUIRED','0')
     if required not in ('0','1'):
         raise SystemExit('GI_RECEIPT_REQUIRED must be 0 or 1')
-    storage_only=sys.argv[1:]==['--real-receipt-storage']
-    if storage_only or required=='1':
+    mode=sys.argv[1:]
+    if mode not in ([],['--real-receipt-storage'],['--mocked-sdk-only']):
+        raise SystemExit('Usage: real_case_ui.py [--real-receipt-storage | --mocked-sdk-only]')
+    if mode==['--mocked-sdk-only']:
+        if required=='1':
+            raise SystemExit('Mocked-only mode conflicts with required receipt Storage')
+    else:
         run_disposable_receipt_browser()
-    if storage_only:
+    if mode==['--real-receipt-storage']:
         raise SystemExit(0)
 
 with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
