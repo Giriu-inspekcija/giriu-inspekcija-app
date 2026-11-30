@@ -496,6 +496,22 @@ def self_test():
  assert classify_failure(404)=='missing'
  assert retry_delay(0,60)==60 and retry_delay(4)>=32
  assert not proven_runs('x',None,QUICK)
+ # Simulate lost successful PATCH response and a competing writer; no network.
+ old_ref,old_gh,old_pause=globals()['ref_sha'],globals()['gh'],globals()['pause_retry']
+ state={'ref':'old','patches':0}
+ def fake_ref(branch):return state['ref']
+ def fake_gh(path,method='GET',body=None):
+  state['patches']+=1;state['ref']=body['sha']
+  raise InfrastructureError('simulated lost response')
+ try:
+  globals()['ref_sha']=fake_ref;globals()['gh']=fake_gh;globals()['pause_retry']=lambda *args:None
+  advance_ref('test','old','new')
+  assert state=={'ref':'new','patches':1}
+  try:advance_ref('test','old','other');raise AssertionError('stale writer accepted')
+  except GitHubError:pass
+  assert state=={'ref':'new','patches':1}
+ finally:
+  globals()['ref_sha']=old_ref;globals()['gh']=old_gh;globals()['pause_retry']=old_pause
  print('PASS V2.3 transport classification, retry budget, CI reuse and review policy')
 def targeted_checks(head,checks):
  # A new workflow may not yet be dispatchable from default branch. Fail safe to full pilot.
@@ -535,7 +551,7 @@ def verified_evidence(head,rr,baseline,paths):
     except (OSError,subprocess.TimeoutExpired):
      item['synthetic_pass_markers']=[]
   result['runs'].append(item)
- compare=gh(ROOT+'/compare/'+baseline+'...'+head)
+ compare=gh(ROOT+'/compare/'+baseline+'...'+head) if baseline!=head else {'merge_base_commit':{'sha':head},'files':[]}
  if baseline!=head and compare.get('merge_base_commit',{}).get('sha')!=baseline:
   raise RuntimeError('review baseline is not an ancestor')
  result['change_manifest']={'baseline':baseline,'files':[{'path':x['filename'],'status':x['status'],'additions':x.get('additions',0),'deletions':x.get('deletions',0),'in_block':x['filename'] in paths} for x in compare.get('files',[])]}
@@ -563,6 +579,14 @@ def main():
  if v['head']!=head:
   # Resume only a precisely checkpointed publication, never an unknown write.
   if v.get('pending_commit')!=head or v.get('pending_parent')!=v['head']:raise GitHubError('unreconciled head; manual review required')
+  v=ledger_update({'phase':'testing','candidate_head':head,'pending_commit':None,'pending_parent':None},head)
+ if v.get('pending_commit') and v.get('pending_parent')==head:
+  candidate=v['pending_commit']
+  co=gh(ROOT+'/commits/'+candidate)
+  if [p['sha'] for p in co['parents']]!=[head] or not co.get('files') or any(x['filename'] not in ALLOWED for x in co['files']):raise GitHubError('pending publication scope changed')
+  if current()[0]!=head:raise GitHubError('pending publication head changed')
+  advance_ref(BRANCH,head,candidate)
+  head=candidate
   v=ledger_update({'phase':'testing','candidate_head':head,'pending_commit':None,'pending_parent':None},head)
  first=v.get('phase')=='authorized-v23'
  results=[x for x in v.get('blocks',[]) if x.get('status')=='accepted-synthetic']
