@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "V2.2 authorized; exact launch checks, review existing map work before editing",
+  "status": "held",
+  "owner": "manual-v23-infrastructure-20261130",
+  "mode": "manual",
+  "phase": "Authorize resilient V2.3 same-run recovery and verified CI reuse",
   "checkpoint": {
     "main": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
     "active_issue": 93,
@@ -223,7 +223,8 @@
         "ci_seconds": 494.9
       }
     ],
-    "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618"
+    "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618",
+    "v23_launch": "5743112f7e1d2475865fc95bbd70002513d878ef"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -237,6 +238,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-11-30T20:56:07.357Z",
+  "target": "PR94"
 }
