@@ -86,7 +86,28 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     page.get_by_label('Projektas',exact=True).select_option(project_id)
     page.get_by_label('Suma (EUR)',exact=True).fill('12,30')
     page.get_by_label('Išlaidų paskirtis',exact=True).fill('Synthetic private receipt')
-    page.get_by_label('Fotografuoti kvitą',exact=True).evaluate('''(input,encoded)=>{
+    camera=page.get_by_label('Fotografuoti kvitą',exact=True)
+    submit=page.get_by_role('button',name='Pateikti išlaidas',exact=True)
+    writes=[]
+
+    def record_write(request):
+        path=urlsplit(request.url).path
+        if request.method=='POST' and (path.startswith('/storage/v1/object/') or path.rsplit('/',1)[-1] in (
+            'gi_real_reserve_receipt','gi_real_finalize_receipt','gi_real_submit_expense_receipt')):
+            writes.append(path)
+
+    page.on('request',record_write)
+    for size in (0,10485761):
+        camera.evaluate('''(input,size)=>{
+          const transfer=new DataTransfer();
+          transfer.items.add(new File([new Uint8Array(size)],'invalid.png',{type:''}));
+          input.files=transfer.files;input.dispatchEvent(new Event('change',{bubbles:true}));
+        }''',size)
+        submit.click()
+        page.get_by_role('status').filter(has_text='Kvito failas negali būti tuščias arba didesnis nei 10 MiB.').wait_for()
+        assert camera.is_enabled() and submit.is_enabled() and not writes
+    page.remove_listener('request',record_write)
+    camera.evaluate('''(input,encoded)=>{
       const file=new File([Uint8Array.from(atob(encoded),c=>c.charCodeAt(0))],'original.png',{type:''});
       const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
       input.dispatchEvent(new Event('change',{bubbles:true}));
@@ -94,6 +115,9 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     page.get_by_role('button',name='Pateikti išlaidas',exact=True).click()
     retry=page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True)
     retry.wait_for()
+    assert page.evaluate('trace.map(([step])=>step)')==[
+        'gi_real_reserve_receipt','upload','gi_real_finalize_receipt'
+    ], 'Expected Storage and finalize to succeed before the synthetic response loss'
     committed,=list_rows()['data']
     retry.click()
     success=page.get_by_role('status').filter(has_text='Išlaidos pateiktos serveryje.')
