@@ -634,8 +634,15 @@ CREATE POLICY gi_real_receipt_insert ON storage.objects FOR INSERT TO authentica
  WITH CHECK(bucket_id='gi-real-receipts' AND private.gi_real_receipt_upload_allowed(name));
 -- Only direct authenticated upload, not creation of a reusable signed upload URL.
 CREATE POLICY gi_real_receipt_insert_guard ON storage.objects AS RESTRICTIVE FOR INSERT TO authenticated
- WITH CHECK(bucket_id<>'gi-real-receipts' OR (storage.allow_only_operation('object.upload')
-   AND private.gi_real_receipt_upload_allowed(name)));
+ WITH CHECK(bucket_id<>'gi-real-receipts' OR (
+   private.gi_real_receipt_upload_allowed(name) AND (
+     current_setting('storage.operation',true) IN ('object.upload','storage.object.upload')
+     -- Older Storage builds may set request scope but not an operation.
+     -- Match only the exact raw upload route, never a signed-upload route.
+     OR (nullif(current_setting('storage.operation',true),'') IS NULL
+       AND current_setting('request.method',true)='POST'
+       AND current_setting('request.path',true) IN (
+         '/object/gi-real-receipts/'||name,'/storage/v1/object/gi-real-receipts/'||name)))));
 CREATE POLICY gi_real_receipt_read_guard ON storage.objects AS RESTRICTIVE FOR SELECT TO authenticated
  USING(bucket_id<>'gi-real-receipts');
 CREATE POLICY gi_real_receipt_update_guard ON storage.objects AS RESTRICTIVE FOR UPDATE TO authenticated

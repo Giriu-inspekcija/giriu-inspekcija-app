@@ -619,6 +619,9 @@ def exercise_real_case_core(chief):
                              headers=headers(fresh),json={},timeout=10).ok
         uploaded=http.post(url,headers=headers(fresh),data=original,timeout=10)
         assert uploaded.ok,(uploaded.status_code,uploaded.text[:200])
+        # Model a lost upload response: retry the same POST without overwriting,
+        # then finish the original reservation through finalize below.
+        assert not http.post(url,headers=headers(fresh),data=original,timeout=10).ok
         assert not http.post(url,headers={**headers(fresh),'x-upsert':'true'},data=png,timeout=10).ok
         assert not http.get(url,headers=headers(outsider),timeout=10).ok
         rpc(finalize,payload,other,deny)
@@ -634,6 +637,25 @@ def exercise_real_case_core(chief):
         assert detail['duplicate_claimed_sha256'] is bool(n) and detail['duplicate_original'] is False
         assert 'receipt_base64' not in detail and 'receipt_claimed_sha256' not in detail
         assert expenses(outsider,expense_id=rid)==[]
+    # Keep the PNG valid at each byte boundary using a private ancillary chunk.
+    limit=10*1024*1024
+    def sized_png(size):
+        return original[:-12]+chunk(b'raNd',bytes(size-len(original)-12))+original[-12:]
+
+    for size in (limit-1,limit):
+        data=sized_png(size)
+        assert len(data)==size
+        rid=str(uuid.uuid4())
+        path=rpc(reserve,dict(reservation,p_id=rid,p_size=size,
+                              p_sha256=hashlib.sha256(data).hexdigest()),fresh)
+        url=storage_base+bucket+path
+        if size==limit:
+            over=http.post(url,headers=headers(fresh),data=sized_png(limit+1),timeout=30)
+            assert not over.ok,over.status_code
+        uploaded=http.post(url,headers=headers(fresh),data=data,timeout=30)
+        assert uploaded.ok,(size,uploaded.status_code,uploaded.text[:200])
+        assert rpc(finalize,dict(payload,p_id=rid),fresh)==rid
+        assert expenses(other,expense_id=rid)[0]['receipt_size']==size
     print('PASS private receipt reservation, raw Storage upload, metadata finalization and scoped duplicate claims',flush=True)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
     assert expense_projects(fresh)==[]
