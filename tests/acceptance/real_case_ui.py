@@ -24,6 +24,15 @@ with sync_playwright() as p:
                 return new Promise(resolve=>{window.finishOlderSearch=()=>resolve({data:[{...scope,label:'Older match'}],error:null});});
               }
               if(name==='gi_real_scope_list'&&args.p_search==='latest search')data=[{...scope,label:'Latest match'}];
+              if(name==='gi_real_scope_list'&&args.p_search==='paged search'){
+                const item=i=>({...scope,id:'page-'+i,cursor_key:'incident:page-'+i,label:'Paged match '+i});
+                if(args.p_after===null)data=Array.from({length:30},(_,i)=>item(i+1));
+                else if(args.p_after==='incident:page-30'){
+                  const attempts=calls.filter(([rpc,a])=>rpc===name&&a.p_search==='paged search'&&a.p_after!==null).length;
+                  if(attempts<=2)return {data:null,error:{message:'Synthetic pagination failure'}};
+                  data=[item(31)];
+                }else throw Error('Unexpected pagination cursor');
+              }
               if(name==='gi_real_scope_work'&&!staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
                 const work=Array.from({length:31},(_,i)=>({id:'work-'+(i+1),title:'Synthetic task '+(i+1),instructions:'Read only'}));
                 const start=args.p_after===null?0:work.findIndex(x=>x.id===args.p_after)+1;
@@ -152,6 +161,24 @@ with sync_playwright() as p:
         page.evaluate("async () => { finishOlderSearch(); await new Promise(resolve=>setTimeout(resolve,0)); }")
         assert latest_match.count()==1
         assert page.get_by_role('button',name='Įvykis: Older match',exact=True).count()==0
+        search.fill('paged search')
+        search.press('Enter')
+        more_cases=page.get_by_role('button',name='Rodyti daugiau',exact=True)
+        first_case=page.get_by_role('button',name='Įvykis: Paged match 1',exact=True)
+        last_case=page.get_by_role('button',name='Įvykis: Paged match 31',exact=True)
+        list_error=page.get_by_role('status').filter(has_text='Nepavyko gauti atvejų sąrašo.')
+        for attempt in (1,2):
+            more_cases.click()
+            page.wait_for_function("n=>calls.filter(([name,a])=>name==='gi_real_scope_list'&&a.p_search==='paged search'&&a.p_after!==null).length===n",arg=attempt)
+            list_error.wait_for()
+            assert page.get_by_text('Nepavyko gauti atvejų sąrašo. Bandykite dar kartą.',exact=True).count()==1
+            assert first_case.count()==1 and last_case.count()==0
+            assert more_cases.is_enabled()
+        more_cases.click()
+        last_case.wait_for()
+        more_cases.wait_for(state='hidden')
+        assert list_error.count()==0 and first_case.count()==1
+        assert page.evaluate("calls.filter(([name,a])=>name==='gi_real_scope_list'&&a.p_search==='paged search').map(([,a])=>a.p_after)")==[None]+['incident:page-30']*3
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
         page.evaluate("ui.clear()")
