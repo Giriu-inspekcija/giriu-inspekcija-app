@@ -870,7 +870,13 @@ window.giIncidentLocation=function(){
   el('mapFullscreen').addEventListener('click',()=>fullscreen(!panel.classList.contains('map-fullscreen')));
   el('mapDone').addEventListener('click',()=>{if(viewer){closeView();return;}closeMap();el('incidentMapOpen').focus({preventScroll:true});});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('map-fullscreen')){e.preventDefault();fullscreen(false);}});
-  el('incidentLocationClear').addEventListener('click',()=>{input.value='';reset();});
+  el('incidentLocationClear').addEventListener('click',()=>{
+    if(viewer)return;
+    stop();best=null;selected=null;extras=[];input.value='';
+    updatePoints();pin.hidden=gpsDot.hidden=gpsCircle.hidden=true;extraLayer.replaceChildren();
+    if(!inspectMode||!inspected)showPointInfo(null);
+    gpsStatus.textContent='Vieta nepasirinkta.';status.textContent='';
+  });
 
   const local=e=>{const r=map.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top];};
   const pair=()=>{const [a,b]=[...pointers.values()];return {mid:[(a[0]+b[0])/2,(a[1]+b[1])/2],distance:Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1]))};};
