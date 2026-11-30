@@ -1,0 +1,28 @@
+name: GI bounded API development session
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: gi-api-development-20261130
+  cancel-in-progress: false
+jobs:
+  develop:
+    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == 'e2bdde53c91efc969d381dd49334951e5ca74e27' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 140
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run fixed bounded publisher (never execute proposed code)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python3 scripts/gi-bounded-api-worker.py
