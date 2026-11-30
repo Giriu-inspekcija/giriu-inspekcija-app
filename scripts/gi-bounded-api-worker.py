@@ -4,43 +4,19 @@ REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
 END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=180)
-MAX_CALLS=20
+MAX_CALLS=13
 RESERVE_USD=0.45
-PREVIOUS_USD=16.46 # prior reservation estimates, not actual charges
-BASELINE='95f95c33071206daa17eedca58b51f9f04f81d8f'
+PREVIOUS_USD=19.61 # prior reservation estimates, not actual charges
+BASELINE='2d7023d64004b0d09694bab9e9dca6db9d216d50'
 QUICK=['ci.yml','pilot-acceptance.yml']
 CHECKS=QUICK+['gi-time-project-defaults.yml']
 FINAL_CHECKS=CHECKS+['gi-isolated-restore.yml']
 PLAN=[
  [
-  "Resume package 5 on failed exact head. Verified CI log run 46420668904 job 141854707288: tests/acceptance/real_case_ui.py line 501 TimeoutError waiting for 'Išlaidos pateiktos serveryje.' after selecting a camera PNG >65536 bytes. Previous UI silently compressed to JPEG; last commit intentionally rejects >64 KiB to preserve original. Fix this real contract mismatch without weakening coverage: assert oversize rejection, no additional submission RPC, then submit a small valid camera PNG and verify original bytes/MIME unchanged, count/ID/amount/compensation and downstream assertions. Keep duplicate detection and role boundaries. 64 KiB is synthetic-only; real receipts need private Storage architecture and practical file size, explicitly record blocker. No fake production success.",
+  "Repair exact failed package 4, run 46431287935 job 141891456531. Direct real API tests already PASS, synthetic browser journey fails at real_case_ui.py line 179 waiting for Sutrumpinkite pavadinimą. New typed response purpose p_purpose='response' no longer prefixes title, 180 chars valid, no old prefix-dependent length restriction. Inspect and update synthetic SDK mock to persist purpose, verify raw title, explicit purpose, separate visible response label, valid canonical URL and exact RPC args, plus negative invalid source and appropriate actual length validation; keep direct negative and retry tests. Do not remove meaningful security or behavior coverage. Check remaining response assertions and ordinary links for changed contract. Use typed purpose rather than old title prefix.",
   [
    "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_ui.py",
-   "tests/acceptance/real_case_prototype.sql"
-  ]
- ],
- [
-  "Complete scoped letter authorization: explicitly enabled active volunteer with relevant scoped work/document permission, server-side authorization per action, distinct staff reviewer and closed gate. Add direct negative tests for other scopes, revocation and no reviewer self-approval. Keep existing staff behavior.",
-  [
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
-  ]
- ],
- [
-  "Complete letter UI and export: accessible permitted volunteer author workflow and staff review, selected saved version using existing giDocumentExport.docx/printDocument, clear author and status, accurate recipient and subject, wording Rašto projektas, no signatures or send. Browser regression. Do not grant extra scope visibility.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_ui.py",
-   "pilot/document-export.js"
-  ]
- ],
- [
-  "Persist institution response type or explicit related letter/work linkage within existing scoped links, canonical Google IDs, no new register, no external ACL or live import. Direct API tests and render stored metadata in UI if feasible.",
-  [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_prototype.sql",
-   "tests/acceptance/real_case_core.py"
+   "tests/acceptance/real_case_ui.py"
   ]
  ],
  [
@@ -222,7 +198,7 @@ def publish(observed,changed,summary):
 def observed_baseline_failure(head):return head==BASELINE
 
 def main():
- log('Authorized completion session: up to 180 minutes and 20 remaining authorized API calls; $9.00 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
+ log('Authorized completion session: up to 180 minutes and 13 remaining authorized API calls; $5.85 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
  # Only configuration changed in the trigger commit. Reuse verified functional baseline.
@@ -230,7 +206,7 @@ def main():
  if [p['sha'] for p in trigger['parents']]!=[BASELINE] or set(f['filename'] for f in trigger['files'])!={'scripts/gi-bounded-api-worker.py','.github/workflows/gi-bounded-api-worker.yml'}:
   raise RuntimeError('unexpected trigger commit')
  rr=runs(BASELINE,QUICK)
- if not all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr) or [x['id'] for x in rr]!=[46420659674,46420668904] or [x['conclusion'] for x in rr]!=['success','failure']:
+ if not all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr) or [x['id'] for x in rr]!=[46431279681,46431287935] or [x['conclusion'] for x in rr]!=['success','failure']:
   raise RuntimeError('prior exact-head failure baseline not verified')
  log('Reusing exact failed baseline '+BASELINE[:12]+' and externally verified traceback; no redundant initial checks')
  pending=[]
@@ -245,7 +221,7 @@ def main():
   task,paths=PLAN[index];err=failures(rr) if failed else ''
   if failed:
    task='Repair current failed CI first; do not remove tests. '+task
-   if index==0 and observed_baseline_failure(head):err+='\nVerified traceback: real_case_ui.py line 501 TimeoutError awaiting Išlaidos pateiktos serveryje. after >65536-byte PNG camera upload, old test expected lossy JPEG conversion; UI now rejects oversized originals.'
+   if index==0 and observed_baseline_failure(head):err+='\nVerified traceback: real_case_ui.py line 179 TimeoutError awaiting Sutrumpinkite pavadinimą in response form. Old synthetic browser expects prefix-derived length rejection and prefixed title; typed purpose now separates title and purpose. Direct API tests passed. Inspect synthetic mock and all dependent assertions.'
   observed=current()
   if observed[0]!=head:raise RuntimeError('concurrent head changed')
   src={p:content(p,head) for p in paths}

@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   develop:
-    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '95f95c33071206daa17eedca58b51f9f04f81d8f' && github.run_attempt == 1
+    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '2d7023d64004b0d09694bab9e9dca6db9d216d50' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 185
     permissions:
