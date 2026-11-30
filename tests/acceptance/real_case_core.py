@@ -412,6 +412,55 @@ def exercise_real_case_core(chief):
     response=http.get(paths['event'],headers=headers(fresh),timeout=10)
     assert response.ok and response.content==png,response.status_code
     assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={sibling_work}
+    # Expense permissions are independent of the live full case grant and staff role alone.
+    project, unrelated, expense = (str(uuid.uuid4()) for _ in range(3))
+    author, reviewer, nonmember = (str(uuid.UUID(x)) for x in (vol_id, other_id, outsider_id))
+    sql(f"INSERT INTO private.gi_real_expense_projects(id) VALUES ('{project}'),('{unrelated}'); "
+        "INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES "
+        f"('{project}','{author}','submit'),('{project}','{reviewer}','review'),"
+        f"('{project}','{reviewer}','submit'),('{unrelated}','{nonmember}','submit')")
+    submit_expense='gi_real_submit_expense'
+    review_expense='gi_real_review_expense'
+    list_expenses='gi_real_project_expenses'
+    submission={'p_project':project,'p_id':expense,'p_amount_eur_cents':1250,
+                'p_description':'Synthetic travel cost','p_png_base64':base64.b64encode(png).decode('ascii')}
+    decision={'p_project':project,'p_id':expense,'p_decision':'accepted','p_note':'Synthetic receipt checked'}
+    def expenses(token, project_id=project, expense_id=None):
+        return rpc(list_expenses,{'p_project':project_id,'p_id':expense_id,'p_after':None},token)
+    rpc(submit_expense,submission,outsider,deny)
+    rpc(submit_expense,dict(submission,p_project=unrelated),fresh,deny)
+    rpc(submit_expense,dict(submission,p_amount_eur_cents=0),fresh,deny)
+    rpc(submit_expense,dict(submission,p_png_base64='YWJj'),fresh,deny)
+    assert rpc(submit_expense,submission,fresh)==expense
+    assert rpc(submit_expense,submission,fresh)==expense
+    rpc(submit_expense,dict(submission,p_amount_eur_cents=1251),fresh,deny)
+    rpc(submit_expense,submission,other,deny)  # Another author cannot claim the same request ID.
+    listing=expenses(other)
+    assert len(listing)==1 and listing[0]['id']==expense and listing[0]['state']=='submitted'
+    assert 'png_base64' not in listing[0] and listing[0]['amount_eur_cents']==1250
+    for t in (fresh,other):
+        assert base64.b64decode(expenses(t,expense_id=expense)[0]['png_base64'])==png
+    for t in (outsider,candidate,chief):
+        assert expenses(t)==[] and expenses(t,expense_id=expense)==[]
+    assert expenses(outsider,unrelated,expense)==[] and expenses(other,unrelated,expense)==[]
+    rpc(list_expenses,{'p_project':project,'p_id':expense,'p_after':None},None,{401,403,404})
+    rpc(review_expense,decision,fresh,deny)
+    rpc(review_expense,decision,chief,deny)
+    rpc(review_expense,dict(decision,p_project=unrelated),other,deny)
+    own_expense=str(uuid.uuid4())
+    assert rpc(submit_expense,dict(submission,p_id=own_expense),other)==own_expense
+    assert expenses(fresh,expense_id=own_expense)==[]
+    rpc(review_expense,dict(decision,p_id=own_expense),other,deny)
+    assert expenses(other,expense_id=own_expense)[0]['state']=='submitted'
+    assert rpc(review_expense,decision,other) is True
+    assert rpc(review_expense,decision,other) is True
+    rpc(review_expense,dict(decision,p_decision='declined'),other,deny)
+    reviewed=expenses(fresh,expense_id=expense)[0]
+    assert reviewed['state']=='accepted' and reviewed['reviewer_id']==other_id and reviewed['reviewed_at']
+    sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
+    assert expenses(fresh)==[] and expenses(fresh,expense_id=expense)==[]
+    rpc(submit_expense,submission,fresh,deny)
+    print('PASS project expense submission, private receipt bytes, separate staff review and grant revocation',flush=True)
     # Test letters with a live full volunteer grant, not just an unentitled reader.
     letter=str(uuid.uuid4())
     def letter_action(action,revision,**fields):

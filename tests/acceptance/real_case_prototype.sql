@@ -431,6 +431,123 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
 
+-- III.3: synthetic projects and project permissions; populated only by acceptance fixtures.
+CREATE TABLE private.gi_real_expense_projects(id uuid PRIMARY KEY);
+CREATE TABLE private.gi_real_expense_members(
+  project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+  user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+  permission text NOT NULL CHECK(permission IN ('submit','review')),
+  PRIMARY KEY(project_id,user_id,permission)
+);
+CREATE TABLE private.gi_real_expenses(
+  project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+  id uuid NOT NULL,
+  author_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+  amount_eur_cents integer NOT NULL CHECK(amount_eur_cents BETWEEN 1 AND 10000000),
+  description text NOT NULL CHECK(char_length(description) BETWEEN 1 AND 500),
+  evidence_png bytea NOT NULL CHECK(octet_length(evidence_png) BETWEEN 45 AND 65536),
+  submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  decision text CHECK(decision IN ('accepted','declined')),
+  reviewer_id uuid REFERENCES public.gi_profiles(id),
+  review_note text CHECK(char_length(review_note) BETWEEN 1 AND 500),
+  reviewed_at timestamptz,
+  CHECK(num_nonnulls(decision,reviewer_id,review_note,reviewed_at) IN (0,4)),
+  CHECK(reviewer_id IS DISTINCT FROM author_id),
+  PRIMARY KEY(project_id,id)
+);
+ALTER TABLE private.gi_real_expense_projects ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.gi_real_expense_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.gi_real_expenses ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_expense_projects,private.gi_real_expense_members,private.gi_real_expenses FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_expense_access(p_project uuid,p_permission text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT private.gi_real_cases_enabled() IS TRUE
+    AND CASE p_permission
+      WHEN 'submit' THEN private.gi_role() IN ('volunteer','admin','coordinator')
+      WHEN 'review' THEN private.gi_real_staff() IS TRUE
+      ELSE false END
+    AND EXISTS(SELECT 1 FROM private.gi_real_expense_members m
+      WHERE m.project_id=p_project AND m.user_id=auth.uid() AND m.permission=p_permission)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_expense_access(uuid,text) FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_png bytea;
+BEGIN
+  IF private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
+    RAISE EXCEPTION 'Project submission access required';
+  END IF;
+  -- Small synthetic fixture only; structural markers are not a full PNG validation or malware scan.
+  IF p_png_base64 IS NULL OR octet_length(p_png_base64)>87384 THEN RAISE EXCEPTION 'Invalid receipt evidence'; END IF;
+  v_png:=decode(p_png_base64,'base64');
+  IF octet_length(v_png) NOT BETWEEN 45 AND 65536
+     OR substring(v_png FROM 1 FOR 16)<>decode('89504e470d0a1a0a0000000d49484452','hex')
+     OR substring(v_png FROM octet_length(v_png)-11)<>decode('0000000049454e44ae426082','hex')
+    THEN RAISE EXCEPTION 'Invalid receipt evidence'; END IF;
+  INSERT INTO private.gi_real_expenses(project_id,id,author_id,amount_eur_cents,description,evidence_png)
+    VALUES(p_project,p_id,auth.uid(),p_amount_eur_cents,trim(p_description),v_png)
+    ON CONFLICT(project_id,id) DO NOTHING;
+  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_expenses e
+    WHERE e.project_id=p_project AND e.id=p_id AND e.author_id=auth.uid()
+      AND e.amount_eur_cents=p_amount_eur_cents AND e.description=trim(p_description) AND e.evidence_png=v_png)
+    THEN RAISE EXCEPTION 'Expense request conflicts'; END IF;
+  RETURN p_id;
+END $$;
+CREATE FUNCTION public.gi_real_submit_expense(p_project uuid,p_id uuid,p_amount_eur_cents integer,p_description text,p_png_base64 text) RETURNS uuid
+LANGUAGE sql SET search_path='' AS $$
+  SELECT private.gi_real_submit_expense(p_project,p_id,p_amount_eur_cents,p_description,p_png_base64)
+$$;
+
+CREATE FUNCTION private.gi_real_review_expense(p_project uuid,p_id uuid,p_decision text,p_note text) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+  IF private.gi_real_expense_access(p_project,'review') IS NOT TRUE THEN
+    RAISE EXCEPTION 'Project review access required';
+  END IF;
+  IF p_decision IS NULL OR p_decision NOT IN ('accepted','declined') OR p_note IS NULL
+     OR char_length(trim(p_note)) NOT BETWEEN 1 AND 500 THEN RAISE EXCEPTION 'Invalid expense decision'; END IF;
+  UPDATE private.gi_real_expenses e SET decision=p_decision,reviewer_id=auth.uid(),
+    review_note=trim(p_note),reviewed_at=clock_timestamp()
+    WHERE e.project_id=p_project AND e.id=p_id AND e.author_id<>auth.uid() AND e.decision IS NULL;
+  IF FOUND OR EXISTS(SELECT 1 FROM private.gi_real_expenses e
+    WHERE e.project_id=p_project AND e.id=p_id AND e.reviewer_id=auth.uid()
+      AND e.decision=p_decision AND e.review_note=trim(p_note)) THEN RETURN true; END IF;
+  RAISE EXCEPTION 'Expense not available for this review';
+END $$;
+CREATE FUNCTION public.gi_real_review_expense(p_project uuid,p_id uuid,p_decision text,p_note text) RETURNS boolean
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_review_expense(p_project,p_id,p_decision,p_note) $$;
+
+-- Lists never include bytes. An exact, authorized lookup can retrieve the original.
+CREATE FUNCTION private.gi_real_project_expenses(p_project uuid,p_id uuid,p_after uuid) RETURNS SETOF jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT jsonb_build_object('id',e.id,'project_id',e.project_id,'author_id',e.author_id,
+    'amount_eur_cents',e.amount_eur_cents,'description',e.description,'submitted_at',e.submitted_at,
+    'state',coalesce(e.decision,'submitted'),'reviewer_id',e.reviewer_id,
+    'review_note',e.review_note,'reviewed_at',e.reviewed_at)
+    || CASE WHEN p_id IS NOT NULL THEN jsonb_build_object('png_base64',encode(e.evidence_png,'base64')) ELSE '{}'::jsonb END
+  FROM private.gi_real_expenses e
+  WHERE e.project_id=p_project AND (p_id IS NULL OR e.id=p_id) AND (p_after IS NULL OR e.id>p_after)
+    AND ((SELECT private.gi_real_expense_access(p_project,'review'))
+      OR (e.author_id=auth.uid() AND (SELECT private.gi_real_expense_access(p_project,'submit'))))
+  ORDER BY e.id LIMIT 25
+$$;
+CREATE FUNCTION public.gi_real_project_expenses(p_project uuid,p_id uuid,p_after uuid) RETURNS SETOF jsonb
+LANGUAGE sql STABLE SET search_path='' AS $$ SELECT * FROM private.gi_real_project_expenses(p_project,p_id,p_after) $$;
+
+DO $$
+DECLARE sch text; sig text;
+BEGIN
+  FOREACH sch IN ARRAY ARRAY['private','public'] LOOP
+    FOREACH sig IN ARRAY ARRAY['gi_real_submit_expense(uuid,uuid,integer,text,text)',
+      'gi_real_review_expense(uuid,uuid,text,text)','gi_real_project_expenses(uuid,uuid,uuid)'] LOOP
+      EXECUTE format('REVOKE ALL ON FUNCTION %I.%s FROM PUBLIC,anon,authenticated',sch,sig);
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %I.%s TO authenticated',sch,sig);
+    END LOOP;
+  END LOOP;
+END $$;
+
 -- III.1: internal official-letter review, disposable acceptance prototype only.
 -- Each transition appends a full snapshot; approval is neither signature nor dispatch.
 CREATE TABLE public.gi_real_letter_versions(
