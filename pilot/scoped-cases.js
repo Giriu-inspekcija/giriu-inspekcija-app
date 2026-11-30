@@ -534,12 +534,103 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(!active()||reload.disabled)return;
       reload.disabled=true;
       try{
-        const projects=(await rpc('gi_real_my_expense_projects')).filter(p=>p.can_submit===true);
+        const projects=(await rpc('gi_real_my_expense_projects')).filter(p=>p.can_submit===true||p.can_review===true);
         if(!active())return;
         if(!projects.length){box.remove();return}
-        render(projects);loadStatus.remove();reload.remove();box.hidden=false;
+        const submissions=projects.filter(p=>p.can_submit===true);
+        if(submissions.length)render(submissions);
+        renderLists(projects);loadStatus.remove();reload.remove();box.hidden=false;
       }catch{if(active()){loadStatus.textContent='Nepavyko įkelti išlaidų projektų.';box.hidden=false}}
       finally{reload.disabled=false}
+    }
+    function renderLists(projects){
+      const picker=node('select'),label=node('label','Išlaidų peržiūros projektas',{className:'field'}),view=node('div');
+      picker.append(node('option','Pasirinkite projektą',{value:''}));
+      for(const p of projects)picker.append(node('option',p.label,{value:p.project_id}));
+      label.append(picker);box.append(label,view);
+      const states={submitted:'Pateikta',accepted:'Priimta',declined:'Atmesta'};
+      picker.addEventListener('change',show);
+      function show(){
+        if(!active())return;
+        view.replaceChildren();
+        const project=projects.find(p=>p.project_id===picker.value);
+        if(!project)return;
+        const pane=node('div'),items=node('div'),status=node('p','',{role:'status'});
+        const current=()=>active()&&pane.isConnected&&picker.value===project.project_id;
+        const canReview=project.can_review===true;
+        const more=button('Rodyti daugiau išlaidų',loadPage);more.hidden=true;
+        const refresh=button('Atnaujinti išlaidų sąrašą',show);
+        let after=null;
+        message(pane,canReview?'Projekto išlaidos. Sprendimas neatlieka mokėjimo.':'Mano pateiktos išlaidos');
+        pane.append(refresh,items,more,status);view.append(pane);
+        void loadPage();
+        async function loadPage(){
+          if(!current()||more.disabled)return;
+          more.disabled=true;status.textContent='Įkeliama…';
+          try{
+            const rows=await rpc('gi_real_project_expenses',{p_project:project.project_id,p_id:null,p_after:after});
+            if(!current())return;
+            for(const x of rows){
+              if(x.project_id===project.project_id&&(canReview||x.author_id===uid))renderRow(x);
+            }
+            status.textContent=rows.length?'':(after===null?'Nėra prieinamų išlaidų.':'Daugiau išlaidų nėra.');
+            after=rows.at(-1)?.id??after;more.hidden=rows.length<25;
+          }catch{if(current())status.textContent='Nepavyko įkelti išlaidų sąrašo. Bandykite dar kartą.';}
+          finally{if(current())more.disabled=false;}
+        }
+        function renderRow(x){
+          const card=node('article',null,{className:'card'}),state=node('p'),receiptStatus=node('p','',{role:'status'});
+          const key={p_project:project.project_id,p_id:x.id};
+          const showState=(value,note)=>{state.textContent=(states[value]||'Nežinoma būsena')+(note?' · Peržiūros pastaba: '+note:'');};
+          message(card,x.purpose+' · '+(x.amount_eur_cents/100).toFixed(2)+' EUR'+(x.author_id===uid?' · Mano išlaidos':''));
+          message(card,x.request_compensation?'Prašoma kompensacijos':'Kompensacijos neprašoma');
+          showState(x.state,x.review_note);card.append(state);
+          const receipt=button('Atsisiųsti kvito originalą',async()=>{
+            if(!current()||receipt.disabled)return;
+            receipt.disabled=true;receiptStatus.textContent='Gaunamas kvitas…';
+            try{
+              const rows=await rpc('gi_real_project_expenses',{...key,p_after:null});
+              if(!current())return;
+              const file=rows.find(r=>r.id===x.id&&r.project_id===key.p_project&&(canReview||r.author_id===uid));
+              if(!file?.receipt_base64||!file.receipt_filename||!['image/jpeg','image/png','application/pdf'].includes(file.receipt_mime))throw Error('receipt unavailable');
+              const bytes=Uint8Array.from(atob(file.receipt_base64),c=>c.charCodeAt(0));
+              const url=URL.createObjectURL(new Blob([bytes],{type:file.receipt_mime}));
+              const link=node('a',null,{href:url,download:file.receipt_filename,hidden:true});
+              card.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+              receiptStatus.textContent='';
+            }catch{if(current())receiptStatus.textContent='Nepavyko gauti kvito originalo. Bandykite dar kartą.';}
+            finally{if(current())receipt.disabled=false;}
+          });
+          card.append(receipt,receiptStatus);items.append(card);
+          if(!canReview||x.author_id===uid||x.state!=='submitted')return;
+          const form=node('form',null,{autocomplete:'off'}),decision=node('select',null,{required:true});
+          decision.append(node('option','Pasirinkite sprendimą',{value:''}),node('option','Priimti',{value:'accepted'}),node('option','Atmesti',{value:'declined'}));
+          const note=node('textarea',null,{required:true,maxLength:500,rows:3});
+          for(const [title,input] of [['Sprendimas',decision],['Peržiūros pastaba',note]]){
+            const field=node('label',title,{className:'field'});field.append(input);form.append(field);
+          }
+          const submit=node('button','Įrašyti sprendimą',{type:'submit'}),reviewStatus=node('p','',{role:'status'});
+          form.append(submit,reviewStatus);card.append(form);
+          let retry=null;
+          form.addEventListener('submit',async e=>{
+            e.preventDefault();if(!current()||submit.disabled)return;
+            const args=retry??{...key,p_decision:decision.value,p_note:note.value.trim()};
+            if(!['accepted','declined'].includes(args.p_decision)||!args.p_note){reviewStatus.textContent='Pasirinkite sprendimą ir įrašykite pastabą.';return;}
+            submit.disabled=true;decision.disabled=true;note.disabled=true;refresh.disabled=true;
+            reviewStatus.textContent='Įrašoma…';retry=args;
+            try{
+              if(await rpc('gi_real_review_expense',args)!==true)throw Error('unconfirmed');
+              if(!current())return;
+              showState(args.p_decision,args.p_note);form.remove();
+            }catch{
+              if(current()){
+                reviewStatus.textContent='Nepavyko patvirtinti sprendimo. Pakartokite tą patį sprendimą arba atnaujinkite sąrašą.';
+                submit.textContent='Pakartoti tą patį sprendimą';
+              }
+            }finally{if(current()){submit.disabled=false;refresh.disabled=false;}}
+          });
+        }
+      }
     }
     function render(projects){
       const details=node('details'),form=node('form',null,{autocomplete:'off'});

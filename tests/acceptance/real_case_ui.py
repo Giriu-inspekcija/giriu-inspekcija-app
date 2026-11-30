@@ -27,10 +27,11 @@ with sync_playwright() as p:
                 data=on;
               }
               if(name==='gi_real_my_expense_projects'&&on){
-                if(uid==='expense-reviewer'||uid==='expense-volunteer')data=[
+                if(uid==='expense-reviewer'&&staff)data=[
+                  {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:false,can_review:true},
                   {project_id:'00000000-0000-4000-8000-000000000002',label:'Synthetic review only',can_submit:false,can_review:true}];
-                if(uid==='expense-volunteer')data.push(
-                  {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:true,can_review:false});
+                if(uid==='expense-volunteer'&&!staff)data=[
+                  {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:true,can_review:false}];
               }
               if(name==='gi_real_submit_expense_receipt'){
                 if(!on||staff||uid!=='expense-volunteer'||args.p_project!=='00000000-0000-4000-8000-000000000001')throw Error('Unexpected expense write');
@@ -38,6 +39,28 @@ with sync_playwright() as p:
                 if(!window.savedExpense){window.savedExpense=attempt;return {data:null,error:{message:'Response lost after submission'}};}
                 if(args.p_id===JSON.parse(savedExpense).p_id&&attempt!==savedExpense)throw Error('Expense retry changed');
                 data=args.p_id;
+              }
+              if(name==='gi_real_project_expenses'||name==='gi_real_review_expense'){
+                const transit='00000000-0000-4000-8000-000000000001',other='00000000-0000-4000-8000-000000000002';
+                const reviewer=on&&staff&&uid==='expense-reviewer'&&[transit,other].includes(args.p_project);
+                const owner=on&&!staff&&uid==='expense-volunteer'&&args.p_project===transit;
+                const saved=JSON.parse(window.savedExpense||'null');
+                const source=saved&&args.p_project===transit?saved:null;
+                const row=source&&{id:source.p_id,project_id:transit,author_id:'expense-volunteer',purpose:source.p_purpose,
+                  amount_eur_cents:source.p_amount_eur_cents,request_compensation:source.p_request_compensation,
+                  state:window.expenseDecision?.p_decision||'submitted',review_note:window.expenseDecision?.p_note??null};
+                if(name==='gi_real_review_expense'){
+                  if(!reviewer||!row||args.p_id!==row.id||!['accepted','declined'].includes(args.p_decision)||!args.p_note?.trim())throw Error('Unexpected review');
+                  if(!window.expenseDecision){window.expenseDecision=args;return {data:null,error:{message:'Response lost after decision'}};}
+                  if(JSON.stringify(args)!==JSON.stringify(expenseDecision))throw Error('Review retry changed');
+                  data=true;
+                }else if((reviewer||owner)&&row&&(args.p_id===null||args.p_id===row.id)){
+                  data=[args.p_id===null?row:{...row,receipt_base64:source.p_receipt_base64,receipt_mime:source.p_mime,receipt_filename:source.p_filename}];
+                  if(args.p_id!==null&&window.holdReceipt){
+                    window.holdReceipt=false;
+                    return new Promise(resolve=>{window.releaseReceipt=()=>resolve({data,error:null});});
+                  }
+                }
               }
               if(name==='gi_real_scope_letters'&&staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
                 data=window.letter?[window.letter]:[];
@@ -404,9 +427,12 @@ with sync_playwright() as p:
         first_task.wait_for()
         assert letters.count()==0
 
-        # The narrow viewport stays in effect. Review-only access is not submission access.
-        page.evaluate("staff=true; uid='expense-reviewer'; ui.open()")
+        # The narrow viewport stays in effect. Staff alone do not get the expense UI.
+        page.evaluate("staff=true; uid='staff-without-expense-membership'; ui.open()")
         assert page.get_by_role('heading',name='Išlaidos',exact=True).count()==0
+        page.evaluate("uid='expense-reviewer'; ui.open()")
+        page.get_by_label('Išlaidų peržiūros projektas',exact=True).wait_for()
+        assert page.get_by_text('Pateikti kvitą',exact=True).count()==0
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
         expenses=page.locator('section').filter(has=page.get_by_role('heading',name='Išlaidos',exact=True))
         expenses.get_by_text('Pateikti kvitą',exact=True).click()
@@ -476,6 +502,64 @@ with sync_playwright() as p:
         assert attempts[2]['p_mime']=='image/jpeg'
         jpeg=b64decode(attempts[2]['p_receipt_base64'])
         assert len(jpeg)<=65536 and jpeg.startswith(b'\xff\xd8\xff') and jpeg.endswith(b'\xff\xd9')
+
+        # Owners see their submission state but cannot review; lists never request bytes.
+        list_project=expenses.get_by_label('Išlaidų peržiūros projektas',exact=True)
+        pending=expenses.get_by_text('Pateikta',exact=True)
+        assert list_project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
+        list_project.select_option(project_id)
+        pending.wait_for()
+        assert expenses.get_by_label('Sprendimas',exact=True).count()==0
+        downloads=[]
+        page.on('download',lambda download:downloads.append(download.suggested_filename))
+        page.evaluate("staff=true; uid='expense-reviewer'; ui.open()")
+        list_project.select_option(project_id)
+        pending.wait_for()
+        assert page.evaluate("calls.filter(([n])=>n==='gi_real_project_expenses').every(([,a])=>a.p_id===null)")
+        assert not downloads
+
+        # An in-flight receipt must not download after switching projects.
+        receipt=expenses.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True)
+        page.evaluate('window.holdReceipt=true')
+        receipt.click()
+        page.wait_for_function("typeof window.releaseReceipt==='function'")
+        list_project.select_option('00000000-0000-4000-8000-000000000002')
+        expenses.get_by_text('Nėra prieinamų išlaidų.',exact=True).wait_for()
+        page.evaluate("async () => { releaseReceipt(); await new Promise(resolve=>setTimeout(resolve,0)); }")
+        assert pending.count()==0 and receipt.count()==0 and not downloads
+        list_project.select_option(project_id)
+        pending.wait_for()
+        with page.expect_download() as original:
+            receipt.click()
+        assert original.value.suggested_filename=='receipt.pdf'
+        assert original.value.path().read_bytes()==pdf
+        assert page.evaluate("calls.filter(([n,a])=>n==='gi_real_project_expenses'&&a.p_id!==null).map(([,a])=>a)")==[
+            {'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}]*2
+
+        decision=expenses.get_by_label('Sprendimas',exact=True)
+        note=expenses.get_by_label('Peržiūros pastaba',exact=True)
+        review=expenses.get_by_role('button',name='Įrašyti sprendimą',exact=True)
+        review_calls="calls.filter(([n])=>n==='gi_real_review_expense').map(([,a])=>a)"
+        decision.select_option('declined')
+        note.fill('   ')
+        review.click()
+        expenses.get_by_text('Pasirinkite sprendimą ir įrašykite pastabą.',exact=True).wait_for()
+        assert page.evaluate(review_calls)==[]
+        note.fill('Synthetic receipt needs clarification')
+        review.click()
+        expenses.get_by_text('Nepavyko patvirtinti sprendimo.',exact=False).wait_for()
+        assert pending.is_visible() and note.input_value()=='Synthetic receipt needs clarification' and note.is_disabled()
+        assert decision.input_value()=='declined' and decision.is_disabled()
+        expenses.get_by_role('button',name='Pakartoti tą patį sprendimą',exact=True).click()
+        declined=expenses.get_by_text('Atmesta · Peržiūros pastaba: Synthetic receipt needs clarification',exact=True)
+        declined.wait_for()
+        assert page.evaluate(review_calls)==[{'p_project':project_id,'p_id':attempts[0]['p_id'],
+            'p_decision':'declined','p_note':'Synthetic receipt needs clarification'}]*2
+        assert downloads==['receipt.pdf']
+        page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
+        list_project.select_option(project_id)
+        declined.wait_for()
+        assert expenses.get_by_label('Sprendimas',exact=True).count()==0
 
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
