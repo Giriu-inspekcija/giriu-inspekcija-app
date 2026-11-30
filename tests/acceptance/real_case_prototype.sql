@@ -1343,4 +1343,47 @@ GRANT EXECUTE ON FUNCTION private.gi_real_add_response(uuid,text,uuid,text,text,
  public.gi_real_add_response(uuid,text,uuid,text,text,text,text,text,date,uuid),
  private.gi_real_response_details(uuid[]),public.gi_real_response_details(uuid[]) TO authenticated;
 
+-- Each row is both review metadata and its audit record. Keep it separate
+-- from case events so full and history-only grants never expose reviews.
+-- A follow-up date is optional and advisory; it does not schedule disposal.
+CREATE TABLE public.gi_real_retention_reviews(
+ case_id uuid NOT NULL REFERENCES public.gi_real_cases(id),
+ request_id uuid NOT NULL,
+ reviewer_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ reviewed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ note text NOT NULL CHECK(char_length(note) BETWEEN 1 AND 2000 AND note ~ '[^[:space:]]'),
+ next_review_on date CHECK(next_review_on BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+ PRIMARY KEY(case_id,request_id)
+);
+ALTER TABLE public.gi_real_retention_reviews ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gi_real_retention_reviews FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.gi_real_retention_reviews TO authenticated;
+CREATE POLICY gi_real_retention_staff_read ON public.gi_real_retention_reviews FOR SELECT TO authenticated
+ USING ((SELECT private.gi_real_staff()) IS TRUE);
+
+CREATE FUNCTION private.gi_real_record_retention_review(p_case uuid,p_request uuid,p_note text,p_next_review_on date)
+RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF private.gi_real_staff() IS NOT TRUE THEN
+   RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='GI staff access required';
+ END IF;
+ INSERT INTO public.gi_real_retention_reviews(case_id,request_id,reviewer_id,note,next_review_on)
+ VALUES(p_case,p_request,auth.uid(),btrim(p_note),p_next_review_on)
+ ON CONFLICT(case_id,request_id) DO NOTHING;
+ IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM public.gi_real_retention_reviews r
+   WHERE r.case_id=p_case AND r.request_id=p_request AND r.reviewer_id=auth.uid()
+     AND r.note=btrim(p_note) AND r.next_review_on IS NOT DISTINCT FROM p_next_review_on) THEN
+   RAISE EXCEPTION 'Retention review request already used';
+ END IF;
+ RETURN p_request;
+END $$;
+CREATE FUNCTION public.gi_real_record_retention_review(p_case uuid,p_request uuid,p_note text,p_next_review_on date)
+RETURNS uuid LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT private.gi_real_record_retention_review(p_case,p_request,p_note,p_next_review_on)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_record_retention_review(uuid,uuid,text,date),
+ public.gi_real_record_retention_review(uuid,uuid,text,date) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_record_retention_review(uuid,uuid,text,date),
+ public.gi_real_record_retention_review(uuid,uuid,text,date) TO authenticated;
+
 COMMIT;

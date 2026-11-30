@@ -690,7 +690,68 @@ def exercise_real_case_core(chief):
     letter_change(dict(assigned_draft,p_target=target,p_letter=str(uuid.uuid4())),outsider,deny)
     assert letters(outsider)==[]  # The revoked target assignment does not qualify.
 
+    # Close without deleting or revoking case data, then record two independent reviews.
+    review_rpc='gi_real_record_retention_review'
+    review_table='gi_real_retention_reviews'
+    case_filter='case_id=eq.'+case
+    review_url=REST+'/'+review_table+'?'+case_filter
+    def reviews(token):
+        return rows(review_table,token,'select=*&'+case_filter+'&order=request_id.asc')
+    case_query='select=status,revision&id=eq.'+case
+    event_query='select=*&'+case_filter+'&order=id.asc'
+    evidence_query='select=*&order=id.asc'
+    past_events=rows('gi_real_case_events',chief,event_query)
+    past_evidence=rows('gi_real_evidence',chief,evidence_query)
+    assert rpc('gi_real_set_status',{'p_case':case,'p_revision':2,'p_status':'closed'},other)==3
+    closed_events=rows('gi_real_case_events',chief,event_query)
+    assert closed_events[:-1]==past_events and closed_events[-1]['event_type']=='status_changed'
+    review={'p_case':case,'p_request':str(uuid.uuid4()),'p_note':'Synthetic evidence reviewed',
+            'p_next_review_on':None}
+    assert reviews(chief)==[]
+    rpc(review_rpc,dict(review,p_note='  '),other,deny)
+    rpc(review_rpc,dict(review,p_case=str(uuid.uuid4())),other,deny)
+    assert rpc(review_rpc,review,other)==review['p_request']
+    first_review,=reviews(chief)
+    assert first_review['reviewer_id']==other_id and first_review['reviewed_at']
+    assert first_review['note']==review['p_note'] and first_review['next_review_on'] is None
+    assert rpc(review_rpc,review,other)==review['p_request']
+    rpc(review_rpc,dict(review,p_note='Different retry note'),other,deny)
+    rpc(review_rpc,review,chief,deny)  # Another staff member cannot claim this request.
+    followup=dict(review,p_request=str(uuid.uuid4()),p_note='Synthetic follow-up recorded',
+                  p_next_review_on='2000-01-01')  # Even an overdue advisory date cannot dispose of evidence.
+    assert rpc(review_rpc,followup,chief)==followup['p_request']
+    saved=reviews(chief)
+    by_request={r['request_id']:r for r in saved}
+    assert len(saved)==2 and by_request[review['p_request']]==first_review
+    assert by_request[followup['p_request']]['next_review_on']==followup['p_next_review_on']
+    assert reviews(other)==saved
+    assert rows(review_table,chief,'select=*&case_id=eq.'+second)==[]
+    # Full case readers retain ordinary history access but cannot read or write retention reviews.
+    assert rows('gi_real_case_events',fresh,event_query)==closed_events
+    for t in (fresh,outsider,candidate,pending,coord):
+        assert reviews(t)==[]
+        rpc(review_rpc,dict(review,p_request=str(uuid.uuid4())),t,{403})
+        rpc(review_rpc,review,t,{403})
+    request('GET',review_url,None,expected={401,403,404})
+    rpc(review_rpc,review,None,{401,403,404})
+    for t,actor in ((other,other_id),(fresh,vol_id)):
+        request('POST',REST+'/'+review_table,t,{'case_id':case,'request_id':str(uuid.uuid4()),
+                'reviewer_id':actor,'note':'Direct write'}, {403})
+        request('PATCH',review_url,t,{'note':'Direct rewrite'},{403})
+        request('DELETE',review_url,t,None,{403})
+    assert reviews(chief)==saved
+    assert rows('gi_real_cases',chief,case_query)==[{'status':'closed','revision':3}]
+    assert rows('gi_real_case_events',chief,event_query)==closed_events
+    assert rows('gi_real_evidence',chief,evidence_query)==past_evidence
+    for url,original in ((paths['event'],png),(pdf_url,pdf_bytes)):
+        download=http.get(url,headers=headers(fresh),timeout=10)
+        assert download.ok and download.content==original
+
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert reviews(chief)==[]
+    rpc(review_rpc,dict(review,p_request=str(uuid.uuid4())),chief,{403})
+    rpc(review_rpc,followup,chief,{403})
+    print('PASS staff-only retention audit, direct write denials, preserved case history and evidence, and closed gate',flush=True)
     volunteer_letter_revoked()
     assert letters(outsider,'incident',incidents[1])==[]
     letter_change(assigned_draft,outsider,deny)
@@ -705,7 +766,7 @@ def exercise_real_case_core(chief):
     response=http.get(paths['event'],headers=headers(fresh),timeout=10)
     assert response.status_code in {400,401,403,404},response.status_code
     assert rpc('gi_real_my_work',{},outsider)==[]
-    rpc('gi_real_set_status',{'p_case':case,'p_revision':2,'p_status':'closed'},chief,deny)
+    rpc('gi_real_set_status',{'p_case':case,'p_revision':3,'p_status':'active'},chief,deny)
     assert locations(chief)==[]
     assert rpc('gi_real_workspace_enabled',{},chief) is False
     assert discover(chief)==[]
