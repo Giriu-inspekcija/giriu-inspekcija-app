@@ -7,16 +7,16 @@ END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=180)
 MAX_CALLS=12
 RESERVE_USD=0.45
 PREVIOUS_USD=20.06 # prior reservation estimates, not actual charges
-BASELINE='2d7023d64004b0d09694bab9e9dca6db9d216d50'
+BASELINE='f3cbbd5983e3dcbd0ecd7d11e1182d7b8f7c70a0'
 QUICK=['ci.yml','pilot-acceptance.yml']
 CHECKS=QUICK+['gi-time-project-defaults.yml']
 FINAL_CHECKS=CHECKS+['gi-isolated-restore.yml']
 PLAN=[
  [
-  "Repair exact failed package 4, run 46431287935 job 141891456531. Direct real API tests already PASS, synthetic browser journey fails at real_case_ui.py line 179 waiting for Sutrumpinkite pavadinimą. New typed response purpose p_purpose='response' no longer prefixes title, 180 chars valid, no old prefix-dependent length restriction. Inspect and update synthetic SDK mock to persist purpose, verify raw title, explicit purpose, separate visible response label, valid canonical URL and exact RPC args, plus negative invalid source and appropriate actual length validation; keep direct negative and retry tests. Do not remove meaningful security or behavior coverage. Check remaining response assertions and ordinary links for changed contract. Use typed purpose rather than old title prefix.",
+  "Repair verified ALF mobile browser test failure from exact baseline f3cbbd59: run 46435519383 job 141906338530, diagnostic artifact 15385883771. Direct API tests passed; time_project_defaults.py line 84 AssertionError waiting for workLogsList to contain UI ALF bandymas. Existing history is visible but new entry absent. Inspect form initialization, work date and duration, navigation/readiness, submit RPC and refresh; add explicit diagnostic assertions for form and persisted result. Fix true cause, not skip or weaken tests. Preserve server assignment, access, date and history checks. No production changes.",
   [
-   "pilot/scoped-cases.js",
-   "tests/acceptance/real_case_ui.py"
+   "tests/acceptance/time_project_defaults.py",
+   "pilot/app.js"
   ]
  ],
  [
@@ -87,7 +87,8 @@ def current():
  p=gh(ROOT+'/pulls/94')
  if p['state']!='open' or not p['draft'] or p['head']['ref']!=BRANCH or p['head']['repo']['full_name']!=REPO or p['base']['ref']!='main':raise RuntimeError('PR scope changed')
  c=gh(ROOT+'/git/ref/heads/control/gi-development')['object']['sha']
- if json.loads(content('.gi-control/state.json',c))['status']!='free':raise RuntimeError('global control held')
+ state=json.loads(content('.gi-control/state.json',c))
+ if state['status']!='free' or state.get('checkpoint',{}).get('agent_paused'):raise RuntimeError('global control held or agent paused')
  head=gh(ROOT+'/git/ref/heads/'+BRANCH)['object']['sha']
  base=gh(ROOT+'/git/ref/heads/main')['object']['sha']
  return head,base,c
@@ -157,7 +158,7 @@ def has_diagnosis(s):
  return bool(re.search(r'Traceback|AssertionError|TimeoutError|SyntaxError|not ok |ERROR:|Error:|waiting for locator|strict mode violation|FAIL ',s,re.I))
 def excerpts(s):
  # All allowlisted source files are public code or synthetic fixtures only.
- if len(s.encode())>120000:raise RuntimeError('source exceeds bounded context; split package')
+ if len(s.encode())>200000:raise RuntimeError('source exceeds bounded context; split package')
  return s
 def proposal(task,src,err,feedback):
  global calls
@@ -224,8 +225,8 @@ def main():
  trigger=gh(ROOT+'/commits/'+head)
  if [p['sha'] for p in trigger['parents']]!=[BASELINE] or set(f['filename'] for f in trigger['files'])!={'scripts/gi-bounded-api-worker.py','.github/workflows/gi-bounded-api-worker.yml'}:
   raise RuntimeError('unexpected trigger commit')
- rr=runs(BASELINE,QUICK)
- if not all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr) or [x['id'] for x in rr]!=[46431279681,46431287935] or [x['conclusion'] for x in rr]!=['success','failure']:
+ rr=runs(BASELINE,CHECKS)
+ if not all(x and x['status']=='completed' and x['conclusion'] in ('success','failure') for x in rr) or [x['id'] for x in rr]!=[46435519541,46435519473,46435519383] or [x['conclusion'] for x in rr]!=['success','success','failure']:
   raise RuntimeError('prior exact-head failure baseline not verified')
  log('Reusing exact failed baseline '+BASELINE[:12]+' and externally verified traceback; no redundant initial checks')
  pending=[]
@@ -240,7 +241,7 @@ def main():
   task,paths=PLAN[index];err=failures(rr) if failed else ''
   if failed:
    task='Repair current failed CI first; do not remove tests. '+task
-   if index==0 and observed_baseline_failure(head):err+='\nVerified traceback: real_case_ui.py line 179 TimeoutError awaiting Sutrumpinkite pavadinimą in response form. Old synthetic browser expects prefix-derived length rejection and prefixed title; typed purpose now separates title and purpose. Direct API tests passed. Inspect synthetic mock and all dependent assertions.'
+   if index==0 and any(x['head_sha']==BASELINE and x['conclusion']=='failure' for x in rr):err+='\nVerified traceback: time_project_defaults.py line 84 AssertionError waiting for workLogsList to contain UI ALF bandymas, existing history visible but no new record. Direct API defaults passed. Diagnose mobile form submission and refresh; preserve database assertions.'
   if failed and not has_diagnosis(err):raise RuntimeError('CI diagnostic unavailable; no further API calls; inspect exact failed run')
   observed=current()
   if observed[0]!=head:raise RuntimeError('concurrent head changed')
@@ -267,7 +268,7 @@ def main():
   if set(changed)<= {'tests/acceptance/isolated_restore_smoke.sh','docs/GI-RELEASE-VERSIONS.md'} and not failed:
    log('Restore check deferred to final candidate; no application behavior changed')
    index+=1;continue
-  rr=wait_checks(head,QUICK)
+  rr=wait_checks(head,CHECKS if index==0 else QUICK)
   if rr and all(x['conclusion']=='success' for x in rr):
    index+=1;log('Validated bounded change for package '+str(index)+'; completion still needs review')
  if index==len(PLAN) and rr and all(x['conclusion']=='success' for x in rr) and alive():
