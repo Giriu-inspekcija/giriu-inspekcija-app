@@ -150,6 +150,9 @@ def exercise_real_case_core(chief):
         assert not http.post(url,headers=headers(chief),data=png,timeout=10).ok
         uploaded=http.post(url,headers=headers(other),data=png,timeout=10)
         assert uploaded.ok,(uploaded.status_code,uploaded.text[:240])
+        # The object now exists, so a missing upload cannot explain this denial.
+        rpc('gi_real_finalize_evidence',{'p_id':fid},chief,deny)
+        assert rows('gi_real_evidence',vol,'select=id&id=eq.'+fid)==[]
         assert not http.get(url,headers=headers(vol),timeout=10).ok
         assert rpc('gi_real_finalize_evidence',{'p_id':fid},other) is True
         assert rpc('gi_real_finalize_evidence',{'p_id':fid},other) is True
@@ -315,6 +318,11 @@ def exercise_real_case_core(chief):
     assert scoped_work('incident',target)==[]
     assert ids('gi_real_case_contacts')==set()
     assert partial(grant,['contacts','tasks'],other)==['contacts','tasks']
+    # An entitled reader still cannot change grants, even for their own scope.
+    change(grant,True,fresh,deny)
+    partial(grant,[],fresh,deny)
+    assert state(grant)==[{'direct_access':False,'inherited_access':False}]
+    assert partial_state(grant)==[{'direct_categories':['contacts','tasks'],'inherited_categories':[]}]
     assert ids('gi_real_case_contacts')=={event_contact}
     assert {x['id'] for x in scoped_work('incident',target)}=={event_work}
     assert scoped_work('incident',incidents[1])==[] and scoped_work('case',case)==[]
@@ -382,7 +390,20 @@ def exercise_real_case_core(chief):
     partial(point_scope,[],chief)
     assert locations(fresh)==[]
     print('PASS saved coordinates, validation, idempotency, scope isolation and case aggregation',flush=True)
+    # Close the gate while a full grant and an independent assignment are live.
+    assert change(case_grant,True,other) is True
+    assert ids('gi_real_cases')=={case}
+    assert file_ids['event'] in ids('gi_real_evidence')
+    response=http.get(paths['event'],headers=headers(fresh),timeout=10)
+    assert response.ok and response.content==png,response.status_code
+    assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={sibling_work}
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert discover(fresh)==[]
+    assert ids('gi_real_cases')==set() and ids('gi_real_evidence')==set()
+    response=http.get(paths['event'],headers=headers(fresh),timeout=10)
+    assert response.status_code in {400,401,403,404},response.status_code
+    assert rpc('gi_real_my_work',{},outsider)==[]
+    rpc('gi_real_set_status',{'p_case':case,'p_revision':2,'p_status':'closed'},chief,deny)
     assert locations(chief)==[]
     assert rpc('gi_real_workspace_enabled',{},chief) is False
     assert discover(chief)==[]
