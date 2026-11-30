@@ -208,6 +208,32 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     el.append(download,status);
   }
 
+  function renderLink(x,el,scope,stamp,uid){
+    const url=sourceURL(x);if(!url)return;
+    const row=node('div');
+    row.append(node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'}),
+      node('span',' · '+(linkKinds.find(([key])=>key===x.source_kind)?.[1]||'Originalas'),{className:'small'}));
+    if(isStaff()){
+      const status=node('p','',{role:'status'});
+      const remove=button('Pašalinti nuorodą',async()=>{
+        if(writing||!live(stamp,uid)||!isStaff()||!window.confirm('Pašalinti šią nuorodą iš kortelės? Google originalas nebus ištrintas.'))return;
+        writing=true;remove.disabled=true;let refresh=false;
+        try{
+          const allowed=await gate();
+          if(!live(stamp,uid)||!isStaff())return;
+          if(!allowed){status.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Nuoroda nepašalinta.';return;}
+          const result=await rpc('gi_real_remove_link',{p_id:x.id});
+          if(!live(stamp,uid))return;
+          refresh=result===true||result===false;
+          if(!refresh)throw Error('unconfirmed');
+        }catch{if(live(stamp,uid))status.textContent='Nepavyko patvirtinti nuorodos pašalinimo. Bandykite dar kartą.';}
+        finally{writing=false;if(live(stamp,uid))remove.disabled=false;}
+        if(refresh&&live(stamp,uid))await detail(scope);
+      });
+      row.append(remove,status);
+    }
+    el.append(row);
+  }
   function editCase(parent,scope,desc,stamp,uid){
     if(!isStaff())return;
     const isCase=scope.scope_kind==='case',reload=()=>detail(scope);
@@ -325,7 +351,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       }
       for(const [label,items,render] of [
         ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
-        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('span',' · '+(linkKinds.find(([key])=>key===x.source_kind)?.[1]||'Originalas'),{className:'small'}),node('br'))}}],
+        ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>renderLink(x,el,scope,stamp,uid)],
         ['Priedai',evidence,(x,el)=>renderEvidence(x,el,scope,stamp,uid)],
         ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}

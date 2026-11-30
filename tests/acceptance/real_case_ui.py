@@ -43,6 +43,7 @@ with sync_playwright() as p:
               if(name==='gi_real_add_incident_contact'&&failContact){failContact=false;return {data:null,error:{message:'Network ambiguity'}}}
               if(name==='gi_real_add_incident_contact')data=args.p_id;
               if(name==='gi_real_add_link'){sourceLinks.push({id:args.p_id,title:args.p_title,source_kind:args.p_kind,external_id:args.p_external,removed_at:null});data=args.p_id;}
+              if(name==='gi_real_remove_link'){const link=sourceLinks.find(x=>x.id===args.p_id);data=!!link&&!link.removed_at;if(data)link.removed_at='2026-01-01T00:00:00Z';}
               if(name==='gi_real_finalize_evidence'){
                 data=!failFinalize;
                 failFinalize=false;
@@ -144,6 +145,16 @@ with sync_playwright() as p:
             assert link.get_attribute('href')==href
             assert link.get_attribute('rel')=='noopener noreferrer'
             assert page.evaluate("calls.filter(x=>x[0]==='gi_real_add_link').at(-1)[1].p_external")==external
+        first_link=page.get_by_role('link',name='Original 0',exact=True)
+        remove_link=first_link.locator('..').get_by_role('button',name='Pašalinti nuorodą')
+        page.once('dialog',lambda dialog:dialog.dismiss())
+        remove_link.click()
+        assert page.evaluate("!calls.some(x=>x[0]==='gi_real_remove_link')")
+        page.once('dialog',lambda dialog:dialog.accept())
+        remove_link.click()
+        first_link.wait_for(state='hidden')
+        assert page.get_by_role('link',name='Original 1',exact=True).count()==1
+        assert page.evaluate("sourceLinks[0].removed_at!==null")
         page.get_by_label('Pasirinkti savanorį').wait_for()
         page.get_by_label('Pasirinkti savanorį').select_option('vol')
         page.get_by_role('button',name='Suteikti visą prieigą',exact=True).click()
@@ -166,6 +177,7 @@ with sync_playwright() as p:
         assert first_task.count()==1 and last_task.count()==0
         assert page.get_by_label('Pasirinkti savanorį').count()==0
         assert page.get_by_text('Priskirti užduotį',exact=True).count()==0
+        assert page.get_by_role('button',name='Pašalinti nuorodą',exact=True).count()==0
         more_work.click()
         last_task.wait_for()
         more_work.wait_for(state='hidden')
