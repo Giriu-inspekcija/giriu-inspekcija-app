@@ -244,9 +244,83 @@ def exercise(user,password):
                     field.fill('neteisingas-adresas')
                     assert not field.evaluate('(field)=>field.checkValidity()')
                     print('PASS J double click, invalid date/email, disconnected API, simulated expired session and role denials')
+                else:
+                    test_phone_permits(page)
                 browser.close()
     finally:
         server.shutdown()
+
+def test_phone_permits(page):
+    import re
+    from urllib.parse import parse_qs, urlsplit
+
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    layer='/lkmp_data/FeatureServer/0'
+    long_type='SintetinisDokumentoTipas'*3
+    rows=[
+        dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
+             galioja_nuo='2020-04-05',galioja_iki='2021-04-05',leid_busena='Išduotas',
+             tipas=long_type,kertamas_plotas=1.25,nuosavybes_forma='Privati'),
+        dict(id='QA-PERMIT-B',kirtimo_rusis='Atrankinis',galioja_nuo='2020-06-07',
+             galioja_iki='2021-06-07',leid_busena='Užregistruotas',tipas='Pranešimas',
+             kertamas_plotas=0.5,nuosavybes_forma='Privati'),
+    ]
+
+    def mock_gis(route):
+        url=urlsplit(route.request.url)
+        headers={'access-control-allow-origin':'*'}
+        if url.hostname=='tile.openstreetmap.org':
+            route.fulfill(headers=headers,content_type='image/svg+xml',
+                          body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+            return
+        payload={'features':[]}
+        if url.hostname=='services6.arcgis.com':
+            if url.path.endswith(layer):
+                payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
+                                   {'name':'issue_stamp','alias':'Leidimo išdavimo data'}]}
+            elif url.path.endswith(layer+'/query'):
+                fields=parse_qs(url.query)['outFields'][0].split(',')
+                payload={'features':[{'attributes':{k:row[k] for k in fields if k in row}} for row in rows]}
+        route.fulfill(headers=headers,json=payload)
+
+    page.route(gis,mock_gis)
+    assert page.evaluate('innerWidth <= 540')
+    page.locator('#captureIncident').click()
+    page.locator('#incidentMapOpen').click()
+    page.locator('#incidentMap').press('Enter')
+    details=page.locator('#forestPermitDetails')
+    summary=details.locator('summary')
+    entries=details.locator('.forest-permit-entry')
+    expect(summary).to_contain_text('(0)')
+    summary.click()
+    details.locator('#forestPermitFilter').select_option('all')
+    expect(entries).to_have_count(2)
+    summary.click()
+    expect(entries.first).to_be_hidden()
+    expect(details.locator('#forestPermitPreview')).to_have_text(
+        'Plynasis · 1.25 ha · Išduota 2020-03-02 | Atrankinis · 0.5 ha · Išdavimo data nenurodyta')
+    summary.click()
+    for entry,labels,values in [
+        (entries.first,['Nr.','Kirtimo rūšis','Išduotas','Galioja nuo','Galioja iki','Būsena','Dokumento tipas','Kertamas plotas'],
+         ['QA-PERMIT-A','Plynasis','2020-03-02','2020-04-05','2021-04-05','Išduotas',long_type,'1.25 ha']),
+        (entries.last,['Nr.','Kirtimo rūšis','Galioja nuo','Galioja iki','Būsena','Dokumento tipas','Kertamas plotas'],
+         ['QA-PERMIT-B','Atrankinis','2020-06-07','2021-06-07','Užregistruotas','Pranešimas','0.5 ha']),
+    ]:
+        expect(entry).to_be_visible()
+        expect(entry.locator('dt')).to_have_text(labels)
+        expect(entry.locator('dd')).to_have_text(values)
+        assert entry.locator('dl').evaluate('''dl => {
+            const s=getComputedStyle(dl), dt=dl.querySelector('dt'), dd=dl.querySelector('dd');
+            return parseFloat(s.fontSize)>=12 && parseFloat(s.rowGap)<=3 &&
+                Math.abs(dt.getBoundingClientRect().top-dd.getBoundingClientRect().top)<1 &&
+                [...dl.children].every(cell=>cell.scrollWidth<=cell.clientWidth+1) &&
+                dl.scrollWidth<=dl.clientWidth+1;
+        }'''), 'Phone permit facts must fit in compact, readable rows without clipping'
+    page.locator('#forestMainDetails > summary').click()
+    expect(page.locator('#forestInfoState')).to_be_visible()
+    expect(page.locator('#forestInfoState')).to_have_text('Privatus')
+    print('PASS phone permit preview, complete facts, source dates and compact layout',flush=True)
+
 
 def test_forms(page):
     import base64
