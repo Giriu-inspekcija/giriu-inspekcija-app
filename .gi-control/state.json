@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "UI-only release PR #96 created; CI pending",
+  "status": "held",
+  "owner": "manual-20261130-release381-version",
+  "mode": "manual",
+  "phase": "publish version correction only",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -34,7 +34,7 @@
         "conclusion": null
       }
     ],
-    "release_candidate": "b9ccfbf104c2ab4e52afeb436768aef2a4385c25",
+    "release_candidate": "b2e063f890f5753b2c32fcc47b990c384b17952c",
     "release_branch": "release/v3.8.1-saved-maps",
     "release_pr": 96
   },
