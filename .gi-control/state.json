@@ -68,7 +68,7 @@
       "session": "gi-v2-20261130-01",
       "head": "fc3b61e3c2b4a8e9f19f70cd1c68cee0f82b6135",
       "base": "c18eac58ca719547312ea01e9f14669d6a6f4287",
-      "phase": "running",
+      "phase": "block-start",
       "used_calls": 0,
       "limit_calls": 32,
       "reserved_cents": 0,
@@ -82,8 +82,9 @@
       "authorization": "30 additional calls plus 2 unused",
       "previous_run": 46437258896,
       "block_index": 0,
-      "heartbeat": "2026-11-30T15:26:16.030357+00:00",
-      "run_id": 46450223826
+      "heartbeat": "2026-11-30T15:26:24.234777+00:00",
+      "run_id": 46450223826,
+      "block_name": "Private receipt storage end to end"
     }
   },
   "recovery": {
