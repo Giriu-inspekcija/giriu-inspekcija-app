@@ -10,7 +10,8 @@ concurrency:
 jobs:
   develop:
     # Owner explicitly authorized staging-only resume; independent email delivery still pending.
-    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == 'f3cbbd5983e3dcbd0ecd7d11e1182d7b8f7c70a0' && github.run_attempt == 1
+    # V2 preparation only, no API requests until tested and explicitly armed.
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 185
     permissions:
@@ -26,6 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GI_V2_PREP_HEAD: ''
         run: |
           python3 -m py_compile scripts/gi-bounded-api-worker.py
           python3 scripts/gi-bounded-api-worker.py
