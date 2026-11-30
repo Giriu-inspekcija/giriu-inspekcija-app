@@ -161,7 +161,9 @@ def exercise_real_case_core(chief):
         file_ids[label]=fid
         paths[label]=url
     def visible(token,labels):
-        assert {x['id'] for x in rows('gi_real_links',token,'select=id&removed_at=is.null')}=={link_ids[k] for k in labels}
+        links=rows('gi_real_links',token,'select=id,source_kind,external_id&removed_at=is.null')
+        assert {x['id']:(x['source_kind'],x['external_id']) for x in links}=={
+            link_ids[label]:('drive_file','Synthetic_'+label+'_12345') for label in labels}
         assert {x['id'] for x in rows('gi_real_evidence',token,'select=id')}=={file_ids[k] for k in labels}
         for label,url in paths.items():
             response=http.get(url,headers=headers(token),timeout=10)
@@ -187,11 +189,22 @@ def exercise_real_case_core(chief):
     visible(vol,set())
     assert change(case_grant,True,other) is True
     visible(vol,{'case','event','sibling'})
+    def incident_audit_ids(incident):
+        return {e['id'] for e in rows('gi_real_case_events',chief,'select=id&incident_id=eq.'+incident)}
+    audit_before=incident_audit_ids(target)
+    sibling_audit_before=incident_audit_ids(incidents[1])
     rpc('gi_real_remove_link',{'p_id':link_ids['event']},vol,deny)
+    assert incident_audit_ids(target)==audit_before
     assert rpc('gi_real_remove_link',{'p_id':link_ids['event']},other) is True
+    audit_after=incident_audit_ids(target)
+    assert audit_before < audit_after and len(audit_after-audit_before)==1
     assert rpc('gi_real_remove_link',{'p_id':link_ids['event']},chief) is False
+    assert incident_audit_ids(target)==audit_after
+    assert incident_audit_ids(incidents[1])==sibling_audit_before
     assert rows('gi_real_links',vol,'select=id&id=eq.'+link_ids['event'])==[]
-    assert rows('gi_real_links',chief,'select=id&id=eq.'+link_ids['event'])==[{'id':link_ids['event']}]
+    removed=rows('gi_real_links',chief,'select=id,source_kind,external_id,removed_at&id=eq.'+link_ids['event'])
+    assert len(removed)==1 and removed[0]['removed_at']
+    assert (removed[0]['source_kind'],removed[0]['external_id'])==('drive_file','Synthetic_event_12345')
     # Direct bytes (not signed URLs) are tested. Existing signed URLs may
     # remain usable until expiry; the UI must not generate long-lived links.
     complete=rows('gi_real_evidence',chief,'select=id,uploaded_at,uploaded_bytes')
@@ -338,7 +351,9 @@ def exercise_real_case_core(chief):
     assert {x['id'] for x in all_work}=={work,event_work,sibling_work}
     first=scoped_work('case',case,limit=1)
     assert len(first)==1
-    assert len(scoped_work('case',case,after=first[0]['id']))==2
+    remaining=scoped_work('case',case,after=first[0]['id'])
+    assert len(remaining)==2
+    assert {x['id'] for x in remaining}=={work,event_work,sibling_work}-{first[0]['id']}
     assert change(case_grant,False,other) is False
     assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={event_work,sibling_work}
     assert rpc('gi_real_revoke_work',{'p_id':event_work},chief) is True
