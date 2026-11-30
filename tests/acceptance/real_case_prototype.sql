@@ -704,6 +704,110 @@ GRANT EXECUTE ON FUNCTION private.gi_real_receipt_upload_allowed(text),
  private.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean),public.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean)
  TO authenticated;
 
+-- Disposable Receipt Workspace intake. Routes are provisioned server-side only.
+CREATE TABLE private.gi_real_receipt_routes(
+ project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+ user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ route_key text NOT NULL CHECK(route_key COLLATE "C" ~ '^[a-z0-9_-]{1,64}$'),
+ PRIMARY KEY(project_id,user_id)
+);
+CREATE TABLE private.gi_real_receipt_delivery(
+ project_id uuid NOT NULL,
+ receipt_id uuid NOT NULL,
+ route_key text NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('non_fuel','fuel')),
+ journey_id uuid UNIQUE,
+ travel jsonb,
+ state text NOT NULL DEFAULT 'submitted' CHECK(state IN ('submitted','processing','drive_stored','sheets_recorded','retry')),
+ submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ processing_at timestamptz,
+ drive_stored_at timestamptz,
+ sheets_recorded_at timestamptz,
+ retry_after timestamptz,
+ PRIMARY KEY(project_id,receipt_id),
+ FOREIGN KEY(project_id,receipt_id) REFERENCES private.gi_real_expenses(project_id,id),
+ CHECK((kind='fuel' AND journey_id IS NOT NULL AND travel IS NOT NULL)
+    OR (kind='non_fuel' AND journey_id IS NULL AND travel IS NULL)),
+ CHECK((state='submitted')=(processing_at IS NULL)),
+ CHECK(state NOT IN ('drive_stored','sheets_recorded') OR drive_stored_at IS NOT NULL),
+ CHECK(drive_stored_at IS NULL OR processing_at IS NOT NULL),
+ CHECK((state='sheets_recorded')=(sheets_recorded_at IS NOT NULL)),
+ CHECK((state='retry')=(retry_after IS NOT NULL))
+);
+ALTER TABLE private.gi_real_receipt_routes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.gi_real_receipt_delivery ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_receipt_routes,private.gi_real_receipt_delivery FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_submit_workspace_receipt(p_project uuid,p_id uuid,p_expected_user uuid,
+ p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
+ p_receipt_base64 text,p_mime text,p_filename text) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_route text; v_travel jsonb; v_day date;
+BEGIN
+ IF p_expected_user IS NULL OR p_expected_user IS DISTINCT FROM auth.uid()
+    OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
+   RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
+ END IF;
+ SELECT r.route_key INTO v_route FROM private.gi_real_receipt_routes r
+   WHERE r.project_id=p_project AND r.user_id=auth.uid() FOR SHARE;
+ IF NOT FOUND OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
+   RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
+ END IF;
+ IF p_kind='fuel' THEN
+   IF jsonb_typeof(p_travel) IS DISTINCT FROM 'object' THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Confirmed fuel travel required';
+   END IF;
+   IF p_travel - ARRAY['confirmed','travel_on','origin','destination','distance_m'] <> '{}'::jsonb
+      OR p_travel->'confirmed' IS DISTINCT FROM 'true'::jsonb
+      OR jsonb_typeof(p_travel->'travel_on') IS DISTINCT FROM 'string'
+      OR coalesce(p_travel->>'travel_on','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      OR jsonb_typeof(p_travel->'origin') IS DISTINCT FROM 'string'
+      OR jsonb_typeof(p_travel->'destination') IS DISTINCT FROM 'string'
+      OR char_length(p_travel->>'origin') NOT BETWEEN 1 AND 160
+      OR char_length(p_travel->>'destination') NOT BETWEEN 1 AND 160
+      OR p_travel->>'origin' !~ '[^[:space:]]' OR p_travel->>'destination' !~ '[^[:space:]]'
+      OR p_travel->>'origin' ~ '[[:cntrl:]]' OR p_travel->>'destination' ~ '[[:cntrl:]]'
+      OR jsonb_typeof(p_travel->'distance_m') IS DISTINCT FROM 'number'
+      OR p_travel->>'distance_m' !~ '^[1-9][0-9]{0,6}$' THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid fuel travel';
+   END IF;
+   v_day:=(p_travel->>'travel_on')::date;
+   v_travel:=p_travel || jsonb_build_object('travel_on',to_char(v_day,'YYYY-MM-DD'),
+     'origin',btrim(p_travel->>'origin'),'destination',btrim(p_travel->>'destination'));
+ ELSIF p_kind IS DISTINCT FROM 'non_fuel' OR p_travel IS NOT NULL THEN
+   RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid receipt category or travel';
+ END IF;
+ IF p_receipt_base64 IS NULL THEN
+   IF num_nonnulls(p_mime,p_filename)<>0 THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Use reserved receipt metadata';
+   END IF;
+   PERFORM private.gi_real_finalize_receipt(p_project,p_id,p_amount_eur_cents,p_purpose,p_request_compensation);
+ ELSE
+   PERFORM private.gi_real_submit_expense_receipt(p_project,p_id,p_amount_eur_cents,p_purpose,
+     p_receipt_base64,p_mime,p_filename,p_request_compensation);
+ END IF;
+ INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,route_key,kind,journey_id,travel)
+ VALUES(p_project,p_id,v_route,p_kind,CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel)
+ ON CONFLICT(project_id,receipt_id) DO NOTHING;
+ IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
+     WHERE d.project_id=p_project AND d.receipt_id=p_id AND d.route_key=v_route AND d.kind=p_kind
+       AND d.travel IS NOT DISTINCT FROM v_travel) THEN
+   RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Receipt delivery request conflicts';
+ END IF;
+ RETURN p_id;
+END $$;
+CREATE FUNCTION public.gi_real_submit_workspace_receipt(p_project uuid,p_id uuid,p_expected_user uuid,
+ p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
+ p_receipt_base64 text,p_mime text,p_filename text) RETURNS uuid
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
+ SELECT private.gi_real_submit_workspace_receipt(p_project,p_id,p_expected_user,p_amount_eur_cents,p_purpose,
+   p_request_compensation,p_kind,p_travel,p_receipt_base64,p_mime,p_filename)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text),
+ public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text),
+ public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text) TO authenticated;
+
 CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
 
 -- Lists never include bytes or hashes. A match never crosses projects or authors.
@@ -735,7 +839,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       || CASE WHEN e.receipt_mime='image/png' THEN jsonb_build_object('png_base64',encode(e.receipt_bytes,'base64'))
          ELSE '{}'::jsonb END
       ELSE '{}'::jsonb END
+    || CASE WHEN d.receipt_id IS NOT NULL THEN jsonb_build_object('delivery',jsonb_build_object(
+      'state',d.state,'kind',d.kind,'journey_id',d.journey_id,'submitted_at',d.submitted_at,
+      'processing_at',d.processing_at,'drive_stored_at',d.drive_stored_at,
+      'sheets_recorded_at',d.sheets_recorded_at,'retry_after',d.retry_after)) ELSE '{}'::jsonb END
   FROM private.gi_real_expenses e
+  LEFT JOIN private.gi_real_receipt_delivery d ON d.project_id=e.project_id AND d.receipt_id=e.id
   WHERE e.project_id=p_project AND (p_id IS NULL OR e.id=p_id) AND (p_after IS NULL OR e.id>p_after)
     AND ((SELECT private.gi_real_expense_access(p_project,'review'))
       OR (e.author_id=auth.uid() AND (SELECT private.gi_real_expense_access(p_project,'submit'))))

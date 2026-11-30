@@ -252,8 +252,54 @@ def run_disposable_receipt_browser():
     with sync_playwright() as playwright:
         browser=playwright.chromium.launch()
         try:
-            run_real_receipt_storage(browser.new_page(accept_downloads=True),api_url,anon_key,
-                                     submit_token,review_token,project,revoke_review)
+            page=browser.new_page(accept_downloads=True)
+            run_real_receipt_storage(page,api_url,anon_key,submit_token,review_token,project,revoke_review)
+            # realRpc still points at the loopback disposable stack, as the submitter.
+            original=b'%PDF-1.4\nSynthetic Workspace receipt\n%%EOF\n'
+            common={'p_project':project,'p_id':str(uuid4()),'p_expected_user':submitter,
+                    'p_amount_eur_cents':1230,'p_purpose':'Synthetic Workspace receipt',
+                    'p_request_compensation':False,'p_kind':'non_fuel','p_travel':None,
+                    'p_receipt_base64':b64encode(original).decode(),'p_mime':'application/pdf',
+                    'p_filename':'workspace.pdf'}
+            submit=lambda args:page.evaluate("args=>realRpc('gi_real_submit_workspace_receipt',args)",args)
+            lookup=lambda rid:page.evaluate("args=>realRpc('gi_real_project_expenses',args)",
+                                            {'p_project':project,'p_id':rid,'p_after':None})
+            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic_other');")
+            assert submit(common)['error']['code']=='42501'
+            assert lookup(common['p_id'])=={'data':[],'error':None}
+            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{submitter}','synthetic_owner');")
+            assert submit({**common,'p_expected_user':reviewer})['error']['code']=='42501'
+            travel={'confirmed':True,'travel_on':'2026-01-02','origin':'Synthetic A',
+                    'destination':'Synthetic B','distance_m':12000}
+            fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':travel}
+            for invalid in ({**common,'p_travel':travel}, {**fuel,'p_travel':None},
+                            {**fuel,'p_travel':{**travel,'confirmed':False}},
+                            {**fuel,'p_travel':{**travel,'distance_m':'12000'}}):
+                assert submit(invalid)['error']['code']=='22023'
+                assert lookup(invalid['p_id'])=={'data':[],'error':None}
+            for args in (common,fuel):
+                rid=args['p_id']
+                assert submit(args)=={'data':rid,'error':None}
+                row,=lookup(rid)['data']
+                delivery=row['delivery']
+                assert delivery['state']=='submitted' and delivery['kind']==args['p_kind'] and delivery['submitted_at']
+                assert all(delivery[key] is None for key in ('processing_at','drive_stored_at','sheets_recorded_at','retry_after'))
+                assert set(delivery)=={'state','kind','journey_id','submitted_at','processing_at',
+                                       'drive_stored_at','sheets_recorded_at','retry_after'}
+                if args is fuel:
+                    assert UUID(delivery['journey_id']).version==4
+                else:
+                    assert delivery['journey_id'] is None
+                assert b64decode(row['receipt_base64'])==original
+                assert submit(args)=={'data':rid,'error':None}
+                assert lookup(rid)=={'data':[row],'error':None}
+            before=lookup(fuel['p_id'])
+            assert submit({**fuel,'p_travel':{**travel,'distance_m':13000}})['error']['code']=='22023'
+            assert lookup(fuel['p_id'])==before
+            page.evaluate('asReceiptReviewer()')
+            assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
+            assert lookup(fuel['p_id'])=={'data':[],'error':None}
+            print('PASS disposable Receipt Workspace intake: mapping, fuel validation, stable IDs and original bytes')
         finally:
             browser.close()
 
