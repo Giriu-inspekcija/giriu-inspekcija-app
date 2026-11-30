@@ -29,29 +29,3 @@ jobs:
         run: |
           python3 -m py_compile scripts/gi-bounded-api-worker.py
           python3 scripts/gi-bounded-api-worker.py
-  alert:
-    needs: develop
-    if: ${{ always() && (needs.develop.result == 'failure' || needs.develop.result == 'cancelled') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 3
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - name: Send failure-only alert (separate runner)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GI_AGENT_ALERT_RESEND_KEY: ${{ secrets.GI_AGENT_ALERT_RESEND_KEY }}
-          GI_DEVELOP_RESULT: ${{ needs.develop.result }}
-        run: |
-          set -euo pipefail
-          # Never notify for the explicit manual maintenance hold.
-          state=$(gh api repos/Giriu-inspekcija/giriu-inspekcija-app/contents/.gi-control/state.json?ref=control/gi-development --jq .content | base64 -d)
-          if python3 -c 'import json,sys;s=json.load(sys.stdin);sys.exit(0 if s.get("status")=="held" and s.get("mode")=="manual" else 1)' <<< "$state"; then
-            echo "Intentional manual pause: no alert."
-            exit 0
-          fi
-          python3 scripts/gi-agent-stop-alert.py
