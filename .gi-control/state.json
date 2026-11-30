@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "V2 medium recovery authorized after verified v3.8.2",
+  "status": "held",
+  "owner": "manual-incident-hotfix-20261130",
+  "mode": "manual",
+  "phase": "prepare isolated incident dialog hotfix",
   "checkpoint": {
     "main": "5029812efc41707e5271ccf77a033ed766548691",
     "active_issue": 93,
@@ -109,6 +109,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-11-30T21:30:00+02:00",
+  "target": "fix/incident-mobile-dialog-20261130"
 }
