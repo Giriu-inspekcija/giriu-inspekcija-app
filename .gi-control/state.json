@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "night handoff; verify current staging CI",
+  "status": "held",
+  "owner": "auto-20261130-035747-ccdf29ff5f81",
+  "mode": "auto",
+  "phase": "verify current CI",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
@@ -28,5 +28,6 @@
         "conclusion": null
       }
     ]
-  }
+  },
+  "started_at": "2026-11-30T03:57:47+02:00"
 }
