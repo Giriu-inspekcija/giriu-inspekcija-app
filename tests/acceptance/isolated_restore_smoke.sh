@@ -19,6 +19,84 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$tmp/snapshot/storage-export" "$tmp/restore"
 for needed in supabase age psql python3 sha256sum; do command -v "$needed" >/dev/null || { echo "Missing $needed" >&2; exit 2; }; done
+# The source must already contain the completed synthetic real-case fixture.
+# Capture fingerprints, not row contents, and never open the gate in this test.
+real_case_snapshot() {
+  psql "$1" -XAtq -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;
+SET LOCAL TIME ZONE 'UTC';
+DO $check$
+DECLARE
+  rel record;
+  populated boolean;
+  has_private_rows boolean := false;
+BEGIN
+  IF (SELECT count(*) = 1 AND bool_and(singleton IS TRUE AND enabled IS FALSE)
+      FROM private.gi_real_case_gate) IS DISTINCT FROM true THEN
+    RAISE EXCEPTION 'Expected exactly one closed real-case gate row';
+  END IF;
+  IF NOT EXISTS (SELECT FROM public.gi_real_cases)
+     OR NOT EXISTS (SELECT FROM public.gi_real_incidents)
+     OR NOT EXISTS (SELECT FROM public.gi_real_case_contacts)
+     OR NOT EXISTS (SELECT FROM public.gi_real_case_events)
+     OR NOT EXISTS (SELECT FROM public.gi_real_links)
+     OR NOT EXISTS (SELECT FROM public.gi_real_incident_locations)
+     OR (SELECT count(*) FROM public.gi_real_evidence
+         WHERE uploaded_at IS NOT NULL AND uploaded_bytes > 0) < 5 THEN
+    RAISE EXCEPTION 'Completed synthetic real-case fixture is missing';
+  END IF;
+  IF NOT EXISTS (SELECT FROM storage.buckets
+                 WHERE id = 'gi-real-evidence' AND public IS FALSE) THEN
+    RAISE EXCEPTION 'Expected the private gi-real-evidence bucket';
+  END IF;
+  IF EXISTS (
+    SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'public' AND left(c.relname, 8) = 'gi_real_'
+      AND c.relkind IN ('r', 'p') AND NOT c.relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'A public real-case table has RLS disabled';
+  END IF;
+  FOR rel IN
+    SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'private' AND left(c.relname, 8) = 'gi_real_'
+      AND c.relkind IN ('r', 'p') AND c.relname <> 'gi_real_case_gate'
+  LOOP
+    EXECUTE format('SELECT EXISTS (SELECT FROM private.%I)', rel.relname) INTO populated;
+    IF populated THEN
+      has_private_rows := true;
+      EXIT;
+    END IF;
+  END LOOP;
+  IF NOT has_private_rows THEN
+    RAISE EXCEPTION 'Synthetic private real-case rows are missing';
+  END IF;
+END;
+$check$;
+SELECT format(
+  'SELECT %L, count(*), md5(coalesce(string_agg(to_jsonb(t)::text, chr(10) ORDER BY to_jsonb(t)::text COLLATE "C"), %L)) FROM %I.%I t',
+  n.nspname || '.' || c.relname, '', n.nspname, c.relname)
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
+  AND c.relkind IN ('r', 'p')
+ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
+\gexec
+SELECT 'rls', n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
+  AND c.relkind IN ('r', 'p')
+ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C";
+SELECT 'policy', to_jsonb(p) FROM pg_policies p
+WHERE p.schemaname IN ('public', 'private') AND left(p.tablename, 8) = 'gi_real_'
+ORDER BY p.schemaname COLLATE "C", p.tablename COLLATE "C", p.policyname COLLATE "C";
+COMMIT;
+SQL
+}
+real_case_snapshot "$source_db" > "$tmp/real-case-source.txt"
+psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
+  SELECT jsonb_object_agg(id::text, uploaded_bytes)
+  FROM public.gi_real_evidence WHERE uploaded_at IS NOT NULL AND uploaded_bytes > 0
+" > "$tmp/real-case-evidence.json"
+
 # Export precisely the five database components used by the live backup.
 supabase db dump --db-url "$source_db" --role-only -f "$tmp/snapshot/roles.sql"
 supabase db dump --db-url "$source_db" -f "$tmp/snapshot/schema.sql"
@@ -66,6 +144,12 @@ GI_RESTORE_DB_URL="$target_db" GI_RESTORE_SUPABASE_URL="$target_api" \
 GI_RESTORE_SERVICE_ROLE_KEY="$target_key" \
   bash "$repo/scripts/gi_restore.sh" "$tmp/test-backup.tar.gz.age" --restore-isolated
 
+real_case_snapshot "$target_db" > "$tmp/real-case-target.txt"
+[[ "$(<"$tmp/real-case-source.txt")" == "$(<"$tmp/real-case-target.txt")" ]] || {
+  echo 'Restore mismatch: real-case table inventory, row fingerprints, or RLS state/policies' >&2
+  exit 1
+}
+
 # Compare actual database rows, RLS state and RESTORed object bytes.
 for table in gi_tasks gi_incidents gi_cases gi_documents gi_document_versions gi_work_logs gi_thread_entries; do
   source_count="$(psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.$table")"
@@ -81,11 +165,27 @@ for table in gi_access_controls gi_access_events; do
 done
 test "$(psql "$target_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('private.gi_access_controls'::regclass,'private.gi_access_events'::regclass)")" = "t"
 GI_SUPABASE_URL="$target_api" GI_SUPABASE_SERVICE_ROLE_KEY="$target_key" \
- python3 - "$tmp/snapshot/storage-export/storage-manifest.json" <<'PY'
+ python3 - "$tmp/snapshot/storage-export/storage-manifest.json" "$tmp/real-case-evidence.json" <<'PY'
 import hashlib,json,os,sys
 from urllib.parse import quote
 import requests
 manifest=json.load(open(sys.argv[1],encoding='utf-8'))
+with open(sys.argv[2],encoding='utf-8') as f:
+    expected=json.load(f)
+if not isinstance(expected,dict) or len(expected)<5:
+    raise SystemExit('Expected the five finalized synthetic evidence rows')
+matched=set()
+for item in manifest['objects']:
+    if item['bucket']!='gi-real-evidence':
+        continue
+    # The real fixture reserves scope/target/<evidence-id>.<extension> keys.
+    evidence_id=item['key'].rsplit('/',1)[-1].rsplit('.',1)[0]
+    if evidence_id in expected:
+        if evidence_id in matched or item['size']!=expected[evidence_id]:
+            raise SystemExit('Duplicate evidence object or manifest size mismatch')
+        matched.add(evidence_id)
+if matched!=set(expected):
+    raise SystemExit('Storage backup is missing finalized real-case evidence objects')
 api=os.environ['GI_SUPABASE_URL']
 key=os.environ['GI_SUPABASE_SERVICE_ROLE_KEY']
 session=requests.Session()
