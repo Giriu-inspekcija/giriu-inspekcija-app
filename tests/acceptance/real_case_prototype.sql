@@ -432,6 +432,8 @@ END $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
 
 -- III.3: synthetic projects and project permissions; populated only by acceptance fixtures.
+-- The 64 KiB inline receipt RPC is synthetic-only. Keep production closed until
+-- private Storage preserves originals with project-scoped access and a practical file-size limit.
 CREATE TABLE private.gi_real_expense_projects(
   id uuid PRIMARY KEY,
   label text NOT NULL CHECK(label COLLATE "C" ~ '^Synthetic [A-Za-z0-9][A-Za-z0-9 -]{0,49}$' AND label=btrim(label))

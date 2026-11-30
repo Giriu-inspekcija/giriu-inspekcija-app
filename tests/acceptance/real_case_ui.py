@@ -496,15 +496,29 @@ with sync_playwright() as p:
         project.select_option(project_id)
         amount.fill('0.01')
         purpose.fill('Synthetic photographed receipt')
-        camera.set_input_files({'name':'camera.png','mimeType':'image/png','buffer':png})
+        camera.set_input_files({'name':'oversize-camera.png','mimeType':'image/png','buffer':png})
+        send.click()
+        expenses.get_by_text('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.',exact=True).wait_for()
+        assert page.evaluate(expense_calls)==attempts
+        assert camera.is_enabled() and send.is_enabled()
+
+        small_png=b64decode(page.evaluate("""() => {
+          const canvas=document.createElement('canvas');canvas.width=32;canvas.height=24;
+          const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,32,24);
+          ctx.fillStyle='black';ctx.fillRect(4,6,24,2);ctx.fillRect(4,12,16,2);
+          return canvas.toDataURL('image/png').split(',')[1];
+        }"""))
+        assert 45<=len(small_png)<=65536
+        camera.set_input_files({'name':'camera.png','mimeType':'image/png','buffer':small_png})
         send.click()
         status.filter(has_text='Išlaidos pateiktos serveryje.').wait_for()
         attempts=page.evaluate(expense_calls)
-        assert len(attempts)==3 and attempts[2]['p_id']!=attempts[0]['p_id']
-        assert attempts[2]['p_amount_eur_cents']==1 and attempts[2]['p_request_compensation'] is False
-        assert attempts[2]['p_mime']=='image/jpeg'
-        jpeg=b64decode(attempts[2]['p_receipt_base64'])
-        assert len(jpeg)<=65536 and jpeg.startswith(b'\xff\xd8\xff') and jpeg.endswith(b'\xff\xd9')
+        assert len(attempts)==3 and attempts[2]['p_id'] and attempts[2]['p_id']!=attempts[0]['p_id']
+        assert attempts[2]['p_id'] in status.inner_text()
+        assert attempts[2]=={'p_id':attempts[2]['p_id'],'p_project':project_id,'p_amount_eur_cents':1,
+                            'p_purpose':'Synthetic photographed receipt','p_request_compensation':False,
+                            'p_mime':'image/png','p_filename':'camera.png',
+                            'p_receipt_base64':b64encode(small_png).decode()}
 
         # Owners see their submission state but cannot review; lists never request bytes.
         list_project=expenses.get_by_label('Išlaidų peržiūros projektas',exact=True)
