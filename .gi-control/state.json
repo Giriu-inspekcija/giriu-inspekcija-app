@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "manual-release-382-20261130",
-  "mode": "manual",
-  "phase": "Create isolated UI release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "Await exact-head UI release CI; V2 paused",
   "checkpoint": {
     "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "Direct UI release only. V2 stopped with one used call. No database or real data changes.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify actual V2 workflow start and durable reservations. Separate trusted release review required.",
+    "next": "Verify all 4 CI then merge v3.8.2 and check deployment; reconcile V2 main base and restart 31 calls medium.",
     "primary_head": "7932816adb8c40278410611f789318d493fc3001",
     "stacked_head": null,
     "runs": [
@@ -36,7 +36,7 @@
     ],
     "release_candidate": "ad95a96a597f81d510313a6c7a7668befe37d970",
     "release_branch": "release/v3.8.2-stable-map-and-print",
-    "release_pr": 96,
+    "release_pr": 98,
     "rollback": "revert UI-only release; no DB migration",
     "ci": [
       {
@@ -101,9 +101,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "branch": "release/v3.8.2-stable-map-and-print",
-    "sha": "ad95a96a597f81d510313a6c7a7668befe37d970",
-    "base": "c18eac58ca719547312ea01e9f14669d6a6f4287"
-  }
+  "target": null
 }
