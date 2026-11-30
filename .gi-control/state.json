@@ -1,17 +1,17 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-20261130-release381-merge",
-  "mode": "manual",
-  "phase": "authorized UI-only merge #96; DB unchanged",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v3.8.1 merged, Cloudflare verification pending",
   "checkpoint": {
-    "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
+    "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
     "notes": "Morning 2b0ca3e static PASS; integration and ALF CI running. Protocol v3 eliminates durable lock for routine staging CAS only; all shared/production ops remain guarded.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify exact #96 CI, merge and confirm public deployment; #94 remains draft",
+    "next": "Verify public deployment exact main SHA; reconcile #94 against new main; continue API worker, no DB mutation.",
     "primary_head": "85e39bab9a5b39190374efd94a086cd95503dcad",
     "stacked_head": null,
     "runs": [
@@ -54,7 +54,8 @@
         "name": "Pilot user journeys",
         "conclusion": "success"
       }
-    ]
+    ],
+    "release_merge": "c18eac58ca719547312ea01e9f14669d6a6f4287"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
