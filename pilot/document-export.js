@@ -24,6 +24,8 @@
     const printArea=document.getElementById('printDocument');
     const heading=document.createElement('h1'),content=document.createElement('div');
     heading.textContent=title;content.textContent=body;
+    content.style.whiteSpace='pre-wrap';
+    content.style.overflowWrap='anywhere';
     printArea.replaceChildren(heading,content);
     window.addEventListener('afterprint',()=>printArea.replaceChildren(),{once:true});
     window.print();

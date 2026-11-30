@@ -204,7 +204,7 @@
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
-    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>incidentLocation.closeView()});
+    categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
   let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
   function showLoggedOut() {
@@ -351,7 +351,8 @@
   }
   async function refreshWorkspace({appendTasks = false} = {}) {
     if(!currentUser || loading) return false;
-    savedMapSeq++;incidentLocation.closeView();
+    savedMapSeq++;
+    if(!incidentLocation.isThreadView())incidentLocation.closeView();
     const uiState=captureWorkspaceUi();
     loading = true;
     const actor=currentUser.id;
@@ -517,6 +518,7 @@
     } catch(error) {
       if(currentUser?.id!==actor)return false;
       if(expiredSession(error)){endExpiredSession();return false;}
+      incidentLocation.closeView();
       notice('Nepavyko atnaujinti: ' + (error?.message || String(error)), true);
       return false;
     } finally {loading=false;finish();}
