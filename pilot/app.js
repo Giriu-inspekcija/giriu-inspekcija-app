@@ -742,7 +742,7 @@
         +'<p>'+escapeHTML(v.description)+'</p>'
         +(v.latitude!==null&&v.longitude!==null?'<p class="small">Išsaugota vieta: '+escapeHTML(v.latitude)+'; '+escapeHTML(v.longitude)+(v.extra_points?.length?' · '+(1+v.extra_points.length)+' taškai':'')+'</p><button type="button" class="outline" data-saved-map="'+escapeHTML(v.id)+'">Atverti žemėlapį</button>':'')
         +(v.status==='submitted'?'<p>'+thread.link('incident',v.id,'Atverti kortelę ir istoriją')+'</p>':'')
-        +(v.observed_at?'<p class="small">'+escapeHTML(window.giDeadlines.display(v.observed_at))+' (Vilniaus laiku)</p>':'')
+        +(v.observed_at?'<p class="small">'+escapeHTML(window.giDeadlines.display(v.observed_at))+' (Vilniaus laiku)'+(Date.parse(v.observed_at)>Date.parse(v.created_at)+10*60*1000?' · Įvykio laikas vėlesnis nei registravimo laikas; patikslinkite.':'')+'</p>':'')
         +'<button class="outline" type="button" data-photos="'+escapeHTML(v.id)+'">Nuotraukos</button><div data-gallery></div>'
         +caseActions(v)
         +(v.status==='draft'&&v.reporter_id===currentUser?.id
@@ -2515,7 +2515,7 @@
     $('incidentEditor').open=true;
     $('incidentForm').scrollIntoView({behavior:'smooth',block:'start'});
   });
-  $('incidentForm').addEventListener('submit',event=>{
+  $('incidentForm').addEventListener('submit',async event=>{
     event.preventDefault();
     if(mutationInFlight)return;
     const submit=event.submitter?.value==='submit',desc=$('incidentDescription').value.trim();
@@ -2528,6 +2528,13 @@
     const files=Array.from($('incidentPhotos').files);
     if(files.length>10 || files.some(f=>f.size>5*1024*1024 || !['image/jpeg','image/png','image/webp'].includes(f.type)))
       return toast('Pasirinkite iki 10 JPG, PNG arba WebP failų, po 5 MB.',true);
+    let observed;
+    try { observed=window.giDeadlines.toInstant($('incidentObserved').value); }
+    catch(error){return toast(error.message,true);}
+    if(submit && Date.parse(observed)>Date.now()+10*60*1000){
+      const actor=currentUser?.id;
+      if(!await ask('Pasirinktas įvykio laikas yra ateityje. Ar tikrai norite pateikti pranešimą su šia data?',{action:'Pateikti'})||mutationInFlight||currentUser?.id!==actor)return;
+    }
     if(!$('incidentId').value)$('incidentId').value=crypto.randomUUID();
     const payload={p_id:$('incidentId').value,p_description:desc,p_category:$('incidentCategory').value,
       p_event_state:$('incidentEventState').value,p_lat:coordinates?Number(coordinates[1]):null,p_lon:coordinates?Number(coordinates[2]):null};
@@ -2535,7 +2542,7 @@
     controls.forEach(c=>c.disabled=true);
     $('incidentProgress').textContent=submit?'Pateikiamas pranešimas…':'Saugomas juodraštis…';
     run(async()=>{
-      const draft=await client.rpc('gi_incident_points_draft',{...payload,p_extra_points:incidentLocation.getExtra(),p_observed:window.giDeadlines.toInstant($('incidentObserved').value)});
+      const draft=await client.rpc('gi_incident_points_draft',{...payload,p_extra_points:incidentLocation.getExtra(),p_observed:observed});
       if(draft.error)throw draft.error;
       await uploadPhotos(payload.p_id,files);
       if(submit){
