@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-hotfix-merge-20261130",
-  "mode": "manual",
-  "phase": "Merge exact tested UI-only PR99",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "Hotfix merged; V2.1 disarmed staging synchronized with current main",
   "checkpoint": {
-    "main": "5b6b0e427b4bc1683ebe1957b59cd30feffdd66b",
+    "main": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify V2 exact launch CI and actual first API reservation; no production mutation.",
-    "primary_head": "a85c06471898fab6a24e406462b3c3c2c4bd3af4",
+    "next": "Verify deployment and exact V2.1 prep; authorize bounded isolated session, no #30 GO.",
+    "primary_head": "f8ee6007935384597f9da63af3fd23f47745c3c3",
     "stacked_head": null,
     "runs": [
       {
@@ -56,11 +56,11 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "74a30eb6fc51946da974da4db3e51b0cfdae5169",
+    "agent_target": "f8ee6007935384597f9da63af3fd23f47745c3c3",
     "api_max_usd": 7,
     "api_reserved_usd": 6,
     "agent_deadline": "2026-11-30T13:00:00+02:00",
-    "agent_paused": false,
+    "agent_paused": true,
     "remaining_api_calls": 31,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
@@ -102,7 +102,8 @@
       46502796185,
       46502796190,
       46502796173
-    ]
+    ],
+    "hotfix_merge": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -116,6 +117,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-11-30T22:11:30+02:00",
-  "target": "PR99"
+  "started_at": null,
+  "target": null
 }
