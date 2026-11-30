@@ -38,7 +38,7 @@ jobs:
           python -m pip install playwright==1.60.0
           python -m playwright install --with-deps chromium webkit
       - name: Scoped browser test (mock SDK; no database)
-        run: python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/real_case_ui.py
+        run: python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/real_case_ui.py --mocked-sdk-only
       - name: Publish bounded diagnostic
         if: failure()
         uses: actions/upload-artifact@v4
