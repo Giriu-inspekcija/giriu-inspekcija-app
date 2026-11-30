@@ -14,6 +14,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   isolated-pilot:
+    env:
+      GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -47,13 +49,21 @@ jobs:
           set -a
           source "$RUNNER_TEMP/gi-local.env"
           set +a
-          QA_VOLUME=1 QA_BROWSER=1 GI_TEST_SDK="$RUNNER_TEMP/gi-sdk.js" python tests/acceptance/pilot.py
+          QA_VOLUME=1 QA_BROWSER=1 GI_TEST_SDK="$RUNNER_TEMP/gi-sdk.js" python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/pilot.py
       - name: Verify scoped case browser controls (synthetic SDK)
-        run: python tests/acceptance/real_case_ui.py
+        run: python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/real_case_ui.py
       - name: Validate real backup CLI export flags on isolated synthetic database
         run: |
           supabase status -o env > "$RUNNER_TEMP/gi-backup-local.env"
           set -a
           source "$RUNNER_TEMP/gi-backup-local.env"
           set +a
-          bash tests/acceptance/backup_cli_smoke.sh "$DB_URL"
+          python3 scripts/gi-ci-diagnostics.py -- bash tests/acceptance/backup_cli_smoke.sh "$DB_URL"
+      - name: Publish bounded synthetic failure diagnostic
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi-ci-diagnostic
+          path: ${{ runner.temp }}/gi-ci-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 3

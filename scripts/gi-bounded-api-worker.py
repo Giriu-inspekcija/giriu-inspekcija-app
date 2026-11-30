@@ -1,12 +1,12 @@
 """Bounded staging development; proposed code never executes in this worker."""
-import base64, datetime as dt, json, os, re, subprocess, time, urllib.request, urllib.error
+import base64, datetime as dt, json, os, re, subprocess, time, tempfile, pathlib, urllib.request, urllib.error
 REPO='Giriu-inspekcija/giriu-inspekcija-app'
 BRANCH='feat/stage2c-case-management-20261129'
 ROOT='repos/'+REPO
 END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=180)
-MAX_CALLS=13
+MAX_CALLS=12
 RESERVE_USD=0.45
-PREVIOUS_USD=19.61 # prior reservation estimates, not actual charges
+PREVIOUS_USD=20.06 # prior reservation estimates, not actual charges
 BASELINE='2d7023d64004b0d09694bab9e9dca6db9d216d50'
 QUICK=['ci.yml','pilot-acceptance.yml']
 CHECKS=QUICK+['gi-time-project-defaults.yml']
@@ -117,25 +117,44 @@ def wait_checks(head,checks=CHECKS):
   if time.monotonic()-start>1200:raise RuntimeError('CI timeout')
   time.sleep(15)
  return None
+def diagnostic_artifact(run):
+ # No execution of CI artifacts. Read only a bounded JSON record for exact run/attempt/head.
+ with tempfile.TemporaryDirectory() as d:
+  z=subprocess.run(['gh','run','download',str(run['id']),'--repo',REPO,'--name','gi-ci-diagnostic','--dir',d],capture_output=True,text=True,timeout=45)
+  if z.returncode:return ''
+  p=pathlib.Path(d)/'gi-ci-diagnostic.json'
+  if not p.is_file() or p.is_symlink() or p.stat().st_size>24000:return ''
+  try:x=json.loads(p.read_text(encoding='utf-8'))
+  except (OSError,ValueError):return ''
+  if x.get('schema')!=1 or str(x.get('run_id'))!=str(run['id']) or str(x.get('attempt'))!=str(run['run_attempt']) or x.get('head_sha')!=run['head_sha'] or not x.get('exit_code'):return ''
+  lines=x.get('lines')
+  if not isinstance(lines,list) or not all(isinstance(s,str) for s in lines):return ''
+  return '\n'.join(s[:400] for s in lines[-32:])[-4500:]
 def failures(rr):
  out=[]
  for run in rr:
   if run['conclusion']!='failure':continue
+  out.append('Failed '+run['name']+' run '+str(run['id']))
+  try:diag=diagnostic_artifact(run)
+  except (OSError,subprocess.TimeoutExpired):diag=''
+  if diag:
+   out.append(diag);continue
   for j in gh(ROOT+'/actions/runs/'+str(run['id'])+'/jobs?per_page=30')['jobs']:
    if j['conclusion']!='failure':continue
-   out.append('Failed '+run['name']+' '+j['name'])
-   for retry in range(3):
-    z=subprocess.run(['gh','api',ROOT+'/actions/jobs/'+str(j['id'])+'/logs'],capture_output=True,text=True,timeout=45)
-    if not z.returncode:break
-    if retry<2:time.sleep(10)
-   if z.returncode:
-    out.append('Detailed job log unavailable; use the verified prior failure described in the task when applicable.');continue
+   out.append('Failed job '+j['name'])
+   for step in j.get('steps',[]):
+    if step.get('conclusion')=='failure':out.append('Failed step '+step['name'])
+   z=subprocess.run(['gh','api',ROOT+'/actions/jobs/'+str(j['id'])+'/logs'],capture_output=True,text=True,timeout=45)
+   if z.returncode:continue
    lines=[x for x in z.stdout.splitlines() if re.search(r'Traceback|File "/home/runner/|AssertionError|TimeoutError|not ok |ERROR:|SyntaxError|intercepts pointer events|waiting for locator|assert |Actual value:|unexpected value|expect\(page.locator|locator resolved|to_have_count|to_be_visible',x)]
    for line in lines[-18:]:
-    line=re.sub(r'(?i)(?:sk-|sb_secret_|eyJ)[A-Za-z0-9_.-]{12,}','[REDACTED]',line)
+    if re.search(r'authorization|password|api[_ -]?key|service[_ -]?role|secret|bearer|cookie|postgres(?:ql)?://',line,re.I):continue
+    line=re.sub(r'(?:sk-|sb_secret_|eyJ)[A-Za-z0-9_.-]+|[A-Za-z0-9_+/=-]{40,}','[REDACTED]',line)
     line=re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}','[EMAIL]',line)
-    out.append(line[:350])
+    out.append(line[:400])
  return '\n'.join(out)[-4500:]
+def has_diagnosis(s):
+ return bool(re.search(r'Traceback|AssertionError|TimeoutError|SyntaxError|not ok |ERROR:|Error:|waiting for locator|strict mode violation|FAIL ',s,re.I))
 def excerpts(s):
  # All allowlisted source files are public code or synthetic fixtures only.
  if len(s.encode())>120000:raise RuntimeError('source exceeds bounded context; split package')
@@ -198,7 +217,7 @@ def publish(observed,changed,summary):
 def observed_baseline_failure(head):return head==BASELINE
 
 def main():
- log('Authorized completion session: up to 180 minutes and 13 remaining authorized API calls; $5.85 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
+ log('Authorized completion session: up to 180 minutes and 12 remaining authorized API calls; $5.40 additional estimated reservation, not actual charges; staging only. Deployment requires separate trusted release review.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
  # Only configuration changed in the trigger commit. Reuse verified functional baseline.
@@ -222,6 +241,7 @@ def main():
   if failed:
    task='Repair current failed CI first; do not remove tests. '+task
    if index==0 and observed_baseline_failure(head):err+='\nVerified traceback: real_case_ui.py line 179 TimeoutError awaiting Sutrumpinkite pavadinimą in response form. Old synthetic browser expects prefix-derived length rejection and prefixed title; typed purpose now separates title and purpose. Direct API tests passed. Inspect synthetic mock and all dependent assertions.'
+  if failed and not has_diagnosis(err):raise RuntimeError('CI diagnostic unavailable; no further API calls; inspect exact failed run')
   observed=current()
   if observed[0]!=head:raise RuntimeError('concurrent head changed')
   src={p:content(p,head) for p in paths}
@@ -255,8 +275,9 @@ def main():
   final=wait_checks(head,FINAL_CHECKS)
   if final and all(x['conclusion']=='success' for x in final):
    log('FINAL CI PASS; unresolved packages '+str(pending)+'; release candidate review required; NOT deployed')
-  else:log('FINAL CI incomplete or failed; NOT ready to deploy')
- else:log('Incomplete work: next package '+str(index+1)+'; unresolved '+str(pending)+'; NOT deployed')
+  else:raise RuntimeError('FINAL CI incomplete or failed; NOT ready to deploy')
+  if pending:raise RuntimeError('Unresolved packages '+str(pending))
+ else:raise RuntimeError('Incomplete work: next package '+str(index+1)+'; unresolved '+str(pending)+'; NOT deployed')
  log('STOP: latest head '+head+'; API calls '+str(calls))
 if __name__=='__main__':
  try:main()
