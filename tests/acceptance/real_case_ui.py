@@ -339,7 +339,8 @@ with sync_playwright() as p:
         page.evaluate("visible=true; staff=true; uid='letter-author'; ui.clear(); ui.open()")
         page.get_by_role('button',name='Įvykis: Synthetic event',exact=True).click()
         letters=page.locator('section').filter(has=page.get_by_role('heading',name='Oficialūs raštai',exact=True))
-        letters.get_by_text('Kurti rašto juodraštį',exact=True).click()
+        letters.locator('summary').and_(letters.get_by_text('Kurti rašto juodraštį',exact=True)).click()
+        assert page.evaluate("!calls.some(([name])=>name==='gi_real_letter_change')")
         letters.get_by_label('Adresatas',exact=True).fill('Fictional municipality')
         letters.get_by_label('Tema',exact=True).fill('Synthetic official letter')
         letters.get_by_label('Rašto tekstas',exact=True).fill('Synthetic text for separate review.')
@@ -347,7 +348,7 @@ with sync_playwright() as p:
         letters.get_by_text('Synthetic official letter · Juodraštis',exact=True).click()
         assert letters.get_by_text('Synthetic text for separate review.',exact=True).is_visible()
         submit_letter='Pateikti šią išsaugotą versiją peržiūrai'
-        letters.get_by_text(submit_letter,exact=True).click()
+        letters.locator('summary').and_(letters.get_by_text(submit_letter,exact=True)).click()
         letters.get_by_role('button',name=submit_letter,exact=True).click()
         submitted=letters.get_by_text('Synthetic official letter · Pateikta peržiūrai',exact=True)
         submitted.click()
@@ -355,7 +356,7 @@ with sync_playwright() as p:
 
         page.evaluate("uid='letter-reviewer'; ui.refresh()")
         submitted.click()
-        approval_summary=letters.get_by_text('Patvirtinti v2',exact=True)
+        approval_summary=letters.locator('summary').and_(letters.get_by_text('Patvirtinti v2',exact=True))
         approval_summary.click()
         approve=letters.get_by_role('button',name='Patvirtinti v2',exact=True)
         confirmation=letters.get_by_label('Peržiūrėtos versijos patvirtinimas',exact=True)
