@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "reviewed",
+      "phase": "block-accepted",
       "used_calls": 35,
       "limit_calls": 77,
       "reserved_cents": 2275,
@@ -109,6 +109,21 @@
           ],
           "reconciled_review": true,
           "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
+        },
+        {
+          "block": "Private receipt storage mobile workflow",
+          "status": "accepted-synthetic",
+          "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
+          "ci": [
+            46536942993,
+            46536943292,
+            46536943063,
+            46536943001
+          ],
+          "criteria": [
+            "F3",
+            "F4b"
+          ]
         }
       ],
       "complete": false,
@@ -119,7 +134,7 @@
       "block_index": 2,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:33:43.943313+00:00",
+      "heartbeat": "2026-11-30T23:33:50.256833+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
