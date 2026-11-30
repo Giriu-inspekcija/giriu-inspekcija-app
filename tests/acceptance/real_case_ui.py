@@ -140,6 +140,15 @@ with sync_playwright() as p:
               return {data:new Blob(['%PDF-1.4\\nsynthetic\\n%%EOF\\n']),error:null};
             }})},
             from:(name)=>({filters:[],select(){return this},eq(key,value){this.filters.push([key,value]);return this},
+              lt(key,value){this.before=[key,value];return this},
+              order(key,{ascending}){return {limit:async n=>{
+                const saved=calls.find(([rpc,a])=>rpc==='gi_real_letter_change'&&a.p_action==='save')?.[1];
+                if(!staff||!on||name!=='gi_real_letter_versions'||!saved||key!=='revision'||ascending||n!==10||
+                   JSON.stringify(this.filters)!==JSON.stringify([['letter_id',saved.p_letter]])||
+                   this.before[0]!=='revision'||this.before[1]!==3)throw Error('Unexpected letter history query');
+                return {data:[{revision:1,action:'save',recipient:saved.p_recipient,subject:saved.p_subject,body:saved.p_body,
+                  actor_id:'letter-author',recorded_at:'2026-01-01T00:00:00Z'}],error:null};
+              }}},
               limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:name==='gi_real_evidence'&&pendingEvidence?[pendingEvidence]:name==='gi_real_links'?sourceLinks.filter(link=>this.filters.every(([key,value])=>link[key]===value)):[],error:null})}})
           };
           window.ui=giRealCases({client,user:()=>({id:uid}),isStaff:()=>staff,volunteers:()=>[{id:'vol',display_name:'Test volunteer'}],root:document.querySelector('#root'),pickMap:(points,done)=>{window.initialPoints=points;done([[55.1,24.2],[55.2,24.3]]);return true;}});
@@ -423,6 +432,30 @@ with sync_playwright() as p:
         assert len(attempts)==2 and attempts[0]==attempts[1]
         assert attempts[0][1]['p_revision']==2 and attempts[0][1]['p_request']
         assert page.evaluate('letter.revision')==3
+
+        # Both export paths use the chosen saved snapshot, not the current review state.
+        page.add_script_tag(path=str(JS.with_name('document-export.js')))
+        page.evaluate("""() => {
+          const area=document.createElement('div');area.id='printDocument';document.body.append(area);
+          window.letterExports=[];
+          giDocumentExport.docx=(title,body)=>letterExports.push([title,body]);
+          window.print=()=>letterExports.push([...area.children].map(el=>el.textContent));
+        }""")
+        letters.get_by_text('Synthetic official letter · Patvirtinta (nepasirašyta)',exact=True).click()
+        letters.get_by_role('button',name='Rodyti ankstesnes versijas',exact=True).click()
+        historical_docx=letters.get_by_role('button',name='Atsisiųsti v1 (DOCX)',exact=True)
+        historical_docx.focus()
+        historical_docx.press('Enter')
+        letters.get_by_role('button',name='Spausdinti v3',exact=True).click()
+        expected_body=('Autorius: letter-author\nBūsena: {}\nAdresatas: Fictional municipality\n'
+                       'Tema: Synthetic official letter\n\nSynthetic text for separate review.')
+        assert page.evaluate('letterExports')==[
+            ['Rašto projektas – v1',expected_body.format('Juodraštis')],
+            ['Rašto projektas – v3',expected_body.format('Patvirtinta (nepasirašyta)')]]
+        assert page.evaluate('getComputedStyle(document.querySelector("#printDocument div")).whiteSpace')=='pre-wrap'
+        page.evaluate("dispatchEvent(new Event('afterprint'))")
+        assert page.locator('#printDocument').inner_text()==''
+        assert page.evaluate(approval_calls)==attempts
         page.evaluate("staff=false; uid='letter-volunteer'; ui.refresh()")
         first_task.wait_for()
         assert letters.count()==0

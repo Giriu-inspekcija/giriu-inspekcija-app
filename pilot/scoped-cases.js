@@ -312,12 +312,25 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           p_recipient:v.recipient??null,p_subject:v.subject??null,p_body:v.body??null,p_note:v.note??null};
       },reload,stamp,uid);
     }
-    function snapshot(parent,x){
+    function snapshot(parent,x,authorId=x.author_id){
       message(parent,`v${x.revision} · ${labels[x.action]} · ${new Date(x.recorded_at).toLocaleString('lt-LT')} · Veiksmą atliko: ${x.actor_id}`);
       message(parent,'Adresatas: '+x.recipient);
       message(parent,'Tema: '+x.subject);
       const body=node('p',x.body);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';parent.append(body);
       if(x.note)message(parent,'Peržiūros pastaba: '+x.note);
+      const exportStatus=node('p','',{role:'status'});
+      const exportVersion=method=>{
+        if(!active()||!parent.isConnected)return;
+        const title=`Rašto projektas – v${x.revision}`;
+        const text=[`Autorius: ${authorId}`,`Būsena: ${labels[x.action]}`,
+          `Adresatas: ${x.recipient}`,`Tema: ${x.subject}`,'',x.body].join('\n');
+        try{
+          window.giDocumentExport[method](title,text);
+          exportStatus.textContent='';
+        }catch{exportStatus.textContent='Nepavyko eksportuoti šios versijos. Bandykite dar kartą.';}
+      };
+      parent.append(button(`Atsisiųsti v${x.revision} (DOCX)`,()=>exportVersion('docx')),
+        button(`Spausdinti v${x.revision}`,()=>exportVersion('printDocument')),exportStatus);
     }
     function render(x){
       const card=node('details',null,{className:'card'});
@@ -342,7 +355,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             .eq('letter_id',x.letter_id).lt('revision',before).order('revision',{ascending:false}).limit(10);
           if(!active())return;
           if(q.error)throw q.error;
-          for(const v of q.data){const entry=node('div');snapshot(entry,v);history.append(entry);}
+          for(const v of q.data){const entry=node('div');snapshot(entry,v,x.author_id);history.append(entry);}
           before=q.data.at(-1)?.revision??before;
           moreHistory.hidden=before===1||q.data.length<10;historyStatus.textContent='';
         }catch{if(active())historyStatus.textContent='Nepavyko įkelti versijų istorijos.';}
