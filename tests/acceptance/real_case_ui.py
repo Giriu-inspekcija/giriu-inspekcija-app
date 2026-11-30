@@ -1,5 +1,10 @@
 """Focused browser contract for scoped-case UI with synthetic mocked SDK.
-Real authorization is exercised separately by real_case_core.py.
+General authorization is exercised by real_case_core.py. The default invocation
+runs mocked SDK tests only. On the bootstrapped disposable Supabase stack, run
+this file separately with --real-receipt-storage and GI_RECEIPT_ fixture values:
+API_URL, ANON_KEY, DB_PORT, DB_PASSWORD, SUBMIT_USER_ID, SUBMIT_TOKEN,
+REVIEW_USER_ID and REVIEW_TOKEN. Require the real private receipt Storage PASS
+marker; a green mocked SDK run does not verify this contract.
 """
 from base64 import b64decode, b64encode
 from pathlib import Path
@@ -141,10 +146,27 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert get_status()==200
     unexpected_downloads=[]
     page.on('download',lambda download:unexpected_downloads.append(download.suggested_filename))
-    revoke_review()
+    object_url=api_url.rstrip('/')+'/storage/v1/object/authenticated/gi-real-receipts/'+path
+
+    def revoke_before_object_get(route):
+        # The UI already received the authorized lookup; let Storage decide again.
+        assert route.request.method=='GET'
+        revoke_review()
+        route.continue_()
+
+    page.route(object_url,revoke_before_object_get,times=1)
     receipt=page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True)
-    receipt.click()
-    page.get_by_text('Nepavyko gauti kvito originalo. Bandykite dar kartą.',exact=True).wait_for()
+    denied=page.get_by_text('Nepavyko gauti kvito originalo. Bandykite dar kartą.',exact=True)
+    with page.expect_response(object_url) as object_response:
+        receipt.click()
+    assert object_response.value.status in (400,403,404)
+    denied.wait_for()
+    assert receipt.is_enabled() and not unexpected_downloads
+    # A subsequent click from the same open pane must fail at the lookup too.
+    with page.expect_response(api_url.rstrip('/')+'/rest/v1/rpc/gi_real_project_expenses') as lookup:
+        receipt.click()
+    assert lookup.value.ok and lookup.value.json()==[]
+    denied.wait_for()
     assert receipt.is_enabled() and not unexpected_downloads
     assert page.evaluate("realRpc('gi_real_workspace_enabled')")=={'data':True,'error':None}
     assert list_rows()=={'data':[],'error':None} and get_status() in (400,403,404)
