@@ -19,3 +19,17 @@ export function decide({pr,event,runs,control,claimedHead=null}){
  if(latest.some(r=>!['success','failure'].includes(r.conclusion)))return {action:'BLOCKED',reason:'CI_CANCELLED_OR_UNEXPECTED',sha,evidence};
  return {action:latest.some(r=>r.conclusion==='failure')?'REPAIR':'NEXT_PACKAGE',sha,evidence};
 }
+
+// Explicit one-day authorization window, not a standing schedule.
+export const windowEnd='2026-11-30T13:00:00+02:00';
+export const windowStart='2026-11-30T10:26:00+02:00';
+export function withinWindow(now){
+ const t=Date.parse(now);return Number.isFinite(t)&&t>=Date.parse(windowStart)&&t<Date.parse(windowEnd);
+}
+export function pollDecision({now,pr,runs,control,claimedHead=null}){
+ if(!withinWindow(now))return {action:'STOP',reason:'OUTSIDE_AUTHORIZED_WINDOW'};
+ const sha=pr?.head?.sha;
+ const event=(runs||[]).filter(r=>trusted(r,sha)&&r.status==='completed').sort((a,b)=>Number(b.id)-Number(a.id)||Number(b.run_attempt)-Number(a.run_attempt))[0];
+ if(!event)return {action:'WAIT',reason:'CI_INCOMPLETE'};
+ return decide({pr,event,runs,control,claimedHead});
+}
