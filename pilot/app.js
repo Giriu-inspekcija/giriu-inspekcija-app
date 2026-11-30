@@ -2500,7 +2500,7 @@
     $('incidentEditor').open=true;
     $('incidentForm').scrollIntoView({behavior:'smooth',block:'start'});
   });
-  $('incidentForm').addEventListener('submit',event=>{
+  $('incidentForm').addEventListener('submit',async event=>{
     event.preventDefault();
     if(mutationInFlight)return;
     const submit=event.submitter?.value==='submit',desc=$('incidentDescription').value.trim();
@@ -2516,7 +2516,10 @@
     let observed;
     try { observed=window.giDeadlines.toInstant($('incidentObserved').value); }
     catch(error){return toast(error.message,true);}
-    if(submit && Date.parse(observed)>Date.now()+10*60*1000 && !window.confirm('Pasirinktas įvykio laikas yra ateityje. Ar tikrai norite pateikti pranešimą su šia data?')) return;
+    if(submit && Date.parse(observed)>Date.now()+10*60*1000){
+      const actor=currentUser?.id;
+      if(!await ask('Pasirinktas įvykio laikas yra ateityje. Ar tikrai norite pateikti pranešimą su šia data?',{action:'Pateikti'})||mutationInFlight||currentUser?.id!==actor)return;
+    }
     if(!$('incidentId').value)$('incidentId').value=crypto.randomUUID();
     const payload={p_id:$('incidentId').value,p_description:desc,p_category:$('incidentCategory').value,
       p_event_state:$('incidentEventState').value,p_lat:coordinates?Number(coordinates[1]):null,p_lon:coordinates?Number(coordinates[2]):null};
