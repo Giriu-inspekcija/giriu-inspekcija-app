@@ -45,7 +45,12 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
         upload:async(path,file,{upsert})=>{
           const body=new FormData();body.append('cacheControl','3600');body.append('',file);
           const r=await liveFetch(object+bucket+'/'+path,{method:'POST',headers:{'x-upsert':String(upsert)},body});
-          if(r.ok)trace.push(['upload',path]);
+          if(r.ok){
+            trace.push(['upload',path]);
+            // Storage has accepted the bytes, but the expense is not finalized yet.
+            const pending=await receiptGet(path);
+            if(![400,403,404].includes(pending.status))throw Error('Pending receipt GET was not denied');
+          }
           return {error:r.ok?null:{message:'Storage upload rejected'}};
         },download:async path=>{
           if(bucket!=='gi-real-receipts')throw Error('Unexpected bucket');
@@ -110,7 +115,13 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert downloaded.value.suggested_filename=='original.png' and downloaded.value.path().read_bytes()==png
     get_status=lambda:page.evaluate('async path=>(await receiptGet(path)).status',path)
     assert get_status()==200
+    unexpected_downloads=[]
+    page.on('download',lambda download:unexpected_downloads.append(download.suggested_filename))
     revoke_review()
+    receipt=page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True)
+    receipt.click()
+    page.get_by_text('Nepavyko gauti kvito originalo. Bandykite dar kartą.',exact=True).wait_for()
+    assert receipt.is_enabled() and not unexpected_downloads
     assert page.evaluate("realRpc('gi_real_workspace_enabled')")=={'data':True,'error':None}
     assert list_rows()=={'data':[],'error':None} and get_status() in (400,403,404)
     page.evaluate('asReceiptSubmitter()')
@@ -118,7 +129,61 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     print('PASS real private receipt Storage: invalid size, same-id retry, original bytes, revoked object GET')
 
 
+def run_disposable_receipt_browser():
+    """Use an already bootstrapped local stack and two authenticated synthetic fixtures."""
+    from os import environ
+    from subprocess import run
+    from uuid import uuid4
+
+    def fixture(name):
+        return environ['GI_RECEIPT_'+name]
+
+    project=str(uuid4())
+    submitter=str(UUID(fixture('SUBMIT_USER_ID')))
+    reviewer=str(UUID(fixture('REVIEW_USER_ID')))
+    assert submitter!=reviewer
+    port=int(fixture('DB_PORT'))
+    assert 1<=port<=65535
+    api_url,anon_key=fixture('API_URL'),fixture('ANON_KEY')
+    submit_token,review_token=fixture('SUBMIT_TOKEN'),fixture('REVIEW_TOKEN')
+    db_env={'PATH':environ['PATH'],'PGHOST':'127.0.0.1','PGPORT':str(port),
+            'PGDATABASE':'postgres','PGUSER':'postgres','PGPASSWORD':fixture('DB_PASSWORD'),
+            'PGCONNECT_TIMEOUT':'5'}
+
+    def sql(statement):
+        result=run(['psql','-X','-qAt','-w','-v','ON_ERROR_STOP=1'],
+                   input=statement,text=True,capture_output=True,env=db_env,timeout=15)
+        if result.returncode!=0:
+            raise RuntimeError('Local receipt fixture SQL failed; check disposable stack setup')
+        return result.stdout.strip()
+
+    sql(f"""BEGIN;
+        INSERT INTO private.gi_real_expense_projects(id,label)
+          VALUES ('{project}','Synthetic Receipt Browser');
+        INSERT INTO private.gi_real_expense_members(project_id,user_id,permission)
+          VALUES ('{project}','{submitter}','submit'),('{project}','{reviewer}','review');
+        COMMIT;""")
+
+    def revoke_review():
+        assert sql(f"""DELETE FROM private.gi_real_expense_members
+          WHERE project_id='{project}' AND user_id='{reviewer}' AND permission='review'
+          RETURNING 1;""")=='1'
+
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch()
+        try:
+            run_real_receipt_storage(browser.new_page(accept_downloads=True),api_url,anon_key,
+                                     submit_token,review_token,project,revoke_review)
+        finally:
+            browser.close()
+
+
 from contextlib import nullcontext
+import sys
+if __name__=='__main__' and sys.argv[1:]==['--real-receipt-storage']:
+    run_disposable_receipt_browser()
+    raise SystemExit(0)
+
 with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
     for engine in ((p.chromium,p.webkit) if p else ()):
         browser=engine.launch()
