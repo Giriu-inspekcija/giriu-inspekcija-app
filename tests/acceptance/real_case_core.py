@@ -141,12 +141,18 @@ def exercise_real_case_core(chief):
         path=rpc('gi_real_reserve_evidence',evidence,other)
         assert rpc('gi_real_reserve_evidence',evidence,chief)==path
         assert path==f'{scope}/{obj}/{fid}.png'
+        rpc('gi_real_finalize_evidence',{'p_id':fid},other,deny)
+        rpc('gi_real_finalize_evidence',{'p_id':fid},chief,deny)
+        assert rows('gi_real_evidence',vol,'select=id&id=eq.'+fid)==[]
         url=BASE+'/storage/v1/object/gi-real-evidence/'+path
         def headers(token):
             return {'apikey':KEY,'Authorization':'Bearer '+token,'Content-Type':'image/png'}
         assert not http.post(url,headers=headers(chief),data=png,timeout=10).ok
         uploaded=http.post(url,headers=headers(other),data=png,timeout=10)
         assert uploaded.ok,(uploaded.status_code,uploaded.text[:240])
+        assert not http.get(url,headers=headers(vol),timeout=10).ok
+        assert rpc('gi_real_finalize_evidence',{'p_id':fid},other) is True
+        assert rpc('gi_real_finalize_evidence',{'p_id':fid},other) is True
         assert not http.post(url,headers={**headers(other),'x-upsert':'true'},data=png,timeout=10).ok
         link_ids[label]=lid
         file_ids[label]=fid
@@ -185,7 +191,10 @@ def exercise_real_case_core(chief):
     assert rows('gi_real_links',chief,'select=id&id=eq.'+link_ids['event'])==[{'id':link_ids['event']}]
     # Direct bytes (not signed URLs) are tested. Existing signed URLs may
     # remain usable until expiry; the UI must not generate long-lived links.
-    print('PASS scoped original references, private evidence bytes, upload ownership, revocation and removed-link history',flush=True)
+    complete=rows('gi_real_evidence',chief,'select=id,uploaded_at,uploaded_bytes')
+    assert len(complete)==4 and all(e['uploaded_at'] and e['uploaded_bytes']==len(png) for e in complete)
+    assert len(rows('gi_real_case_events',chief,'select=id&event_type=eq.evidence_uploaded'))==4
+    print('PASS scoped original references, private evidence bytes, upload ownership, finalization, revocation and removed-link history',flush=True)
     # Blocking a staff account removes all case access including old sessions.
     rpc('gi_set_account_access',{'p_user':coord_id,'p_suspend':True,'p_reason':'Synthetic suspension'},chief)
     assert rows('gi_real_cases',coord,'select=id')==[]
@@ -230,6 +239,7 @@ def exercise_real_case_core(chief):
     pdf_bytes=b'%PDF-1.4\n% Synthetic MIME fixture, not a validated PDF document\n%%EOF\n'
     uploaded=http.post(pdf_url,headers={**headers(other),'Content-Type':'application/pdf'},data=pdf_bytes,timeout=10)
     assert uploaded.ok,(uploaded.status_code,uploaded.text[:200])
+    assert rpc('gi_real_finalize_evidence',{'p_id':pdf_id},other) is True
     def partial(scope,cats,token=chief,expected=None):
         return rpc('gi_real_set_partial_access',dict(scope,p_categories=cats),token,expected)
     def partial_state(scope):

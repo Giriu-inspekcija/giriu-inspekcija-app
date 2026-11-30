@@ -834,4 +834,49 @@ LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_add_incident_with_p
 REVOKE ALL ON FUNCTION private.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb),public.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb),public.gi_real_add_incident_with_points(uuid,uuid,text,timestamptz,jsonb) TO authenticated;
 
+
+-- A reservation is not a completed upload. Finalization checks the actual
+-- Storage object metadata, NOT its byte signature or malware status.
+ALTER TABLE public.gi_real_evidence ADD COLUMN uploaded_at timestamptz,
+ ADD COLUMN uploaded_bytes bigint CHECK(uploaded_bytes BETWEEN 1 AND 10485760),
+ ADD CHECK((uploaded_at IS NULL)=(uploaded_bytes IS NULL));
+ALTER TABLE public.gi_real_case_events DROP CONSTRAINT gi_real_case_events_event_type_check;
+ALTER TABLE public.gi_real_case_events ADD CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked','link_added','link_removed','evidence_reserved','partial_access_changed','evidence_uploaded'));
+ALTER POLICY gi_real_evidence_read ON public.gi_real_evidence USING (
+ private.gi_real_staff() OR (uploaded_at IS NOT NULL AND
+ private.gi_real_resource_read(case_id,incident_id,CASE WHEN mime_type='application/pdf' THEN 'documents' ELSE 'photos' END)));
+CREATE OR REPLACE FUNCTION private.gi_real_evidence_allowed(p_name text,p_upload boolean)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_cases_enabled() AND EXISTS(
+  SELECT 1 FROM public.gi_real_evidence e WHERE e.object_name=p_name AND
+   CASE WHEN p_upload THEN private.gi_real_staff() AND e.added_by=auth.uid() AND e.uploaded_at IS NULL
+   ELSE (e.uploaded_at IS NULL AND private.gi_real_staff() AND e.added_by=auth.uid())
+     OR (e.uploaded_at IS NOT NULL AND private.gi_real_resource_read(e.case_id,e.incident_id,CASE WHEN e.mime_type='application/pdf' THEN 'documents' ELSE 'photos' END)) END)
+$$;
+CREATE POLICY gi_real_evidence_anon_guard ON storage.objects AS RESTRICTIVE FOR ALL TO anon
+ USING(bucket_id<>'gi-real-evidence') WITH CHECK(bucket_id<>'gi-real-evidence');
+
+CREATE FUNCTION private.gi_real_finalize_evidence(p_id uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE e public.gi_real_evidence%ROWTYPE; m jsonb; n bigint; c uuid;
+BEGIN
+ IF NOT private.gi_real_staff() THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ SELECT * INTO e FROM public.gi_real_evidence WHERE id=p_id FOR UPDATE;
+ IF NOT FOUND OR e.added_by<>auth.uid() THEN RAISE EXCEPTION 'Evidence reservation not owned'; END IF;
+ IF e.uploaded_at IS NOT NULL THEN RETURN true; END IF;
+ SELECT metadata INTO m FROM storage.objects WHERE bucket_id='gi-real-evidence' AND name=e.object_name;
+ IF NOT FOUND OR m IS NULL OR coalesce(m->>'size','') !~ '^[0-9]{1,8}$' THEN RAISE EXCEPTION 'Upload incomplete'; END IF;
+ n:=(m->>'size')::bigint;
+ IF n<1 OR n>10485760 OR m->>'mimetype' IS DISTINCT FROM e.mime_type THEN RAISE EXCEPTION 'Upload metadata mismatch'; END IF;
+ UPDATE public.gi_real_evidence SET uploaded_at=clock_timestamp(),uploaded_bytes=n WHERE id=p_id;
+ c:=e.case_id;
+ IF c IS NULL THEN SELECT case_id INTO c FROM public.gi_real_incidents WHERE id=e.incident_id; END IF;
+ INSERT INTO public.gi_real_case_events(case_id,incident_id,actor_id,event_type) VALUES(c,e.incident_id,auth.uid(),'evidence_uploaded');
+ RETURN true;
+END $$;
+CREATE FUNCTION public.gi_real_finalize_evidence(p_id uuid) RETURNS boolean
+LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_finalize_evidence(p_id) $$;
+REVOKE ALL ON FUNCTION private.gi_real_finalize_evidence(uuid),public.gi_real_finalize_evidence(uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_finalize_evidence(uuid),public.gi_real_finalize_evidence(uuid) TO authenticated;
+
 COMMIT;

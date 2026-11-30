@@ -84,9 +84,88 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     if(points.length>20)throw Error('too many points');
     return points;
   }
+  // Basic signature check, not a malware scan or a full format parser.
+  // Preserve the original bytes (including EXIF) for evidence.
+  function evidenceSignature(bytes,mime){
+    const at=(offset,values)=>values.every((v,i)=>bytes[offset+i]===v);
+    const ascii=(offset,value)=>at(offset,[...value].map(c=>c.charCodeAt(0)));
+    const n=bytes.length;
+    if(n<12||n>10485760)return false;
+    if(mime==='image/jpeg')return at(0,[255,216,255])&&at(n-2,[255,217]);
+    if(mime==='image/png')return at(0,[137,80,78,71,13,10,26,10])&&ascii(12,'IHDR')&&ascii(n-8,'IEND');
+    if(mime==='image/webp')return n>=16&&ascii(0,'RIFF')&&ascii(8,'WEBP')&&new DataView(bytes.buffer,bytes.byteOffset,n).getUint32(4,true)+8===n;
+    if(mime==='application/pdf')return ascii(0,'%PDF-')&&new TextDecoder().decode(bytes.slice(-1024)).trimEnd().endsWith('%%EOF');
+    return false;
+  }
+  async function checkEvidence(file,mime){
+    if(!file||file.size<1||file.size>10485760)throw Error('Leidžiami failai iki 10 MB.');
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    if(!evidenceSignature(bytes,mime))throw Error('Failo turinys neatitinka JPG, PNG, WebP ar PDF formato.');
+    return bytes;
+  }
+  const evidenceBucket=()=>client.storage.from('gi-real-evidence');
+  function evidenceUpload(parent,scope,stamp,uid){
+    const details=node('details',null,{className:'card'}),form=node('form'),input=node('input',null,{type:'file',required:true,accept:'image/jpeg,image/png,image/webp,application/pdf'});
+    const label=node('label','Originalus failas (iki 10 MB)');label.append(input);
+    const submit=node('button','Įkelti originalą',{type:'submit'}),status=node('p','',{role:'status'});
+    details.append(node('summary','Pridėti failą'),form);form.append(label,submit,status);parent.append(details);
+    let retry=null;
+    form.addEventListener('submit',async e=>{
+      e.preventDefault();if(writing||!live(stamp,uid)||!isStaff())return;
+      const file=input.files?.[0];if(!file)return;
+      if(retry&&retry.file!==file){status.textContent='Ankstesnis įkėlimas nepatvirtintas. Atverkite kortelę iš naujo ir patikrinkite nebaigtus įkėlimus.';return;}
+      writing=true;submit.disabled=true;input.disabled=true;let done=false;
+      try{
+        const bytes=await checkEvidence(file,file.type);
+        if(!live(stamp,uid)||!await gate()||!live(stamp,uid))return;
+        retry ||= {file,id:uuid()};
+        const name=await rpc('gi_real_reserve_evidence',{p_id:retry.id,p_scope:scope.scope_kind,p_target:scope.id,p_filename:file.name,p_mime:file.type});
+        if(!live(stamp,uid))return;
+        const uploaded=await evidenceBucket().upload(name,file,{contentType:file.type,upsert:false});
+        if(uploaded.error){
+          // An earlier attempt may have succeeded before the connection failed.
+          const existing=await evidenceBucket().download(name);
+          if(existing.error)throw Error('Įkėlimas nepatvirtintas. Pakartokite su tuo pačiu failu.');
+          const actual=new Uint8Array(await existing.data.arrayBuffer());
+          if(actual.length!==bytes.length||!actual.every((v,i)=>v===bytes[i]))throw Error('Įkeltas failas nesutampa su pasirinktu originalu.');
+        }
+        if(!live(stamp,uid))return;
+        if(await rpc('gi_real_finalize_evidence',{p_id:retry.id})!==true)throw Error('Išsaugojimas nepatvirtintas.');
+        retry=null;done=true;
+      }catch(e){if(live(stamp,uid))status.textContent=e.message||'Nepavyko patvirtinti įkėlimo.';}
+      finally{writing=false;if(live(stamp,uid)){submit.disabled=false;input.disabled=false;}}
+      if(done&&live(stamp,uid))await detail(scope);
+    });
+  }
+  function renderEvidence(x,el,scope,stamp,uid){
+    if(!x.uploaded_at){
+      message(el,x.filename+' · nebaigtas įkėlimas');
+      if(isStaff()&&x.added_by===uid)el.append(button('Patikrinti ir užbaigti įkėlimą',async()=>{
+        if(writing||!live(stamp,uid))return;
+        writing=true;let done=false;
+        try{
+          const v=await evidenceBucket().download(x.object_name);if(v.error)throw Error('Failas dar neįkeltas.');
+          await checkEvidence(v.data,x.mime_type);
+          if(!live(stamp,uid))return;
+          done=await rpc('gi_real_finalize_evidence',{p_id:x.id})===true;
+        }catch(e){if(live(stamp,uid))message(el,e.message||'Nepavyko užbaigti įkėlimo.');}
+        finally{writing=false;}
+        if(done&&live(stamp,uid))await detail(scope);
+      }));
+      return;
+    }
+    el.append(button(x.filename,async()=>{
+      try{
+        const v=await evidenceBucket().download(x.object_name);if(v.error||!live(stamp,uid))return;
+        const url=URL.createObjectURL(v.data),a=node('a',null,{href:url,download:x.filename});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+      }catch{if(live(stamp,uid))message(el,'Nepavyko atsisiųsti priedo.');}
+    }));
+  }
+
   function editCase(parent,scope,desc,stamp,uid){
     if(!isStaff())return;
     const isCase=scope.scope_kind==='case',reload=()=>detail(scope);
+    evidenceUpload(parent,scope,stamp,uid);
     const textField=(key,label,max,min=1,multiline=false)=>({key,label,max,min,multiline});
     if(isCase&&desc[0]){
       const d=desc[0];
@@ -163,7 +242,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         table(isCase?'gi_real_cases':'gi_real_incidents',isCase?'id,title,summary,status,external_ref,revision':'id,description,observed_at',{id:scope.id}),
         table('gi_real_case_contacts','id,contact_details',filter),
         table('gi_real_links','id,title,source_kind,external_id,removed_at',filter),
-        table('gi_real_evidence','id,filename,mime_type,object_name',filter),
+        table('gi_real_evidence','id,filename,mime_type,object_name,added_by,uploaded_at,uploaded_bytes',filter),
         rpc('gi_real_scope_work',{p_scope:scope.scope_kind,p_target:scope.id,p_after:null,p_limit:100}),
         table('gi_real_case_events','event_type,recorded_at',filter)
       ]);
@@ -192,7 +271,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       for(const [label,items,render] of [
         ['Kontaktai',contacts,(x,el)=>message(el,x.contact_details)],
         ['Dokumentai ir laiškai',links.filter(x=>!x.removed_at),(x,el)=>{const url=sourceURL(x);if(url){const a=node('a',x.title,{href:url,target:'_blank',rel:'noopener noreferrer'});el.append(a,node('br'))}}],
-        ['Priedai',evidence,(x,el)=>el.append(button(x.filename,async()=>{try{const v=await client.storage.from('gi-real-evidence').download(x.object_name);if(v.error||!live(stamp,uid))return;const url=URL.createObjectURL(v.data);const a=node('a',null,{href:url,download:x.filename});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch{if(live(stamp,uid))message(el,'Nepavyko atsisiųsti priedo.')}}))],
+        ['Priedai',evidence,(x,el)=>renderEvidence(x,el,scope,stamp,uid)],
         ['Užduotys',work,(x,el)=>message(el,x.title+' · '+x.instructions+(x.revoked_at?' (atšaukta)':''))],
         ['Istorija',events,(x,el)=>message(el,x.event_type+' · '+new Date(x.recorded_at).toLocaleString('lt-LT'))]
       ]){if(items.length){const sub=section(label);for(const x of items)render(x,sub);root.append(sub)}}
