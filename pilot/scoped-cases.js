@@ -1,6 +1,6 @@
 // II.C: scoped cases workspace; never stores real case content locally.
+'use strict';
 window.giRealCases = ({client, user, isStaff, volunteers, root}) => {
-  'use strict';
   const categories=[['description','Aprašymas / vieta'],['photos','Nuotraukos'],['documents','Dokumentai'],['tasks','Užduotys'],['emails','Laiškai'],['history','Istorija'],['contacts','Kontaktai']];
   let epoch=0, selected=null, cursor=null, query='', enabled=false, writing=false;
   const node=(tag,text,props={})=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;Object.assign(el,props);return el};

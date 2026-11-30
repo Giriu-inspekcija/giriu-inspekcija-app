@@ -206,7 +206,10 @@
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
     categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails});
   const incidentLocation=window.giIncidentLocation();
-  const realCases=window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection')});
+  // A missing optional case module must never prevent login or expose case data.
+  const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
+    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection')})
+    :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
   let signInFlight=null, feedbackSending=false, feedbackRetry=null;
   function showLoggedOut() {
     $('authLoading').hidden=true;feedbackRetry=null;
