@@ -545,6 +545,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     }
     function renderLists(projects){
       const picker=node('select'),label=node('label','Išlaidų peržiūros projektas',{className:'field'}),view=node('div');
+      picker.setAttribute('aria-label','Išlaidų peržiūros projektas');
       picker.append(node('option','Pasirinkite projektą',{value:''}));
       for(const p of projects)picker.append(node('option',p.label,{value:p.project_id}));
       label.append(picker);box.append(label,view);
@@ -604,6 +605,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           card.append(receipt,receiptStatus);items.append(card);
           if(!canReview||x.author_id===uid||x.state!=='submitted')return;
           const form=node('form',null,{autocomplete:'off'}),decision=node('select',null,{required:true});
+          decision.setAttribute('aria-label','Sprendimas');
           decision.append(node('option','Pasirinkite sprendimą',{value:''}),node('option','Priimti',{value:'accepted'}),node('option','Atmesti',{value:'declined'}));
           const note=node('textarea',null,{required:true,maxLength:500,rows:3});
           for(const [title,input] of [['Sprendimas',decision],['Peržiūros pastaba',note]]){

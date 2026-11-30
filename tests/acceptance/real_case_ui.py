@@ -431,7 +431,10 @@ with sync_playwright() as p:
         page.evaluate("staff=true; uid='staff-without-expense-membership'; ui.open()")
         assert page.get_by_role('heading',name='Išlaidos',exact=True).count()==0
         page.evaluate("uid='expense-reviewer'; ui.open()")
-        page.get_by_label('Išlaidų peržiūros projektas',exact=True).wait_for()
+        reviewer_projects=page.get_by_label('Išlaidų peržiūros projektas',exact=True)
+        reviewer_projects.wait_for()
+        assert reviewer_projects.locator('option').all_text_contents()==[
+            'Pasirinkite projektą','Synthetic transit','Synthetic review only']
         assert page.get_by_text('Pateikti kvitą',exact=True).count()==0
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
         expenses=page.locator('section').filter(has=page.get_by_role('heading',name='Išlaidos',exact=True))
