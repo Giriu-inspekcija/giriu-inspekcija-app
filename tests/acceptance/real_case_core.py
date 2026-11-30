@@ -412,7 +412,62 @@ def exercise_real_case_core(chief):
     response=http.get(paths['event'],headers=headers(fresh),timeout=10)
     assert response.ok and response.content==png,response.status_code
     assert {x['id'] for x in rpc('gi_real_my_work',{},outsider)}=={sibling_work}
+    # Test letters with a live full volunteer grant, not just an unentitled reader.
+    letter=str(uuid.uuid4())
+    def letter_action(action,revision,**fields):
+        return dict({'p_scope':'incident','p_target':target,'p_letter':letter,
+                     'p_request':str(uuid.uuid4()),'p_revision':revision,'p_action':action,
+                     'p_recipient':None,'p_subject':None,'p_body':None,'p_note':None},**fields)
+    def letter_change(payload,token,expected_status=None):
+        return rpc('gi_real_letter_change',payload,token,expected_status)
+    def letters(token,scope='incident',obj=target):
+        return rpc('gi_real_scope_letters',{'p_scope':scope,'p_target':obj,'p_after':None},token)
+    history_query='select=*&letter_id=eq.'+letter+'&order=revision.asc'
+    draft=letter_action('save',0,p_recipient='Fictional municipality',p_subject='Synthetic official letter',
+                        p_body='Initial synthetic letter text')
+    letter_change(draft,fresh,deny)
+    assert letter_change(draft,other)==1
+    assert letter_change(draft,other)==1
+    letter_change(dict(draft,p_body='Different retry text'),other,deny)
+    letter_change(letter_action('submit',1),chief,deny)
+    letter_change(letter_action('approve',1),chief,deny)
+    letter_change(dict(draft,p_letter=str(uuid.uuid4()),p_scope='case'),other,deny)
+    letter_change(dict(letter_action('submit',1),p_target=incidents[1]),other,deny)
+    assert letter_change(letter_action('submit',1),other)==2
+    letter_change(letter_action('approve',2),other,deny)
+    letter_change(letter_action('approve',2),fresh,deny)
+    letter_change(letter_action('return',2),chief,deny)
+    letter_change(letter_action('approve',2,p_body='Unauthorized replacement'),chief,deny)
+    assert letter_change(letter_action('return',2,p_note='Clarify the fictional timeline'),chief)==3
+    assert letters(other)[0]['note']=='Clarify the fictional timeline'
+    letter_change(letter_action('submit',3),other,deny)
+    edit=dict(draft,p_request=str(uuid.uuid4()),p_revision=3,p_body='Revised synthetic letter text')
+    letter_change(edit,chief,deny)
+    assert letter_change(edit,other)==4
+    case_letter=dict(draft,p_scope='case',p_target=case,p_letter=str(uuid.uuid4()),p_request=str(uuid.uuid4()))
+    assert letter_change(case_letter,chief)==1
+    assert letter_change(letter_action('submit',4),other)==5
+    letter_change(letter_action('approve',2),chief,deny)
+    assert letters(chief)[0]['action']=='submit'
+    approval=letter_action('approve',5)
+    assert letter_change(approval,chief)==6
+    assert letter_change(approval,chief)==6
+    letter_change(dict(edit,p_request=str(uuid.uuid4()),p_revision=6),other,deny)
+    request('PATCH',REST+'/gi_real_letter_versions?letter_id=eq.'+letter,chief,{'body':'Direct rewrite'},deny)
+    history=rows('gi_real_letter_versions',chief,history_query)
+    assert [v['revision'] for v in history]==list(range(1,7))
+    assert [v['action'] for v in history]==['save','submit','return','save','submit','approve']
+    assert [v['body'] for v in history]==[draft['p_body']]*3+[edit['p_body']]*3
+    assert {v['author_id'] for v in history}=={other_id}
+    assert history[2]['actor_id']==history[-1]['actor_id']!=other_id
+    assert letters(chief)==[history[-1]]
+    assert [v['letter_id'] for v in letters(chief,'case',case)]==[case_letter['p_letter']]
+    assert letters(chief,'incident',incidents[1])==[] and letters(chief,'case',second)==[]
+    assert letters(fresh)==[] and rows('gi_real_letter_versions',fresh,history_query)==[]
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert letters(chief)==[] and rows('gi_real_letter_versions',chief,history_query)==[]
+    letter_change(approval,chief,deny)
+    print('PASS scoped official letters, distinct reviewer, explicit approval, immutable versions and closed gate',flush=True)
     assert discover(fresh)==[]
     assert ids('gi_real_cases')==set() and ids('gi_real_evidence')==set()
     response=http.get(paths['event'],headers=headers(fresh),timeout=10)

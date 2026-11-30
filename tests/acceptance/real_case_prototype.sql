@@ -431,6 +431,116 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
 
+-- III.1: internal official-letter review, disposable acceptance prototype only.
+-- Each transition appends a full snapshot; approval is neither signature nor dispatch.
+CREATE TABLE public.gi_real_letter_versions(
+ letter_id uuid NOT NULL,
+ revision integer NOT NULL CHECK(revision>0),
+ request_id uuid NOT NULL,
+ case_id uuid NOT NULL REFERENCES public.gi_real_cases(id),
+ incident_id uuid,
+ author_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ actor_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ action text NOT NULL CHECK(action IN ('save','submit','return','approve')),
+ recipient text NOT NULL CHECK(char_length(recipient) BETWEEN 1 AND 240),
+ subject text NOT NULL CHECK(char_length(subject) BETWEEN 1 AND 180),
+ body text NOT NULL CHECK(char_length(body) BETWEEN 1 AND 12000),
+ note text,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(letter_id,revision),
+ UNIQUE(letter_id,request_id),
+ FOREIGN KEY(incident_id,case_id) REFERENCES public.gi_real_incidents(id,case_id),
+ CHECK((action='return' AND note IS NOT NULL AND char_length(note) BETWEEN 1 AND 2000)
+       OR (action<>'return' AND note IS NULL))
+);
+CREATE INDEX gi_real_letter_case ON public.gi_real_letter_versions(case_id,letter_id,revision DESC) WHERE incident_id IS NULL;
+CREATE INDEX gi_real_letter_incident ON public.gi_real_letter_versions(incident_id,letter_id,revision DESC) WHERE incident_id IS NOT NULL;
+ALTER TABLE public.gi_real_letter_versions ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.gi_real_letter_versions FROM PUBLIC,anon,authenticated;
+GRANT SELECT ON public.gi_real_letter_versions TO authenticated;
+CREATE POLICY gi_real_letter_staff_read ON public.gi_real_letter_versions FOR SELECT TO authenticated
+ USING ((SELECT private.gi_real_staff()));
+
+CREATE FUNCTION public.gi_real_scope_letters(p_scope text,p_target uuid,p_after uuid)
+RETURNS SETOF public.gi_real_letter_versions LANGUAGE sql STABLE SET search_path='' AS $$
+ SELECT DISTINCT ON (v.letter_id) v.* FROM public.gi_real_letter_versions v
+ WHERE ((p_scope='case' AND v.case_id=p_target AND v.incident_id IS NULL)
+        OR (p_scope='incident' AND v.incident_id=p_target))
+   AND (p_after IS NULL OR v.letter_id>p_after)
+ ORDER BY v.letter_id,v.revision DESC LIMIT 12
+$$;
+
+CREATE FUNCTION private.gi_real_letter_change(p_scope text,p_target uuid,p_letter uuid,p_request uuid,
+ p_revision integer,p_action text,p_recipient text,p_subject text,p_body text,p_note text)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE
+ v_case uuid; v_incident uuid; v_actor uuid:=auth.uid(); v_author uuid;
+ latest public.gi_real_letter_versions%ROWTYPE;
+ prior public.gi_real_letter_versions%ROWTYPE;
+BEGIN
+ IF private.gi_real_staff() IS NOT TRUE THEN RAISE EXCEPTION 'GI staff access required'; END IF;
+ v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF p_scope='incident' THEN v_incident:=p_target; END IF;
+ IF p_letter IS NULL OR p_request IS NULL OR p_revision IS NULL OR p_revision<0
+    OR p_action IS NULL OR p_action NOT IN ('save','submit','return','approve')
+    THEN RAISE EXCEPTION 'Invalid letter action'; END IF;
+ IF p_action='save' THEN
+   IF COALESCE(char_length(btrim(p_recipient)),0) NOT BETWEEN 1 AND 240
+      OR COALESCE(char_length(btrim(p_subject)),0) NOT BETWEEN 1 AND 180
+      OR COALESCE(char_length(btrim(p_body)),0) NOT BETWEEN 1 AND 12000
+      THEN RAISE EXCEPTION 'Recipient, subject and body required'; END IF;
+ ELSIF num_nonnulls(p_recipient,p_subject,p_body)<>0 THEN
+   RAISE EXCEPTION 'Review and submission cannot edit letter text';
+ END IF;
+ IF (p_action='return' AND COALESCE(char_length(btrim(p_note)),0) NOT BETWEEN 1 AND 2000)
+    OR (p_action<>'return' AND p_note IS NOT NULL) THEN RAISE EXCEPTION 'Invalid review note'; END IF;
+
+ -- Serialize creation, retries and competing decisions even before a first row exists.
+ PERFORM pg_advisory_xact_lock(hashtextextended('gi_real_letter:'||p_letter::text,0));
+ SELECT * INTO latest FROM public.gi_real_letter_versions
+   WHERE letter_id=p_letter ORDER BY revision DESC LIMIT 1;
+ IF NOT FOUND THEN
+   IF p_revision<>0 OR p_action<>'save' THEN RAISE EXCEPTION 'Unknown letter'; END IF;
+   v_author:=v_actor;
+ ELSE
+   IF latest.case_id IS DISTINCT FROM v_case OR latest.incident_id IS DISTINCT FROM v_incident
+     THEN RAISE EXCEPTION 'Unknown letter in scope'; END IF;
+   v_author:=latest.author_id;
+   IF (p_action IN ('save','submit') AND v_actor<>v_author)
+      OR (p_action IN ('return','approve') AND v_actor=v_author)
+     THEN RAISE EXCEPTION 'Letter author and reviewer must be distinct'; END IF;
+   SELECT * INTO prior FROM public.gi_real_letter_versions WHERE letter_id=p_letter AND request_id=p_request;
+   IF FOUND THEN
+     IF prior.actor_id=v_actor AND prior.revision-1=p_revision AND prior.action=p_action
+        AND prior.note IS NOT DISTINCT FROM btrim(p_note)
+        AND (p_action<>'save' OR (prior.recipient=btrim(p_recipient)
+             AND prior.subject=btrim(p_subject) AND prior.body=btrim(p_body))) THEN RETURN prior.revision; END IF;
+     RAISE EXCEPTION 'Letter request already used';
+   END IF;
+   IF latest.revision<>p_revision THEN RAISE EXCEPTION 'Letter revision changed'; END IF;
+   IF NOT ((p_action='save' AND latest.action IN ('save','return'))
+        OR (p_action='submit' AND latest.action='save')
+        OR (p_action IN ('return','approve') AND latest.action='submit'))
+     THEN RAISE EXCEPTION 'Invalid letter transition'; END IF;
+ END IF;
+ INSERT INTO public.gi_real_letter_versions(letter_id,revision,request_id,case_id,incident_id,author_id,actor_id,action,recipient,subject,body,note)
+ VALUES(p_letter,p_revision+1,p_request,v_case,v_incident,v_author,v_actor,p_action,
+        COALESCE(btrim(p_recipient),latest.recipient),COALESCE(btrim(p_subject),latest.subject),
+        COALESCE(btrim(p_body),latest.body),btrim(p_note));
+ RETURN p_revision+1;
+END $$;
+CREATE FUNCTION public.gi_real_letter_change(p_scope text,p_target uuid,p_letter uuid,p_request uuid,
+ p_revision integer,p_action text,p_recipient text,p_subject text,p_body text,p_note text)
+RETURNS integer LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_letter_change(p_scope,p_target,p_letter,p_request,p_revision,p_action,p_recipient,p_subject,p_body,p_note)
+$$;
+REVOKE ALL ON FUNCTION public.gi_real_scope_letters(text,uuid,uuid),
+ private.gi_real_letter_change(text,uuid,uuid,uuid,integer,text,text,text,text,text),
+ public.gi_real_letter_change(text,uuid,uuid,uuid,integer,text,text,text,text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.gi_real_scope_letters(text,uuid,uuid),
+ private.gi_real_letter_change(text,uuid,uuid,uuid,integer,text,text,text,text,text),
+ public.gi_real_letter_change(text,uuid,uuid,uuid,integer,text,text,text,text,text) TO authenticated;
+
 ALTER TABLE public.gi_real_case_events DROP CONSTRAINT gi_real_case_events_event_type_check;
 ALTER TABLE public.gi_real_case_events ADD CHECK(event_type IN ('created','status_changed','incident_added','contact_added','work_granted','work_revoked','full_access_granted','full_access_revoked','link_added','link_removed','evidence_reserved'));
 

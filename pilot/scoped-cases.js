@@ -265,6 +265,83 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       'gi_real_add_link',(v,id)=>({p_id:id,p_scope:scope.scope_kind,p_target:scope.id,p_kind:v.kind,p_external:parseSource(v.kind,v.external),p_title:v.title}),reload,stamp,uid);
   }
 
+  async function officialLetters(scope,stamp,uid){
+    if(!live(stamp,uid)||!isStaff())return;
+    const box=section('Oficialūs raštai'),items=node('div'),status=node('p','',{role:'status'});
+    root.append(box);
+    message(box,'Tik darbuotojams. Autorius rengia ir pateikia; kitas darbuotojas peržiūri. Patvirtinimas rašto nepasirašo ir neišsiunčia.');
+    const labels={save:'Juodraštis',submit:'Pateikta peržiūrai',return:'Grąžinta taisyti',approve:'Patvirtinta (nepasirašyta)'};
+    const scoped={p_scope:scope.scope_kind,p_target:scope.id};
+    const active=()=>live(stamp,uid)&&isStaff();
+    const reload=()=>detail(scope);
+    const fields=(x={})=>[
+      {key:'recipient',label:'Adresatas',max:240,value:x.recipient},
+      {key:'subject',label:'Tema',max:180,value:x.subject},
+      {key:'body',label:'Rašto tekstas',max:12000,multiline:true,value:x.body}
+    ];
+    function form(parent,label,action,letter,revision,inputs=[]){
+      mutationForm(parent,label,inputs,'gi_real_letter_change',(v,id)=>{
+        if(action==='approve'&&v.confirm!=='yes')throw Error('approval not confirmed');
+        return {...scoped,p_letter:letter,p_request:id,p_revision:revision,p_action:action,
+          p_recipient:v.recipient??null,p_subject:v.subject??null,p_body:v.body??null,p_note:v.note??null};
+      },reload,stamp,uid);
+    }
+    function snapshot(parent,x){
+      message(parent,`v${x.revision} · ${labels[x.action]} · ${new Date(x.recorded_at).toLocaleString('lt-LT')} · Veiksmą atliko: ${x.actor_id}`);
+      message(parent,'Adresatas: '+x.recipient);
+      message(parent,'Tema: '+x.subject);
+      const body=node('p',x.body);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';parent.append(body);
+      if(x.note)message(parent,'Peržiūros pastaba: '+x.note);
+    }
+    function render(x){
+      const card=node('details',null,{className:'card'});
+      card.append(node('summary',x.subject+' · '+labels[x.action]));items.append(card);
+      message(card,'Autorius: '+x.author_id);snapshot(card,x);
+      if(x.author_id===uid){
+        if(x.action==='save'||x.action==='return')form(card,'Išsaugoti naują versiją','save',x.letter_id,x.revision,fields(x));
+        if(x.action==='save')form(card,'Pateikti šią išsaugotą versiją peržiūrai','submit',x.letter_id,x.revision);
+      }else if(x.action==='submit'){
+        form(card,'Grąžinti taisyti','return',x.letter_id,x.revision,[{key:'note',label:'Ką reikia pataisyti?',max:2000,multiline:true}]);
+        form(card,'Patvirtinti v'+x.revision,'approve',x.letter_id,x.revision,[
+          {key:'confirm',label:'Peržiūrėtos versijos patvirtinimas',options:[['','Pasirinkite'],['yes','Patvirtinu šią versiją (be parašo ir siuntimo)']]}
+        ]);
+      }
+      if(x.revision<2)return;
+      const history=node('div'),historyStatus=node('p','',{role:'status'});let before=x.revision;
+      const moreHistory=button('Rodyti ankstesnes versijas',async()=>{
+        if(!active()||moreHistory.disabled)return;
+        moreHistory.disabled=true;historyStatus.textContent='Įkeliama…';
+        try{
+          const q=await client.from('gi_real_letter_versions').select('revision,action,recipient,subject,body,note,actor_id,recorded_at')
+            .eq('letter_id',x.letter_id).lt('revision',before).order('revision',{ascending:false}).limit(10);
+          if(!active())return;
+          if(q.error)throw q.error;
+          for(const v of q.data){const entry=node('div');snapshot(entry,v);history.append(entry);}
+          before=q.data.at(-1)?.revision??before;
+          moreHistory.hidden=before===1||q.data.length<10;historyStatus.textContent='';
+        }catch{if(active())historyStatus.textContent='Nepavyko įkelti versijų istorijos.';}
+        finally{if(active())moreHistory.disabled=false;}
+      });
+      card.append(history,moreHistory,historyStatus);
+    }
+    let after=null;
+    const more=button('Rodyti daugiau raštų',()=>load());more.hidden=true;
+    async function load(){
+      if(!active()||more.disabled)return;
+      more.disabled=true;status.textContent='Įkeliama…';
+      try{
+        const page=await rpc('gi_real_scope_letters',{...scoped,p_after:after});
+        if(!active())return;
+        if(after===null)form(box,'Kurti rašto juodraštį','save',uuid(),0,fields());
+        for(const x of page)render(x);
+        after=page.at(-1)?.letter_id??after;more.hidden=page.length<12;
+        status.textContent=page.length?'':(after===null?'Raštų šiame objekte nėra.':'Daugiau raštų nėra.');
+      }catch{if(active()){status.textContent='Nepavyko įkelti oficialių raštų.';more.hidden=false;}}
+      finally{if(active())more.disabled=false;}
+    }
+    box.append(items,more,status);await load();
+  }
+
   async function sharing(box,scope,stamp,uid){
     if(!isStaff())return;
     const people=volunteers();if(!people.length){message(box,'Nėra tinkamų aktyvių savanorių.');return}
@@ -394,7 +471,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         });
         append(work);more.hidden=work.length<workArgs.p_limit;sub.append(items,more,status);root.append(sub);
       }
-      if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid);if(!live(stamp,uid))return;const editing=section('Atvejo tvarkymas');root.append(editing);editCase(editing,scope,desc,stamp,uid)}
+      if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid);if(!live(stamp,uid))return;const editing=section('Atvejo tvarkymas');root.append(editing);editCase(editing,scope,desc,stamp,uid);await officialLetters(scope,stamp,uid)}
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
   async function open(){
