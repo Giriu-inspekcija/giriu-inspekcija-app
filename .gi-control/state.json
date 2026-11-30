@@ -68,7 +68,7 @@
       "session": "gi-v23-20261130-03",
       "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-      "phase": "final-ci",
+      "phase": "incomplete",
       "used_calls": 17,
       "limit_calls": 37,
       "reserved_cents": 1105,
@@ -107,7 +107,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46511458480,
-      "heartbeat": "2026-11-30T21:30:33.756008+00:00",
+      "heartbeat": "2026-11-30T21:33:52.737190+00:00",
       "launch_ci": [
         46509572422,
         46509572539,
@@ -135,7 +135,29 @@
       "verified_ci_source": "b6bd73c907133dac0272731fa8ca2bb4adc7b7a0",
       "block_base": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "pending_parent": null,
-      "pending_commit": null
+      "pending_commit": null,
+      "final_ci": [
+        {
+          "id": 46516523052,
+          "result": "success",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+        },
+        {
+          "id": 46516424269,
+          "result": "success",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+        },
+        {
+          "id": 46517498075,
+          "result": "success",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+        },
+        {
+          "id": 46517505275,
+          "result": "success",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+        }
+      ]
     },
     "release_ci": [
       46457009362,
