@@ -1,35 +1,40 @@
 {
   "schema": 1,
-  "status": "held",
-  "owner": "manual-recovery-20261130-0907",
-  "mode": "manual",
-  "phase": "staging UI implementation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "staging UI CI pending",
   "checkpoint": {
     "main": "b8920926a9333fcd885fab593b4c68b40ee892cd",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "#95 merged only into #94; latest scoped contacts/work CI pending. No production change.",
+    "notes": "Night no app changes; 487bf5f8 CI PASS. New scoped UI+discovery committed, CI pending. Production unchanged.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify #94 current CI and exact logs, then UI/file validation/restore. Follow #89 #93 and #30 NO-GO.",
-    "primary_head": "487bf5f80f8f86ab02c2d5a6f6987890db33b254",
+    "next": "Verify #94 actual CI, fix errors; browser test and remaining scope/revocation/file validation/restore. Follow #30 NO-GO and protocol v2.",
+    "primary_head": "bb79f1beb35209117175f34f5922e1f0cc777772",
     "stacked_head": null,
     "runs": [
       {
-        "id": 46315175037,
+        "id": 46371882648,
         "name": "Synthetic pilot static contract checks",
         "status": "completed",
-        "conclusion": "success"
+        "conclusion": "failure"
       },
       {
-        "id": 46315175019,
+        "id": 46371882530,
         "name": "Pilot user journeys",
+        "status": "in_progress",
+        "conclusion": null
+      },
+      {
+        "id": 46371882484,
+        "name": "GI automatic project attribution acceptance",
         "status": "in_progress",
         "conclusion": null
       }
     ]
   },
-  "started_at": "2026-11-30T09:07:00+02:00",
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
     "reason": "User authorized safe recovery. Night task disabled; last run completed; current main and staging heads unchanged since pre-night, both latest CI completed success, main deployment success. No evidence of pending production write; staging-only recovery."
