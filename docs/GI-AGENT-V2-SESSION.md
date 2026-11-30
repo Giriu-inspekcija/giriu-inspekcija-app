@@ -5,3 +5,7 @@ Three coherent functional blocks: private receipt Storage; authorized volunteer 
 
 ## V2.1 stabilization session (2026-11-30)
 Staging-only, exact-launch full CI before any paid request. Up to 7 calls, 65 cents estimated reservation per call, 500 cent session ceiling; not provider invoice. Three small exact edits maximum, bounded smaller retries, stop at first incomplete dependency, durable ledger synced after each checkpoint. First package: preserve map viewport when clearing points and compact permit details, then remaining isolated receipt/letter/registry work. No changes to production migrations or real data, #30 remains closed. Cross-run automatic resume and independent delivery are not yet proven. Preparation is disarmed until exact-parent launch authorization.
+
+
+## V2.2 recovery (2026-11-30)
+V2.1 stopped despite green CI because the author was not given CI evidence and partial-with-no-change bypassed review. V2.2 reviews the existing map patch first, sends exact-head run/job/step evidence and bounded synthetic PASS markers plus Git change manifest to the author and reviewer, reviews green partial work immediately, never repeats a review of unchanged rejected code, and requires concrete gaps. User authorized 30 additional API calls; 5/37 already reserved, 32 remaining. Estimated cumulative reserve ceiling $24.50 (not invoice), 175-minute runtime capped at 02:00 Vilnius on Dec 1. No production migration/deployment, #30 remains closed. Existing code/tests are preserved; exact launch checks and self-test precede paid requests.
