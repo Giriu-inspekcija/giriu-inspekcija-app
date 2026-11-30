@@ -67,7 +67,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const wrap=node('label',null,{className:'field'});wrap.append(document.createTextNode(f.label));
       const input=node(f.options?'select':(f.multiline?'textarea':'input'));
       input.name=f.key;input.required=f.required!==false;
-      if(f.options){for(const [value,title] of f.options)input.append(node('option',title,{value}));}
+      if(f.options){input.setAttribute('aria-label',f.label);for(const [value,title] of f.options)input.append(node('option',title,{value}));}
       else if(!f.multiline)input.type=f.type||'text';
       if(f.min)input.minLength=f.min;if(f.max)input.maxLength=f.max;
       if(f.pattern)input.pattern=f.pattern;if(f.value!=null)input.value=f.value;

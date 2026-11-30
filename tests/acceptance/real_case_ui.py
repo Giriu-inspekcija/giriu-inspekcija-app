@@ -110,8 +110,19 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Pridėti kontaktą',exact=True).click()
         page.wait_for_function("calls.filter(x=>x[0]==='gi_real_add_incident_contact').length===2")
         assert page.evaluate("new Set(calls.filter(x=>x[0]==='gi_real_add_incident_contact').map(x=>x[1].p_id)).size")==1
+        # The retry RPC can finish before the old, open contact form is replaced.
+        contact.wait_for(state='hidden')
         # Original links accept pasted URLs, but only persist the provider ID.
-        page.get_by_role('heading',name='Synthetic event',exact=True).wait_for()
+        original_summary=page.locator('summary').filter(has_text='Pridėti originalo nuorodą')
+        original_form=original_summary.locator('..').locator('form:visible')
+
+        def open_original_form():
+            original_summary.wait_for()
+            original_summary.click()
+            original_form.wait_for()
+            original_form.get_by_role('combobox',name='Šaltinis',exact=True).wait_for()
+
+        source_kind=original_form.locator('select[name="kind"]')
         samples=[
             ('gmail_thread','https://mail.google.com/mail/u/1/#inbox/SyntheticThread123','SyntheticThread123','https://mail.google.com/mail/u/0/#all/SyntheticThread123'),
             ('drive_file','https://drive.google.com/file/d/SyntheticFile123/view?usp=sharing','SyntheticFile123','https://drive.google.com/open?id=SyntheticFile123'),
@@ -120,26 +131,27 @@ with sync_playwright() as p:
             ('google_sheet','https://docs.google.com/spreadsheets/d/SyntheticSheet123/edit#gid=0','SyntheticSheet123','https://docs.google.com/spreadsheets/d/SyntheticSheet123'),
             ('google_slides','https://docs.google.com/presentation/d/SyntheticSlides123/edit','SyntheticSlides123','https://docs.google.com/presentation/d/SyntheticSlides123'),
             ('drive_file','SyntheticRaw123','SyntheticRaw123','https://drive.google.com/open?id=SyntheticRaw123')]
-        page.locator('summary').filter(has_text='Pridėti originalo nuorodą').click()
-        page.get_by_label('Šaltinis',exact=True).select_option('drive_file')
-        page.get_by_label('Nuorodos pavadinimas',exact=True).fill('Rejected original')
-        source=page.get_by_label('Originali nuoroda arba ID',exact=True)
+        open_original_form()
+        source_kind.select_option('drive_file')
+        original_form.get_by_label('Nuorodos pavadinimas',exact=True).fill('Rejected original')
+        source=original_form.get_by_label('Originali nuoroda arba ID',exact=True)
+        submit_original=original_form.get_by_role('button',name='Pridėti originalo nuorodą',exact=True)
         for bad in ('https://drive.google.com.evil.example/file/d/SyntheticFile123/view',
                     'https://drive.google.com@evil.example/file/d/SyntheticFile123/view',
                     'http://drive.google.com/file/d/SyntheticFile123/view',
                     'https://docs.google.com/document/d/SyntheticDoc123/edit',
                     'https://drive.google.com/open?id=First123&id=Second123'):
             source.fill(bad)
-            page.get_by_role('button',name='Pridėti originalo nuorodą',exact=True).click()
+            submit_original.click()
             page.get_by_text('Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.',exact=True).wait_for()
             assert page.evaluate("!calls.some(x=>x[0]==='gi_real_add_link')")
         for i,(kind,url,external,href) in enumerate(samples):
-            if i:page.locator('summary').filter(has_text='Pridėti originalo nuorodą').click()
-            page.get_by_label('Šaltinis',exact=True).select_option(kind)
+            if i:open_original_form()
+            source_kind.select_option(kind)
             title='Original '+str(i)
-            page.get_by_label('Nuorodos pavadinimas',exact=True).fill(title)
-            page.get_by_label('Originali nuoroda arba ID',exact=True).fill(url)
-            page.get_by_role('button',name='Pridėti originalo nuorodą',exact=True).click()
+            original_form.get_by_label('Nuorodos pavadinimas',exact=True).fill(title)
+            source.fill(url)
+            submit_original.click()
             link=page.get_by_role('link',name=title,exact=True)
             link.wait_for()
             assert link.get_attribute('href')==href
@@ -152,8 +164,10 @@ with sync_playwright() as p:
         assert page.evaluate("!calls.some(x=>x[0]==='gi_real_remove_link')")
         page.once('dialog',lambda dialog:dialog.accept())
         remove_link.click()
+        surviving_link=page.get_by_role('link',name='Original 1',exact=True)
+        surviving_link.wait_for()
         first_link.wait_for(state='hidden')
-        assert page.get_by_role('link',name='Original 1',exact=True).count()==1
+        assert surviving_link.count()==1
         assert page.evaluate("sourceLinks[0].removed_at!==null")
         page.get_by_label('Pasirinkti savanorį').wait_for()
         page.get_by_label('Pasirinkti savanorį').select_option('vol')
