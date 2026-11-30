@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "Await exact-head UI release CI; V2 paused",
+  "status": "locked",
+  "owner": "manual-release-382-merge-20261130",
+  "mode": "manual",
+  "phase": "Merge verified UI-only release",
   "checkpoint": {
     "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "Direct UI release only. V2 stopped with one used call. No database or real data changes.",
+    "notes": "UI only; no migration or real data activation; previous known-good v3.8.1 rollback.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
     "next": "Verify all 4 CI then merge v3.8.2 and check deployment; reconcile V2 main base and restart 31 calls medium.",
     "primary_head": "7932816adb8c40278410611f789318d493fc3001",
@@ -86,7 +86,13 @@
       "run_id": 46450223826,
       "block_name": "Private receipt storage end to end",
       "reason": "incomplete model response"
-    }
+    },
+    "release_ci": [
+      46457009362,
+      46457009321,
+      46457009302
+    ],
+    "restore_scope": "Risk-based UI-only release: DB, migrations, backup and restore scripts unchanged; prior full source restore 46450223946 success. No exact-head restore triggered, not claimed."
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -101,5 +107,9 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "pr": 98,
+    "sha": "ad95a96a597f81d510313a6c7a7668befe37d970",
+    "base": "c18eac58ca719547312ea01e9f14669d6a6f4287"
+  }
 }
