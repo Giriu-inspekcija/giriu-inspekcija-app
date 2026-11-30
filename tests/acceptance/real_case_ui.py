@@ -1,6 +1,7 @@
 """Focused browser contract for scoped-case UI with synthetic mocked SDK.
 Real authorization is exercised separately by real_case_core.py.
 """
+from base64 import b64decode, b64encode
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -24,6 +25,19 @@ with sync_playwright() as p:
                   return new Promise(resolve=>{window.releaseLetterGate=()=>resolve({data:on,error:null});});
                 }
                 data=on;
+              }
+              if(name==='gi_real_my_expense_projects'&&on){
+                if(uid==='expense-reviewer'||uid==='expense-volunteer')data=[
+                  {project_id:'00000000-0000-4000-8000-000000000002',label:'Synthetic review only',can_submit:false,can_review:true}];
+                if(uid==='expense-volunteer')data.push(
+                  {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:true,can_review:false});
+              }
+              if(name==='gi_real_submit_expense_receipt'){
+                if(!on||staff||uid!=='expense-volunteer'||args.p_project!=='00000000-0000-4000-8000-000000000001')throw Error('Unexpected expense write');
+                const attempt=JSON.stringify(args);
+                if(!window.savedExpense){window.savedExpense=attempt;return {data:null,error:{message:'Response lost after submission'}};}
+                if(args.p_id===JSON.parse(savedExpense).p_id&&attempt!==savedExpense)throw Error('Expense retry changed');
+                data=args.p_id;
               }
               if(name==='gi_real_scope_letters'&&staff&&args.p_scope==='incident'&&args.p_target==='event-id'){
                 data=window.letter?[window.letter]:[];
@@ -390,8 +404,81 @@ with sync_playwright() as p:
         first_task.wait_for()
         assert letters.count()==0
 
+        # The narrow viewport stays in effect. Review-only access is not submission access.
+        page.evaluate("staff=true; uid='expense-reviewer'; ui.open()")
+        assert page.get_by_role('heading',name='Išlaidos',exact=True).count()==0
+        page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
+        expenses=page.locator('section').filter(has=page.get_by_role('heading',name='Išlaidos',exact=True))
+        expenses.get_by_text('Pateikti kvitą',exact=True).click()
+        project=expenses.get_by_label('Projektas',exact=True)
+        assert project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
+        project_id='00000000-0000-4000-8000-000000000001'
+        project.select_option(project_id)
+        amount=expenses.get_by_label('Suma (EUR)',exact=True)
+        purpose=expenses.get_by_label('Išlaidų paskirtis',exact=True)
+        purpose.fill('Synthetic transit receipt')
+        compensation=expenses.get_by_label('Prašau kompensacijos',exact=True)
+        compensation.check()
+        camera=expenses.get_by_label('Fotografuoti kvitą',exact=True)
+        assert camera.get_attribute('capture')=='environment'
+        picker=expenses.get_by_label('Pasirinkti kvito nuotrauką arba PDF',exact=True)
+        pdf=b'%PDF-1.4\nsynthetic\n%%EOF\n'
+        picker.set_input_files({'name':'receipt.pdf','mimeType':'application/pdf','buffer':pdf})
+        send=expenses.get_by_role('button',name='Pateikti išlaidas',exact=True)
+        status=expenses.get_by_role('status')
+        expense_calls="calls.filter(([name])=>name==='gi_real_submit_expense_receipt').map(([,args])=>args)"
+        amount.fill('12,345')
+        send.click()
+        status.filter(has_text='ne daugiau kaip du skaitmenis').wait_for()
+        assert page.evaluate(expense_calls)==[]
+        amount.fill('12,30')
+        page.evaluate('on=false')
+        send.click()
+        status.filter(has_text='Užklausa nesiųsta.').wait_for()
+        assert page.evaluate(expense_calls)==[] and amount.is_enabled()
+        page.evaluate('on=true')
+        send.click()
+        status.filter(has_text='Nepavyko patvirtinti pateikimo.').wait_for()
+        assert all(field.is_disabled() for field in (project,amount,purpose,compensation,picker,camera))
+        expenses.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True).click()
+        status.filter(has_text='Išlaidos pateiktos serveryje.').wait_for()
+        attempts=page.evaluate(expense_calls)
+        assert len(attempts)==2 and attempts[0]==attempts[1] and attempts[0]['p_id']
+        assert attempts[0]=={'p_id':attempts[0]['p_id'],'p_project':project_id,'p_amount_eur_cents':1230,
+                            'p_purpose':'Synthetic transit receipt','p_request_compensation':True,
+                            'p_mime':'application/pdf','p_filename':'receipt.pdf',
+                            'p_receipt_base64':b64encode(pdf).decode()}
+        assert attempts[0]['p_id'] in status.inner_text()
+        assert amount.input_value()=='' and picker.input_value()=='' and not compensation.is_checked()
+
+        # Exercise the camera input with an image over the RPC's byte limit.
+        png=b64decode(page.evaluate("""() => {
+          const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;
+          const ctx=canvas.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,640,480);
+          const patch=ctx.createImageData(180,180),noise=crypto.getRandomValues(new Uint8Array(180*180));
+          for(let i=0;i<noise.length;i++){
+            patch.data[i*4]=noise[i];patch.data[i*4+1]=(noise[i]+i)%256;
+            patch.data[i*4+2]=(noise[i]*3+i)%256;patch.data[i*4+3]=255;
+          }
+          ctx.putImageData(patch,20,20);return canvas.toDataURL('image/png').split(',')[1];
+        }"""))
+        assert len(png)>65536
+        project.select_option(project_id)
+        amount.fill('0.01')
+        purpose.fill('Synthetic photographed receipt')
+        camera.set_input_files({'name':'camera.png','mimeType':'image/png','buffer':png})
+        send.click()
+        status.filter(has_text='Išlaidos pateiktos serveryje.').wait_for()
+        attempts=page.evaluate(expense_calls)
+        assert len(attempts)==3 and attempts[2]['p_id']!=attempts[0]['p_id']
+        assert attempts[2]['p_amount_eur_cents']==1 and attempts[2]['p_request_compensation'] is False
+        assert attempts[2]['p_mime']=='image/jpeg'
+        jpeg=b64decode(attempts[2]['p_receipt_base64'])
+        assert len(jpeg)<=65536 and jpeg.startswith(b'\xff\xd8\xff') and jpeg.endswith(b'\xff\xd9')
+
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
+        assert expenses.count()==0
         page.evaluate("ui.clear()")
         assert page.locator('#root').inner_text()==''
         browser.close()

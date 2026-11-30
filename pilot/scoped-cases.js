@@ -500,10 +500,108 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       if(isStaff()){const access=section('Savanorio prieiga');root.append(access);await sharing(access,scope,stamp,uid);if(!live(stamp,uid))return;const editing=section('Atvejo tvarkymas');root.append(editing);editCase(editing,scope,desc,stamp,uid);await officialLetters(scope,stamp,uid)}
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
+  async function expenseReceipt(file){
+    const images=['image/jpeg','image/png'];
+    if(!file||![...images,'application/pdf'].includes(file.type))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
+    if(file.size>10485760||(file.type==='application/pdf'&&file.size>65536))throw Error('PDF turi būti iki 64 KiB, nuotrauka – iki 10 MiB.');
+    let receipt=file,filename=file.name;
+    if(file.size>65536){
+      const image=await createImageBitmap(file);
+      try{
+        const canvas=node('canvas'),ctx=canvas.getContext('2d',{alpha:false});
+        receipt=null;
+        for(const edge of [1600,1280,1024]){
+          const scale=Math.min(1,edge/Math.max(image.width,image.height));
+          canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
+          const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.72));
+          if(jpeg?.type==='image/jpeg'&&jpeg.size<=65536){receipt=jpeg;break}
+        }
+      }finally{image.close()}
+      if(!receipt)throw Error('Nuotrauka netelpa į 64 KiB. Pasirinkite mažesnę, įskaitomą kvito nuotrauką.');
+      filename='kvitas.jpg';
+    }
+    if(!filename.trim()||[...filename].length>180||/[\x00-\x1f\x7f/\\]/.test(filename))throw Error('Netinkamas kvito failo pavadinimas.');
+    const bytes=await checkEvidence(receipt,receipt.type);
+    let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    return {p_receipt_base64:btoa(binary),p_mime:receipt.type,p_filename:filename};
+  }
+  function expenseSection(stamp,uid){
+    const active=()=>live(stamp,uid),box=section('Išlaidos');
+    const loadStatus=node('p','',{role:'status'}),reload=button('Pakartoti projektų įkėlimą',load);
+    box.hidden=true;box.append(loadStatus,reload);root.prepend(box);
+    async function load(){
+      if(!active()||reload.disabled)return;
+      reload.disabled=true;
+      try{
+        const projects=(await rpc('gi_real_my_expense_projects')).filter(p=>p.can_submit===true);
+        if(!active())return;
+        if(!projects.length){box.remove();return}
+        render(projects);loadStatus.remove();reload.remove();box.hidden=false;
+      }catch{if(active()){loadStatus.textContent='Nepavyko įkelti išlaidų projektų.';box.hidden=false}}
+      finally{reload.disabled=false}
+    }
+    function render(projects){
+      const details=node('details'),form=node('form',null,{autocomplete:'off'});
+      const field=(title,input)=>{const label=node('label',title,{className:'field'});label.append(input);form.append(label);return input};
+      const project=field('Projektas',node('select',null,{required:true}));
+      project.append(node('option','Pasirinkite projektą',{value:''}));
+      for(const p of projects)project.append(node('option',p.label,{value:p.project_id}));
+      const amount=field('Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));
+      const purpose=field('Išlaidų paskirtis',node('textarea',null,{required:true,maxLength:500,rows:3}));
+      const camera=field('Fotografuoti kvitą',node('input',null,{type:'file',accept:'image/jpeg,image/png'}));
+      camera.setAttribute('capture','environment');
+      const picker=field('Pasirinkti kvito nuotrauką arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
+      camera.addEventListener('change',()=>{if(camera.files.length)picker.value=''});
+      picker.addEventListener('change',()=>{if(picker.files.length)camera.value=''});
+      message(form,'PDF iki 64 KiB; didesnės JPG ir PNG nuotraukos sumažinamos iki 64 KiB. Įsitikinkite, kad kvitas įskaitomas.');
+      const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
+      const title='Pateikti išlaidas',submit=node('button',title,{type:'submit'}),status=node('p','',{role:'status'});
+      form.append(submit,status);details.append(node('summary','Pateikti kvitą'),form);box.append(details);
+      const inputs=[project,amount,purpose,camera,picker,compensate];
+      let busy=false,retry=null;
+      form.addEventListener('submit',async e=>{
+        e.preventDefault();if(!active()||busy)return;
+        const match=amount.value.trim().match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
+        const cents=match?Number(match[1])*100+Number((match[2]||'').padEnd(2,'0')):0;
+        const description=purpose.value.trim(),file=camera.files[0]||picker.files[0];
+        if(!retry&&(cents<1||cents>10000000)){status.textContent='Įveskite nuo 0,01 iki 100 000,00 EUR, ne daugiau kaip du skaitmenis po kablelio.';return}
+        if(!retry&&(!description||!projects.some(p=>p.project_id===project.value))){status.textContent='Pasirinkite projektą ir įrašykite išlaidų paskirtį.';return}
+        const fields={p_project:project.value,p_amount_eur_cents:cents,p_purpose:description,p_request_compensation:compensate.checked};
+        busy=true;submit.disabled=true;for(const input of inputs)input.disabled=true;
+        status.textContent='Pateikiama…';
+        try{
+          let args=retry;
+          if(!args){
+            let receipt;
+            try{receipt=await expenseReceipt(file)}
+            catch(error){if(active())status.textContent=error instanceof DOMException?'Nepavyko paruošti kvito. Pasirinkite kitą failą.':error.message;return}
+            args={...fields,...receipt,p_id:uuid()};
+          }
+          if(!active())return;
+          const allowed=await gate();if(!active())return;
+          if(!allowed){status.textContent='Darbo vieta šiuo metu neaktyvi. Užklausa nesiųsta.';return}
+          retry=args;
+          if(await rpc('gi_real_submit_expense_receipt',args)!==args.p_id)throw Error('unconfirmed');
+          if(!active())return;
+          retry=null;form.reset();status.textContent='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+        }catch{if(active())status.textContent='Nepavyko patvirtinti pateikimo. Neišeikite iš formos: pakartojus bus siunčiama ta pati užklausa.'}
+        finally{
+          busy=false;
+          if(active()){
+            submit.disabled=false;submit.textContent=retry?'Pakartoti tą patį pateikimą':title;
+            for(const input of inputs)input.disabled=!!retry;
+          }
+        }
+      });
+    }
+    void load();
+  }
   async function open(){
     closeMap();const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
     if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
     enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
+    expenseSection(stamp,uid);
     if(isStaff())mutationForm(box,'Sukurti atvejį',[
       {key:'ref',label:'Registro ID',min:5,max:120},{key:'title',label:'Atvejo pavadinimas',min:5,max:180},
       {key:'summary',label:'Atvejo aprašymas',min:5,max:6000,multiline:true},
