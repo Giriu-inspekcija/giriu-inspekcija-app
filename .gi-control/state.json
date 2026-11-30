@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-accepted",
+      "phase": "block-start",
       "used_calls": 35,
       "limit_calls": 77,
       "reserved_cents": 2275,
@@ -131,17 +131,17 @@
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 user authorized 20 additional API requests; preserve 34 reserved, 43 remain, cumulative estimated ceiling $50.50",
       "previous_run": 46536426033,
-      "block_index": 2,
+      "block_index": 3,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-11-30T23:33:50.256833+00:00",
+      "heartbeat": "2026-11-30T23:33:57.582974+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
         46536943063,
         46536943001
       ],
-      "block_name": "Private receipt storage mobile workflow",
+      "block_name": "Receipt Workspace accounting delivery",
       "model_seconds": 1013.1,
       "candidate_head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "last_ci": [
@@ -160,7 +160,7 @@
       ],
       "ci_seconds": 3998.4,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "block_base": "79fadf922e49630df529a46e405f45ef0bed7e58",
+      "block_base": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": [
