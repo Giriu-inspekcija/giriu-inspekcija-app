@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "V2 owner-authorized launch, no production mutation",
+  "status": "locked",
+  "owner": "manual-release-382-20261130",
+  "mode": "manual",
+  "phase": "Create isolated UI release",
   "checkpoint": {
     "main": "c18eac58ca719547312ea01e9f14669d6a6f4287",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
-    "notes": "V1 completed 10/12, 28/30 cumulative calls used. Owner explicitly added 30: 32 remaining. V2 scoped preflight must pass or exact safe fallback before first API request. Independent Resend email and cross-run recovery remain unverified. #30 NO-GO.",
+    "notes": "Direct UI release only. V2 stopped with one used call. No database or real data changes.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
     "next": "Verify actual V2 workflow start and durable reservations. Separate trusted release review required.",
     "primary_head": "7932816adb8c40278410611f789318d493fc3001",
@@ -34,8 +34,8 @@
         "conclusion": null
       }
     ],
-    "release_candidate": "b2e063f890f5753b2c32fcc47b990c384b17952c",
-    "release_branch": "release/v3.8.1-saved-maps",
+    "release_candidate": "ad95a96a597f81d510313a6c7a7668befe37d970",
+    "release_branch": "release/v3.8.2-stable-map-and-print",
     "release_pr": 96,
     "rollback": "revert UI-only release; no DB migration",
     "ci": [
@@ -60,7 +60,7 @@
     "api_max_usd": 7,
     "api_reserved_usd": 6,
     "agent_deadline": "2026-11-30T13:00:00+02:00",
-    "agent_paused": false,
+    "agent_paused": true,
     "remaining_api_calls": 32,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
@@ -101,5 +101,9 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "branch": "release/v3.8.2-stable-map-and-print",
+    "sha": "ad95a96a597f81d510313a6c7a7668befe37d970",
+    "base": "c18eac58ca719547312ea01e9f14669d6a6f4287"
+  }
 }
