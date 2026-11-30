@@ -665,11 +665,20 @@ CREATE FUNCTION private.gi_real_letter_change(p_scope text,p_target uuid,p_lette
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE
  v_case uuid; v_incident uuid; v_actor uuid:=auth.uid(); v_author uuid;
+ v_staff boolean:=private.gi_real_staff() IS TRUE;
  latest public.gi_real_letter_versions%ROWTYPE;
  prior public.gi_real_letter_versions%ROWTYPE;
 BEGIN
- IF private.gi_real_staff() IS NOT TRUE THEN RAISE EXCEPTION 'GI staff access required'; END IF;
- v_case:=private.gi_real_scope_case(p_scope,p_target);
+ IF v_staff THEN
+   v_case:=private.gi_real_scope_case(p_scope,p_target);
+ ELSIF p_action IS NULL OR p_action NOT IN ('save','submit')
+    OR private.gi_real_volunteer_letter_access(p_scope,p_target) IS NOT TRUE THEN
+   RAISE EXCEPTION 'Scoped letter author access required';
+ ELSIF p_scope='case' THEN
+   v_case:=p_target;
+ ELSE
+   SELECT case_id INTO v_case FROM public.gi_real_incidents WHERE id=p_target;
+ END IF;
  IF p_scope='incident' THEN v_incident:=p_target; END IF;
  IF p_letter IS NULL OR p_request IS NULL OR p_revision IS NULL OR p_revision<0
     OR p_action IS NULL OR p_action NOT IN ('save','submit','return','approve')
@@ -687,6 +696,10 @@ BEGIN
 
  -- Serialize creation, retries and competing decisions even before a first row exists.
  PERFORM pg_advisory_xact_lock(hashtextextended('gi_real_letter:'||p_letter::text,0));
+ -- Recheck after waiting, before reading history or honoring an idempotent retry.
+ IF (v_staff AND private.gi_real_staff() IS NOT TRUE)
+    OR (NOT v_staff AND private.gi_real_volunteer_letter_access(p_scope,p_target) IS NOT TRUE)
+   THEN RAISE EXCEPTION 'Letter access no longer available'; END IF;
  SELECT * INTO latest FROM public.gi_real_letter_versions
    WHERE letter_id=p_letter ORDER BY revision DESC LIMIT 1;
  IF NOT FOUND THEN
@@ -974,6 +987,76 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   ORDER BY w.granted_at,w.id LIMIT 100
 $$;
 
+
+-- Letter enablement is independent of document sharing and work assignment.
+-- A case enablement does not enable incident letters; enable each scope explicitly.
+CREATE TABLE private.gi_real_letter_enabled_volunteers(
+ user_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ case_id uuid REFERENCES public.gi_real_cases(id),
+ incident_id uuid REFERENCES public.gi_real_incidents(id),
+ CHECK(num_nonnulls(case_id,incident_id)=1),
+ UNIQUE(user_id,case_id),
+ UNIQUE(user_id,incident_id)
+);
+ALTER TABLE private.gi_real_letter_enabled_volunteers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_letter_enabled_volunteers FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_set_letter_enabled(p_scope text,p_target uuid,p_user uuid,p_enabled boolean)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ PERFORM private.gi_real_scope_case(p_scope,p_target);
+ IF private.gi_real_staff() IS NOT TRUE OR p_user IS NULL OR p_enabled IS NULL THEN
+   RAISE EXCEPTION 'GI staff and explicit letter enablement required';
+ END IF;
+ PERFORM 1 FROM public.gi_profiles WHERE id=p_user FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'Unknown GI member'; END IF;
+ IF p_enabled THEN
+   IF NOT EXISTS(SELECT 1 FROM public.gi_profiles p JOIN auth.users u ON u.id=p.id
+      WHERE p.id=p_user AND p.role='volunteer' AND p.registration_state='active'
+        AND u.email_confirmed_at IS NOT NULL)
+      OR EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=p_user AND a.suspended)
+     THEN RAISE EXCEPTION 'Eligible active volunteer required'; END IF;
+   INSERT INTO private.gi_real_letter_enabled_volunteers(user_id,case_id,incident_id)
+   VALUES(p_user,CASE WHEN p_scope='case' THEN p_target END,CASE WHEN p_scope='incident' THEN p_target END)
+   ON CONFLICT DO NOTHING;
+ ELSE
+   DELETE FROM private.gi_real_letter_enabled_volunteers e WHERE e.user_id=p_user
+     AND ((p_scope='case' AND e.case_id=p_target) OR (p_scope='incident' AND e.incident_id=p_target));
+ END IF;
+ RETURN p_enabled;
+END $$;
+CREATE FUNCTION public.gi_real_set_letter_enabled(p_scope text,p_target uuid,p_user uuid,p_enabled boolean)
+RETURNS boolean LANGUAGE sql SET search_path='' AS $$
+ SELECT private.gi_real_set_letter_enabled(p_scope,p_target,p_user,p_enabled)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_set_letter_enabled(text,uuid,uuid,boolean),
+ public.gi_real_set_letter_enabled(text,uuid,uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_set_letter_enabled(text,uuid,uuid,boolean),
+ public.gi_real_set_letter_enabled(text,uuid,uuid,boolean) TO authenticated;
+
+CREATE FUNCTION private.gi_real_volunteer_letter_access(p_scope text,p_target uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT private.gi_real_cases_enabled() IS TRUE
+   AND private.gi_role()='volunteer'
+   AND EXISTS(SELECT 1 FROM public.gi_profiles p JOIN auth.users u ON u.id=p.id
+     WHERE p.id=auth.uid() AND p.role='volunteer' AND p.registration_state='active'
+       AND u.email_confirmed_at IS NOT NULL)
+   AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=auth.uid() AND a.suspended)
+   AND EXISTS(SELECT 1 FROM private.gi_real_letter_enabled_volunteers e WHERE e.user_id=auth.uid()
+     AND ((p_scope='case' AND e.case_id=p_target) OR (p_scope='incident' AND e.incident_id=p_target)))
+   AND (CASE p_scope
+       WHEN 'case' THEN private.gi_real_can_read_case_category(p_target,'documents')
+       WHEN 'incident' THEN private.gi_real_can_read_incident_category(p_target,'documents')
+       ELSE false END
+     OR EXISTS(SELECT 1 FROM private.gi_real_case_work w WHERE w.assignee=auth.uid() AND w.revoked_at IS NULL
+       AND ((p_scope='case' AND w.case_id=p_target AND w.incident_id IS NULL)
+         OR (p_scope='incident' AND w.incident_id=p_target))))
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_volunteer_letter_access(text,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_volunteer_letter_access(text,uuid) TO authenticated;
+CREATE POLICY gi_real_letter_own_read ON public.gi_real_letter_versions FOR SELECT TO authenticated
+ USING (author_id=(SELECT auth.uid()) AND private.gi_real_volunteer_letter_access(
+   CASE WHEN incident_id IS NULL THEN 'case' ELSE 'incident' END,coalesce(incident_id,case_id)));
 
 -- Incident-specific contacts and work share the existing case tables;
 -- composite foreign keys prevent mismatched parent/sibling associations.

@@ -602,7 +602,64 @@ def exercise_real_case_core(chief):
     assert [v['letter_id'] for v in letters(chief,'case',case)]==[case_letter['p_letter']]
     assert letters(chief,'incident',incidents[1])==[] and letters(chief,'case',second)==[]
     assert letters(fresh)==[] and rows('gi_real_letter_versions',fresh,history_query)==[]
+
+    def enable_letters(scope,enabled,token=chief,expected=None):
+        return rpc('gi_real_set_letter_enabled',dict(scope,p_enabled=enabled),token,expected)
+
+    volunteer_letter=str(uuid.uuid4())
+    volunteer_draft=dict(draft,p_letter=volunteer_letter,p_request=str(uuid.uuid4()))
+    volunteer_history='select=*&letter_id=eq.'+volunteer_letter+'&order=revision.asc'
+    volunteer_submit=letter_action('submit',1,p_letter=volunteer_letter)
+    volunteer_approve=letter_action('approve',2,p_letter=volunteer_letter)
+    enable_letters(grant,True,fresh,deny)
+    assert change(case_grant,False,other) is False
+    assert enable_letters(grant,True) is True
+    letter_change(volunteer_draft,fresh,deny)  # Explicit enablement alone is insufficient.
+    assert partial(grant,['documents'],other)==['documents']
+    # Even an enabled sibling cannot use the target incident's document grant.
+    assert enable_letters(dict(grant,p_target=incidents[1]),True) is True
+    for scope,obj in (('incident',incidents[1]),('case',case),('case',second)):
+        letter_change(dict(volunteer_draft,p_scope=scope,p_target=obj,p_letter=str(uuid.uuid4())),fresh,deny)
+        assert letters(fresh,scope,obj)==[]
+    assert letter_change(volunteer_draft,fresh)==1
+    assert rows('gi_real_letter_versions',fresh,history_query)==[]  # No staff draft/history access.
+    assert rows('gi_real_letter_versions',outsider,volunteer_history)==[]
+    rpc('gi_real_letter_change',letter_action('submit',1,p_letter=volunteer_letter,p_target=incidents[1]),fresh,deny)
+    assert letter_change(volunteer_submit,fresh)==2
+    letter_change(volunteer_approve,fresh,deny)
+    letter_change(letter_action('return',2,p_letter=volunteer_letter,p_note='Synthetic review note'),fresh,deny)
+    assert [v['action'] for v in rows('gi_real_letter_versions',chief,volunteer_history)]==['save','submit']
+    assert letter_change(volunteer_approve,other)==3
+    assert [v['letter_id'] for v in letters(fresh)]==[volunteer_letter]
+
+    def volunteer_letter_revoked():
+        assert letters(fresh)==[] and rows('gi_real_letter_versions',fresh,volunteer_history)==[]
+        letter_change(volunteer_submit,fresh,deny)  # Do not accept an old successful request.
+        letter_change(dict(volunteer_draft,p_letter=str(uuid.uuid4())),fresh,deny)
+
+    assert partial(grant,[],other)==[]
+    volunteer_letter_revoked()
+    assert partial(grant,['documents'],other)==['documents']
+    assert enable_letters(grant,False) is False
+    volunteer_letter_revoked()
+    assert enable_letters(grant,True) is True
+    assert letter_change(volunteer_submit,fresh)==2
+    assert change(case_grant,True,other) is True  # Keep the full grant live for the gate checks.
+
+    # A live exact-scope assignment also qualifies, without document sharing.
+    assigned_scope=dict(grant,p_user=outsider_id,p_target=incidents[1])
+    assert enable_letters(assigned_scope,True) is True
+    assert enable_letters(dict(assigned_scope,p_target=target),True) is True
+    assigned_draft=dict(draft,p_target=incidents[1],p_letter=str(uuid.uuid4()),p_request=str(uuid.uuid4()))
+    assert letter_change(assigned_draft,outsider)==1
+    assert [v['letter_id'] for v in letters(outsider,'incident',incidents[1])]==[assigned_draft['p_letter']]
+    letter_change(dict(assigned_draft,p_target=target,p_letter=str(uuid.uuid4())),outsider,deny)
+    assert letters(outsider)==[]  # The revoked target assignment does not qualify.
+
     sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    volunteer_letter_revoked()
+    assert letters(outsider,'incident',incidents[1])==[]
+    letter_change(assigned_draft,outsider,deny)
     assert expense_projects(other)==[] and expense_projects(outsider)==[]
     assert expenses(other,expense_id=pdf_receipt['p_id'])==[]
     rpc(submit_receipt,dict(pdf_receipt,p_id=str(uuid.uuid4())),other,deny)
