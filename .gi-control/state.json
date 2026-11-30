@@ -68,7 +68,7 @@
       "session": "gi-v23-20261130-03",
       "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "base": "ac0ea69719f4c0581dadfd5e42a7f8ba72856531",
-      "phase": "testing",
+      "phase": "tested",
       "used_calls": 7,
       "limit_calls": 37,
       "reserved_cents": 455,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46511458480,
-      "heartbeat": "2026-11-30T20:59:01.160776+00:00",
+      "heartbeat": "2026-11-30T21:03:28.524805+00:00",
       "launch_ci": [
         46509572422,
         46509572539,
@@ -96,31 +96,31 @@
       "candidate_head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
       "last_ci": [
         {
-          "id": 46506501866,
+          "id": 46511864202,
           "name": "Synthetic pilot static contract checks",
           "result": "success",
-          "head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c"
+          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1"
         },
         {
-          "id": 46506513502,
+          "id": 46511872316,
           "name": "Pilot user journeys",
           "result": "success",
-          "head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c"
+          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1"
         },
         {
-          "id": 46506525532,
+          "id": 46511879095,
           "name": "GI automatic project attribution acceptance",
           "result": "success",
-          "head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c"
+          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1"
         },
         {
-          "id": 46506535199,
+          "id": 46511885724,
           "name": "GI isolated encrypted backup and restore acceptance",
           "result": "success",
-          "head": "d8e36527195d97294ebcbe4d14dbf8f1adfc265c"
+          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1"
         }
       ],
-      "ci_seconds": 494.9,
+      "ci_seconds": 755.8,
       "verified_ci_source": "b6bd73c907133dac0272731fa8ca2bb4adc7b7a0",
       "block_base": "0e80052c23e2294afe749a89544d81c06d53005c",
       "pending_parent": null,
