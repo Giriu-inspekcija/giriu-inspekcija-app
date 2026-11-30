@@ -178,6 +178,8 @@ with sync_playwright() as p:
         original_form.get_by_label('Nuorodos pavadinimas',exact=True).fill('Rejected original')
         source=original_form.get_by_label('Originali nuoroda arba ID',exact=True)
         submit_original=original_form.get_by_role('button',name='Pridėti originalo nuorodą',exact=True)
+        add_link_calls="calls.filter(([name])=>name==='gi_real_add_link').length"
+        before_invalid_links=page.evaluate(add_link_calls)
         for bad in ('https://drive.google.com.evil.example/file/d/SyntheticFile123/view',
                     'https://drive.google.com@evil.example/file/d/SyntheticFile123/view',
                     'http://drive.google.com/file/d/SyntheticFile123/view',
@@ -186,7 +188,7 @@ with sync_playwright() as p:
             source.fill(bad)
             submit_original.click()
             page.get_by_text('Įklijuokite pasirinkto Google šaltinio originalią HTTPS nuorodą arba galiojantį ID.',exact=True).wait_for()
-            assert page.evaluate("!calls.some(x=>x[0]==='gi_real_add_link')")
+            assert page.evaluate(add_link_calls)==before_invalid_links
         for i,(kind,url,external,href) in enumerate(samples):
             if i:open_original_form()
             source_kind.select_option(kind)
@@ -210,7 +212,13 @@ with sync_playwright() as p:
         surviving_link.wait_for()
         first_link.wait_for(state='hidden')
         assert surviving_link.count()==1
-        assert page.evaluate("sourceLinks[0].removed_at!==null")
+        assert page.evaluate("""() => {
+          const removedId=calls.find(([name])=>name==='gi_real_remove_link')[1].p_id;
+          const removed=sourceLinks.find(link=>link.id===removedId);
+          const response=sourceLinks.find(link=>link.case_id==='case-id'&&link.external_id==='SyntheticResponse123');
+          return removed?.incident_id==='event-id'&&removed.title==='Original 0'&&
+            Boolean(removed.removed_at)&&response?.removed_at===null;
+        }""")
         page.get_by_label('Pasirinkti savanorį').wait_for()
         page.get_by_label('Pasirinkti savanorį').select_option('vol')
         page.get_by_role('button',name='Suteikti visą prieigą',exact=True).click()
