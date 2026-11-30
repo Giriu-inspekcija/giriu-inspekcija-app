@@ -316,7 +316,7 @@ def main():
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  head,base,control=current()
  trigger=gh(ROOT+'/commits/'+head)
- if [p['sha'] for p in trigger['parents']]!=[PREP_HEAD] or set(f['filename'] for f in trigger['files'])!={'.github/workflows/gi-bounded-api-worker.yml'}:
+ if [p['sha'] for p in trigger['parents']]!=[PREP_HEAD] or set(f['filename'] for f in trigger['files'])!={'.github/workflows/gi-bounded-api-worker.yml','scripts/gi-bounded-api-worker.py'}:
   raise RuntimeError('unexpected V2 launch commit')
  prep=gh(ROOT+'/commits/'+PREP_HEAD)
  if [p['sha'] for p in prep['parents']]!=['9be6a7c54efeabb493cda29a9d866522b3120705']:raise RuntimeError('unverified V2 preparation parent')
@@ -324,8 +324,23 @@ def main():
  if [p['sha'] for p in origin['parents']]!=[BASELINE]:raise RuntimeError('unverified V2 preparation base')
  rr=runs(BASELINE,FINAL_CHECKS)
  if not all(x and x['status']=='completed' and x['conclusion']=='success' for x in rr) or [x['id'] for x in rr]!=[46446857921,46446947290,46446867334,46446877821]:raise RuntimeError('exact baseline full CI not verified')
- prep_checks=runs(PREP_HEAD,['ci.yml',FOCUSED])
- if not all(x and x['status']=='completed' and x['conclusion']=='success' for x in prep_checks):raise RuntimeError('V2 preparation checks not green')
+ # Await exact preparation feedback; no billable request while waiting.
+ start=time.monotonic()
+ while alive():
+  prep_checks=runs(PREP_HEAD,['ci.yml',FOCUSED])
+  if all(x and x['status']=='completed' and x['conclusion']=='success' for x in prep_checks):break
+  if any(x and x['status']=='completed' and x['conclusion']=='failure' for x in prep_checks):raise RuntimeError('V2 preparation test failed')
+  if time.monotonic()-start>300 or any(x and x['status']=='completed' and x['conclusion'] in ('cancelled','action_required','skipped') for x in prep_checks):
+   log('Preparation feedback interrupted; verify exact launch candidate instead')
+   pc=targeted_checks(head,['ci.yml',FOCUSED])
+   if not pc or any(x['conclusion']!='success' for x in pc):raise RuntimeError('V2 launch feedback failed')
+   break
+  if current()[0]!=head:raise RuntimeError('head changed during preflight')
+  time.sleep(10)
+ else:raise RuntimeError('preflight deadline')
+ # Static test of the actual launch script, even if preparation already passed.
+ launch_static=wait_checks(head,['ci.yml'])
+ if not launch_static or any(x['conclusion']!='success' for x in launch_static):raise RuntimeError('launch static CI failed')
  v=session_ledger()
  if v['head']!=head or v['used_calls']!=0 or v.get('complete'):raise RuntimeError('unexpected initial ledger')
  ledger_update({'phase':'running','blocks':[],'block_index':0},head)
