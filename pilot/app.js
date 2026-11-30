@@ -530,6 +530,7 @@
     } catch(error) {
       if(currentUser?.id!==actor)return false;
       if(expiredSession(error)){endExpiredSession();return false;}
+      incidentLocation.closeView();
       notice('Nepavyko atnaujinti: ' + (error?.message || String(error)), true);
       return false;
     } finally {loading=false;finish();}
