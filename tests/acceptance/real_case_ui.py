@@ -46,6 +46,7 @@ with sync_playwright() as p:
             },
             storage:{from:(bucket)=>({download:async(name)=>{
               if(bucket!=='gi-real-evidence'||name!==pendingEvidence?.object_name)throw Error('Unexpected evidence object');
+              if(name==='unavailable.pdf')return {data:null,error:{message:'Synthetic storage failure'}};
               return {data:new Blob(['%PDF-1.4\\nsynthetic\\n%%EOF\\n']),error:null};
             }})},
             from:(name)=>({select(){return this},eq(){return this},limit(){return Promise.resolve({data:name==='gi_real_cases'?[{id:'case-id',summary:'Synthetic case description',external_ref:'QA-12345',status:'new',revision:1}]:name==='gi_real_evidence'&&pendingEvidence?[pendingEvidence]:[],error:null})}})
@@ -126,6 +127,13 @@ with sync_playwright() as p:
         assert first_task.count()==1
         assert page.evaluate("calls.filter(x=>x[0]==='gi_real_scope_work').at(-1)[1]")=={
             'p_scope':'incident','p_target':'event-id','p_after':'work-30','p_limit':30}
+        page.evaluate("""pendingEvidence={id:'evidence-id',filename:'Unavailable original.pdf',
+          object_name:'unavailable.pdf',mime_type:'application/pdf',uploaded_at:'2026-01-01T00:00:00Z'};
+          ui.refresh()""")
+        download=page.get_by_role('button',name='Unavailable original.pdf',exact=True)
+        download.click()
+        page.get_by_role('status').filter(has_text='Nepavyko atsisiųsti priedo. Bandykite dar kartą.').wait_for()
+        assert download.is_enabled()
         page.evaluate("visible=false; staff=false; ui.refresh()")
         page.get_by_text('Nėra prieinamų atvejų.').wait_for()
         assert page.get_by_text('Sukurti atvejį',exact=True).count()==0

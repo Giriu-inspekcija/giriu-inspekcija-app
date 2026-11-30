@@ -167,12 +167,19 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       }
       return;
     }
-    el.append(button(x.filename,async()=>{
+    const status=node('p','',{role:'status'});
+    const download=button(x.filename,async()=>{
+      if(!live(stamp,uid)||download.disabled)return;
+      download.disabled=true;status.textContent='Atsisiunčiama…';
       try{
-        const v=await evidenceBucket().download(x.object_name);if(v.error||!live(stamp,uid))return;
+        const v=await evidenceBucket().download(x.object_name);if(!live(stamp,uid))return;
+        if(v.error)throw v.error;
         const url=URL.createObjectURL(v.data),a=node('a',null,{href:url,download:x.filename});a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-      }catch{if(live(stamp,uid))message(el,'Nepavyko atsisiųsti priedo.');}
-    }));
+        status.textContent='';
+      }catch{if(live(stamp,uid))status.textContent='Nepavyko atsisiųsti priedo. Bandykite dar kartą.';}
+      finally{if(live(stamp,uid))download.disabled=false;}
+    });
+    el.append(download,status);
   }
 
   function editCase(parent,scope,desc,stamp,uid){
