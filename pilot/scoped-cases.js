@@ -501,30 +501,13 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
   async function expenseReceipt(file){
-    const images=['image/jpeg','image/png'];
-    if(!file||![...images,'application/pdf'].includes(file.type))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
-    if(file.size>10485760||(file.type==='application/pdf'&&file.size>65536))throw Error('PDF turi būti iki 64 KiB, nuotrauka – iki 10 MiB.');
-    let receipt=file,filename=file.name;
-    if(file.size>65536){
-      const image=await createImageBitmap(file);
-      try{
-        const canvas=node('canvas'),ctx=canvas.getContext('2d',{alpha:false});
-        receipt=null;
-        for(const edge of [1600,1280,1024]){
-          const scale=Math.min(1,edge/Math.max(image.width,image.height));
-          canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
-          ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(image,0,0,canvas.width,canvas.height);
-          const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.72));
-          if(jpeg?.type==='image/jpeg'&&jpeg.size<=65536){receipt=jpeg;break}
-        }
-      }finally{image.close()}
-      if(!receipt)throw Error('Nuotrauka netelpa į 64 KiB. Pasirinkite mažesnę, įskaitomą kvito nuotrauką.');
-      filename='kvitas.jpg';
-    }
+    if(!file||!['image/jpeg','image/png','application/pdf'].includes(file.type))throw Error('Pasirinkite JPG, PNG arba PDF kvitą.');
+    if(file.size>65536)throw Error('Kvito failas turi būti iki 64 KiB. Pasirinkite mažesnį, įskaitomą failą.');
+    const filename=file.name;
     if(!filename.trim()||[...filename].length>180||/[\x00-\x1f\x7f/\\]/.test(filename))throw Error('Netinkamas kvito failo pavadinimas.');
-    const bytes=await checkEvidence(receipt,receipt.type);
+    const bytes=await checkEvidence(file,file.type);
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
-    return {p_receipt_base64:btoa(binary),p_mime:receipt.type,p_filename:filename};
+    return {p_receipt_base64:btoa(binary),p_mime:file.type,p_filename:filename};
   }
   function expenseSection(stamp,uid){
     const active=()=>live(stamp,uid),box=section('Išlaidos');
@@ -586,6 +569,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           message(card,x.purpose+' · '+(x.amount_eur_cents/100).toFixed(2)+' EUR'+(x.author_id===uid?' · Mano išlaidos':''));
           message(card,x.request_compensation?'Prašoma kompensacijos':'Kompensacijos neprašoma');
           showState(x.state,x.review_note);card.append(state);
+          message(card,'Kvito failas: '+x.receipt_filename);
+          if(x.duplicate_original===true)message(card,'Tas pats kvito failas pateiktas daugiau nei kartą to paties asmens šiame projekte.');
           const receipt=button('Atsisiųsti kvito originalą',async()=>{
             if(!current()||receipt.disabled)return;
             receipt.disabled=true;receiptStatus.textContent='Gaunamas kvitas…';
@@ -648,7 +633,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const picker=field('Pasirinkti kvito nuotrauką arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
       camera.addEventListener('change',()=>{if(camera.files.length)picker.value=''});
       picker.addEventListener('change',()=>{if(picker.files.length)camera.value=''});
-      message(form,'PDF iki 64 KiB; didesnės JPG ir PNG nuotraukos sumažinamos iki 64 KiB. Įsitikinkite, kad kvitas įskaitomas.');
+      message(form,'JPG, PNG arba PDF iki 64 KiB. Failas nekeičiamas. Įsitikinkite, kad kvitas įskaitomas.');
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
       const title='Pateikti išlaidas',submit=node('button',title,{type:'submit'}),status=node('p','',{role:'status'});
       form.append(submit,status);details.append(node('summary','Pateikti kvitą'),form);box.append(details);

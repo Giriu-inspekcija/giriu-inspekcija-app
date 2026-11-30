@@ -449,6 +449,7 @@ CREATE TABLE private.gi_real_expenses(
   amount_eur_cents integer NOT NULL CHECK(amount_eur_cents BETWEEN 1 AND 10000000),
   description text NOT NULL CHECK(char_length(description) BETWEEN 1 AND 500),
   receipt_bytes bytea NOT NULL CHECK(octet_length(receipt_bytes) BETWEEN 1 AND 65536),
+  receipt_sha256 bytea GENERATED ALWAYS AS (pg_catalog.sha256(receipt_bytes)) STORED,
   receipt_mime text NOT NULL CHECK(receipt_mime IN ('image/jpeg','image/png','application/pdf')),
   receipt_filename text NOT NULL CHECK(char_length(receipt_filename) BETWEEN 1 AND 180
     AND btrim(receipt_filename)<>'' AND receipt_filename !~ '[[:cntrl:]/\\]'),
@@ -574,15 +575,23 @@ END $$;
 CREATE FUNCTION public.gi_real_review_expense(p_project uuid,p_id uuid,p_decision text,p_note text) RETURNS boolean
 LANGUAGE sql SET search_path='' AS $$ SELECT private.gi_real_review_expense(p_project,p_id,p_decision,p_note) $$;
 
--- Lists never include bytes. An exact, authorized lookup can retrieve the original.
+CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
+
+-- Lists never include bytes or hashes. A match never crosses projects or authors.
+-- An exact, authorized lookup can retrieve the original.
 CREATE FUNCTION private.gi_real_project_expenses(p_project uuid,p_id uuid,p_after uuid) RETURNS SETOF jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
   SELECT jsonb_build_object('id',e.id,'project_id',e.project_id,'author_id',e.author_id,
     'amount_eur_cents',e.amount_eur_cents,'description',e.description,'submitted_at',e.submitted_at,
-    'state',coalesce(e.decision,'submitted'),'reviewer_id',e.reviewer_id,
+    'state',coalesce(e.decision,'submitted'),
     'review_note',e.review_note,'reviewed_at',e.reviewed_at,
     'purpose',e.description,'receipt_mime',e.receipt_mime,'receipt_filename',e.receipt_filename,
-    'request_compensation',e.request_compensation)
+    'request_compensation',e.request_compensation,
+    'duplicate_original',EXISTS(SELECT 1 FROM private.gi_real_expenses d
+      WHERE d.project_id=e.project_id AND d.author_id=e.author_id AND d.id<>e.id
+        AND d.receipt_sha256=e.receipt_sha256))
+    || CASE WHEN (SELECT private.gi_real_expense_access(p_project,'review')) IS TRUE THEN
+      jsonb_build_object('reviewer_id',e.reviewer_id) ELSE '{}'::jsonb END
     || CASE WHEN p_id IS NOT NULL THEN
       jsonb_build_object('receipt_base64',replace(encode(e.receipt_bytes,'base64'),chr(10),''))
       || CASE WHEN e.receipt_mime='image/png' THEN jsonb_build_object('png_base64',encode(e.receipt_bytes,'base64'))

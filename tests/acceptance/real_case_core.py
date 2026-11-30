@@ -468,9 +468,35 @@ def exercise_real_case_core(chief):
     assert rpc(review_expense,decision,other) is True
     assert rpc(review_expense,decision,other) is True
     rpc(review_expense,dict(decision,p_decision='declined'),other,deny)
-    reviewed=expenses(fresh,expense_id=expense)[0]
-    assert reviewed['state']=='accepted' and reviewed['reviewer_id']==other_id and reviewed['reviewed_at']
+    reviewed,=expenses(fresh,expense_id=expense)
+    assert reviewed['state']=='accepted' and reviewed['reviewed_at']
+    assert reviewed['review_note']==decision['p_note'] and 'reviewer_id' not in reviewed
+    assert expenses(other,expense_id=expense)[0]['reviewer_id']==other_id
+    # Same bytes under another author, and retries of the same ID, do not make a match.
+    assert reviewed['duplicate_original'] is False
+    assert expenses(other,expense_id=expense)[0]['duplicate_original'] is False
+    assert expenses(other,expense_id=own_expense)[0]['duplicate_original'] is False
     submit_receipt='gi_real_submit_expense_receipt'
+    repeat_id=str(uuid.uuid4())
+    encoded=submission['p_png_base64']
+    repeat={'p_project':project,'p_id':repeat_id,'p_amount_eur_cents':825,
+            'p_purpose':'Different purpose, same original','p_receipt_base64':encoded[:16]+'\n'+encoded[16:],
+            'p_mime':'image/png','p_filename':'Renamed.png','p_request_compensation':False}
+    assert rpc(submit_receipt,repeat,fresh)==repeat_id
+    for token in (fresh,other):
+        listing={row['id']:row for row in expenses(token)}
+        assert listing[expense]['duplicate_original'] is True
+        assert listing[repeat_id]['duplicate_original'] is True
+        assert all('receipt_sha256' not in row and 'receipt_base64' not in row for row in listing.values())
+        detail,=expenses(token,expense_id=repeat_id)
+        assert detail['duplicate_original'] is True and 'receipt_sha256' not in detail
+        assert base64.b64decode(detail['receipt_base64'],validate=True)==png
+    assert expenses(other,expense_id=own_expense)[0]['duplicate_original'] is False
+    assert expenses(outsider,expense_id=repeat_id)==[]
+    sql(f"INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES ('{unrelated}','{author}','submit')")
+    assert rpc(submit_receipt,dict(repeat,p_project=unrelated),fresh)==repeat_id
+    assert expenses(fresh,unrelated,repeat_id)[0]['duplicate_original'] is False
+    sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{unrelated}' AND user_id='{author}' AND permission='submit'")
     def receipt_base64(data):
         return base64.b64encode(data).decode('ascii')
     # Marker fixtures exercise acceptance and exact bytes, not rendering or scanning.
