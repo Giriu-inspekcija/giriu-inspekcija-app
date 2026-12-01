@@ -1,4 +1,6 @@
--- II.C.1 prototype: disposable local acceptance only. NOT a production migration.
+-- Canonical scoped-workspace schema source, exercised on disposable Supabase.
+-- Release operators record this source as a versioned migration after review.
+-- Contains no tenant or acceptance fixtures; only closed-gate and private bucket bootstrap rows.
 -- All existing gi_* pilot tables, restrictions and history remain unchanged.
 BEGIN;
 CREATE TABLE private.gi_real_case_gate (
@@ -431,12 +433,12 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.gi_real_scope_case(text,uuid) FROM PUBLIC,anon,authenticated;
 
--- III.3: synthetic projects and project permissions; populated only by acceptance fixtures.
--- The 64 KiB inline receipt RPC is synthetic-only. Keep production closed until
--- private Storage preserves originals with project-scoped access and a practical file-size limit.
+-- Project membership is provisioned separately. Preserve the legacy 64 KiB
+-- inline receipt path and the project-scoped private Storage path below.
 CREATE TABLE private.gi_real_expense_projects(
   id uuid PRIMARY KEY,
-  label text NOT NULL CHECK(label COLLATE "C" ~ '^Synthetic [A-Za-z0-9][A-Za-z0-9 -]{0,49}$' AND label=btrim(label))
+  label text NOT NULL CHECK(char_length(label) BETWEEN 1 AND 120 AND label=btrim(label)
+    AND label COLLATE "C" !~ '[[:cntrl:]]' AND label COLLATE "C" ~ '[^[:space:]]')
 );
 CREATE TABLE private.gi_real_expense_members(
   project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
@@ -482,10 +484,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.gi_real_expense_access(uuid,text) FROM PUBLIC,anon,authenticated;
 
--- Synthetic registry authority. Only the fixture owner provisions bindings;
--- ambiguous keys are recorded without a project, never resolved by label.
+-- Operator-provisioned bindings only. Ambiguous keys have no project and
+-- are never resolved by label. IDs are opaque: no trimming or case folding.
+CREATE DOMAIN private.gi_real_registry_id AS text COLLATE "C"
+  CHECK(VALUE ~ '^[A-Za-z0-9_-][A-Za-z0-9_.:-]{0,179}$');
 CREATE TABLE private.gi_real_project_registry(
-  external_id text COLLATE "C" PRIMARY KEY CHECK(external_id ~ '^synthetic-[a-z0-9][a-z0-9-]{0,79}$'),
+  external_id private.gi_real_registry_id COLLATE "C" PRIMARY KEY,
   project_id uuid UNIQUE REFERENCES private.gi_real_expense_projects(id),
   state text NOT NULL DEFAULT 'inactive' CHECK(state IN ('active','inactive','ambiguous')),
   CHECK((state='ambiguous')=(project_id IS NULL))
@@ -767,7 +771,7 @@ CREATE TABLE private.gi_real_receipt_delivery(
  project_id uuid NOT NULL,
  receipt_id uuid NOT NULL,
  -- Historical intake key: registry edits must not rewrite queued deliveries.
- registry_external_id text COLLATE "C" NOT NULL CHECK(registry_external_id ~ '^synthetic-[a-z0-9][a-z0-9-]{0,79}$'),
+ registry_external_id private.gi_real_registry_id COLLATE "C" NOT NULL,
  route_key text NOT NULL,
  kind text NOT NULL CHECK(kind IN ('non_fuel','fuel')),
  journey_id uuid UNIQUE,

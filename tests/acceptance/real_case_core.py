@@ -493,6 +493,20 @@ def exercise_real_case_core(chief):
     assert resolve(key_a,'submit',fresh) is None and resolve(key_a,'review',other) is None
     sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
     assert resolve(key_a,'submit',fresh)==project
+    # Use an invented opaque ID at the upper bound; keep the restore fixtures unchanged.
+    mixed_key='QA_Registry:Fixture.v1'.ljust(180,'x')
+    sql(f"UPDATE private.gi_real_project_registry SET external_id='{mixed_key}' WHERE external_id='{key_a}'")
+    try:
+        assert resolve(mixed_key,'submit',fresh)==project
+        assert resolve(mixed_key.lower(),'submit',fresh) is None
+        assert resolve(' '+mixed_key,'submit',fresh) is None
+        assert resolve(key_a,'submit',fresh) is None
+    finally:
+        sql(f"UPDATE private.gi_real_project_registry SET external_id='{key_a}' WHERE external_id='{mixed_key}'")
+    for invalid in ("''", "repeat('x',181)", "'QA Registry'", "'https://example.test/fixture'"):
+        sql(f"DO $$ BEGIN INSERT INTO private.gi_real_project_registry VALUES ({invalid},NULL,'ambiguous'); "
+            "RAISE EXCEPTION 'Expected invalid registry identifier to fail'; "
+            "EXCEPTION WHEN check_violation THEN NULL; END $$;")
     print('PASS synthetic registry exact lookup, unique bindings, membership isolation and fail-closed states',flush=True)
 
     def expense_projects(token):
