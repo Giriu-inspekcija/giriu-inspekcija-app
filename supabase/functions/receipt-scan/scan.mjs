@@ -106,6 +106,7 @@ export function createReceiptScanHandler({enabled = false, authenticate, authori
       const hash = Array.from(digest, b => b.toString(16).padStart(2, '0')).join('');
       const decision = await reserve({jwt, project, hash, attempt: Number(attempt)});
       if (decision === 'forbidden') return fallback(403, 'forbidden');
+      if (decision === 'invalid_attempt') return fallback(400, 'invalid_attempt');
       if (decision === 'duplicate') return fallback(409, 'duplicate');
       if (decision === 'quota_exhausted') return fallback(429, 'quota_exhausted');
       if (decision !== 'reserved') return fallback(503, 'unavailable');

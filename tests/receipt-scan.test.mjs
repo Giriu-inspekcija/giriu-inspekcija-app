@@ -63,8 +63,8 @@ test('mismatched signatures and oversized originals never reserve or scan', asyn
   assert.deepEqual(calls, Array.from({length: 4}, () => ['auth', 'scope']).flat());
 });
 
-test('quota, duplicate, stale scope and unknown reservation responses never call provider', async () => {
-  for (const [decision, status] of [['quota_exhausted', 429], ['duplicate', 409], ['forbidden', 403], [null, 503]]) {
+test('quota, duplicate, premature retry, stale scope and unknown reservations never call provider', async () => {
+  for (const [decision, status] of [['quota_exhausted', 429], ['duplicate', 409], ['invalid_attempt', 400], ['forbidden', 403], [null, 503]]) {
     const {handler, calls} = harness({reserve: async () => decision});
     const result = await handler(request());
     assert.equal(result.status, status);
