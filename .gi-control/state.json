@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
+    "agent_target": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
     "api_max_usd": 16.0,
     "api_reserved_usd": 8.45,
     "agent_deadline": null,
@@ -67,8 +67,8 @@
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
       "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
-      "head": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
-      "phase": "publish-pending",
+      "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
+      "phase": "testing",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -91,7 +91,7 @@
       },
       "run_id": 46759927413,
       "reason": null,
-      "heartbeat": "2026-12-01T22:28:54.996359+00:00",
+      "heartbeat": "2026-12-01T22:29:08.456467+00:00",
       "previous_run_id": 46737539128,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -107,10 +107,14 @@
       "input_tokens": 103316,
       "output_tokens": 25919,
       "model_seconds": 405.6000000000001,
-      "pending_parent": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
-      "pending_commit": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-      "candidate_head": "7a973eb7480f62b67daec57f7e68a0790266b155",
-      "partial_next": null,
+      "pending_parent": null,
+      "pending_commit": null,
+      "candidate_head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
+      "partial_next": {
+        "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
+        "block": "Receipt OCR secure server and quota candidate",
+        "feedback": "A1 missing: Wire the edge entrypoint to createReceiptScanRuntime with OCR disabled by default, and implement the caller-JWT authorization adapter using the existing scoped RPCs to verify active, explicit expense-submit permission and project routing. The current synthetic test substitutes that check rather than exercising it.\nA2 missing: The SQL candidate does not define public.receipt_scan_reserve, the RPC the handler calls before any paid attempt. Add the wrapper that derives ownership from auth.uid(), independently rechecks active expense-submit permission and project routing, and calls the private ledger. Restrict wrapper execution to the authenticated caller role and keep the ledger inaccessible directly.\nAuthor incomplete: Wired the separate edge entrypoint to the receipt-scan runtime and added synthetic coverage for its environment configuration. The endpoint still fails closed, even if enabled: the supplied source does not identify the existing scoped RPCs or their permission and routing response contracts. The caller-JWT authorization adapter and public SQL reservation wrapper remain unimplemented.\nContinue: Supply the existing scoped expense-submit and project-routing RPC definitions or verified signatures and response examples, including how they represent inactive membership and explicit submit permission. Use those contracts in the caller-JWT adapter and independently in public.receipt_scan_reserve, then verify denied calls never reach the provider and concurrent reservations respect both caps in disposable Supabase."
+      },
       "last_ci": [
         {
           "id": 46751415423,
