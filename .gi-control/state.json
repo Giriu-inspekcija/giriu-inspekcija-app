@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-activation-20261201",
-  "mode": "manual",
-  "phase": "record-production-activation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Separate production activation prerequisites; no DB or Workspace activation.",
+    "next": "Implement production migration and worker/UI integration in one release package; reuse prior verified evidence; no new agent framework; do not activate sensitive data until essential gates proven.",
     "primary_head": "614fb750c9844d6da4880f1d9019bffda5253565",
     "stacked_head": null,
     "runs": [
@@ -1478,6 +1478,27 @@
       "public_run": 46571619225,
       "public_verified_at": "2026-12-01T03:52:30Z",
       "public_build": "v3.9.0 · b431c025"
+    },
+    "production_activation": {
+      "issue": 102,
+      "phase": "production-implementation-required",
+      "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+      "source": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+      "backup_run": 46576017492,
+      "verified_previous_ci": [
+        46564846123,
+        46564846276,
+        46564846117,
+        46564846098
+      ],
+      "actual_blockers": [
+        "No production gi_real schema or edge deployment",
+        "503 runtime stub and missing production worker",
+        "Synthetic registry ID constraint",
+        "Fuel receipt/date/litres and real template mismatch",
+        "Dedicated restricted Shared Drive and server identity not configured"
+      ],
+      "next": "Implement production migration and worker/UI integration in one release package; reuse prior verified evidence; no new agent framework; do not activate sensitive data until essential gates proven."
     }
   },
   "recovery": {
@@ -1492,10 +1513,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T09:48:39.127Z",
-  "target": {
-    "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-    "production": false,
-    "scope": "single activation delivery issue, no data change"
-  }
+  "started_at": null,
+  "target": null
 }
