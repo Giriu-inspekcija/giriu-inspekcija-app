@@ -261,7 +261,6 @@ BEGIN
 END;
 $closed_registry$;
 ROLLBACK;
-\echo PASS registry uniqueness, effective grants and closed-gate resolution and worker checks
 SQL
 }
 real_case_snapshot "$source_db" > "$tmp/real-case-source.txt"
@@ -455,4 +454,5 @@ for item in manifest['objects']:
 assert len(manifest['objects'])>0, 'Acceptance fixture must contain a real private Storage object'
 PY
 verify_private_receipt_routes
+echo 'PASS registry uniqueness, effective grants and closed-gate resolution and worker checks'
 echo 'PASS isolated FULL SQL/roles/migration/Storage restore: rows, RLS, object bytes and hashes'

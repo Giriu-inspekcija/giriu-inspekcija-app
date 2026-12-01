@@ -851,7 +851,19 @@ def exercise_real_case_core(chief):
         assert expenses(outsider,unrelated,second_route['p_id'])==[]
         sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}','{unrelated}','active')")
         assert rpc(workspace_projects,{},outsider)==[unrelated]
+        assert resolve(key_b,'submit',outsider)==unrelated
+        sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+        try:
+            assert resolve(key_b,'submit',outsider) is None
+            assert rpc(workspace_projects,{},outsider)==[]
+            rpc(workspace_submit,second_route,outsider,{403})
+        finally:
+            sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
+        # Read after reopening: the closed gate would hide an unintended expense.
+        assert expenses(outsider,unrelated,second_route['p_id'])==[]
+        assert rpc(workspace_projects,{},outsider)==[unrelated]
         assert rpc(workspace_submit,second_route,outsider)==second_route['p_id']
+        print('PASS closed gate denies eligible Workspace resolution, discovery and intake without persisting an expense',flush=True)
         assert expenses(outsider,unrelated,second_route['p_id'])[0]['delivery']['state']=='submitted'
         for token in (fresh,other):
             assert expenses(token,unrelated,second_route['p_id'])==[]
