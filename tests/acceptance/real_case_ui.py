@@ -1527,7 +1527,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         pdf=b'%PDF-1.4\nsynthetic\n%%EOF\n'
         picker.set_input_files({'name':'receipt.pdf','mimeType':'application/pdf','buffer':pdf})
         send=expenses.get_by_role('button',name='Pateikti išlaidas',exact=True)
-        status=expenses.get_by_role('status')
+        status=expenses.locator('[data-receipt-intake]').get_by_role('status')
         expense_calls="calls.filter(([name])=>name==='gi_real_submit_expense_receipt').map(([,args])=>args)"
         amount.fill('12,345')
         send.click()
