@@ -1,0 +1,79 @@
+name: Girius signal relay
+on:
+  workflow_run:
+    workflows:
+      - GI bounded receipt OCR development
+      - GI bounded API development session
+      - Verify public GI deployment
+    types: [completed]
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Completed worker or public verification run ID to reconcile
+        required: true
+        type: string
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/girius-signal.yml'
+      - 'scripts/girius_signal.py'
+      - 'scripts/girius_checkpoint.py'
+      - 'tests/test_girius_signal.py'
+permissions: {}
+concurrency:
+  group: girius-signal-${{ github.event.workflow_run.id || inputs.run_id || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p test_girius_signal.py -v
+  relay:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Post verified metadata to signal PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.run_id }}
+        run: |
+          args=()
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            args+=(--run-id "$SOURCE_RUN")
+          fi
+          python3 scripts/girius_signal.py "${args[@]}"
+  watchdog:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reconcile terminal runs with no bot comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/girius_signal.py --watchdog
