@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "e708d335ac6abf0445c5368f8b59451a912f09a2",
+    "agent_target": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
     "api_max_usd": 50.5,
     "api_reserved_usd": 50.42,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
-      "head": "e708d335ac6abf0445c5368f8b59451a912f09a2",
+      "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 77,
       "limit_calls": 77,
       "reserved_cents": 5042,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T02:12:41.491716+00:00",
+      "heartbeat": "2026-12-01T02:12:56.088354+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -200,7 +200,7 @@
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2747.8,
-      "candidate_head": "e708d335ac6abf0445c5368f8b59451a912f09a2",
+      "candidate_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
       "last_ci": [
         {
           "id": 46559073925,
@@ -212,8 +212,8 @@
       "ci_seconds": 8025.299999999998,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
-      "pending_parent": "e708d335ac6abf0445c5368f8b59451a912f09a2",
-      "pending_commit": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
@@ -261,9 +261,9 @@
       },
       "retry_count": 1,
       "partial_next": {
-        "head": "e708d335ac6abf0445c5368f8b59451a912f09a2",
+        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
         "block": "Project registry integration and migration readiness",
-        "feedback": "al-archive checks remain release blockers.\nAuthor incomplete: Added a closed-gate regression for Workspace discovery, project resolution, and receipt intake. It keeps the second project's mapping, membership, and route valid, checks that the denied intake creates no expense, and verifies that the same request succeeds after the disposable gate reopens. The restore registry PASS marker now appears in CI output only after both snapshots match and the restored private Storage checks pass. No production migration or live Workspace access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Verify the closed-gate and two-project Workspace markers and the registry restore marker. Audit any Workspace success fixtures outside the supplied source for active synthetic bindings. Registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
+        "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
       },
       "v3_metrics": {
         "blocks": {
