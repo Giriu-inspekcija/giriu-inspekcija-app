@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+    "agent_target": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
     "api_max_usd": 71.84,
     "api_reserved_usd": 53.37,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+      "head": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 81,
       "limit_calls": null,
       "reserved_cents": 5337,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:26:00.165156+00:00",
+      "heartbeat": "2026-12-01T10:26:13.033845+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -93,7 +93,7 @@
       ],
       "block_name": "Production schema and routed receipt intake",
       "model_seconds": 2903.9999999999995,
-      "candidate_head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+      "candidate_head": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
       "last_ci": [
         {
           "id": 46626116977,
@@ -105,15 +105,15 @@
       "ci_seconds": 8364.799999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
-      "pending_parent": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
-      "pending_commit": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": null,
       "retry_count": 1,
       "partial_next": {
-        "head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+        "head": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
         "block": "Production schema and routed receipt intake",
-        "feedback": "\nAuthor incomplete: Prepared the canonical schema source for production project labels and bounded, case-sensitive registry IDs. Live bindings and queued deliveries now share the same ID contract. The gate still defaults closed, and the existing access, private Storage, and letter policies are unchanged. Added synthetic REST and database assertions for exact lookup and invalid IDs. Routed receipt fields and the activation handoff are not yet implemented.\nContinue: Record migration generation and rollback in the activation doc. Then extend the routed intake RPC and worker snapshot with an independently confirmed receipt date, fuel litres, and a server-verified vehicle/owner binding. Test that changing any of those values on replay leaves the original submission intact, then wire the mobile form to the same contract."
+        "feedback": "\nAuthor incomplete: Prepared the canonical schema source for production project labels and bounded, case-sensitive registry IDs. Live bindings and queued deliveries now share the same ID contract. The gate still defaults closed, and the existing access, private Storage, and letter policies are unchanged. Added synthetic REST and database assertions for exact lookup and invalid IDs. Routed receipt fields and the activation handoff are not yet implemented.\nContinue: Record migration generation and rollback in the activation doc. Then extend the routed intake RPC and worker snapshot with an independently confirmed receipt date, fuel litres, and a server-verified vehicle/owner binding. Test that changing any of those values on replay leaves the original submission intact, then wire the mobile form to the same contract.\nAuthor incomplete: Added the private, owner-scoped vehicle directory and a read-only picker RPC for routed projects. Worker claims now identify the receipt owner, exact registry binding, and private Storage bucket without changing the existing byte source. Documented how the release operator generates and rolls back the schema migration. Confirmed receipt date, fuel litres, and vehicle verification at submission are still missing.\nContinue: Extend the routed submission RPC to require an independently confirmed receipt date and, for fuel, positive litres and an active vehicle assigned to the authenticated submitter in that project. Pin those values in the delivery snapshot and test that changed-date, changed-litres, and changed-vehicle replays leave the original untouched. Then wire the mobile form to the scoped picker and update the routed browser and restore fixtures. Leave legacy receipt RPCs unchanged."
       },
       "v3_metrics": {
         "blocks": {
