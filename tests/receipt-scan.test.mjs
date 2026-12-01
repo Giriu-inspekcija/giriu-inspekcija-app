@@ -187,4 +187,62 @@ test('Responses refusal, incomplete output, and HTTP failure fall back without a
     assert.equal(count, 1);
   }
 });
+test('runtime reaches Responses only after caller auth, scope, and a fresh reservation', async () => {
+  const {createReceiptScanRuntime} = await import('../supabase/functions/receipt-scan/scan.mjs');
+  for (const [scenario, status, expected] of [
+    ['disabled', 503, []], ['no scope adapter', 503, []],
+    ['invalid JWT', 401, ['auth']], ['cross-project', 403, ['auth', 'scope']],
+    ['forbidden', 403, ['auth', 'scope', 'reserve']],
+    ['duplicate', 409, ['auth', 'scope', 'reserve']],
+    ['quota_exhausted', 429, ['auth', 'scope', 'reserve']],
+    ['reserved', 200, ['auth', 'scope', 'reserve', 'provider']],
+  ]) {
+    const events = [];
+    const outbound = [];
+    const scope = [];
+    const publicKey = 'sb_publishable_synthetic';
+    const handler = createReceiptScanRuntime({enabled: scenario !== 'disabled',
+      url: 'https://auth.example.invalid', publicKey, apiKey: 'synthetic-scan-key',
+      model: 'synthetic-model', cryptoImpl: webcrypto,
+      authorize: scenario === 'no scope adapter' ? undefined : async args => {
+        events.push('scope');
+        scope.push(args);
+        return args.project === project;
+      },
+      fetchImpl: async (url, init) => {
+        const target = String(url);
+        outbound.push({target, headers: init.headers});
+        if (target === 'https://auth.example.invalid/auth/v1/user') {
+          events.push('auth');
+          return scenario === 'invalid JWT' ? new Response(null, {status: 401}) : Response.json({id: project});
+        }
+        if (target === 'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve') {
+          events.push('reserve');
+          return Response.json(scenario);
+        }
+        events.push('provider');
+        return Response.json({status: 'completed', output: [{type: 'message', role: 'assistant',
+          status: 'completed', content: [{type: 'output_text', text: JSON.stringify(valid)}]}]});
+      },
+    });
+    const requestedProject = scenario === 'cross-project' ? '00000000-0000-4000-8000-000000000002' : project;
+    const response = await handler(request({headers: {'x-receipt-project': requestedProject}}));
+    assert.equal(response.status, status, scenario);
+    assert.equal((await response.json()).manual_fallback, status !== 200, scenario);
+    assert.deepEqual(events, expected, scenario);
+    assert.deepEqual(scope, expected.includes('scope') ? [{jwt, project: requestedProject}] : [], scenario);
+    for (const {target, headers} of outbound) {
+      if (target === 'https://api.openai.com/v1/responses') {
+        assert.equal(headers.Authorization, 'Bearer synthetic-scan-key');
+        assert.equal(headers.apikey, undefined);
+      } else {
+        assert.ok(['https://auth.example.invalid/auth/v1/user',
+          'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve'].includes(target));
+        assert.equal(headers.Authorization, `Bearer ${jwt}`);
+        assert.equal(headers.apikey, publicKey);
+      }
+    }
+  }
+});
+
 test('unconfigured receipt scan remains disabled',async()=>{const r=await createReceiptScanHandler()(new Request('https://example.invalid',{method:'POST'}));assert.equal(r.status,503);});
