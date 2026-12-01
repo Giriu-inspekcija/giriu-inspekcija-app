@@ -58,20 +58,20 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "bba3f1fe236a6704207375897125e097cc82b5a5",
     "api_max_usd": 50.5,
-    "api_reserved_usd": 43.2,
+    "api_reserved_usd": 43.92,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 11,
+    "remaining_api_calls": 10,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
-      "used_calls": 66,
+      "phase": "api-reserved",
+      "used_calls": 67,
       "limit_calls": 77,
-      "reserved_cents": 4320,
+      "reserved_cents": 4392,
       "limit_cents": 5050,
       "input_tokens": 3969995,
       "output_tokens": 135951,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:45:49.107107+00:00",
+      "heartbeat": "2026-12-01T01:46:04.435604+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -262,7 +262,7 @@
             "review_accepts": 1
           },
           "Authorized official letters and related work": {
-            "review_requests": 1,
+            "review_requests": 2,
             "review_returns": 1,
             "developer_requests": 4,
             "deferred_reviews": 3
@@ -270,7 +270,7 @@
         }
       },
       "prior_failure": "Local request byte cap 350000 before API reservation on letters block; six accepted blocks retained",
-      "last_request_context_bytes": 392928,
+      "last_request_context_bytes": 385900,
       "last_request_effort": "medium"
     },
     "release_ci": [
