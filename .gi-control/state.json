@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "running",
+      "phase": "block-start",
       "used_calls": 79,
       "limit_calls": null,
       "reserved_cents": 5184,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:21:41.348794+00:00",
+      "heartbeat": "2026-12-01T10:21:51.110795+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
