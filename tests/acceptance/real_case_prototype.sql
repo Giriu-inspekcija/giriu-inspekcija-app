@@ -776,6 +776,10 @@ CREATE TABLE private.gi_real_receipt_delivery(
  kind text NOT NULL CHECK(kind IN ('non_fuel','fuel')),
  journey_id uuid UNIQUE,
  travel jsonb,
+ receipt_on date NOT NULL CHECK(receipt_on BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
+ fuel_litres numeric CHECK(fuel_litres>0 AND fuel_litres<10000 AND scale(fuel_litres)<=3),
+ vehicle_id uuid,
+ CHECK(num_nonnulls(fuel_litres,vehicle_id)=CASE WHEN kind='fuel' THEN 2 ELSE 0 END),
  state text NOT NULL DEFAULT 'submitted' CHECK(state IN ('submitted','processing','drive_stored','sheets_recorded','retry')),
  submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  processing_at timestamptz,
@@ -849,6 +853,40 @@ BEGIN
     OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
  END IF;
+ -- Keep the RPC signature: the intake object carries receipt fields plus, for
+ -- fuel only, the existing journey fields. Store and compare them separately.
+ DECLARE
+   v_receipt_on date;
+   v_litres numeric;
+   v_vehicle uuid;
+ BEGIN
+ IF jsonb_typeof(p_travel) IS DISTINCT FROM 'object'
+    OR p_travel->'receipt_confirmed' IS DISTINCT FROM 'true'::jsonb
+    OR jsonb_typeof(p_travel->'receipt_on') IS DISTINCT FROM 'string'
+    OR coalesce(p_travel->>'receipt_on','') COLLATE "C" !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN
+   RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Confirmed receipt date required';
+ END IF;
+ v_receipt_on:=(p_travel->>'receipt_on')::date;
+ IF p_kind='fuel' THEN
+   IF jsonb_typeof(p_travel->'fuel_litres') IS DISTINCT FROM 'number'
+      OR coalesce(p_travel->>'fuel_litres','') COLLATE "C" !~ '^[0-9]{1,4}([.][0-9]{1,3})?$'
+      OR jsonb_typeof(p_travel->'vehicle_id') IS DISTINCT FROM 'string'
+      OR coalesce(p_travel->>'vehicle_id','') COLLATE "C" !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Valid fuel litres and vehicle required';
+   END IF;
+   v_litres:=(p_travel->>'fuel_litres')::numeric;
+   v_vehicle:=(p_travel->>'vehicle_id')::uuid;
+   IF v_litres<=0 THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Positive fuel litres required';
+   END IF;
+   PERFORM 1 FROM private.gi_real_receipt_vehicles v
+     WHERE (v.project_id,v.vehicle_id,v.owner_id)=(p_project,v_vehicle,auth.uid()) AND v.active FOR SHARE;
+   IF NOT FOUND THEN
+     RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Vehicle unavailable for this receipt';
+   END IF;
+   p_travel:=p_travel-ARRAY['fuel_litres','vehicle_id'];
+ END IF;
+ p_travel:=nullif(p_travel-ARRAY['receipt_confirmed','receipt_on'],'{}'::jsonb);
  IF p_kind='fuel' THEN
    IF jsonb_typeof(p_travel) IS DISTINCT FROM 'object' THEN
      RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Confirmed fuel travel required';
@@ -883,19 +921,22 @@ BEGIN
      p_receipt_base64,p_mime,p_filename,p_request_compensation);
  END IF;
  -- The active registry row is already locked FOR SHARE by route lookup.
- INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,registry_external_id,route_key,kind,journey_id,travel)
+ INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,registry_external_id,route_key,kind,
+   journey_id,travel,receipt_on,fuel_litres,vehicle_id)
  VALUES(p_project,p_id,(SELECT m.external_id FROM private.gi_real_project_registry m
    WHERE m.project_id=p_project AND m.state='active'),v_route,p_kind,
-   CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel)
+   CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel,v_receipt_on,v_litres,v_vehicle)
  ON CONFLICT(project_id,receipt_id) DO NOTHING;
  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
      JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
        AND m.state='active'
      WHERE d.project_id=p_project AND d.receipt_id=p_id AND d.route_key=v_route AND d.kind=p_kind
-       AND d.travel IS NOT DISTINCT FROM v_travel) THEN
+       AND (d.travel,d.receipt_on,d.fuel_litres,d.vehicle_id)
+           IS NOT DISTINCT FROM (v_travel,v_receipt_on,v_litres,v_vehicle)) THEN
    RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Receipt delivery request conflicts';
  END IF;
  RETURN p_id;
+ END;
 END $$;
 CREATE FUNCTION public.gi_real_submit_workspace_receipt(p_project uuid,p_id uuid,p_expected_user uuid,
  p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
@@ -960,6 +1001,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
    'lease_until',d.lease_until,'drive_ref',d.drive_ref,'mime',e.receipt_mime,'filename',e.receipt_filename,
    'amount_eur_cents',e.amount_eur_cents,'purpose',e.description,'request_compensation',e.request_compensation,
    'owner_id',e.author_id,'registry_external_id',d.registry_external_id,
+   'receipt_on',to_char(d.receipt_on,'YYYY-MM-DD'),'fuel_litres',d.fuel_litres,'vehicle_id',d.vehicle_id,
    'original_base64',encode(e.receipt_bytes,'base64'),'storage_object',e.receipt_object,
    'storage_bucket',CASE WHEN e.receipt_object IS NOT NULL THEN 'gi-real-receipts' END,
    'size',coalesce(e.receipt_size,octet_length(e.receipt_bytes)),

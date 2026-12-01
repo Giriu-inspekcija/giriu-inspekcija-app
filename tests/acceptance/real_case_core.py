@@ -804,7 +804,36 @@ def exercise_real_case_core(chief):
             f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
     assert vehicles(fresh)==author_choices
     print('PASS Workspace vehicle choices isolate owners and require active vehicles, routes and an open gate',flush=True)
-    routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=None)
+    receipt_date={'receipt_confirmed':True,'receipt_on':'2026-01-03'}
+    routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=receipt_date)
+    fuel_id,alternate_vehicle=(str(uuid.uuid4()) for _ in range(2))
+    sql(f"INSERT INTO private.gi_real_receipt_vehicles VALUES "
+        f"('{project}','{alternate_vehicle}','{author}','Synthetic second author vehicle',true)")
+    fuel_fields=dict(receipt_date,confirmed=True,travel_on='2026-01-02',origin='Synthetic A',
+                     destination='Synthetic B',distance_m=12000,fuel_litres=12.345,vehicle_id=author_vehicle)
+    fuel=dict(routed,p_id=fuel_id,p_kind='fuel',p_travel=fuel_fields)
+    for changed in ({'receipt_confirmed':False},{'receipt_on':'2026-02-30'}, {'receipt_on':None},
+                    {'fuel_litres':None},{'fuel_litres':0},{'fuel_litres':'12.345'},{'fuel_litres':1.0001},
+                    {'vehicle_id':None},{'vehicle_id':reviewer_vehicle},
+                    {'vehicle_id':inactive_vehicle},{'vehicle_id':other_vehicle}):
+        rpc(workspace_submit,dict(fuel,p_travel=dict(fuel_fields,**changed)),fresh,{400})
+        assert expenses(other,expense_id=fuel_id)==[]
+    for invalid in (None,{},dict(receipt_date,fuel_litres=1)):
+        rpc(workspace_submit,dict(routed,p_travel=invalid),fresh,{400})
+        assert expenses(other,expense_id=routed['p_id'])==[]
+    assert rpc(workspace_submit,fuel,fresh)==fuel_id
+    saved_fuel=expenses(other,expense_id=fuel_id)
+    for changed in ({'receipt_on':'2026-01-04'},{'fuel_litres':12.346},{'vehicle_id':alternate_vehicle}):
+        rpc(workspace_submit,dict(fuel,p_travel=dict(fuel_fields,**changed)),fresh,{400})
+        assert expenses(other,expense_id=fuel_id)==saved_fuel
+    assert rpc(workspace_submit,fuel,fresh)==fuel_id and expenses(other,expense_id=fuel_id)==saved_fuel
+    sql(f"DO $$ DECLARE job jsonb:=private.gi_real_claim_receipt_delivery('{project}','{fuel_id}'); BEGIN "
+        f"IF job->>'owner_id' IS DISTINCT FROM '{author}' OR job->>'vehicle_id' IS DISTINCT FROM '{author_vehicle}' "
+        "OR job->>'receipt_on' IS DISTINCT FROM '2026-01-03' OR job->'travel'->>'travel_on' IS DISTINCT FROM '2026-01-02' "
+        "OR job->'fuel_litres' IS DISTINCT FROM '12.345'::jsonb "
+        f"OR job->>'journey_id' IS DISTINCT FROM '{saved_fuel[0]['delivery']['journey_id']}' "
+        "THEN RAISE EXCEPTION 'Claim must retain the verified fuel intake snapshot'; END IF; END $$;")
+    print('PASS routed receipt date confirmation, verified fuel vehicle, litres and immutable replay snapshot',flush=True)
     blocked=dict(routed,p_id=str(uuid.uuid4()))
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
