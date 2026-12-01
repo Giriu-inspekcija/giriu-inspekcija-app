@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
       "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-      "phase": "tested",
+      "phase": "partial-continue",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -82,7 +82,7 @@
         "blocks": {
           "Receipt OCR secure server and quota candidate": {
             "developer_requests": 10,
-            "deferred_reviews": 4,
+            "deferred_reviews": 5,
             "review_requests": 2,
             "review_returns": 2,
             "high_requests": 1
@@ -91,7 +91,7 @@
       },
       "run_id": 46759927413,
       "reason": null,
-      "heartbeat": "2026-12-01T22:29:54.096495+00:00",
+      "heartbeat": "2026-12-01T22:30:04.016163+00:00",
       "previous_run_id": 46737539128,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
