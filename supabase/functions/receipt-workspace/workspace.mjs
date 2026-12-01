@@ -233,12 +233,36 @@ export async function deliverFuelReceipt(deps, receiptId) {
       !Number.isInteger(target.sheetId) || target.sheetId < 0 || target.sheetId > 2147483647) {
     throw new Error("No verified personal fuel sheet mapping");
   }
-  const {spreadsheetId, sheetId} = target;
-  const cells = [day, journey.purpose, journey.route, journey.actualKm];
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(
-    [target.template, ownerId, journeyId, vehicle.id, spreadsheetId, sheetId, ...cells]
-  )));
-  const binding = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  const {spreadsheetId, sheetId, headerRow, headers, templateFingerprint} = target;
+  if (!Number.isInteger(headerRow) || headerRow < 1 || headerRow > 100 || !Array.isArray(headers) ||
+      headers.length !== 4 || !headers.every(value => text(value) && value.length <= 160) ||
+      new Set(headers).size !== 4 || !/^[a-f0-9]{64}$/.test(templateFingerprint ?? "")) {
+    throw new Error("Missing approved fuel template fingerprint or headers");
+  }
+  const hash = async value => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
+    new TextEncoder().encode(JSON.stringify(value)))), b => b.toString(16).padStart(2, "0")).join("");
+  const mask = "spreadsheetId,sheets(properties(sheetId,title,sheetType),data(startRow,startColumn,rowData(values(userEnteredValue))) )".replaceAll(" ", "");
+  const snapshot = await transport(`https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:getByDataFilter?${new URLSearchParams({fields:mask})}`, {
+    method:"POST", redirect:"error", headers:{"content-type":"application/json"},
+    body:JSON.stringify({includeGridData:true,dataFilters:[{gridRange:{sheetId,
+      startRowIndex:headerRow-1,endRowIndex:headerRow,startColumnIndex:0,endColumnIndex:4}}]})
+  });
+  if (!snapshot.ok) throw new Error(`Fuel template read failed (${snapshot.status})`);
+  const book = await snapshot.json();
+  const tab = book.sheets?.[0], props = tab?.properties, grid = tab?.data?.[0];
+  const actual = grid?.rowData?.[0]?.values?.map(cell => cell?.userEnteredValue?.stringValue);
+  if (book.spreadsheetId !== spreadsheetId || book.sheets?.length !== 1 || props?.sheetId !== sheetId ||
+      props.sheetType !== "GRID" || !text(props.title) || tab.data?.length !== 1 ||
+      (grid?.startRow ?? 0) !== headerRow-1 || (grid?.startColumn ?? 0) !== 0 ||
+      grid.rowData?.length !== 1 || actual?.length !== 4 || actual.some((value,i) => value !== headers[i]) ||
+      await hash([target.template,spreadsheetId,sheetId,props.title,headerRow,actual]) !== templateFingerprint) {
+    throw new Error("Fuel template fingerprint or headers mismatch");
+  }
+  const cells = [day, `${journey.purpose} · ${journey.route}`, journey.actualKm, fuelLitres];
+  // The first confirmed append supplies the journey row. Additional originals for
+  // that journey retain their own litres in their receipt snapshot, not in a second row.
+  const binding = await hash([target.template, ownerId, journeyId, vehicle.id, spreadsheetId, sheetId,
+    templateFingerprint, ...cells.slice(0,3)]);
   const marker = await reserveSheetMarker(JSON.stringify(["fuel-journey:v1", journeyId]), spreadsheetId, binding);
   if (!Number.isInteger(marker?.id) || marker.id < 1 || marker.id > 2147483647 || marker.binding !== binding) {
     throw new Error("Fuel journey reservation mismatch");
