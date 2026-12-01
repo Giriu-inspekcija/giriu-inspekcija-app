@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "b5b2efbe768d127b91ea181a0061005f302446b6",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 101,
       "limit_calls": null,
       "reserved_cents": 7312,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:43:12.902415+00:00",
+      "heartbeat": "2026-12-01T11:43:23.403735+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -142,27 +142,27 @@
       "pending_commit": null,
       "final_ci": null,
       "last_review": {
-        "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16",
+        "head": "b5b2efbe768d127b91ea181a0061005f302446b6",
         "block": "Production receipt worker and final activation integration",
         "criteria": {
           "B1": {
             "verdict": "met",
-            "reference": "receipt-workspace/index.ts replaces the stub with Deno.serve and separate direct and recovery DB connections. runtime.mjs verifies direct callers through Supabase Auth and gi_real_can_trigger_receipt, and authenticates recovery separately. real_case_prototype.sql keeps claim, reservation and advancement private and rechecks owner, registry, route and lease. receipt_workspace.mjs covers owner denial, lost Drive acknowledgment, terminal replay and missing configuration; real_case_core.py asserts worker privilege denial and terminal non-fuel completion.",
+            "reference": "receipt-workspace/index.ts and runtime.mjs wire the Edge handler to Supabase JWT verification, the exact-owner RPC, separate recovery credentials, and private SQL operations. real_case_prototype.sql implements durable Drive and Sheets reservations and rechecks the pinned registry, route, and lease. Exact-head CI 46638151111 and 46638158044 passed the synthetic authorization, lost Drive acknowledgment, and terminal non-fuel checks in receipt_workspace.mjs and real_case_core.py.",
             "gap": ""
           },
           "B2": {
-            "verdict": "met",
-            "reference": "runtime.mjs reads the exact private Storage object server-side; workspace.mjs verifies size and SHA-256 before upload and after reading back from the configured Drive and receipt-date folders. The fuel path uses the SQL-pinned vehicle and personal sheet mapping, verifies the tab and literal A:D headers against the approved fingerprint, then atomically appends four cells with a journey marker. receipt_workspace.mjs covers template drift, exact A:D values, unchanged history and formulas, lost acknowledgments, and distinct originals sharing one journey row.",
-            "gap": ""
+            "verdict": "missing",
+            "reference": "runtime.mjs and workspace.mjs verify private original size and SHA-256, check the approved Drive and dated folders, and validate the Sheet headers and fingerprint before writing A:D. receipt_workspace.mjs verifies the exact mapping and preserves the fixture's history and formula; real_case_core.py verifies that explicitly linked receipts retain distinct originals and reuse one journey marker.",
+            "gap": "The routed mobile form in pilot/scoped-cases.js never lets the submitter select an existing confirmed journey or send its journey_id. Each separately submitted mobile fuel receipt therefore starts a new journey, even when it belongs to one already recorded. The one-row behavior is covered through the RPC and adapter, not through the routed submission flow."
           },
           "B3": {
             "verdict": "missing",
-            "reference": "pilot/scoped-cases.js resets the form and reports submission success after the matching receipt ID is returned, but never invokes receipt-workspace. real_case_ui.py verifies routed intake, same-ID retry, original bytes and DB-backed status display, not Edge invocation. receipt_workspace.mjs tests the direct Edge path and fuel runtime; real_case_core.py separately tests recovery SQL and Storage policy. docs/GI-PRODUCTION-ACTIVATION.md documents the scheduler, scoped credentials, migration handoff and admin prerequisites.",
-            "gap": "Invoke the Edge endpoint with the submitter's authenticated session and exact project and receipt IDs after confirmed routed intake, for both inline and Storage-backed receipts. Assert this in the mobile-width browser test, including no invocation for legacy or unconfirmed intake and no confusion between delivery failure and submission failure. Add a fake-transport test of the scheduled Edge request itself: reject invalid recovery authentication before claim and verify a valid request processes one scoped lease with the recovery Storage credential. Recovery currently bounds work per call, but a permanently failing receipt can retry every minute indefinitely; add a durable per-receipt retry bound."
+            "reference": "scoped-cases.js invokes the Edge function with the submitter's bearer token only after confirmed routed intake. real_case_ui.py asserts the exact invocation, no invocation for legacy or unconfirmed intake, and the operator-attention list state after exhaustion. receipt_workspace.mjs covers authorization, replay, partial success, terminal non-fuel delivery, exact A:D values, and missing config. GI-PRODUCTION-ACTIVATION.md documents runtime settings, migration handoff, scheduler setup, and admin prerequisites. Exact-head CI 46638151111 and 46638158044 passed.",
+            "gap": "On an acknowledged failure of the fifth lease, gi_real_run_original still returns true for retry and runtime.mjs returns HTTP 202 with status retry to both direct and scheduled callers, although SQL will not grant another lease. The list correctly shows operator_attention. Return the exhausted outcome at the Edge boundary too, and assert that the fifth failure does not advertise a retry."
           }
         },
-        "summary": "Exact-head CI passed for 42ec1c772ce17eadbaa705924ca2c93a1a40dd16. The worker and receipt-to-Workspace mapping have synthetic evidence, and the supplied regression checks cover legacy receipts, cases and letters. The green runs do not establish the missing mobile-to-Edge handoff or exercise the scheduled Edge request as a whole.",
-        "release_limitations": "Synthetic review only. No physical phone, live Workspace, or production deployment was verified. The trusted release operator must generate and rehearse the recorded migration, provision and verify scoped identities, scheduler and restricted Workspace destinations, validate the actual sheet template and append layout, and complete controlled production and device checks before opening the gate."
+        "summary": "The exact-head synthetic checks support the worker and private delivery boundaries. Two integration gaps remain: linking a second mobile receipt to an existing journey, and reporting retry exhaustion accurately at the Edge endpoint.",
+        "release_limitations": "Synthetic acceptance only. No physical phone, live Workspace, or production deployment was verified. The trusted release operator must record and rehearse the migration, verify the approved backup restore, provision restricted Workspace access and the actual Sheet mapping, configure the gateway and recovery scheduler, and perform controlled production and physical-device checks."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -179,7 +179,7 @@
             "developer_requests": 12,
             "deferred_reviews": 8,
             "review_requests": 4,
-            "review_returns": 3,
+            "review_returns": 4,
             "high_requests": 1
           }
         }
