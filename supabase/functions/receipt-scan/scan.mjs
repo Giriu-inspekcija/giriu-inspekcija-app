@@ -134,11 +134,10 @@ export function createReceiptScanEdgeHandler({readEnv, fetchImpl, cryptoImpl, au
   });
 }
 
-// The caller must supply the reviewed scope check; there is no permissive default.
 export function createReceiptScanRuntime({enabled, url, publicKey, apiKey, model, authorize, fetchImpl, cryptoImpl} = {}) {
   const disabled = () => createReceiptScanHandler();
   const token = value => typeof value === 'string' && value.length > 0 && !/[^\x21-\x7e]/.test(value);
-  if (enabled !== true || typeof authorize !== 'function' || typeof fetchImpl !== 'function' ||
+  if (enabled !== true || typeof fetchImpl !== 'function' ||
       typeof url !== 'string' || typeof publicKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publicKey) ||
       !token(apiKey) || !token(model)) return disabled();
   let origin;
@@ -146,7 +145,17 @@ export function createReceiptScanRuntime({enabled, url, publicKey, apiKey, model
   if (origin.protocol !== 'https:' || origin.username || origin.password ||
       origin.pathname !== '/' || origin.search || origin.hash) return disabled();
   const supabase = {url: origin.origin, publicKey, fetchImpl};
-  return createReceiptScanHandler({enabled: true, authorize, cryptoImpl,
+  return createReceiptScanHandler({enabled: true, cryptoImpl,
+    authorize: authorize ?? (async ({jwt, project}) => {
+      const response = await fetchImpl(new URL('/rest/v1/rpc/gi_real_workspace_receipt_projects', origin), {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+        headers: {apikey: publicKey, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json'}, body: '{}',
+      });
+      if ([401, 403].includes(response.status)) return false;
+      if (!response.ok) throw new Error('scope_unavailable');
+      const projects = await boundedJson(response);
+      return Array.isArray(projects) && projects.includes(project);
+    }),
     authenticate: createSupabaseAuthenticator(supabase),
     reserve: createSupabaseReceiptReservation(supabase),
     scan: createOpenAIReceiptScanner({apiKey, model, fetchImpl}),

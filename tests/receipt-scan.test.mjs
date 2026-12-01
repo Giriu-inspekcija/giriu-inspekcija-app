@@ -191,7 +191,7 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
   const {createReceiptScanEdgeHandler} = await import('../supabase/functions/receipt-scan/scan.mjs');
   for (const [scenario, status, expected] of [
     ['disabled', 503, []], ['non-exact flag', 503, []], ['missing publishable key', 503, []],
-    ['no scope adapter', 503, []],
+    ['scope unavailable', 503, ['auth', 'scope']],
     ['invalid JWT', 401, ['auth']], ['cross-project', 403, ['auth', 'scope']],
     ['forbidden', 403, ['auth', 'scope', 'reserve']],
     ['duplicate', 409, ['auth', 'scope', 'reserve']],
@@ -200,7 +200,6 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
   ]) {
     const events = [];
     const outbound = [];
-    const scope = [];
     const publicKey = 'sb_publishable_synthetic';
     const env = {
       RECEIPT_SCAN_ENABLED: scenario === 'disabled' ? undefined : scenario === 'non-exact flag' ? 'TRUE' : 'true',
@@ -213,17 +212,16 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
       if (scenario === 'disabled' || scenario === 'non-exact flag') assert.equal(name, 'RECEIPT_SCAN_ENABLED');
       return env[name];
     }, cryptoImpl: webcrypto,
-      authorize: scenario === 'no scope adapter' ? undefined : async args => {
-        events.push('scope');
-        scope.push(args);
-        return args.project === project;
-      },
       fetchImpl: async (url, init) => {
         const target = String(url);
         outbound.push({target, headers: init.headers});
         if (target === 'https://auth.example.invalid/auth/v1/user') {
           events.push('auth');
           return scenario === 'invalid JWT' ? new Response(null, {status: 401}) : Response.json({id: project});
+        }
+        if (target.endsWith('/rpc/gi_real_workspace_receipt_projects')) {
+          events.push('scope');
+          return scenario === 'scope unavailable' ? new Response(null, {status: 503}) : Response.json([project]);
         }
         if (target === 'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve') {
           events.push('reserve');
@@ -239,13 +237,12 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
     assert.equal(response.status, status, scenario);
     assert.equal((await response.json()).manual_fallback, status !== 200, scenario);
     assert.deepEqual(events, expected, scenario);
-    assert.deepEqual(scope, expected.includes('scope') ? [{jwt, project: requestedProject}] : [], scenario);
     for (const {target, headers} of outbound) {
       if (target === 'https://api.openai.com/v1/responses') {
         assert.equal(headers.Authorization, 'Bearer synthetic-scan-key');
         assert.equal(headers.apikey, undefined);
       } else {
-        assert.ok(['https://auth.example.invalid/auth/v1/user',
+        assert.ok(['https://auth.example.invalid/auth/v1/user', 'https://auth.example.invalid/rest/v1/rpc/gi_real_workspace_receipt_projects',
           'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve'].includes(target));
         assert.equal(headers.Authorization, `Bearer ${jwt}`);
         assert.equal(headers.apikey, publicKey);

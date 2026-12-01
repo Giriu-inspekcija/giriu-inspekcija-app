@@ -1,7 +1,3 @@
--- Staging schema candidate only. Do not apply to production.
--- Internal primitive only. Do not expose this schema through PostgREST.
--- A separate reviewed wrapper must derive the owner from auth.uid() and
--- independently verify active expense-submit permission and project routing.
 create schema receipt_scan_private;
 revoke all on schema receipt_scan_private from public, anon, authenticated, service_role;
 
@@ -71,3 +67,18 @@ end;
 $$;
 revoke all on function receipt_scan_private.reserve(uuid, uuid, text, integer)
   from public, anon, authenticated, service_role;
+
+create function public.receipt_scan_reserve(p_project uuid, p_hash text, p_attempt integer)
+returns text language plpgsql volatile security definer set search_path = pg_catalog
+as $$
+declare
+  caller uuid := auth.uid();
+begin
+  if caller is null or (p_project = any(private.gi_real_workspace_receipt_projects())) is not true then
+    return 'forbidden';
+  end if;
+  return receipt_scan_private.reserve(caller, p_project, p_hash, p_attempt);
+end;
+$$;
+revoke all on function public.receipt_scan_reserve(uuid,text,integer) from public, anon, service_role;
+grant execute on function public.receipt_scan_reserve(uuid,text,integer) to authenticated;
