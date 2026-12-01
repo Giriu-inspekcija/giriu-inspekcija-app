@@ -33,6 +33,8 @@ Prieš diegimą – PR testai; po diegimo – patikrinti matomą versiją ir pag
 
 Sintetiniame dviejų projektų Workspace scenarijuje, esant aktyviam registro susiejimui, atskirai atimti pateikimo teisę ir serverio maršrutą. Abiem atvejais projektas neturi būti rodomas Workspace sąraše, o atmestas pateikimas neturi sukurti išlaidos. Be maršruto registro RPC vis dar turi rasti projektą pagal galiojančią pateikimo teisę. Atkūrus abu leidimus ir atvėrus tik izoliuoto testo vartus, ta pati užklausa turi pavykti. Šį scenarijų ir šifruoto atkūrimo patikrą susieti su tiksliu tikrintu commit.
 
+Izoliuoto atkūrimo patikroje lyginti šaltinio ir atkurtos DB registro, Workspace atrankos, kvitų pateikimo ir perdavimo darbuotojo funkcijų apibrėžčių kontrolines sumas bei ACL. Atskirai patikrinti, kad anonimas negali vykdyti registro ir Workspace klientų RPC, autentifikuotas klientas gali juos kviesti, o uždaryti serverio vartai vis tiek atmeta prieigą. Uždarytų vartų atsakymas pats savaime nepatvirtina teisingų vykdymo teisių.
+
 ### Privalomos patikros ir leidimo ribos
 
 - **PR priėmimas.** Su sintetiniais duomenimis užfiksuoti teigiamus ir neigiamus scenarijus: uždaryti vartai, anonimas, darbuotojas, savanoris be leidimo, pasirinktinė ir paveldėta prieiga, atšaukimas bei sustabdyta paskyra. Patikrinti, kad įvykio leidimas neatskleidžia tėvinio atvejo ar gretimų įvykių. Išlaidoms patikrinti autoriaus ir peržiūrėtojo matomumą, kito projekto izoliaciją, savo išlaidos peržiūros draudimą ir identišką pakartojimą po neaiškaus atsakymo. Tikrinti serverio atsakymus ir Storage prieigą, ne vien mygtukų matomumą.

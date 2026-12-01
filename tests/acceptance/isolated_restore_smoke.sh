@@ -142,11 +142,14 @@ $receipts$;
 SELECT 'storage-policy', to_jsonb(p) FROM pg_policies p
 WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
 ORDER BY p.policyname COLLATE "C";
-SELECT 'receipt-access-function', p.oid::regprocedure, md5(pg_get_functiondef(p.oid)), p.proacl
-FROM pg_proc p WHERE p.pronamespace = 'private'::regnamespace AND p.proname IN (
+SELECT 'receipt-access-function', n.nspname, p.oid::regprocedure, md5(pg_get_functiondef(p.oid)), p.proacl
+FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+WHERE (n.nspname='private' AND p.proname IN (
   'gi_real_receipt_upload_allowed','gi_real_receipt_download_allowed','gi_real_expense_access',
-  'gi_real_cases_enabled','gi_real_staff')
-ORDER BY p.proname COLLATE "C";
+  'gi_real_cases_enabled','gi_real_staff','gi_real_claim_receipt_delivery','gi_real_advance_receipt_delivery'))
+OR (n.nspname IN ('private','public') AND p.proname IN (
+  'gi_real_resolve_expense_project','gi_real_workspace_receipt_projects','gi_real_submit_workspace_receipt'))
+ORDER BY n.nspname COLLATE "C", (p.oid::regprocedure::text) COLLATE "C";
 -- Hash the stored originals themselves, independently of the generated digest column.
 SELECT 'receipt-original', project_id, id, octet_length(receipt_bytes),
        encode(pg_catalog.sha256(receipt_bytes), 'hex')
@@ -212,10 +215,13 @@ BEGIN
     END IF;
   END LOOP;
   FOREACH sig IN ARRAY ARRAY['private.gi_real_resolve_expense_project(text,text)',
-                             'public.gi_real_resolve_expense_project(text,text)'] LOOP
+    'public.gi_real_resolve_expense_project(text,text)',
+    'private.gi_real_workspace_receipt_projects()', 'public.gi_real_workspace_receipt_projects()',
+    'private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text)',
+    'public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text)'] LOOP
     IF has_function_privilege('anon',sig,'EXECUTE')
        OR NOT has_function_privilege('authenticated',sig,'EXECUTE') THEN
-      RAISE EXCEPTION 'Unexpected registry resolver grants';
+      RAISE EXCEPTION 'Unexpected registry or Workspace client RPC grants: %', sig;
     END IF;
   END LOOP;
   FOREACH sig IN ARRAY ARRAY['private.gi_real_claim_receipt_delivery(uuid,uuid)',
