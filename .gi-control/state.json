@@ -68,13 +68,13 @@
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 68,
       "limit_calls": 77,
       "reserved_cents": 4457,
       "limit_cents": 5050,
-      "input_tokens": 4068249,
-      "output_tokens": 137181,
+      "input_tokens": 4127121,
+      "output_tokens": 140913,
       "blocks": [
         {
           "block": "Pilot map point clearing and compact permit information",
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:47:31.040460+00:00",
+      "heartbeat": "2026-12-01T01:48:48.841829+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -199,7 +199,7 @@
         46551581239
       ],
       "block_name": "Project registry integration and migration readiness",
-      "model_seconds": 2344.4,
+      "model_seconds": 2412.9,
       "candidate_head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "last_ci": [
         {
