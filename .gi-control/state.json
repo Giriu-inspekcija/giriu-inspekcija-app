@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v4.0.2-bounded-agent-authorized-awaiting-hotfix-ci",
+  "status": "held",
+  "owner": "manual-versme-recovery-20261201",
+  "mode": "manual",
+  "phase": "recover-cancelled-hotfix-ci-and-relaunch",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -57,8 +57,8 @@
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
-    "api_max_usd": 8.0,
-    "api_reserved_usd": 0.0,
+    "api_max_usd": 8,
+    "api_reserved_usd": 0,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -2103,5 +2103,10 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "pr": 105,
+    "head": "2940095cbe580176bdb0e6331cacafaf189a2f57",
+    "agent_pr": 107,
+    "expected": "retry cancelled hotfix browser only; fresh trusted launch with same budget; recover one transient CI cancellation without API spend"
+  }
 }
