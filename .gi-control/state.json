@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-v32-20261201-09",
+  "mode": "manual",
+  "phase": "authorize-v32-staging-only",
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -1201,6 +1201,11 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T02:25:33.183Z",
+  "target": {
+    "pr": 94,
+    "old_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+    "launch": "614fb750c9844d6da4880f1d9019bffda5253565",
+    "production": false
+  }
 }
