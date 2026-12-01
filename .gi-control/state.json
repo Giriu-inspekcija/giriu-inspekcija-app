@@ -68,7 +68,7 @@
       "session": "gi-v30-20261201-07",
       "head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "preflight",
+      "phase": "running",
       "used_calls": 57,
       "limit_calls": 77,
       "reserved_cents": 3705,
@@ -163,12 +163,12 @@
       "block_index": 5,
       "reason": null,
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:06:03.248844+00:00",
+      "heartbeat": "2026-12-01T01:09:48.174453+00:00",
       "launch_ci": [
-        46536942993,
-        46536943292,
-        46536943063,
-        46536943001
+        46550577230,
+        46550577352,
+        46550577271,
+        46550577191
       ],
       "block_name": "Receipt originals backup and restore",
       "model_seconds": 2001.9000000000003,
