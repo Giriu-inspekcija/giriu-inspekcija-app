@@ -943,19 +943,52 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const destination=deliveryField(travel,'Kelionės tikslas',node('input',null,{maxLength:160}));
       const distance=deliveryField(travel,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
       const confirm=deliveryField(travel,'Patvirtinu šiuos kelionės duomenis',node('input',null,{type:'checkbox'}));
-      let routed=null;
+      const receiptDay=deliveryField(delivery,'Kvito data',node('input',null,{type:'date'}));
+      const receiptConfirm=deliveryField(delivery,'Patvirtinu kvito datą',node('input',null,{type:'checkbox'}));
+      delivery.insertBefore(receiptDay.parentElement,travel);
+      delivery.insertBefore(receiptConfirm.parentElement,travel);
+      const litres=deliveryField(travel,'Kuro kiekis (l)',node('input',null,{inputMode:'decimal'}));
+      const vehicle=deliveryField(travel,'Transporto priemonė',node('select'));
+      const vehicleStatus=node('p','',{role:'status'});
+      travel.append(vehicleStatus);
+      let routed=null,vehicleLoad=0;
+      const vehicleIds=new Set();
       const syncCategory=()=>{
         delivery.hidden=!routed?.has(project.value);
         travel.disabled=travel.hidden=delivery.hidden||kind.value!=='fuel';
       };
-      for(const input of [project,kind])input.addEventListener('change',()=>{confirm.checked=false;syncCategory();});
-      for(const input of [day,origin,destination,distance])input.addEventListener('input',()=>{confirm.checked=false;});
-      form.addEventListener('reset',()=>queueMicrotask(syncCategory));
+      async function loadVehicles(){
+        const seq=++vehicleLoad,target=project.value;
+        vehicleIds.clear();vehicle.disabled=true;vehicleStatus.textContent='';
+        vehicle.replaceChildren(node('option','Pasirinkite transporto priemonę',{value:''}));
+        if(travel.hidden)return;
+        const current=()=>active()&&seq===vehicleLoad&&project.value===target&&!travel.hidden;
+        vehicleStatus.textContent='Įkeliamos transporto priemonės…';
+        try{
+          const rows=await rpc('gi_real_workspace_receipt_vehicles',{p_project:target});
+          if(!current())return;
+          if(!Array.isArray(rows))throw Error('Invalid vehicle list');
+          for(const row of rows){
+            if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(row?.vehicle_id)
+              ||typeof row.label!=='string'||!row.label.trim()||vehicleIds.has(row.vehicle_id))continue;
+            vehicleIds.add(row.vehicle_id);vehicle.append(node('option',row.label,{value:row.vehicle_id}));
+          }
+          vehicle.disabled=!vehicleIds.size;
+          vehicleStatus.textContent=vehicleIds.size?'':'Šiam projektui nėra patvirtintų transporto priemonių.';
+        }catch{if(current())vehicleStatus.textContent='Nepavyko įkelti transporto priemonių. Pasirinkite kvito kategoriją iš naujo.';}
+      }
+      const syncVehicles=()=>{confirm.checked=false;syncCategory();void loadVehicles();};
+      project.addEventListener('change',()=>{receiptConfirm.checked=false;syncVehicles();});
+      kind.addEventListener('change',syncVehicles);
+      receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;});
+      for(const input of [day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
+      vehicle.addEventListener('change',()=>{confirm.checked=false;});
+      form.addEventListener('reset',()=>queueMicrotask(syncVehicles));
       submit.disabled=true;
       void rpc('gi_real_workspace_receipt_projects').then(ids=>{
         if(!active())return;
         if(!Array.isArray(ids))throw Error('Invalid receipt project list');
-        routed=new Set(ids);syncCategory();submit.disabled=false;
+        routed=new Set(ids);syncVehicles();submit.disabled=false;
       }).catch(()=>{if(active())status.textContent='Nepavyko patikrinti kvito pristatymo. Atnaujinkite darbo vietą.';});
       const inputs=[project,amount,purpose,camera,picker,compensate,delivery];
       let busy=false,retry=null;
@@ -969,18 +1002,28 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         const fields={p_project:project.value,p_amount_eur_cents:cents,p_purpose:description,p_request_compensation:compensate.checked};
         let workspace=null;
         if(!retry&&routed.has(fields.p_project)){
-          workspace={p_expected_user:uid,p_kind:kind.value,p_travel:null};
+          const isoDay=/^(?!0000)\d{4}-\d{2}-\d{2}$/;
+          if(!receiptConfirm.checked||!isoDay.test(receiptDay.value)){
+            status.textContent='Įveskite ir patvirtinkite kvito datą.';return;
+          }
+          const intake={receipt_confirmed:true,receipt_on:receiptDay.value};
           if(kind.value==='fuel'){
+            const rawLitres=litres.value.trim();
+            const fuelLitres=/^\d{1,4}(?:[.,]\d{1,3})?$/.test(rawLitres)?Number(rawLitres.replace(',','.')):0;
+            if(fuelLitres<=0||!vehicleIds.has(vehicle.value)){
+              status.textContent='Įveskite teigiamą kuro kiekį (iki trijų skaitmenų po kablelio) ir pasirinkite transporto priemonę.';return;
+            }
             const km=distance.value.trim().match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
             const meters=km?Number(km[1])*1000+Number((km[2]||'').padEnd(3,'0')):0;
             const start=origin.value.trim(),end=destination.value.trim();
-            if(!confirm.checked||!metrosValid()||!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(day.value)||!start||!end
+            if(!confirm.checked||meters<=0||!isoDay.test(day.value)||!start||!end
               ||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
               status.textContent='Įveskite kelionės datą, vietas ir teigiamą atstumą iki 9 999,999 km, tada patvirtinkite duomenis.';return;
             }
-            workspace.p_travel={confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters};
-            function metrosValid(){return meters>0;}
+            Object.assign(intake,{fuel_litres:fuelLitres,vehicle_id:vehicle.value,
+              confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters});
           }
+          workspace={p_expected_user:uid,p_kind:kind.value,p_travel:intake};
         }
         busy=true;submit.disabled=true;for(const input of inputs)input.disabled=true;
         status.textContent='Pateikiama…';

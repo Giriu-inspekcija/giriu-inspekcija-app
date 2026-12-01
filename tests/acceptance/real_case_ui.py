@@ -365,7 +365,8 @@ def run_disposable_receipt_browser():
             original=b'%PDF-1.4\nSynthetic Workspace receipt\n%%EOF\n'
             common={'p_project':project,'p_id':str(uuid4()),'p_expected_user':submitter,
                     'p_amount_eur_cents':1230,'p_purpose':'Synthetic Workspace receipt',
-                    'p_request_compensation':False,'p_kind':'non_fuel','p_travel':None,
+                    'p_request_compensation':False,'p_kind':'non_fuel',
+                    'p_travel':{'receipt_confirmed':True,'receipt_on':'2026-01-03'},
                     'p_receipt_base64':b64encode(original).decode(),'p_mime':'application/pdf',
                     'p_filename':'workspace.pdf'}
             submit=lambda args:page.evaluate("args=>realRpc('gi_real_submit_workspace_receipt',args)",args)
@@ -421,10 +422,15 @@ def run_disposable_receipt_browser():
             print('PASS disposable Receipt Workspace stale session: intake denied, no expense or delivery row')
             travel={'confirmed':True,'travel_on':'2026-01-02','origin':'Synthetic A',
                     'destination':'Synthetic B','distance_m':12000}
-            fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':travel}
-            for invalid in ({**common,'p_travel':travel}, {**fuel,'p_travel':None},
-                            {**fuel,'p_travel':{**travel,'confirmed':False}},
-                            {**fuel,'p_travel':{**travel,'distance_m':'12000'}}):
+            vehicle_id=str(uuid4())
+            sql(f"INSERT INTO private.gi_real_receipt_vehicles VALUES "
+                f"('{project}','{vehicle_id}','{submitter}','Synthetic browser vehicle',true);")
+            intake={**common['p_travel'],**travel,'fuel_litres':12.345,'vehicle_id':vehicle_id}
+            fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':intake}
+            for invalid in ({**common,'p_travel':{**common['p_travel'],**travel}},
+                            {**fuel,'p_travel':None},
+                            {**fuel,'p_travel':{**intake,'confirmed':False}},
+                            {**fuel,'p_travel':{**intake,'distance_m':'12000'}}):
                 assert submit(invalid)['error']['code']=='22023'
                 assert lookup(invalid['p_id'])=={'data':[],'error':None}
             for args in (common,fuel):
@@ -444,8 +450,9 @@ def run_disposable_receipt_browser():
                 assert submit(args)=={'data':rid,'error':None}
                 assert lookup(rid)=={'data':[row],'error':None}
             before=lookup(fuel['p_id'])
-            assert submit({**fuel,'p_travel':{**travel,'distance_m':13000}})['error']['code']=='22023'
-            assert lookup(fuel['p_id'])==before
+            for changed in ({'distance_m':13000},{'receipt_on':'2026-01-04'},{'fuel_litres':12.346}):
+                assert submit({**fuel,'p_travel':{**intake,**changed}})['error']['code']=='22023'
+                assert lookup(fuel['p_id'])==before
 
             # Exercise the private state machine, not a Google adapter. Only the local DB fixture calls it.
             from json import loads
@@ -621,6 +628,24 @@ def run_disposable_receipt_browser():
                 field('Išlaidų paskirtis').fill('  Synthetic Workspace receipt  ')
                 field('Pasirinkti kvito nuotrauką arba PDF').set_input_files({
                     'name':'workspace.pdf','mimeType':'application/pdf','buffer':body})
+                date=field('Kvito data')
+                receipt_confirmation=field('Patvirtinu kvito datą')
+                date.fill('2026-01-04')
+                receipt_confirmation.check()
+                date.fill(common['p_travel']['receipt_on'])
+                assert not receipt_confirmation.is_checked()
+                before_writes=writes()
+                send.click()
+                page.get_by_role('status').filter(has_text='Įveskite ir patvirtinkite kvito datą.').wait_for()
+                assert writes()==before_writes
+                receipt_confirmation.check()
+                if len(body)>65536:
+                    category.select_option('fuel')
+                    select=field('Transporto priemonė')
+                    select.select_option(vehicle_id)
+                    assert select.locator('option').all_text_contents()==[
+                        'Pasirinkite transporto priemonę','Synthetic browser vehicle']
+                    field('Kuro kiekis (l)').fill('12,345')
 
             fill_receipt(original)
             category.wait_for()
