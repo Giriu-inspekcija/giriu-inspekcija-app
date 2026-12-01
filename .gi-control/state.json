@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "36e42017d6c84b97244abf66149c8ac68f94e562",
+    "agent_target": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
     "api_max_usd": 8.0,
     "api_reserved_usd": 5.85,
     "agent_deadline": null,
@@ -67,8 +67,8 @@
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
-      "head": "36e42017d6c84b97244abf66149c8ac68f94e562",
-      "phase": "publish-pending",
+      "head": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
+      "phase": "testing",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -91,7 +91,7 @@
       },
       "run_id": 46737539128,
       "reason": "unsafe change",
-      "heartbeat": "2026-12-01T21:37:25.558254+00:00",
+      "heartbeat": "2026-12-01T21:37:36.683006+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -107,10 +107,14 @@
       "input_tokens": 63632,
       "output_tokens": 21374,
       "model_seconds": 327.70000000000005,
-      "pending_parent": "36e42017d6c84b97244abf66149c8ac68f94e562",
-      "pending_commit": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
-      "candidate_head": "36e42017d6c84b97244abf66149c8ac68f94e562",
-      "partial_next": null,
+      "pending_parent": null,
+      "pending_commit": null,
+      "candidate_head": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
+      "partial_next": {
+        "head": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
+        "block": "Receipt OCR secure server and quota candidate",
+        "feedback": "Invalid or incomplete response: unsafe change. Retry one small implementation slice with at most 1 compact exact edits.\nAuthor incomplete: Added a fail-closed runtime factory that wires Supabase Auth, quota reservation, and OpenAI through one injected transport. It requires explicit enablement, a Supabase publishable key, and a scope authorizer. The deployed entrypoint remains unchanged and disabled; the scoped authorization adapter and public reservation wrapper are still missing.\nContinue: Obtain the exact existing RPC contracts for active expense-submit permission and project routing. Use them to implement the scope adapter and the reservation wrapper’s independent scope check, then wire the entrypoint and verify with injected transport that denied requests never reach OpenAI."
+      },
       "last_ci": [
         {
           "id": 46743015869,
