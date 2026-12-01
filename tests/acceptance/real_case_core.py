@@ -493,6 +493,20 @@ def exercise_real_case_core(chief):
     assert resolve(key_a,'submit',fresh) is None and resolve(key_a,'review',other) is None
     sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
     assert resolve(key_a,'submit',fresh)==project
+    # Use an invented opaque ID at the upper bound; keep the restore fixtures unchanged.
+    mixed_key='QA_Registry:Fixture.v1'.ljust(180,'x')
+    sql(f"UPDATE private.gi_real_project_registry SET external_id='{mixed_key}' WHERE external_id='{key_a}'")
+    try:
+        assert resolve(mixed_key,'submit',fresh)==project
+        assert resolve(mixed_key.lower(),'submit',fresh) is None
+        assert resolve(' '+mixed_key,'submit',fresh) is None
+        assert resolve(key_a,'submit',fresh) is None
+    finally:
+        sql(f"UPDATE private.gi_real_project_registry SET external_id='{key_a}' WHERE external_id='{mixed_key}'")
+    for invalid in ("''", "repeat('x',181)", "'QA Registry'", "'https://example.test/fixture'"):
+        sql(f"DO $$ BEGIN INSERT INTO private.gi_real_project_registry VALUES ({invalid},NULL,'ambiguous'); "
+            "RAISE EXCEPTION 'Expected invalid registry identifier to fail'; "
+            "EXCEPTION WHEN check_violation THEN NULL; END $$;")
     print('PASS synthetic registry exact lookup, unique bindings, membership isolation and fail-closed states',flush=True)
 
     def expense_projects(token):
@@ -764,19 +778,326 @@ def exercise_real_case_core(chief):
     workspace_projects='gi_real_workspace_receipt_projects'
     sql(f"INSERT INTO private.gi_real_receipt_routes(project_id,user_id,route_key) VALUES "
         f"('{project}','{author}','synthetic-registry-route')")
-    routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=None)
+    author_vehicle,reviewer_vehicle,inactive_vehicle,other_vehicle=(str(uuid.uuid4()) for _ in range(4))
+    sql(f"INSERT INTO private.gi_real_receipt_vehicles(project_id,vehicle_id,owner_id,label,active) VALUES "
+        f"('{project}','{author_vehicle}','{author}','Synthetic author vehicle',true),"
+        f"('{project}','{reviewer_vehicle}','{reviewer}','Synthetic reviewer vehicle',true),"
+        f"('{unrelated}','{other_vehicle}','{author}','Synthetic other project vehicle',true); "
+        f"INSERT INTO private.gi_real_receipt_vehicles(project_id,vehicle_id,owner_id,label) VALUES "
+        f"('{project}','{inactive_vehicle}','{author}','Synthetic inactive vehicle');")
+    def vehicles(token, project_id=project, expected=None):
+        return rpc('gi_real_workspace_receipt_vehicles',{'p_project':project_id},token,expected)
+    author_choices=[{'vehicle_id':author_vehicle,'label':'Synthetic author vehicle'}]
+    assert vehicles(fresh)==author_choices and vehicles(fresh,unrelated)==[]
+    assert vehicles(other)==[]  # Has submit membership and a vehicle, but no route.
+    assert vehicles(outsider)==[] and vehicles(vol)==[]
+    vehicles(None,expected={401,403,404})
+    reviewer_route=f"project_id='{project}' AND user_id='{reviewer}'"
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic-reviewer-route')")
+    try:
+        assert vehicles(other)==[{'vehicle_id':reviewer_vehicle,'label':'Synthetic reviewer vehicle'}]
+        assert vehicles(fresh)==author_choices
+        sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+        assert vehicles(fresh)==[] and vehicles(other)==[]
+    finally:
+        sql(f"UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton; "
+            f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
+    assert vehicles(fresh)==author_choices
+    print('PASS Workspace vehicle choices isolate owners and require active vehicles, routes and an open gate',flush=True)
+    receipt_date={'receipt_confirmed':True,'receipt_on':'2026-01-03'}
+    routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=receipt_date)
+    fuel_id,alternate_vehicle=(str(uuid.uuid4()) for _ in range(2))
+    sql(f"INSERT INTO private.gi_real_receipt_vehicles VALUES "
+        f"('{project}','{alternate_vehicle}','{author}','Synthetic second author vehicle',true)")
+    fuel_fields=dict(receipt_date,confirmed=True,travel_on='2026-01-02',origin='Synthetic A',
+                     destination='Synthetic B',distance_m=12000,fuel_litres=12.345,vehicle_id=author_vehicle)
+    fuel=dict(routed,p_id=fuel_id,p_kind='fuel',p_travel=fuel_fields)
+    for changed in ({'receipt_confirmed':False},{'receipt_on':'2026-02-30'}, {'receipt_on':None},
+                    {'fuel_litres':None},{'fuel_litres':0},{'fuel_litres':'12.345'},{'fuel_litres':1.0001},
+                    {'vehicle_id':None},{'vehicle_id':reviewer_vehicle},
+                    {'vehicle_id':inactive_vehicle},{'vehicle_id':other_vehicle}):
+        rpc(workspace_submit,dict(fuel,p_travel=dict(fuel_fields,**changed)),fresh,{400})
+        assert expenses(other,expense_id=fuel_id)==[]
+    for invalid in (None,{},dict(receipt_date,fuel_litres=1)):
+        rpc(workspace_submit,dict(routed,p_travel=invalid),fresh,{400})
+        assert expenses(other,expense_id=routed['p_id'])==[]
+    assert rpc(workspace_submit,fuel,fresh)==fuel_id
+    saved_fuel=expenses(other,expense_id=fuel_id)
+    for changed in ({'receipt_on':'2026-01-04'},{'fuel_litres':12.346},{'vehicle_id':alternate_vehicle}):
+        rpc(workspace_submit,dict(fuel,p_travel=dict(fuel_fields,**changed)),fresh,{400})
+        assert expenses(other,expense_id=fuel_id)==saved_fuel
+    assert rpc(workspace_submit,fuel,fresh)==fuel_id and expenses(other,expense_id=fuel_id)==saved_fuel
+    sql(f"DO $$ DECLARE job jsonb:=private.gi_real_claim_receipt_delivery('{project}','{fuel_id}'); BEGIN "
+        f"IF job->>'owner_id' IS DISTINCT FROM '{author}' OR job->>'vehicle_id' IS DISTINCT FROM '{author_vehicle}' "
+        "OR job->>'receipt_on' IS DISTINCT FROM '2026-01-03' OR job->'travel'->>'travel_on' IS DISTINCT FROM '2026-01-02' "
+        "OR job->'fuel_litres' IS DISTINCT FROM '12.345'::jsonb "
+        f"OR job->>'journey_id' IS DISTINCT FROM '{saved_fuel[0]['delivery']['journey_id']}' "
+        "THEN RAISE EXCEPTION 'Claim must retain the verified fuel intake snapshot'; END IF; END $$;")
+    print('PASS routed receipt date confirmation, verified fuel vehicle, litres and immutable replay snapshot',flush=True)
+    # Exercise recovery through its private entry point, not the lower-level claim helper.
+    scope=f"'{project}','{author}','synthetic-registry-route','{key_a}'"
+    due=f'private.gi_real_claim_due_original({scope})'
+    run_original=f"private.gi_real_run_original('{project}','{fuel_id}','{author}'"
+    sql(f"""DO $$
+    DECLARE old_lease uuid; l uuid; j jsonb; marker jsonb; binding text:=repeat('a',64);
+      sheet jsonb:=jsonb_build_object('spreadsheetId','SyntheticRecoveryBook');
+      receipt_key text:='["receipt-workspace:v1","expense","{project}_{fuel_id}"]';
+      drive_id text:='Recovery_'||gen_random_uuid()::text;
+    BEGIN
+      IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) AS roles(role_name)
+        WHERE has_function_privilege(role_name::name,'private.gi_real_claim_due_original(uuid,uuid,text,text)','EXECUTE')) THEN
+        RAISE EXCEPTION 'Recovery claim exposed to an API role';
+      END IF;
+      INSERT INTO private.gi_real_receipt_fuel_sheets VALUES
+        ('{project}','{author}','synthetic-registry-route',true,sheet);
+      SELECT lease_id INTO STRICT old_lease FROM private.gi_real_receipt_delivery
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      IF old_lease IS NULL OR {due} IS NOT NULL THEN RAISE EXCEPTION 'Live lease recovered early'; END IF;
+      UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      IF private.gi_real_claim_due_original('{project}','{author}','synthetic-registry-route','wrong-registry') IS NOT NULL
+         OR private.gi_real_claim_due_original('{project}','{reviewer}','synthetic-registry-route','{key_a}') IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovery accepted a foreign scope';
+      END IF;
+      UPDATE private.gi_real_receipt_vehicles SET active=false WHERE project_id='{project}' AND vehicle_id='{author_vehicle}';
+      IF {due} IS NOT NULL THEN RAISE EXCEPTION 'Recovery accepted revoked vehicle'; END IF;
+      UPDATE private.gi_real_receipt_vehicles SET active=true WHERE project_id='{project}' AND vehicle_id='{author_vehicle}';
+      j:={due}; l:=(j->>'lease_id')::uuid;
+      IF j->>'receipt_id' IS DISTINCT FROM '{fuel_id}' OR l IS NULL OR l=old_lease
+         OR {run_original},old_lease,'pin','["SyntheticDrive","SyntheticRoot"]') IS NOT NULL
+         OR {run_original},l,'pin','["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb
+         OR {run_original},l,'fuel_target',NULL) IS DISTINCT FROM sheet THEN
+        RAISE EXCEPTION 'Expired lease was not safely replaced and pinned';
+      END IF;
+      IF {run_original},l,'retry',NULL) IS DISTINCT FROM 'true'::jsonb OR {due} IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovery ignored retry backoff';
+      END IF;
+      UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second'
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      UPDATE private.gi_real_receipt_fuel_sheets SET active=false WHERE project_id='{project}' AND owner_id='{author}';
+      IF {due} IS NOT NULL THEN RAISE EXCEPTION 'Recovery accepted revoked sheet'; END IF;
+      UPDATE private.gi_real_receipt_fuel_sheets SET active=true WHERE project_id='{project}' AND owner_id='{author}';
+      j:={due}; old_lease:=l; l:=(j->>'lease_id')::uuid;
+      IF l IS NULL OR l=old_lease THEN RAISE EXCEPTION 'Due retry was not reclaimed'; END IF;
+      marker:={run_original},l,'reserve_sheet',jsonb_build_object('book','SyntheticRecoveryBook','binding',binding));
+      IF marker->>'id' IS NULL OR {run_original},l,'reserve',jsonb_build_object('key',receipt_key,'id',drive_id,
+          'binding',jsonb_build_array('SyntheticDrive','SyntheticRoot','SyntheticMonth',j->>'receipt_on',
+                                      j->>'mime',j->'size',j->>'sha256')::text))->>'id' IS DISTINCT FROM drive_id
+         OR {run_original},l,'checkpoint_drive',jsonb_build_object('id',drive_id)) IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Recovered fuel job failed to reserve and checkpoint';
+      END IF;
+      IF {run_original},l,'finish_sheets',jsonb_build_object('id',0,'binding',binding)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovered fuel job accepted wrong marker';
+      END IF;
+      -- Keep the existing terminal success check; roll back only the exhaustion scenario.
+      DECLARE
+        prior_lease uuid:=l;
+        next_job jsonb;
+      BEGIN
+        FOR attempt IN 4..5 LOOP
+          UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+            WHERE project_id='{project}' AND receipt_id='{fuel_id}';
+          next_job:=CASE WHEN attempt=4 THEN {run_original},NULL,'claim',NULL) ELSE {due} END;
+          IF next_job->>'receipt_id' IS DISTINCT FROM '{fuel_id}' OR next_job->>'lease_id' IS NULL
+             OR next_job->>'lease_id'=prior_lease::text OR next_job->>'drive_ref' IS DISTINCT FROM drive_id
+             OR NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery
+               WHERE project_id='{project}' AND receipt_id='{fuel_id}' AND attempt_count=attempt) THEN
+            RAISE EXCEPTION 'Direct and scheduled leases must share the counter and preserve the Drive checkpoint';
+          END IF;
+          prior_lease:=(next_job->>'lease_id')::uuid;
+        END LOOP;
+        UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+          WHERE project_id='{project}' AND receipt_id='{fuel_id}';
+        IF {run_original},NULL,'claim',NULL) IS NOT NULL OR {due} IS NOT NULL
+           OR NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery
+             WHERE project_id='{project}' AND receipt_id='{fuel_id}' AND attempt_count=5
+               AND drive_ref=drive_id AND drive_stored_at IS NOT NULL AND lease_id=prior_lease) THEN
+          RAISE EXCEPTION 'An expired fifth lease must not be reclaimed or lose its Drive checkpoint';
+        END IF;
+        RAISE SQLSTATE 'GX001' USING MESSAGE='Rollback synthetic attempt exhaustion scenario';
+      EXCEPTION WHEN SQLSTATE 'GX001' THEN NULL;
+      END;
+      IF {run_original},l,'finish_sheets',marker) IS DISTINCT FROM 'true'::jsonb OR {due} IS NOT NULL THEN
+        RAISE EXCEPTION 'Verified fuel completion was not terminal';
+      END IF;
+    END $$;""")
+    assert expenses(other,expense_id=fuel_id)[0]['delivery']['state']=='sheets_recorded'
+    print('PASS private receipt recovery: exact scope, due retry, expired lease, mapping revocation and terminal marker',flush=True)
+
+    journey=saved_fuel[0]['delivery']['journey_id']
+    linked_id=str(uuid.uuid4())
+    linked=dict(fuel,p_id=linked_id,p_receipt_base64=receipt_base64(pdf_bytes+b'\n'),
+                p_travel=dict(fuel_fields,journey_id=journey,receipt_on='2026-02-01',fuel_litres=8.25))
+    assert rpc(workspace_submit,linked,fresh)==linked_id
+    assert rpc(workspace_submit,linked,fresh)==linked_id
+    linked_row,=expenses(fresh,expense_id=linked_id)
+    assert linked_row['delivery']['journey_id']==journey
+    assert base64.b64decode(linked_row['receipt_base64'])==pdf_bytes+b'\n'
+    rpc(workspace_submit,dict(linked,p_travel=fuel_fields | {'receipt_on':'2026-02-01','fuel_litres':8.25}),fresh,{400})
+    rejected_id=str(uuid.uuid4())
+    for changes in ({'distance_m':13000},{'vehicle_id':alternate_vehicle},{'journey_id':str(uuid.uuid4())}):
+        rpc(workspace_submit,dict(linked,p_id=rejected_id,p_travel=dict(linked['p_travel'],**changes)),fresh,{400})
+        assert expenses(fresh,expense_id=rejected_id)==[]
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic-registry-route')")
+    try:
+        foreign=dict(linked,p_id=rejected_id,p_expected_user=reviewer,
+                     p_travel=dict(linked['p_travel'],vehicle_id=reviewer_vehicle))
+        rpc(workspace_submit,foreign,other,{400})
+        assert expenses(other,expense_id=rejected_id)==[]
+    finally:
+        sql(f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
+    standalone=dict(fuel,p_id=str(uuid.uuid4()))
+    assert rpc(workspace_submit,standalone,fresh)==standalone['p_id']
+    standalone_journey=expenses(fresh,expense_id=standalone['p_id'])[0]['delivery']['journey_id']
+    assert standalone_journey and standalone_journey!=journey
+    rpc(workspace_submit,dict(linked,p_travel=dict(linked['p_travel'],journey_id=standalone_journey)),fresh,{400})
+    assert expenses(fresh,expense_id=linked_id)==[linked_row]
+
+    linked_worker=f"private.gi_real_run_original('{project}','{linked_id}','{author}'"
+    sql(f"""BEGIN;
+    DO $$
+    DECLARE j jsonb:={linked_worker},NULL,'claim',NULL); l uuid:=(j->>'lease_id')::uuid;
+      existing jsonb;
+    BEGIN
+      IF l IS NULL OR j->>'journey_id' IS DISTINCT FROM '{journey}'
+         OR j->>'receipt_on' IS DISTINCT FROM '2026-02-01'
+         OR j->'fuel_litres' IS DISTINCT FROM '8.25'::jsonb
+         OR {linked_worker},l,'pin','["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb
+         OR {linked_worker},l,'fuel_target',NULL) IS NULL THEN
+        RAISE EXCEPTION 'Linked claim lost its distinct receipt snapshot or shared journey';
+      END IF;
+      SELECT jsonb_build_object('id',marker_id,'binding',binding) INTO STRICT existing
+        FROM private.gi_real_receipt_sheet_markers
+        WHERE (project_id,owner_id,journey_id)=('{project}'::uuid,'{author}'::uuid,'{journey}'::uuid);
+      IF {linked_worker},l,'reserve_sheet',jsonb_build_object('book','SyntheticRecoveryBook',
+           'binding',existing->>'binding')) IS DISTINCT FROM existing THEN
+        RAISE EXCEPTION 'Linked receipt did not reuse the existing journey marker';
+      END IF;
+    END $$;
+    ROLLBACK;""")
+    print('PASS Workspace intake: distinct originals share only an explicitly selected scoped journey and its durable marker',flush=True)
     blocked=dict(routed,p_id=str(uuid.uuid4()))
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     queued,=expenses(other,expense_id=routed['p_id'])
     assert queued['delivery']['state']=='submitted'
+    trigger={'p_project':project,'p_receipt':routed['p_id']}
+    assert rpc('gi_real_can_trigger_receipt',trigger,fresh) is True
+    for token in (other,outsider,vol):
+        assert rpc('gi_real_can_trigger_receipt',trigger,token) is False
+    assert rpc('gi_real_can_trigger_receipt',dict(trigger,p_project=unrelated),fresh) is False
+    terminal_id=str(uuid.uuid4())
+    assert rpc(workspace_submit,dict(routed,p_id=terminal_id),fresh)==terminal_id
+    sql(f"""DO $$
+    DECLARE j jsonb; l uuid; reserved jsonb; folder jsonb; b text;
+      allocation text:='["receipt-workspace:v1","expense","{project}_{terminal_id}"]';
+      foreign_allocation text:='["receipt-workspace:v1","expense","{project}_{routed['p_id']}"]';
+    BEGIN
+      IF has_function_privilege('authenticated','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE')
+         OR has_function_privilege('service_role','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') THEN
+        RAISE EXCEPTION 'Worker function exposed';
+      END IF;
+      j:=private.gi_real_run_original('{project}','{terminal_id}','{author}',NULL,'claim',NULL);
+      l:=(j->>'lease_id')::uuid;
+      IF l IS NULL OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'pin',
+          '["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Expected a pinned live claim';
+      END IF;
+      b:=jsonb_build_array('SyntheticDrive','SyntheticRoot','SyntheticMonth',j->>'receipt_on',
+        j->>'mime',j->'size',j->>'sha256')::text;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',foreign_allocation,'binding',b,'id','Foreign_'||l::text)) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',allocation,'binding',replace(b,j->>'sha256',repeat('0',64)),
+            'id','BadHash_'||l::text)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Worker accepted a foreign key or a changed source binding';
+      END IF;
+      folder:=private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+        jsonb_build_object('key','["receipt-workspace:v1","folder","SyntheticDrive","SyntheticRoot","2026 m."]',
+          'binding','["application/vnd.google-apps.folder"]','id','Folder_'||l::text));
+      IF folder->>'id' IS NULL THEN RAISE EXCEPTION 'Expected a scoped folder reservation'; END IF;
+      reserved:=private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+        jsonb_build_object('key',allocation,'binding',b,'id','Terminal_'||l::text));
+      IF reserved->>'id' IS DISTINCT FROM 'Terminal_'||l::text OR reserved->>'binding' IS DISTINCT FROM b THEN
+        RAISE EXCEPTION 'Allocation not recorded';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',allocation,'binding',b,'id','Unused_'||l::text)) IS DISTINCT FROM reserved
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',allocation,'binding',replace(b,'SyntheticMonth','OtherMonth'))) IS NOT NULL THEN
+        RAISE EXCEPTION 'Allocation was overwritten or returned for a changed binding';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id',folder->>'id')) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id','Unreserved_'||l::text)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Worker finished with an ID not reserved for this receipt';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id',reserved->>'id')) IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Verified original did not become terminal';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',NULL,'claim',NULL) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'retry',NULL) IS NOT NULL THEN
+        RAISE EXCEPTION 'Terminal original was reopened';
+      END IF;
+    END $$;""")
+    terminal=expenses(fresh,expense_id=terminal_id)[0]['delivery']
+    assert terminal['state']=='drive_stored' and terminal['drive_stored_at'] and not terminal['sheets_recorded_at']
+    # Exercise the recovery identity through actual disposable Storage HTTP, not just SQL.
+    recovery_uid,_,recovery_token=fixture('case-recovery-storage')
+    recovery_id=str(uuid.uuid4())
+    recovery_path=rpc(reserve,dict(reservation,p_id=recovery_id),fresh)
+    assert http.post(storage_base+bucket+recovery_path,headers=headers(fresh),data=original,timeout=10).ok
+    stored_job=dict(routed,p_id=recovery_id,p_receipt_base64=None,p_mime=None,p_filename=None)
+    assert rpc(workspace_submit,stored_job,fresh)==recovery_id
+    scope_row=f"'{recovery_uid}','{project}','{author}','synthetic-registry-route'"
+    sql(f"INSERT INTO private.gi_real_receipt_recovery_readers VALUES ({scope_row})")
+    run_recovery=f"private.gi_real_run_original('{project}','{recovery_id}','{author}'"
+    recovery_lease=str(uuid.UUID(sql(f"SELECT {run_recovery},NULL,'claim',NULL)->>'lease_id';").strip()))
+    assert sql(f"SELECT {run_recovery},'{recovery_lease}','pin','[\"SyntheticDrive\",\"SyntheticRoot\"]');").strip()=='true'
+    recovery_url=storage_base+'authenticated/'+bucket+recovery_path
+    def recovery_headers(lease):
+        return {**headers(recovery_token),'x-gi-receipt-lease':lease}
+    def recovery_denied(url,request_headers):
+        assert http.get(url,headers=request_headers,timeout=10).status_code in deny | {404}
+    recovery_denied(recovery_url,headers(recovery_token))
+    recovery_denied(recovery_url,recovery_headers(str(uuid.uuid4())))
+    recovery_denied(recovery_url,{**headers(outsider),'x-gi-receipt-lease':recovery_lease})
+    lease_headers=recovery_headers(recovery_lease)
+    got=http.get(recovery_url,headers=lease_headers,timeout=10)
+    assert got.status_code==200 and got.content==original
+    recovery_denied(storage_base+'authenticated/'+bucket+boundary_url.rsplit('/',1)[-1],lease_headers)
+    listed=http.post(storage_base+'list/'+bucket.rstrip('/'),headers={**lease_headers,'Content-Type':'application/json'},
+                     json={'prefix':'','limit':10,'offset':0},timeout=10)
+    assert listed.status_code in deny | {404} or (listed.ok and listed.json()==[])
+    signed=http.post(storage_base+'sign/'+bucket+recovery_path,headers={**lease_headers,'Content-Type':'application/json'},
+                     json={'expiresIn':60},timeout=10)
+    assert signed.status_code in deny | {404}
+    sql(f"UPDATE private.gi_real_project_registry SET state='inactive' WHERE external_id='{key_a}'")
+    try:
+        recovery_denied(recovery_url,lease_headers)
+    finally:
+        sql(f"UPDATE private.gi_real_project_registry SET state='active' WHERE external_id='{key_a}'")
+    assert http.get(recovery_url,headers=lease_headers,timeout=10).content==original
+    sql(f"UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second' "
+        f"WHERE project_id='{project}' AND receipt_id='{recovery_id}'")
+    recovery_denied(recovery_url,lease_headers)
+    check_original(recovery_url,fresh,original)
+    print('PASS recovery Storage: exact leased bytes, wrong identity/object/lease, revocation, expiry, list and sign isolation',flush=True)
     leased_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
     claim='private.gi_real_claim_receipt_delivery'
     advance='private.gi_real_advance_receipt_delivery'
-    sql(f"DO $$ BEGIN IF {claim}('{project}','{leased_id}')->>'state' IS DISTINCT FROM 'processing' "
-        "THEN RAISE EXCEPTION 'Active registry binding must allow claim'; END IF; END $$;")
+    expected_bytes=pdf_receipt['p_receipt_base64']
+    sql(f"DO $$ DECLARE job jsonb:={claim}('{project}','{leased_id}'); BEGIN "
+        f"IF job->>'state' IS DISTINCT FROM 'processing' OR job->>'owner_id' IS DISTINCT FROM '{author}' "
+        f"OR job->>'registry_external_id' IS DISTINCT FROM '{key_a}' "
+        "OR job->'storage_bucket' IS DISTINCT FROM 'null'::jsonb "
+        "OR job->'storage_object' IS DISTINCT FROM 'null'::jsonb "
+        f"OR decode(job->>'original_base64','base64') IS DISTINCT FROM decode('{expected_bytes}','base64') "
+        "THEN RAISE EXCEPTION 'Active claim must preserve owner, registry and exact original'; END IF; END $$;")
     leased,=expenses(other,expense_id=leased_id)
     assert leased['delivery']['state']=='processing'
     advance_call=(f"{advance}('{project}','{leased_id}',(SELECT lease_id "
