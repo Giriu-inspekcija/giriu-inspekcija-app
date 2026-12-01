@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "production-scheduler-config-pass-awaiting-execution",
+  "status": "held",
+  "owner": "manual-v4-release-20261201",
+  "mode": "manual",
+  "phase": "verified-scheduler-release-closed-gates",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1986,8 +1986,9 @@
       "provider": "Google Cloud Scheduler",
       "schedule": "every minute",
       "jobs": 3,
-      "execution_verified": false,
-      "next": "verify each job lastAttemptTime and status code, without headers; then controlled release and real receipt acceptance"
+      "execution_verified": true,
+      "next": "verify public release; actual receipt acceptance pending",
+      "operator_log": "6 INFO AttemptFinished HTTP 202; all three jobs twice; 2026-12-01T18:21:03Z and 18:21:23Z"
     }
   },
   "recovery": {
@@ -2003,5 +2004,10 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "pr": 104,
+    "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
+    "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+    "expected": "merge reviewed exact candidate with both gates closed; public asset verification then scoped expenses only"
+  }
 }
