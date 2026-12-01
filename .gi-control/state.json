@@ -3,7 +3,7 @@
   "status": "free",
   "owner": null,
   "mode": null,
-  "phase": "v4.0.1-browser-regression-fixed-ci-pending",
+  "phase": "v4.0.2-bounded-agent-authorized-awaiting-hotfix-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -56,307 +56,30 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
-    "api_max_usd": 91.84,
-    "api_reserved_usd": 76.28,
+    "agent_target": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+    "api_max_usd": 8,
+    "api_reserved_usd": 0,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
-    "watch_pr": 97,
-    "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
+    "watch_pr": 107,
+    "watch_head": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
     "agent_v2": {
-      "session": "gi-production-activation-20261201-10",
-      "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
-      "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "review-required",
-      "used_calls": 104,
+      "session": "gi-receipt-ocr-20261201-01",
+      "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
+      "head": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+      "phase": "awaiting-hotfix",
+      "bootstrap_done": false,
+      "activation_authorized": true,
+      "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
+      "used_calls": 0,
       "limit_calls": null,
-      "reserved_cents": 7628,
-      "limit_cents": 9184,
-      "input_tokens": 8089121,
-      "output_tokens": 249233,
-      "blocks": [
-        {
-          "block": "Production schema and routed receipt intake",
-          "status": "accepted-synthetic",
-          "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-          "ci": [
-            46628331028,
-            46628337902
-          ],
-          "criteria": [
-            "A1",
-            "A2",
-            "A3"
-          ]
-        },
-        {
-          "block": "Production receipt worker and final activation integration",
-          "status": "accepted-synthetic",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
-          "ci": [
-            46640020661,
-            46640026826,
-            46640281046,
-            46640288628
-          ],
-          "criteria": [
-            "B1",
-            "B2",
-            "B3"
-          ]
-        }
-      ],
-      "complete": true,
-      "prior_calls": 29,
-      "prior_estimated_reserved_cents": 2521,
-      "authorization": "2026-12-01 owner authorized +$20 for remaining actual production integration only. Cumulative reservation estimate cap $71.84 ($51.84 prior + $20); do not redo eight accepted blocks. Staging PR103 from verified v3.9.0. No production writes from API worker. 2026-12-01 owner explicitly authorized another $20 for finishing #102, cumulative reservation cap $91.84; preserve all progress, no parallel writer.",
-      "previous_run": 46561056530,
-      "block_index": 1,
-      "reason": null,
-      "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:55:36.878428+00:00",
-      "launch_ci": [
-        46564846123,
-        46564846098,
-        46564846276,
-        46564846117
-      ],
-      "block_name": "Production receipt worker and final activation integration",
-      "model_seconds": 4522.5999999999985,
-      "candidate_head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
-      "last_ci": [
-        {
-          "id": 46640020661,
-          "name": "Synthetic pilot static contract checks",
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640026826,
-          "name": "Pilot user journeys",
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640281046,
-          "name": "GI automatic project attribution acceptance",
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640288628,
-          "name": "GI isolated encrypted backup and restore acceptance",
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        }
-      ],
-      "ci_seconds": 10728.299999999997,
-      "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": null,
-      "pending_commit": null,
-      "final_ci": [
-        {
-          "id": 46640020661,
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640026826,
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640281046,
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        },
-        {
-          "id": 46640288628,
-          "result": "success",
-          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
-        }
-      ],
-      "last_review": {
-        "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
-        "block": "Production receipt worker and final activation integration",
-        "criteria": {
-          "B1": {
-            "verdict": "met",
-            "reference": "receipt-workspace/index.ts and runtime.mjs wire the Edge handler to separate direct and recovery DB connections. The handler verifies the submitter through Supabase Auth and the exact-owner RPC, and takes destination and owner from server-side records. In real_case_prototype.sql, gi_real_run_original and gi_real_claim_due_original enforce the private claim and advance boundary, recheck the pinned registry, route and lease, and persist Drive and Sheets reservations. receipt_workspace.mjs and real_case_core.py cover cross-owner denial, expired leases, lost acknowledgments, reservation reuse and terminal non-fuel delivery.",
-            "gap": ""
-          },
-          "B2": {
-            "verdict": "met",
-            "reference": "runtime.mjs reads the exact private Storage object; workspace.mjs verifies source size and SHA-256, validates the configured Shared Drive and dated folder hierarchy, and re-downloads the Drive copy for byte verification. The SQL worker checks the active vehicle and pins the approved personal sheet target. The adapter checks the returned tab, literal A:D headers and fingerprint before writing the travel date, purpose plus route, kilometres and litres. receipt_workspace.mjs asserts signed token exchange through injected transport, exact A:D values, unchanged history and formulas, template-drift denial, and distinct Drive originals sharing one journey row.",
-            "gap": ""
-          },
-          "B3": {
-            "verdict": "met",
-            "reference": "pilot/scoped-cases.js invokes receipt-workspace with the submitter JWT only after routed intake is acknowledged. real_case_ui.py asserts the exact invocation, no trigger on unconfirmed or legacy intake, same-ID retry, and delivery states separate from expense review; its case and letter regression checks remain in place. The SQL recovery claim shares the five-attempt limit with direct delivery, and receipt_workspace.mjs covers authorization, replay, partial success, terminal non-fuel delivery, A:D mapping, missing config and exhaustion. docs/GI-PRODUCTION-ACTIVATION.md documents runtime settings, scheduler setup, migration and rollback handoff, and administrator prerequisites without secrets.",
-            "gap": ""
-          }
-        },
-        "summary": "All three synthetic acceptance criteria are met at exact head 2360b60cc1244b0dd99fa910d133cddee14ebed4. Orchestrator-verified runs 46640020661 and 46640026826 support the injected-runtime and disposable browser/database checks; they do not establish live Workspace readiness.",
-        "release_limitations": "The trusted release operator still needs to record and rehearse the scoped migration, provision the restricted DB and Storage identities, approve the actual Workspace routes and template, and configure the Edge gateway and scheduler before controlled activation. Production backup compatibility, live receipt and Sheet checks, scoped case and letter checks, public build verification, and physical-phone testing are outside this synthetic review."
-      },
-      "retry_count": 1,
-      "partial_next": null,
-      "v3_metrics": {
-        "blocks": {
-          "Production schema and routed receipt intake": {
-            "developer_requests": 4,
-            "deferred_reviews": 2,
-            "review_requests": 2,
-            "review_returns": 1,
-            "review_accepts": 1
-          },
-          "Production receipt worker and final activation integration": {
-            "developer_requests": 14,
-            "deferred_reviews": 9,
-            "review_requests": 5,
-            "review_returns": 4,
-            "high_requests": 1,
-            "review_accepts": 1
-          }
-        }
-      },
-      "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
-      "last_request_context_bytes": 571918,
-      "last_request_effort": "medium",
-      "prior_partial": {
-        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
-        "block": "Project registry integration and migration readiness",
-        "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
-      },
-      "unlimited_finishing_authorized": false,
-      "prior_accepted_blocks": [
-        {
-          "block": "Pilot map point clearing and compact permit information",
-          "status": "accepted-synthetic",
-          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
-          "ci": [
-            46511864202,
-            46511872316,
-            46511879095,
-            46511885724
-          ],
-          "criteria": [
-            "P0a",
-            "P0b",
-            "P0c"
-          ]
-        },
-        {
-          "block": "Private receipt storage backend",
-          "status": "accepted-synthetic",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-          "ci": [
-            46516523052,
-            46516424269,
-            46517498075,
-            46517505275
-          ],
-          "criteria": [
-            "F1",
-            "F2",
-            "F4a"
-          ],
-          "reconciled_review": true,
-          "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
-        },
-        {
-          "block": "Private receipt storage mobile workflow",
-          "status": "accepted-synthetic",
-          "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
-          "ci": [
-            46536942993,
-            46536943292,
-            46536943063,
-            46536943001
-          ],
-          "criteria": [
-            "F3",
-            "F4b"
-          ]
-        },
-        {
-          "block": "Receipt Workspace accounting delivery",
-          "status": "accepted-synthetic",
-          "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
-          "ci": [
-            46540087724,
-            46540093446,
-            46540098763,
-            46540103815
-          ],
-          "criteria": [
-            "D1",
-            "D2",
-            "D3"
-          ]
-        },
-        {
-          "block": "Receipt Workspace mobile submission and durable delivery status",
-          "status": "accepted-synthetic",
-          "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
-          "ci": [
-            46546661213,
-            46546735269
-          ],
-          "criteria": [
-            "D4",
-            "D5"
-          ]
-        },
-        {
-          "block": "Receipt originals backup and restore",
-          "status": "accepted-synthetic",
-          "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-          "ci": [
-            46551567746,
-            46551572131,
-            46551576714,
-            46551581239
-          ],
-          "criteria": [
-            "F4c"
-          ]
-        },
-        {
-          "block": "Authorized official letters and related work",
-          "status": "accepted-synthetic",
-          "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
-          "ci": [
-            46555346598,
-            46555351838
-          ],
-          "criteria": [
-            "L1",
-            "L2",
-            "L3"
-          ]
-        },
-        {
-          "block": "Project registry integration and migration readiness",
-          "status": "accepted-synthetic",
-          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
-          "ci": [
-            46561878013,
-            46561882792,
-            46561888244,
-            46561893069
-          ],
-          "criteria": [
-            "M1",
-            "M2",
-            "M3"
-          ]
-        }
-      ],
-      "prior_accepted_head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
-      "activation_authorized": true
+      "reserved_cents": 0,
+      "limit_cents": 800,
+      "complete": false,
+      "blocks": [],
+      "v3_metrics": {},
+      "run_id": null
     },
     "release_ci": [
       46457009362,
@@ -2058,6 +1781,311 @@
         }
       ],
       "constraints": "General GI accounting not ALF by default; do not repeat already verified backup/WIF/recovery setup; retain case #30 closed; no fabricated finance or journey values; no unapproved new spend; existing scheduler independent of AI."
+    },
+    "v4_prior_agent": {
+      "session": "gi-production-activation-20261201-10",
+      "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+      "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+      "phase": "review-required",
+      "used_calls": 104,
+      "limit_calls": null,
+      "reserved_cents": 7628,
+      "limit_cents": 9184,
+      "input_tokens": 8089121,
+      "output_tokens": 249233,
+      "blocks": [
+        {
+          "block": "Production schema and routed receipt intake",
+          "status": "accepted-synthetic",
+          "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+          "ci": [
+            46628331028,
+            46628337902
+          ],
+          "criteria": [
+            "A1",
+            "A2",
+            "A3"
+          ]
+        },
+        {
+          "block": "Production receipt worker and final activation integration",
+          "status": "accepted-synthetic",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+          "ci": [
+            46640020661,
+            46640026826,
+            46640281046,
+            46640288628
+          ],
+          "criteria": [
+            "B1",
+            "B2",
+            "B3"
+          ]
+        }
+      ],
+      "complete": true,
+      "prior_calls": 29,
+      "prior_estimated_reserved_cents": 2521,
+      "authorization": "2026-12-01 owner authorized +$20 for remaining actual production integration only. Cumulative reservation estimate cap $71.84 ($51.84 prior + $20); do not redo eight accepted blocks. Staging PR103 from verified v3.9.0. No production writes from API worker. 2026-12-01 owner explicitly authorized another $20 for finishing #102, cumulative reservation cap $91.84; preserve all progress, no parallel writer.",
+      "previous_run": 46561056530,
+      "block_index": 1,
+      "reason": null,
+      "run_id": 46625722641,
+      "heartbeat": "2026-12-01T11:55:36.878428+00:00",
+      "launch_ci": [
+        46564846123,
+        46564846098,
+        46564846276,
+        46564846117
+      ],
+      "block_name": "Production receipt worker and final activation integration",
+      "model_seconds": 4522.5999999999985,
+      "candidate_head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+      "last_ci": [
+        {
+          "id": 46640020661,
+          "name": "Synthetic pilot static contract checks",
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640026826,
+          "name": "Pilot user journeys",
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640281046,
+          "name": "GI automatic project attribution acceptance",
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640288628,
+          "name": "GI isolated encrypted backup and restore acceptance",
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        }
+      ],
+      "ci_seconds": 10728.299999999997,
+      "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+      "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+      "pending_parent": null,
+      "pending_commit": null,
+      "final_ci": [
+        {
+          "id": 46640020661,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640026826,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640281046,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640288628,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        }
+      ],
+      "last_review": {
+        "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+        "block": "Production receipt worker and final activation integration",
+        "criteria": {
+          "B1": {
+            "verdict": "met",
+            "reference": "receipt-workspace/index.ts and runtime.mjs wire the Edge handler to separate direct and recovery DB connections. The handler verifies the submitter through Supabase Auth and the exact-owner RPC, and takes destination and owner from server-side records. In real_case_prototype.sql, gi_real_run_original and gi_real_claim_due_original enforce the private claim and advance boundary, recheck the pinned registry, route and lease, and persist Drive and Sheets reservations. receipt_workspace.mjs and real_case_core.py cover cross-owner denial, expired leases, lost acknowledgments, reservation reuse and terminal non-fuel delivery.",
+            "gap": ""
+          },
+          "B2": {
+            "verdict": "met",
+            "reference": "runtime.mjs reads the exact private Storage object; workspace.mjs verifies source size and SHA-256, validates the configured Shared Drive and dated folder hierarchy, and re-downloads the Drive copy for byte verification. The SQL worker checks the active vehicle and pins the approved personal sheet target. The adapter checks the returned tab, literal A:D headers and fingerprint before writing the travel date, purpose plus route, kilometres and litres. receipt_workspace.mjs asserts signed token exchange through injected transport, exact A:D values, unchanged history and formulas, template-drift denial, and distinct Drive originals sharing one journey row.",
+            "gap": ""
+          },
+          "B3": {
+            "verdict": "met",
+            "reference": "pilot/scoped-cases.js invokes receipt-workspace with the submitter JWT only after routed intake is acknowledged. real_case_ui.py asserts the exact invocation, no trigger on unconfirmed or legacy intake, same-ID retry, and delivery states separate from expense review; its case and letter regression checks remain in place. The SQL recovery claim shares the five-attempt limit with direct delivery, and receipt_workspace.mjs covers authorization, replay, partial success, terminal non-fuel delivery, A:D mapping, missing config and exhaustion. docs/GI-PRODUCTION-ACTIVATION.md documents runtime settings, scheduler setup, migration and rollback handoff, and administrator prerequisites without secrets.",
+            "gap": ""
+          }
+        },
+        "summary": "All three synthetic acceptance criteria are met at exact head 2360b60cc1244b0dd99fa910d133cddee14ebed4. Orchestrator-verified runs 46640020661 and 46640026826 support the injected-runtime and disposable browser/database checks; they do not establish live Workspace readiness.",
+        "release_limitations": "The trusted release operator still needs to record and rehearse the scoped migration, provision the restricted DB and Storage identities, approve the actual Workspace routes and template, and configure the Edge gateway and scheduler before controlled activation. Production backup compatibility, live receipt and Sheet checks, scoped case and letter checks, public build verification, and physical-phone testing are outside this synthetic review."
+      },
+      "retry_count": 1,
+      "partial_next": null,
+      "v3_metrics": {
+        "blocks": {
+          "Production schema and routed receipt intake": {
+            "developer_requests": 4,
+            "deferred_reviews": 2,
+            "review_requests": 2,
+            "review_returns": 1,
+            "review_accepts": 1
+          },
+          "Production receipt worker and final activation integration": {
+            "developer_requests": 14,
+            "deferred_reviews": 9,
+            "review_requests": 5,
+            "review_returns": 4,
+            "high_requests": 1,
+            "review_accepts": 1
+          }
+        }
+      },
+      "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
+      "last_request_context_bytes": 571918,
+      "last_request_effort": "medium",
+      "prior_partial": {
+        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+        "block": "Project registry integration and migration readiness",
+        "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
+      },
+      "unlimited_finishing_authorized": false,
+      "prior_accepted_blocks": [
+        {
+          "block": "Pilot map point clearing and compact permit information",
+          "status": "accepted-synthetic",
+          "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+          "ci": [
+            46511864202,
+            46511872316,
+            46511879095,
+            46511885724
+          ],
+          "criteria": [
+            "P0a",
+            "P0b",
+            "P0c"
+          ]
+        },
+        {
+          "block": "Private receipt storage backend",
+          "status": "accepted-synthetic",
+          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+          "ci": [
+            46516523052,
+            46516424269,
+            46517498075,
+            46517505275
+          ],
+          "criteria": [
+            "F1",
+            "F2",
+            "F4a"
+          ],
+          "reconciled_review": true,
+          "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
+        },
+        {
+          "block": "Private receipt storage mobile workflow",
+          "status": "accepted-synthetic",
+          "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
+          "ci": [
+            46536942993,
+            46536943292,
+            46536943063,
+            46536943001
+          ],
+          "criteria": [
+            "F3",
+            "F4b"
+          ]
+        },
+        {
+          "block": "Receipt Workspace accounting delivery",
+          "status": "accepted-synthetic",
+          "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
+          "ci": [
+            46540087724,
+            46540093446,
+            46540098763,
+            46540103815
+          ],
+          "criteria": [
+            "D1",
+            "D2",
+            "D3"
+          ]
+        },
+        {
+          "block": "Receipt Workspace mobile submission and durable delivery status",
+          "status": "accepted-synthetic",
+          "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
+          "ci": [
+            46546661213,
+            46546735269
+          ],
+          "criteria": [
+            "D4",
+            "D5"
+          ]
+        },
+        {
+          "block": "Receipt originals backup and restore",
+          "status": "accepted-synthetic",
+          "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+          "ci": [
+            46551567746,
+            46551572131,
+            46551576714,
+            46551581239
+          ],
+          "criteria": [
+            "F4c"
+          ]
+        },
+        {
+          "block": "Authorized official letters and related work",
+          "status": "accepted-synthetic",
+          "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
+          "ci": [
+            46555346598,
+            46555351838
+          ],
+          "criteria": [
+            "L1",
+            "L2",
+            "L3"
+          ]
+        },
+        {
+          "block": "Project registry integration and migration readiness",
+          "status": "accepted-synthetic",
+          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+          "ci": [
+            46561878013,
+            46561882792,
+            46561888244,
+            46561893069
+          ],
+          "criteria": [
+            "M1",
+            "M2",
+            "M3"
+          ]
+        }
+      ],
+      "prior_accepted_head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+      "activation_authorized": true
+    },
+    "v4_ocr_agent": {
+      "pr": 107,
+      "branch": "release/v4.0.2-ocr-20261201",
+      "prep": "15916c5e5d4d91b4e3032da67bb64014074057d8",
+      "launch": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+      "session": "gi-receipt-ocr-20261201-01",
+      "budget_estimate_usd": 8,
+      "hotfix_pr": 105,
+      "mode": "fixed bootstrap then existing V3.2 staging publisher",
+      "next": "verify worker run and checkpoint; after accepted OCR code, clean application PR without runner infrastructure, separately review quota migration and configure scan Edge; real fuel mapping remains separate"
     }
   },
   "recovery": {
@@ -2066,8 +2094,8 @@
   },
   "staging_write_policy": {
     "mode": "atomic_ref_cas_without_persistent_lock",
-    "allowed_branch": "feat/stage2c-case-management-20261129",
-    "draft_pr": 94,
+    "allowed_branch": "release/v4.0.2-ocr-20261201",
+    "draft_pr": 107,
     "production": false,
     "requires_control_free": true,
     "force": false
