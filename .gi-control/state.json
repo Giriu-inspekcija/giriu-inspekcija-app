@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-girius-v2-activation-20261202",
-  "mode": "manual",
-  "phase": "girius-versme-resume-launch",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "versme-resumed-girius-event-control",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2213,6 +2213,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T22:27:13.770Z",
-  "target": "Versme cumulative budget handoff PR107"
+  "started_at": null,
+  "target": null
 }
