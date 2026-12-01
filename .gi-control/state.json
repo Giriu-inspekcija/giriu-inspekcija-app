@@ -68,7 +68,7 @@
       "session": "gi-v32-20261201-09",
       "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "final-ci",
+      "phase": "review-required",
       "used_calls": 79,
       "limit_calls": null,
       "reserved_cents": 5184,
@@ -199,7 +199,7 @@
           ]
         }
       ],
-      "complete": false,
+      "complete": true,
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 owner explicitly requested completion and actual deployment, no artificial API credit cap for this finishing work; use intelligently, retain 77 prior reservations and seven accepted blocks; scoped no-parallel work",
@@ -207,7 +207,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:38:13.141108+00:00",
+      "heartbeat": "2026-12-01T02:38:23.082165+00:00",
       "launch_ci": [
         46561056491,
         46561056376,
@@ -250,24 +250,24 @@
       "pending_commit": null,
       "final_ci": [
         {
-          "id": 46516523052,
+          "id": 46561878013,
           "result": "success",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce"
         },
         {
-          "id": 46516424269,
+          "id": 46561882792,
           "result": "success",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce"
         },
         {
-          "id": 46517498075,
+          "id": 46561888244,
           "result": "success",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce"
         },
         {
-          "id": 46517505275,
+          "id": 46561893069,
           "result": "success",
-          "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce"
         }
       ],
       "last_review": {
