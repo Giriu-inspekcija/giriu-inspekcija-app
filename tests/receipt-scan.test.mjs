@@ -188,9 +188,10 @@ test('Responses refusal, incomplete output, and HTTP failure fall back without a
   }
 });
 test('runtime reaches Responses only after caller auth, scope, and a fresh reservation', async () => {
-  const {createReceiptScanRuntime} = await import('../supabase/functions/receipt-scan/scan.mjs');
+  const {createReceiptScanEdgeHandler} = await import('../supabase/functions/receipt-scan/scan.mjs');
   for (const [scenario, status, expected] of [
-    ['disabled', 503, []], ['no scope adapter', 503, []],
+    ['disabled', 503, []], ['non-exact flag', 503, []], ['missing publishable key', 503, []],
+    ['no scope adapter', 503, []],
     ['invalid JWT', 401, ['auth']], ['cross-project', 403, ['auth', 'scope']],
     ['forbidden', 403, ['auth', 'scope', 'reserve']],
     ['duplicate', 409, ['auth', 'scope', 'reserve']],
@@ -201,9 +202,17 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
     const outbound = [];
     const scope = [];
     const publicKey = 'sb_publishable_synthetic';
-    const handler = createReceiptScanRuntime({enabled: scenario !== 'disabled',
-      url: 'https://auth.example.invalid', publicKey, apiKey: 'synthetic-scan-key',
-      model: 'synthetic-model', cryptoImpl: webcrypto,
+    const env = {
+      RECEIPT_SCAN_ENABLED: scenario === 'disabled' ? undefined : scenario === 'non-exact flag' ? 'TRUE' : 'true',
+      SUPABASE_URL: 'https://auth.example.invalid',
+      RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY: scenario === 'missing publishable key' ? undefined : publicKey,
+      RECEIPT_SCAN_OPENAI_API_KEY: 'synthetic-scan-key',
+      RECEIPT_SCAN_OPENAI_MODEL: 'synthetic-model',
+    };
+    const handler = createReceiptScanEdgeHandler({readEnv: name => {
+      if (scenario === 'disabled' || scenario === 'non-exact flag') assert.equal(name, 'RECEIPT_SCAN_ENABLED');
+      return env[name];
+    }, cryptoImpl: webcrypto,
       authorize: scenario === 'no scope adapter' ? undefined : async args => {
         events.push('scope');
         scope.push(args);

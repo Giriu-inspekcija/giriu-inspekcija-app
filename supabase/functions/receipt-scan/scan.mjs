@@ -122,6 +122,18 @@ export function createReceiptScanHandler({enabled = false, authenticate, authori
   };
 }
 
+export function createReceiptScanEdgeHandler({readEnv, fetchImpl, cryptoImpl, authorize} = {}) {
+  if (typeof readEnv !== 'function' || readEnv('RECEIPT_SCAN_ENABLED') !== 'true') {
+    return createReceiptScanHandler();
+  }
+  return createReceiptScanRuntime({enabled: true, authorize, fetchImpl, cryptoImpl,
+    url: readEnv('SUPABASE_URL'),
+    publicKey: readEnv('RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY'),
+    apiKey: readEnv('RECEIPT_SCAN_OPENAI_API_KEY'),
+    model: readEnv('RECEIPT_SCAN_OPENAI_MODEL'),
+  });
+}
+
 // The caller must supply the reviewed scope check; there is no permissive default.
 export function createReceiptScanRuntime({enabled, url, publicKey, apiKey, model, authorize, fetchImpl, cryptoImpl} = {}) {
   const disabled = () => createReceiptScanHandler();
