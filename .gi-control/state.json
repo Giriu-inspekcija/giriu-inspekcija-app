@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+    "agent_target": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430",
     "api_max_usd": 71.84,
     "api_reserved_usd": 61.07,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+      "head": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 90,
       "limit_calls": null,
       "reserved_cents": 6107,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:59:58.872298+00:00",
+      "heartbeat": "2026-12-01T11:00:12.669931+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 3516.1,
-      "candidate_head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+      "candidate_head": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430",
       "last_ci": [
         {
           "id": 46630830876,
@@ -138,8 +138,8 @@
       "ci_seconds": 9284.699999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "be5b5a14d7467088ef913bed096e8a906e3b7615",
-      "pending_commit": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
@@ -165,7 +165,11 @@
         "release_limitations": "Synthetic review only. The trusted release operator must record and rehearse the candidate migration, provision scoped credentials and approved registry, Shared Drive, and Sheet mappings, and configure and deploy separately. Live Workspace delivery, production compatibility and restore, public-build verification, and physical-phone behavior were not verified."
       },
       "retry_count": 1,
-      "partial_next": null,
+      "partial_next": {
+        "head": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430",
+        "block": "Production receipt worker and final activation integration",
+        "feedback": "Concrete independent reviewer gaps:\nB1 missing: There is no independent recovery principal or worker entry point; all executable delivery requires the submitter’s JWT. The private SQL worker rejects fuel and has no DB-backed Sheets metadata reservation or fuel checkpoint path. The Drive SQL boundary also accepts caller-provided allocation keys and lets `finish` record a Drive ID without checking that it is the reservation for that receipt.\nB2 missing: The production runtime never calls `deliverFuelReceipt` and rejects the Sheets API origin. It does not map the confirmed DB travel and receipt snapshot to an active vehicle and approved personal sheet, so the template fingerprint/header check and A:D write never run in production code. Routed intake also generates a fresh journey ID for each fuel receipt and enforces uniqueness, so distinct receipts cannot share one confirmed journey as they do in the adapter fixture.\nB3 missing: The mobile success branch resets the form after the matching receipt ID is returned but never invokes the Edge function. SQL records a retry time and lease expiry, but no independent bounded worker picks up due jobs or recovers expired leases. There is no browser assertion for authenticated invocation after routed submission, nor a production-runtime test for Drive-to-Sheets partial success, replay, and exact A:D mapping; the existing tests exercise those pieces separately. The activation document explicitly leaves fuel configuration, recovery, and mobile wiring unfinished.\nAuthor incomplete: Hardened the non-fuel Drive worker boundary. The database now checks reservation keys against the leased receipt and pinned Drive route, checks the expense binding against the stored date, MIME type, size, and SHA-256, and refuses to mark delivery complete unless the Drive ID belongs to that exact receipt reservation. Added disposable SQL assertions for foreign keys, changed bindings, unreserved IDs, folder IDs, and replay. Fuel delivery, independent recovery, and mobile invocation remain incomplete.\nContinue: Wire the existing fuel adapter into the private worker: recheck the active vehicle and approved personal sheet mapping, persist a journey-scoped Sheets metadata reservation, and verify Drive-to-Sheets recovery and exact A:D writes with injected transport. Then connect scheduled recovery and mobile invocation."
+      },
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
