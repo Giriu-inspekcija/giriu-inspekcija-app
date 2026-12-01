@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "independent-expense-gate-corrected-ci-pending",
+  "status": "held",
+  "owner": "manual-v4-receipt-browser-fixture-20261201",
+  "mode": "manual",
+  "phase": "fix-browser-receipt-only-fixture",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1909,5 +1909,9 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "issue": 102,
+    "pr": 104,
+    "head": "fd3544d567e31ac402709837f5a6bbdd53557560"
+  }
 }
