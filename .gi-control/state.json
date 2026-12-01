@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "9f5817e2d8a94f2af7993d63cdb55c2614914e3f",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
+      "phase": "partial-continue",
       "used_calls": 68,
       "limit_calls": 77,
       "reserved_cents": 4457,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:50:07.708027+00:00",
+      "heartbeat": "2026-12-01T01:50:19.419253+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -281,7 +281,8 @@
             "review_accepts": 1
           },
           "Project registry integration and migration readiness": {
-            "developer_requests": 1
+            "developer_requests": 1,
+            "deferred_reviews": 1
           }
         }
       },
