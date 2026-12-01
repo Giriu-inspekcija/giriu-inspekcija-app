@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 83,
       "limit_calls": null,
       "reserved_cents": 5495,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:34:19.713618+00:00",
+      "heartbeat": "2026-12-01T10:34:30.128274+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -114,7 +114,29 @@
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": null,
-      "last_review": null,
+      "last_review": {
+        "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
+        "block": "Production schema and routed receipt intake",
+        "criteria": {
+          "A1": {
+            "verdict": "met",
+            "reference": "tests/acceptance/real_case_prototype.sql is the single transactional schema source. It bootstraps only the disabled gate and private buckets, retains scoped access, Storage policies and letter controls, and defines a 1–180 character case-sensitive registry ID with unique project binding and exact active-key checks for replay, claim and advance. docs/GI-PRODUCTION-ACTIVATION.md records exact-source migration generation, isolated rehearsal and a rollback that preserves originals and history. real_case_core.py asserts registry uniqueness, exact matching and fail-closed binding behavior.",
+            "gap": ""
+          },
+          "A2": {
+            "verdict": "missing",
+            "reference": "The SQL gi_real_submit_workspace_receipt validates a separately confirmed receipt date, fuel litres and active same-project vehicle ownership, and checks those values on replay. pilot/scoped-cases.js expenseSection.render still sends p_travel:null for non-fuel and journey-only metadata for fuel. It retains the retry request and the existing private-original and legacy paths.",
+            "gap": "The routed mobile form cannot submit a valid receipt to this SQL. Add a separately confirmed receipt date for both routed categories, and explicit litres and a vehicle selector populated by gi_real_workspace_receipt_vehicles for fuel. Include those values in the existing retry snapshot without requiring them on the legacy unrouted path."
+          },
+          "A3": {
+            "verdict": "missing",
+            "reference": "tests/acceptance/real_case_core.py covers the registry bound and exact matching, date confirmation and independence, invalid litres, vehicle/owner isolation, and changed-date, litres and vehicle replay denial. The private gi_real_claim_receipt_delivery exposes the owner, verified vehicle, dates and immutable metadata with either exact inline bytes or a private bucket/object reference; the core test checks exact inline bytes and snapshot fields.",
+            "gap": "Prior routed browser coverage is not preserved against the new contract. In tests/acceptance/real_case_ui.py, run_disposable_receipt_browser still expects success with p_travel:null for non-fuel and journey-only data for fuel, both rejected by the new SQL. Update the routed fixtures and browser form steps for the new required fields while retaining the existing invalid-travel, lease, retry, original-byte and provider-recovery assertions."
+          }
+        },
+        "summary": "The trusted CI summary reports both runs green at 17e28705faa6a28c0181a712e9ee0cfd00b30541. The supplied source nevertheless shows a concrete mismatch: the routed browser success cases submit payloads that the candidate SQL rejects. The green summary does not establish that those cases work with the new contract.",
+        "release_limitations": "Synthetic review only. No production migration was applied, no real registry mappings were used, and no live Workspace, deployed runtime or physical phone was verified. Versioned migration generation and rehearsal, production configuration and deployment, and controlled live and device checks remain operator responsibilities."
+      },
       "retry_count": 1,
       "partial_next": null,
       "v3_metrics": {
@@ -122,7 +144,8 @@
           "Production schema and routed receipt intake": {
             "developer_requests": 3,
             "deferred_reviews": 2,
-            "review_requests": 1
+            "review_requests": 1,
+            "review_returns": 1
           }
         }
       },
