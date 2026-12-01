@@ -74,7 +74,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
       const ui=giRealCases({client,user:()=>({id:token===submit?'submitter':'reviewer'}),
         isStaff:()=>token===review,volunteers:()=>[],root:document.querySelector('#root')});
       window.asReceiptReviewer=()=>{token=review;return ui.open();};
-      window.asReceiptSubmitter=()=>{token=submit;};
+      window.asReceiptSubmitter=(reopen=false)=>{token=submit;if(reopen)return ui.open();};
       return ui.open();
     }''',{'key':anon_key,'submit':submit_token,'review':review_token})
     png=b64decode(page.evaluate('''() => {
@@ -338,7 +338,28 @@ def run_disposable_receipt_browser():
             assert not {'lease_id','drive_ref','route_key'}.intersection(delivered)
             assert b64decode(completed['receipt_base64'])==original
             assert submit(fuel)=={'data':rid,'error':None} and lookup(rid)=={'data':[completed],'error':None}
-            print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs and original bytes')
+            # Reopen as the owner: the list must recover server delivery state,
+            # not infer it from the expense decision or a prior submit response.
+            page.evaluate('asReceiptSubmitter(true)')
+            page.get_by_label('Išlaidų peržiūros projektas',exact=True).select_option(project)
+            cards=page.locator('article')
+            fuel_card=cards.filter(has=page.get_by_text('Kvito ID: '+rid,exact=True))
+            fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).wait_for()
+            assert fuel_card.get_by_text('Pateikta',exact=True).is_visible()
+            assert fuel_card.get_by_text('Kelionės ID: '+delivered['journey_id'],exact=True).is_visible()
+            common_id=common['p_id']
+            ordinary=cards.filter(has=page.get_by_text('Kvito ID: '+common_id,exact=True))
+            ordinary.get_by_text('Kvito pristatymas: Pateikta pristatyti',exact=True).wait_for()
+            assert ordinary.get_by_text('Kelionės ID:',exact=False).count()==0
+            legacy=cards.filter(has=page.get_by_text('Kvito failas: original.png',exact=True))
+            assert legacy.get_by_text('Pateikta',exact=True).is_visible()
+            assert legacy.get_by_text('Kvito pristatymas:',exact=False).count()==0
+            claimed=loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))
+            assert claimed['state']=='processing'
+            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            ordinary.get_by_text('Kvito pristatymas: Apdorojama',exact=True).wait_for()
+            assert ordinary.get_by_text('Pateikta',exact=True).is_visible()
+            print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs, original bytes and scoped browser refresh')
             page.evaluate('asReceiptReviewer()')
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}

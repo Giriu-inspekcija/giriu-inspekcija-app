@@ -751,6 +751,26 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           message(card,x.purpose+' · '+(x.amount_eur_cents/100).toFixed(2)+' EUR'+(x.author_id===uid?' · Mano išlaidos':''));
           message(card,x.request_compensation?'Prašoma kompensacijos':'Kompensacijos neprašoma');
           showState(x.state,x.review_note);card.append(state);
+          if(x.delivery){
+            const d=x.delivery;
+            const labels=new Map([
+              ['submitted','Pateikta pristatyti'],['processing','Apdorojama'],
+              ['drive_stored','Originalas išsaugotas Drive'],['sheets_recorded','Įrašyta Sheets'],
+              ['retry','Laukiama pakartotinio bandymo']
+            ]);
+            const delivery=node('div');delivery.style.overflowWrap='anywhere';card.append(delivery);
+            message(delivery,'Kvito pristatymas: '+(labels.get(d.state)||'Nežinoma būsena'));
+            message(delivery,'Kvito ID: '+x.id);
+            if(d.kind==='fuel'&&d.journey_id)message(delivery,'Kelionės ID: '+d.journey_id);
+            if(d.state==='retry'){
+              if(d.drive_stored_at)message(delivery,'Originalas jau išsaugotas Drive.');
+              if(d.retry_after){
+                const line=node('p','Kitas bandymas ne anksčiau kaip: ',{className:'small'});
+                line.append(node('time',new Date(d.retry_after).toLocaleString('lt-LT'),{dateTime:d.retry_after}));
+                delivery.append(line);
+              }
+            }
+          }
           message(card,'Kvito failas: '+x.receipt_filename);
           if(x.duplicate_original===true)message(card,'Tas pats kvito failas pateiktas daugiau nei kartą to paties asmens šiame projekte.');
           const receipt=button('Atsisiųsti kvito originalą',async()=>{
