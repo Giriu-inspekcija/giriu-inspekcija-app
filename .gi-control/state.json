@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v32-20261201-09",
-  "mode": "manual",
-  "phase": "authorize-v32-staging-only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -11,8 +11,8 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "V3.1: complete letters and registry with bounded context recovery; separate verified release",
-    "primary_head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+    "next": "V3.2 full registry integration/restore CI and independent review first, then repair concrete gaps only; actual safe release after completion",
+    "primary_head": "614fb750c9844d6da4880f1d9019bffda5253565",
     "stacked_head": null,
     "runs": [
       {
@@ -56,23 +56,23 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
-    "api_max_usd": 50.5,
+    "agent_target": "614fb750c9844d6da4880f1d9019bffda5253565",
+    "api_max_usd": null,
     "api_reserved_usd": 50.42,
-    "agent_deadline": "2026-12-01T04:30:00+02:00",
+    "agent_deadline": null,
     "agent_paused": false,
-    "remaining_api_calls": 0,
+    "remaining_api_calls": null,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
-      "session": "gi-v31-20261201-08",
-      "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+      "session": "gi-v32-20261201-09",
+      "head": "614fb750c9844d6da4880f1d9019bffda5253565",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "blocked",
+      "phase": "authorized-v32",
       "used_calls": 77,
-      "limit_calls": 77,
+      "limit_calls": null,
       "reserved_cents": 5042,
-      "limit_cents": 5050,
+      "limit_cents": null,
       "input_tokens": 4703283,
       "output_tokens": 158763,
       "blocks": [
@@ -186,12 +186,12 @@
       "complete": false,
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
-      "authorization": "2026-12-01 owner explicitly requested V3.1 resume and adaptive reasoning; 61/77 reserved, 16 maximum remaining; same $50.50 estimated ceiling and 04:30 Vilnius deadline",
-      "previous_run": 46550577545,
+      "authorization": "2026-12-01 owner explicitly requested completion and actual deployment, no artificial API credit cap for this finishing work; use intelligently, retain 77 prior reservations and seven accepted blocks; scoped no-parallel work",
+      "previous_run": 46553780561,
       "block_index": 7,
-      "reason": "time or call limit, incomplete block",
-      "run_id": 46553780561,
-      "heartbeat": "2026-12-01T02:14:05.097208+00:00",
+      "reason": null,
+      "run_id": null,
+      "heartbeat": "2026-12-01T02:25:56.533Z",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -200,7 +200,7 @@
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2747.8,
-      "candidate_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+      "candidate_head": "614fb750c9844d6da4880f1d9019bffda5253565",
       "last_ci": [
         {
           "id": 46559384020,
@@ -260,11 +260,7 @@
         "release_limitations": "The letter browser tests use a synthetic SDK, a DOCX export spy, and intercepted printing. They do not establish physical-device behavior, native printing, production deployment, or live institution or Workspace operation."
       },
       "retry_count": 1,
-      "partial_next": {
-        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
-        "block": "Project registry integration and migration readiness",
-        "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
-      },
+      "partial_next": null,
       "v3_metrics": {
         "blocks": {
           "Receipt originals backup and restore": {
@@ -286,9 +282,15 @@
           }
         }
       },
-      "prior_failure": "Local request byte cap 350000 before API reservation on letters block; six accepted blocks retained",
+      "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
       "last_request_context_bytes": 255785,
-      "last_request_effort": "medium"
+      "last_request_effort": "medium",
+      "prior_partial": {
+        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+        "block": "Project registry integration and migration readiness",
+        "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
+      },
+      "unlimited_finishing_authorized": true
     },
     "release_ci": [
       46457009362,
@@ -1162,6 +1164,232 @@
           }
         },
         "prior_failure": "Exact run 46548476434 restored 27 objects then snapshot mismatch; diagnostic missed Restore mismatch marker"
+      },
+      {
+        "session": "gi-v31-20261201-08",
+        "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+        "base": "bce56ba54aae4476bdc508b034110637459d9056",
+        "phase": "blocked",
+        "used_calls": 77,
+        "limit_calls": 77,
+        "reserved_cents": 5042,
+        "limit_cents": 5050,
+        "input_tokens": 4703283,
+        "output_tokens": 158763,
+        "blocks": [
+          {
+            "block": "Pilot map point clearing and compact permit information",
+            "status": "accepted-synthetic",
+            "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+            "ci": [
+              46511864202,
+              46511872316,
+              46511879095,
+              46511885724
+            ],
+            "criteria": [
+              "P0a",
+              "P0b",
+              "P0c"
+            ]
+          },
+          {
+            "block": "Private receipt storage backend",
+            "status": "accepted-synthetic",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+            "ci": [
+              46516523052,
+              46516424269,
+              46517498075,
+              46517505275
+            ],
+            "criteria": [
+              "F1",
+              "F2",
+              "F4a"
+            ],
+            "reconciled_review": true,
+            "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
+          },
+          {
+            "block": "Private receipt storage mobile workflow",
+            "status": "accepted-synthetic",
+            "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
+            "ci": [
+              46536942993,
+              46536943292,
+              46536943063,
+              46536943001
+            ],
+            "criteria": [
+              "F3",
+              "F4b"
+            ]
+          },
+          {
+            "block": "Receipt Workspace accounting delivery",
+            "status": "accepted-synthetic",
+            "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
+            "ci": [
+              46540087724,
+              46540093446,
+              46540098763,
+              46540103815
+            ],
+            "criteria": [
+              "D1",
+              "D2",
+              "D3"
+            ]
+          },
+          {
+            "block": "Receipt Workspace mobile submission and durable delivery status",
+            "status": "accepted-synthetic",
+            "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
+            "ci": [
+              46546661213,
+              46546735269
+            ],
+            "criteria": [
+              "D4",
+              "D5"
+            ]
+          },
+          {
+            "block": "Receipt originals backup and restore",
+            "status": "accepted-synthetic",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+            "ci": [
+              46551567746,
+              46551572131,
+              46551576714,
+              46551581239
+            ],
+            "criteria": [
+              "F4c"
+            ]
+          },
+          {
+            "block": "Authorized official letters and related work",
+            "status": "accepted-synthetic",
+            "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
+            "ci": [
+              46555346598,
+              46555351838
+            ],
+            "criteria": [
+              "L1",
+              "L2",
+              "L3"
+            ]
+          }
+        ],
+        "complete": false,
+        "prior_calls": 29,
+        "prior_estimated_reserved_cents": 2521,
+        "authorization": "2026-12-01 owner explicitly requested V3.1 resume and adaptive reasoning; 61/77 reserved, 16 maximum remaining; same $50.50 estimated ceiling and 04:30 Vilnius deadline",
+        "previous_run": 46550577545,
+        "block_index": 7,
+        "reason": "time or call limit, incomplete block",
+        "run_id": 46553780561,
+        "heartbeat": "2026-12-01T02:14:05.097208+00:00",
+        "launch_ci": [
+          46551567746,
+          46551572131,
+          46551576714,
+          46551581239
+        ],
+        "block_name": "Project registry integration and migration readiness",
+        "model_seconds": 2747.8,
+        "candidate_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+        "last_ci": [
+          {
+            "id": 46559384020,
+            "name": "Synthetic pilot static contract checks",
+            "result": "success",
+            "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f"
+          }
+        ],
+        "ci_seconds": 8063.299999999998,
+        "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+        "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
+        "pending_parent": null,
+        "pending_commit": null,
+        "final_ci": [
+          {
+            "id": 46516523052,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46516424269,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517498075,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517505275,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ],
+        "last_review": {
+          "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
+          "block": "Authorized official letters and related work",
+          "criteria": {
+            "L1": {
+              "verdict": "met",
+              "reference": "In real_case_prototype.sql, gi_real_volunteer_letter_access requires a valid session, an eligible volunteer, explicit enablement for the exact scope, and document access or active work in that scope. gi_real_letter_own_read limits reads to the volunteer's own letters, and gi_real_letter_change rechecks access before accepting a write or replay and limits volunteers to saving or submitting their own letters. scoped-cases.js mirrors those guards. real_case_core.py verifies staff-draft isolation, denied self-approval, and denial after revocation.",
+              "gap": ""
+            },
+            "L2": {
+              "verdict": "met",
+              "reference": "gi_real_letter_change enforces a distinct staff reviewer and appends snapshots without signing or sending. real_case_core.py verifies the return, revision, resubmission, and approval sequence, rejects a direct history rewrite, and reads back the institution response's exact-scope work association. real_case_ui.py checks the selected historical snapshot passed to DOCX export, the print output, and identical-payload retries after lost approval and response acknowledgements.",
+              "gap": ""
+            },
+            "L3": {
+              "verdict": "met",
+              "reference": "real_case_ui.py exercises staff grant and revoke controls, volunteer draft and submit, filtering of injected staff rows, hidden review controls, and no write or retry after revocation in Chromium and WebKit with a synthetic SDK. real_case_core.py exercises REST denials for wrong scope, forbidden review actions, revoked enablement, document access and work assignment, and a stale pre-suspension token. The trusted exact-head journey run 46555351838 passed; the manifest shows additions only in both acceptance test files.",
+              "gap": ""
+            }
+          },
+          "summary": "All three criteria are met at bba3f1fe236a6704207375897125e097cc82b5a5 within the supplied synthetic acceptance scope.",
+          "release_limitations": "The letter browser tests use a synthetic SDK, a DOCX export spy, and intercepted printing. They do not establish physical-device behavior, native printing, production deployment, or live institution or Workspace operation."
+        },
+        "retry_count": 1,
+        "partial_next": {
+          "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+          "block": "Project registry integration and migration readiness",
+          "feedback": "release blockers.\nAuthor incomplete: Extends the encrypted restore smoke test to check Workspace discovery and intake under an authenticated synthetic submitter with an active registry binding, project membership, and a matching server route. The intake probe requires the gate-specific denial, so a missing RPC grant cannot make it pass. Existing resolver, worker, and private Storage checks remain in place. No production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the second-project, closed-gate, and restore markers, and audit successful Workspace intake fixtures outside the supplied files for active synthetic bindings. The migration candidate still needs independent review; registry-owner and Workspace-admin sign-off, physical-device checks, and real-archive validation remain unverified release blockers.\nAuthor incomplete: Adds two-project Workspace regression coverage for independent authorization checks: an active registry binding and route do not substitute for submit membership, and an active binding and submit membership do not substitute for a route. No synthetic failure was supplied. The verified CI run covers static checks and injected Google transport, not the disposable database journeys or encrypted restore. No production migration or live Workspace access is included.\nContinue: Run the full disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the new independent-membership-and-route marker, the existing two-project and closed-gate markers, and the registry restore marker. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approval, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers.\nAuthor incomplete: Closes a gap in the synthetic restore checks: closed-gate behavior alone could pass even if a restore changed a registry or Workspace RPC definition, or made a Workspace RPC executable by anonymous callers. The restore now compares those definitions and ACLs and checks the intended client grants explicitly. The migration candidate remains documentation-only; no production migration or live registry, Drive, or Sheets access is included.\nContinue: Have the orchestrator run the disposable Supabase journeys and encrypted isolated restore at the resulting exact head. Require the independent membership-and-route, two-project, closed-gate, and registry restore markers. Audit Workspace success fixtures outside the supplied files for active synthetic bindings, then send the migration candidate for independent review. Registry-owner and Workspace-admin approvals, physical Android/iOS checks, and a separately authorized real-archive restore remain release blockers."
+        },
+        "v3_metrics": {
+          "blocks": {
+            "Receipt originals backup and restore": {
+              "review_requests": 2,
+              "review_returns": 1,
+              "developer_requests": 2,
+              "review_accepts": 1
+            },
+            "Authorized official letters and related work": {
+              "review_requests": 2,
+              "review_returns": 1,
+              "developer_requests": 4,
+              "deferred_reviews": 3,
+              "review_accepts": 1
+            },
+            "Project registry integration and migration readiness": {
+              "developer_requests": 10,
+              "deferred_reviews": 10
+            }
+          }
+        },
+        "prior_failure": "Local request byte cap 350000 before API reservation on letters block; six accepted blocks retained",
+        "last_request_context_bytes": 255785,
+        "last_request_effort": "medium"
       }
     ],
     "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618",
@@ -1177,17 +1405,19 @@
     "v25_prep": "ac7180ec002976d3895df2b0f4cd4008e845b7b3",
     "v25_launch": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
     "handover": {
-      "from": 46550577545,
-      "session": "gi-v31-20261201-08",
+      "from": 46553780561,
+      "session": "gi-v32-20261201-09",
       "phase": "authorized",
-      "old_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-      "launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
-      "reason": "Owner authorized V3.1 context and reasoning recovery"
+      "old_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
+      "launch": "614fb750c9844d6da4880f1d9019bffda5253565",
+      "reason": "Owner authorized uncapped finishing work and deployment; force review after at most three consecutive additions"
     },
     "v30_prep": "18938bc8c9e4c4554288db0507faca3ff7c0bf3b",
     "v30_launch": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
     "v31_prep": "e9e14c4c770fdc1a5fab23975c0c6c1e3b618fbe",
-    "v31_launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8"
+    "v31_launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+    "v32_prep": "f1f6505d0dbb429cfbde8a22a57d147047c74ae6",
+    "v32_launch": "614fb750c9844d6da4880f1d9019bffda5253565"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -1201,11 +1431,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T02:25:33.183Z",
-  "target": {
-    "pr": 94,
-    "old_head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
-    "launch": "614fb750c9844d6da4880f1d9019bffda5253565",
-    "production": false
-  }
+  "started_at": null,
+  "target": null
 }
