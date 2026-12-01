@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 62,
       "limit_calls": 77,
       "reserved_cents": 4034,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:31:19.011133+00:00",
+      "heartbeat": "2026-12-01T01:31:29.915131+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -241,17 +241,27 @@
         }
       ],
       "last_review": {
-        "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-        "block": "Receipt originals backup and restore",
+        "head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+        "block": "Authorized official letters and related work",
         "criteria": {
-          "F4c": {
+          "L1": {
+            "verdict": "missing",
+            "reference": "`real_case_prototype.sql`: `gi_real_volunteer_letter_access`, `gi_real_letter_own_read`, and `gi_real_letter_change` enforce exact-scope enablement, current eligibility, ownership, and save/submit-only access for volunteers. `real_case_core.py` exercises these guards over REST.",
+            "gap": "`pilot/scoped-cases.js` mounts `officialLetters` only for staff, and `mutationForm` also rejects non-staff. An authorized volunteer cannot draft or submit in the PWA. The staff sharing UI cannot grant or revoke letter enablement, and `gi_real_scope_list` does not surface scopes that qualify solely through an active assignment and letter enablement."
+          },
+          "L2": {
             "verdict": "met",
-            "reference": "Exact-head CI run 46551581239 passed the encrypted restore into a second disposable Supabase. In tests/acceptance/isolated_restore_smoke.sh, real_case_snapshot checks the private bucket, finalized JPEG/PNG/PDF metadata, Storage RLS and policy definitions, and legacy inline receipt hashes on both stacks. The manifest check requires every finalized receipt to have a nonzero size and matching SHA-256, then hashes the bytes downloaded from the restored stack. The test also verifies anonymous download denial and reviewer denial with the full gate closed, without opening it.",
+            "reference": "`real_case_prototype.sql`: `gi_real_letter_change` appends snapshots, requires a different staff reviewer, and deduplicates identical requests; `gi_real_add_response` preserves the exact-scope work relation and same-request retry. `real_case_core.py` checks the revision sequence, direct rewrite denial, independent approval, replay, and the response relation. The successful synthetic browser step covers unchanged approval and response retries, historical DOCX exporter inputs, and current-version print markup. Approval only records an unsigned version; it does not sign or send.",
             "gap": ""
+          },
+          "L3": {
+            "verdict": "missing",
+            "reference": "`real_case_core.py` covers volunteer save/submit, cross-scope denial, staff-history isolation, denied volunteer review, and replay denial after grant removal. In `real_case_ui.py`, the letter mock is staff-only; the final volunteer assertion expects the whole letters section to be absent. The change manifest shows no test edits.",
+            "gap": "Add browser assertions for authorized volunteer draft/submit, hidden staff drafts and review controls, and denial from an already-open form after revocation. Add letter-specific REST assertions that a stale session and the loss of a previously qualifying assignment deny own reads, writes, and replay. Keep the existing staff review, retry, and export assertions."
           }
         },
-        "summary": "The isolated restore preserved new private Storage originals and legacy inline receipts. The full real-case gate remained closed.",
-        "release_limitations": "Evidence is limited to synthetic tests on disposable Supabase. Production backup and restore, live Workspace integration, and physical devices were not tested."
+        "summary": "At `1ce782dd662d25b3b14261818c7b18f13ed3c9e8`, the verified equivalent-app-tree CI supports the existing staff workflow and volunteer REST guards. It does not establish the missing volunteer PWA flow or its acceptance coverage.",
+        "release_limitations": "Synthetic acceptance only. No physical-device or printer testing, production deployment, or live Workspace integration was verified."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -264,7 +274,8 @@
             "review_accepts": 1
           },
           "Authorized official letters and related work": {
-            "review_requests": 1
+            "review_requests": 1,
+            "review_returns": 1
           }
         }
       },
