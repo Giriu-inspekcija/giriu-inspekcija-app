@@ -68,7 +68,7 @@
       "session": "gi-v32-20261201-09",
       "head": "614fb750c9844d6da4880f1d9019bffda5253565",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "preflight",
+      "phase": "running",
       "used_calls": 77,
       "limit_calls": null,
       "reserved_cents": 5042,
@@ -191,12 +191,12 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:26:30.265043+00:00",
+      "heartbeat": "2026-12-01T02:30:51.589914+00:00",
       "launch_ci": [
-        46551567746,
-        46551572131,
-        46551576714,
-        46551581239
+        46561056491,
+        46561056376,
+        46561056420,
+        46561056394
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2747.8,
