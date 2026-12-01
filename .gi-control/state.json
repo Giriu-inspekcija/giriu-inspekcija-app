@@ -57,8 +57,8 @@
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
-    "api_max_usd": 8,
-    "api_reserved_usd": 0,
+    "api_max_usd": 8.0,
+    "api_reserved_usd": 0.0,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
       "head": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
-      "phase": "awaiting-hotfix",
+      "phase": "blocked",
       "bootstrap_done": false,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -79,7 +79,9 @@
       "complete": false,
       "blocks": [],
       "v3_metrics": {},
-      "run_id": null
+      "run_id": 46734133388,
+      "reason": "hotfix CI failed: pilot-acceptance.yml run 46732510278",
+      "heartbeat": "2026-12-01T20:20:15.163446+00:00"
     },
     "release_ci": [
       46457009362,
