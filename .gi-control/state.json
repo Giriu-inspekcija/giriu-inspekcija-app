@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+    "agent_target": "252bf984e08146e8e554e93032f79a34345009de",
     "api_max_usd": 8.0,
     "api_reserved_usd": 0.65,
     "agent_deadline": null,
@@ -67,8 +67,8 @@
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
-      "head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
-      "phase": "publish-pending",
+      "head": "252bf984e08146e8e554e93032f79a34345009de",
+      "phase": "testing",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -87,7 +87,7 @@
       },
       "run_id": 46737539128,
       "reason": null,
-      "heartbeat": "2026-12-01T20:52:14.353267+00:00",
+      "heartbeat": "2026-12-01T20:52:25.411211+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -103,8 +103,14 @@
       "input_tokens": 2463,
       "output_tokens": 7022,
       "model_seconds": 91.7,
-      "pending_parent": "2bba49531400641feef360d9b31fff7e75ae1ddf",
-      "pending_commit": "252bf984e08146e8e554e93032f79a34345009de"
+      "pending_parent": null,
+      "pending_commit": null,
+      "candidate_head": "252bf984e08146e8e554e93032f79a34345009de",
+      "partial_next": {
+        "head": "252bf984e08146e8e554e93032f79a34345009de",
+        "block": "Receipt OCR secure server and quota candidate",
+        "feedback": "\nAuthor incomplete: Adds a fail-closed, injectable OCR handler and synthetic Supabase Auth and OpenAI boundary tests. The deployed entrypoint remains disabled: scoped project authorization and the durable quota RPC are not wired, so the production entrypoint cannot make a paid call. Drive delivery is unchanged.\nContinue: Obtain the existing scoped expense-submit and project-routing RPC definitions and grants. Use those contracts to implement authorization and atomic quota reservation in the SQL candidate, then wire the disabled-by-default entrypoint and test concurrent reservations, bounded retries, and cross-project denial against disposable Supabase."
+      }
     },
     "release_ci": [
       46457009362,
