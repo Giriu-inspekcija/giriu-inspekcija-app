@@ -367,6 +367,41 @@ def run_disposable_receipt_browser():
             assert lookup(common['p_id'])=={'data':[],'error':None}
             sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{submitter}','synthetic_owner');")
             assert submit({**common,'p_expected_user':reviewer})['error']['code']=='42501'
+
+            # Exercise the public SQL RPC as authenticated, not the HTTP gateway's JWT filter.
+            # Preserve the fixture's identity and session claims; shorten only its expiry for this transaction.
+            claims_hex=b64decode(submit_token.split('.')[1]+'===' ,altchars=b'-_').hex()
+            stale_id=common['p_id']
+            encoded=common['p_receipt_base64']
+            sql(f"""BEGIN;
+                SET LOCAL ROLE authenticated;
+                DO $test$
+                DECLARE expiry numeric:=extract(epoch FROM clock_timestamp())+2;
+                BEGIN
+                  PERFORM set_config('request.jwt.claims',(
+                    convert_from(decode('{claims_hex}','hex'),'UTF8')::jsonb
+                    || jsonb_build_object('exp',expiry))::text,true);
+                  IF auth.uid() IS DISTINCT FROM '{submitter}'::uuid
+                     OR ('{project}'::uuid=ANY(public.gi_real_workspace_receipt_projects())) IS NOT TRUE
+                     OR extract(epoch FROM clock_timestamp())>=expiry THEN
+                    RAISE EXCEPTION 'Fresh receipt session was not authorized';
+                  END IF;
+                  PERFORM pg_sleep(greatest(0,expiry-extract(epoch FROM clock_timestamp()))::double precision+0.05);
+                  BEGIN
+                    PERFORM public.gi_real_submit_workspace_receipt('{project}','{stale_id}','{submitter}',
+                      1230,'Synthetic Workspace receipt',false,'non_fuel',NULL,
+                      '{encoded}','application/pdf','workspace.pdf');
+                  EXCEPTION WHEN insufficient_privilege THEN
+                    IF SQLERRM='Receipt Workspace submission unavailable' THEN RETURN; END IF;
+                    RAISE;
+                  END;
+                  RAISE EXCEPTION 'Stale receipt session was accepted';
+                END $test$;
+                COMMIT;""")
+            assert sql(f"""SELECT
+                (SELECT count(*) FROM private.gi_real_expenses WHERE project_id='{project}' AND id='{stale_id}'),
+                (SELECT count(*) FROM private.gi_real_receipt_delivery WHERE project_id='{project}' AND receipt_id='{stale_id}');""")=='0|0'
+            print('PASS disposable Receipt Workspace stale session: intake denied, no expense or delivery row')
             travel={'confirmed':True,'travel_on':'2026-01-02','origin':'Synthetic A',
                     'destination':'Synthetic B','distance_m':12000}
             fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':travel}

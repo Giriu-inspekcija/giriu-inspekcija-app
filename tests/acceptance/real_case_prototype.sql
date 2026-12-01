@@ -768,15 +768,19 @@ CREATE FUNCTION private.gi_real_submit_workspace_receipt(p_project uuid,p_id uui
  p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
  p_receipt_base64 text,p_mime text,p_filename text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_route text; v_travel jsonb; v_day date;
+DECLARE v_route text; v_travel jsonb; v_day date; v_exp numeric;
 BEGIN
- IF p_expected_user IS NULL OR p_expected_user IS DISTINCT FROM auth.uid()
+ -- An authenticated request may outlive the token accepted at the HTTP boundary.
+ v_exp:=CASE WHEN jsonb_typeof(auth.jwt()->'exp')='number' THEN (auth.jwt()->>'exp')::numeric END;
+ IF v_exp IS NULL OR v_exp<=extract(epoch FROM clock_timestamp())
+    OR p_expected_user IS NULL OR p_expected_user IS DISTINCT FROM auth.uid()
     OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
  END IF;
  SELECT r.route_key INTO v_route FROM private.gi_real_receipt_routes r
    WHERE r.project_id=p_project AND r.user_id=auth.uid() FOR SHARE;
- IF NOT FOUND OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
+ IF NOT FOUND OR v_exp<=extract(epoch FROM clock_timestamp())
+    OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
  END IF;
  IF p_kind='fuel' THEN
