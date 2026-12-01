@@ -160,6 +160,30 @@ ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C";
 SELECT 'policy', to_jsonb(p) FROM pg_policies p
 WHERE p.schemaname IN ('public', 'private') AND left(p.tablename, 8) = 'gi_real_'
 ORDER BY p.schemaname COLLATE "C", p.tablename COLLATE "C", p.policyname COLLATE "C";
+-- Exercise actual Storage RLS with an existing project reviewer and receipt.
+-- Transaction-local SQL context only: no token, grants, or gate changes.
+SELECT set_config('request.jwt.claims', jsonb_build_object(
+         'sub', m.user_id, 'role', 'authenticated')::text, true) AS receipt_claims,
+       set_config('request.path', '/object/authenticated/gi-real-receipts/' || e.receipt_object,
+         true) AS receipt_path
+FROM private.gi_real_expenses e
+JOIN private.gi_real_expense_members m ON m.project_id = e.project_id AND m.permission = 'review'
+WHERE e.receipt_object IS NOT NULL AND m.user_id <> e.author_id
+ORDER BY e.project_id, e.id, m.user_id LIMIT 1
+\gset
+SET LOCAL request.method = 'GET';
+SET LOCAL ROLE authenticated;
+DO $closed_receipts$
+BEGIN
+  IF auth.uid() IS NULL OR NOT row_security_active('storage.objects'::regclass) THEN
+    RAISE EXCEPTION 'Receipt reviewer RLS probe is not active';
+  END IF;
+  IF EXISTS (SELECT FROM storage.objects WHERE bucket_id = 'gi-real-receipts'
+      AND '/object/authenticated/gi-real-receipts/' || name = current_setting('request.path')) THEN
+    RAISE EXCEPTION 'Project reviewer can read a receipt with the full gate closed';
+  END IF;
+END;
+$closed_receipts$;
 COMMIT;
 SQL
 }
