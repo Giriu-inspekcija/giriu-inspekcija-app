@@ -43,6 +43,8 @@ jobs:
           paths = ("pilot/index.html", "pilot/app.js", "pilot/incident-location.js",
                    "pilot/team-thread.js", "pilot/deadlines.js", "pilot/document-export.js",
                    "pilot/sw.js", "pilot/manifest.webmanifest")
+          if (pathlib.Path('dist') / 'pilot/scoped-cases.js').is_file():
+              paths += ('pilot/scoped-cases.js',)
           expected = {p: hashlib.sha256((pathlib.Path('dist') / p).read_bytes()).hexdigest() for p in paths}
           deadline = time.monotonic() + 300
           while True:
@@ -60,7 +62,7 @@ jobs:
                   except Exception as exc:
                       mismatches.append(p + ": " + str(exc))
               if not mismatches:
-                  print("VERIFIED: all eight public assets match the checked-out Git revision")
+                  print("VERIFIED: all expected public assets match the checked-out Git revision")
                   break
               print("Not verified:", "; ".join(mismatches), flush=True)
               if time.monotonic() >= deadline:

@@ -206,11 +206,18 @@
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
     categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
+  // A missing optional case module must never prevent login or expose case data.
+  const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
+    ?window.giRealCases({client,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),pickMap:(points,done)=>incidentLocation.openPicker(points,done),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>{
+      // Case-panel cleanup must not dismiss a viewer owned by the open thread.
+      if(!incidentLocation.isThreadView())incidentLocation.closeView();
+    }})
+    :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
   let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
   function showLoggedOut() {
     $('authLoading').hidden=true;feedbackRetry=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
-    savedMapSeq++;incidentLocation.closeView();
+    savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
     feedbackVisibleCount=4;feedbackShowResolved=false;
@@ -247,7 +254,7 @@
     if(currentUser?.id!==actor)return false;
     if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
       $('workspace').hidden=true;
-      savedMapSeq++;incidentLocation.closeView();
+      savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
       throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
     }
@@ -352,6 +359,7 @@
   async function refreshWorkspace({appendTasks = false} = {}) {
     if(!currentUser || loading) return false;
     savedMapSeq++;
+    // The open thread rechecks its own row; account and role failures still clear it.
     if(!incidentLocation.isThreadView())incidentLocation.closeView();
     const uiState=captureWorkspaceUi();
     loading = true;
@@ -374,6 +382,9 @@
       $('withdrawRegistration').hidden=regState!=='active';
       $('teamNav').hidden=!staff();
       $('documentsNav').hidden=!canWriteDocuments();
+      $('realCasesNav').hidden=!(await realCases.gate());
+      if(currentUser?.id!==actor)return false;
+      if($('realCasesNav').hidden)realCases.clear();
       openPanel(activePanel);
       $('activateMaster').hidden = true;
       if(!approved()){
@@ -514,6 +525,7 @@
       renderFeedback();
       $('workspace').hidden=false;
       restoreWorkspaceUi(uiState);thread.restore();
+      if(activePanel==='realCases')await realCases.refresh();
       return true;
     } catch(error) {
       if(currentUser?.id!==actor)return false;
@@ -524,16 +536,18 @@
     } finally {loading=false;finish();}
   }
 
-  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
+  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',realCases:'Atvejai',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
   let feedbackOrigin='feedback', feedbackVisibleCount=4, feedbackShowResolved=false, feedbackQuickOrigin='tasks';
   function openPanel(name) {
-    if(!['tasks','time','incidents','documents','team','feedback'].includes(name))name='tasks';
+    if(!['tasks','time','incidents','realCases','documents','team','feedback'].includes(name))name='tasks';
+    if(name==='realCases'&&$('realCasesNav').hidden)name='tasks';
+    if(activePanel==='realCases'&&name!=='realCases')realCases.clear();
     if(name==='documents'&&!canWriteDocuments())name='tasks';
     if(name==='team'&&!staff())name='tasks';
     if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
     activePanel=name;
     $('quickFeedback').hidden=!approved();
-    for(const panel of ['tasks','time','incidents','documents','team','feedback']){
+    for(const panel of ['tasks','time','incidents','realCases','documents','team','feedback']){
       $(panel+'Section').hidden=panel!==name;
       const button=document.querySelector('[data-nav="'+panel+'"]');
       if(button) {
@@ -547,6 +561,7 @@
     if(!button)return;
     if(button.dataset.nav==='feedback')feedbackOrigin=activePanel;
     openPanel(button.dataset.nav);
+    if(activePanel==='realCases')realCases.open();
     if(button.dataset.nav==='feedback')$('feedbackContext').textContent='Pastaba apie: '+(panelTitles[feedbackOrigin]||'Programėlė');
   });
   $('captureIncident').addEventListener('click',()=>{
