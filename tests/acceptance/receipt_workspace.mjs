@@ -1,0 +1,307 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {createHash, webcrypto} from "node:crypto";
+
+function fixture() {
+  const folderMime = "application/vnd.google-apps.folder";
+  const original = Buffer.from([37, 80, 68, 70, 0, 255, 13, 10]);
+  const state = {drive:"fake-drive", loseUpload:false, reads:0, calls:0, uploads:0, folderWrites:0};
+  const folder = (id,name,parent,driveId="fake-drive") => ({id,name,parents:parent ? [parent] : [],driveId,mimeType:folderMime,trashed:false});
+  const files = new Map([["fake-root",folder("fake-root","Root")],["fake-year",folder("fake-year"," 2025\u00a0  m. ","fake-root")]]);
+  const media = new Map();
+  const reservations = new Map();
+  let sequence = 0;
+  const receipt = {
+    expenseId:"synthetic-expense", confirmedReceiptDate:"2025-03-01", journeyDate:"2025-02-28",
+    mimeType:"application/pdf", size:original.length,
+    sha256:createHash("sha256").update(original).digest("hex"),
+    readOriginal:async()=>{state.reads++; return original;}
+  };
+  const deps = {
+    driveId:"fake-drive", rootId:"fake-root", crypto:webcrypto,
+    loadAuthorizedReceipt:async id=>id === receipt.expenseId ? receipt : null,
+    reserveDriveId:async(key,binding,generate)=>{
+      if (!reservations.has(key)) {
+        const id = await generate();
+        if (!reservations.has(key)) reservations.set(key,{id,binding});
+      }
+      return reservations.get(key);
+    },
+    transport:async(raw, init)=>{
+      state.calls++;
+      const {origin,pathname,searchParams:q} = new URL(raw);
+      assert.equal(origin,"https://www.googleapis.com");
+      assert.equal(init.redirect,"error");
+      if (pathname === "/drive/v3/drives/fake-drive") return Response.json({id:state.drive});
+      if (pathname === "/drive/v3/files/generateIds") return Response.json({ids:[`fake-generated-${++sequence}`]});
+      assert.equal(q.get("supportsAllDrives"),"true");
+      if (pathname === "/drive/v3/files" && init.method !== "POST") {
+        assert.equal(q.get("corpora"),"drive");
+        assert.equal(q.get("driveId"),"fake-drive");
+        assert.equal(q.get("includeItemsFromAllDrives"),"true");
+        const parent = /^'([^']+)' in parents/.exec(q.get("q"))[1];
+        return Response.json({files:[...files.values()].filter(f=>!f.trashed && f.parents[0] === parent && f.mimeType === folderMime)});
+      }
+      if (pathname === "/drive/v3/files" && init.method === "POST") {
+        const {id,name,parents,mimeType} = JSON.parse(init.body);
+        assert.equal(mimeType,folderMime);
+        assert.ok(/^fake-generated-/.test(id));
+        state.folderWrites++;
+        if (files.has(id)) return new Response(null,{status:409});
+        files.set(id,folder(id,name,parents[0]));
+        return Response.json({id});
+      }
+      if (pathname === "/upload/drive/v3/files" && init.method === "POST") {
+        state.uploads++;
+        assert.equal(q.get("uploadType"),"multipart");
+        const boundary = init.headers["content-type"].split("boundary=")[1];
+        const body = Buffer.from(await init.body.arrayBuffer());
+        const prefix = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`;
+        const split = `\r\n--${boundary}\r\nContent-Type: application/pdf\r\n\r\n`;
+        const suffix = `\r\n--${boundary}--\r\n`;
+        assert.equal(body.subarray(0,prefix.length).toString(),prefix);
+        assert.equal(body.subarray(-suffix.length).toString(),suffix);
+        const end = body.indexOf(split);
+        assert.ok(end > prefix.length);
+        const metadata = JSON.parse(body.subarray(prefix.length,end).toString());
+        assert.ok(/^fake-generated-/.test(metadata.id));
+        if (files.has(metadata.id)) return new Response(null,{status:409});
+        const bytes = body.subarray(end+split.length,-suffix.length);
+        assert.deepEqual(bytes,original);
+        files.set(metadata.id,{...metadata,driveId:"fake-drive",trashed:false,size:String(bytes.length)});
+        media.set(metadata.id,bytes);
+        if (state.loseUpload) {state.loseUpload=false; throw new Error("synthetic lost upload response");}
+        return Response.json({id:metadata.id});
+      }
+      assert.match(pathname,/^\/drive\/v3\/files\/[\w-]+$/);
+      const id = pathname.split("/").at(-1);
+      if (!files.has(id)) return new Response(null,{status:404});
+      return q.get("alt") === "media" ? new Response(media.get(id)) : Response.json(files.get(id));
+    }
+  };
+  return {deps,state,files,media,receipt,folder};
+}
+
+test("Drive creates the missing confirmed-date month and reuses the original after an ambiguous upload outcome",async()=>{
+  const {deps,state,files,media,receipt} = fixture();
+  state.loseUpload = true;
+  await assert.rejects(deliverReceipt(deps,receipt.expenseId),/lost upload response/);
+  const result = await deliverReceipt({...deps},receipt.expenseId);
+  assert.deepEqual(await deliverReceipt({...deps},receipt.expenseId),result);
+  assert.equal(result.status,"drive_verified");
+  assert.equal(result.expenseId,receipt.expenseId);
+  assert.equal(state.uploads,1);
+  assert.equal(state.folderWrites,1);
+  const [month] = files.get(result.driveFileId).parents;
+  assert.equal(files.get(month).name,"03. kovas");
+  assert.deepEqual(files.get(month).parents,["fake-year"]);
+  assert.deepEqual(media.get(result.driveFileId),await receipt.readOriginal());
+  media.get(result.driveFileId)[0] ^= 1;
+  await assert.rejects(deliverReceipt(deps,receipt.expenseId),/byte integrity mismatch/);
+  assert.equal(state.uploads,1);
+});
+
+test("Drive rejects a wrong drive or root and whitespace-equivalent duplicate month folders before any write",async()=>{
+  for (const scenario of ["drive","root","month"]) {
+    const {deps,state,files,receipt,folder} = fixture();
+    if (scenario === "drive") state.drive = "fake-other-drive";
+    if (scenario === "root") files.get("fake-root").driveId = "fake-other-drive";
+    if (scenario === "month") {
+      files.set("fake-month-a",folder("fake-month-a","03. kovas","fake-year"));
+      files.set("fake-month-b",folder("fake-month-b"," 03.\u00a0 kovas ","fake-year"));
+    }
+    await assert.rejects(deliverReceipt(deps,receipt.expenseId),scenario === "month" ? /Ambiguous Drive folder/ : /Wrong Shared Drive/);
+    assert.equal(state.uploads + state.folderWrites,0);
+  }
+});
+
+test("cross-user denial touches neither original nor Google; invalid date and changed source bytes also stop before Google",async()=>{
+  const {deps,state,receipt} = fixture();
+  await assert.rejects(deliverReceipt({...deps,loadAuthorizedReceipt:async()=>null},receipt.expenseId),/not authorized/);
+  assert.equal(state.reads,0);
+  assert.equal(state.calls,0);
+  receipt.confirmedReceiptDate = "2025-02-29";
+  await assert.rejects(deliverReceipt(deps,receipt.expenseId),/Invalid confirmed receipt snapshot/);
+  assert.equal(state.reads,0);
+  receipt.confirmedReceiptDate = "2025-03-01";
+  receipt.sha256 = "0".repeat(64);
+  await assert.rejects(deliverReceipt(deps,receipt.expenseId),/Original receipt hash mismatch/);
+  assert.equal(state.calls,0);
+});
+import {createReceiptConfirmationHandler, deliverFuelReceipt, deliverReceipt} from "../../supabase/functions/receipt-workspace/workspace.mjs";
+import {mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+
+// Single-process test double: every operation reads the synthetic journal from disk.
+function fileKv(path) {
+  const read = () => JSON.parse(readFileSync(path,"utf8"));
+  const entry = (disk,key) => disk.entries[JSON.stringify(key)] ?? {value:null,versionstamp:null};
+  return {
+    get:async key => ({key,...entry(read(),key)}),
+    atomic() {
+      const checks = [], writes = [];
+      return {
+        check(...items) { checks.push(...items); return this; },
+        set(key,value) { writes.push([key,value]); return this; },
+        async commit() {
+          const disk = read();
+          if (checks.some(check => entry(disk,check.key).versionstamp !== check.versionstamp)) return {ok:false};
+          const versionstamp = String(++disk.version);
+          for (const [key,value] of writes) disk.entries[JSON.stringify(key)] = {value,versionstamp};
+          writeFileSync(`${path}.tmp`,JSON.stringify(disk));
+          renameSync(`${path}.tmp`,path);
+          return {ok:true};
+        }
+      };
+    }
+  };
+}
+
+test("confirmation policy denies a different owner and journal recovery does not repeat delivery",async t=>{
+  const {deps,receipt,receipts,state,history,rows,sheets} = fuelFixture();
+  const dir = mkdtempSync(join(tmpdir(),"receipt-workspace-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const journal = join(dir,"journal.json");
+  writeFileSync(journal,JSON.stringify({version:0,entries:{}}));
+  const eventId = "synthetic-confirmation";
+  Object.assign(receipt,{confirmed:true,confirmationEventId:eventId,deliveryKind:"fuel"});
+  const claim = {eventId,ownerId:receipt.ownerId,expenseId:receipt.expenseId,
+    type:"receipt.confirmed",scope:"receipt.workspace.deliver"};
+  const claims = new Map([["owner-proof",claim],["other-proof",{...claim,ownerId:"fake-other-owner"}]]);
+  const ownersLoaded = [];
+  const consumer = () => createReceiptConfirmationHandler({...deps,kv:fileKv(journal),
+    authenticateConfirmation:async proof => claims.get(proof),
+    loadConfirmedReceipt:async (owner,id) => {
+      ownersLoaded.push(owner);
+      return receipts.get(id); // Deliberately returns the existing foreign record too.
+    }
+  });
+  const statusKey = ["receipt-workspace:v1","receipt",receipt.expenseId];
+  await assert.rejects(consumer()(eventId,"other-proof"),/not authorized/);
+  assert.deepEqual(ownersLoaded,["fake-other-owner"]);
+  assert.equal(await readFileSync(journal,"utf8"),JSON.stringify({version:0,entries:{}}));
+  assert.equal(state.reads + state.calls + sheets.writes,0);
+
+  sheets.failure = "before";
+  await assert.rejects(consumer()(eventId,"owner-proof"),/Sheets append failed \(503\)/);
+  const checkpoint = (await fileKv(journal).get(statusKey)).value;
+  assert.equal(checkpoint.status,"drive_verified");
+  assert.equal(state.uploads,1);
+  assert.deepEqual(rows,[history]);
+  sheets.failure = "after";
+  await assert.rejects(consumer()(eventId,"owner-proof"),/lost Sheets response/);
+  assert.equal(sheets.writes,1);
+  const result = await consumer()(eventId,"owner-proof");
+  assert.equal(result.status,"sheets_verified");
+  assert.equal(result.driveFileId,checkpoint.result.driveFileId);
+  assert.equal(result.fuelLitres,16.5);
+  assert.deepEqual((await fileKv(journal).get(statusKey)).value.result,result);
+  const beforeReplay = {...state};
+  assert.deepEqual(await consumer()(eventId,"owner-proof"),result);
+  assert.deepEqual(state,beforeReplay);
+  assert.equal(state.uploads,1);
+  assert.equal(sheets.writes,1);
+  assert.equal(rows.length,2);
+});
+
+function fuelFixture() {
+  const f = fixture();
+  const {deps,receipt} = f;
+  Object.assign(receipt,{ownerId:"fake-owner",journeyId:"fake-journey",fuelLitres:16.5});
+  const receipts = new Map([[receipt.expenseId,receipt]]);
+  const journey = {id:receipt.journeyId,ownerId:receipt.ownerId,actualDate:"2025-02-28",
+    purpose:"=not a formula",route:"Synthetic A → B",actualKm:42.75,vehicleId:"fake-vehicle"};
+  const vehicle = {id:journey.vehicleId,ownerId:receipt.ownerId,verified:true};
+  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1"};
+  const history = ["2025-02-01","Historical purpose","Historical route",12,{formulaValue:"=SUM(D1:D1)"}];
+  const rows = [structuredClone(history)];
+  const reservations = new Map(), metadata = new Map();
+  const sheets = {failure:null,writes:0};
+  const driveTransport = deps.transport;
+  Object.assign(deps,{
+    loadAuthorizedReceipt:async id=>receipts.get(id),
+    loadFuelJourney:async(owner,id)=>owner === journey.ownerId && id === journey.id ? journey : null,
+    loadVerifiedVehicle:async(owner,id)=>owner === vehicle.ownerId && id === vehicle.id ? vehicle : null,
+    loadPersonalSheet:async()=>target,
+    reserveSheetMarker:async(key,book,binding)=>{
+      assert.equal(book,"fake-sheet");
+      if (!reservations.has(key)) reservations.set(key,{id:reservations.size+1,binding});
+      return reservations.get(key);
+    },
+    transport:async(raw,init)=>{
+      const url = new URL(raw);
+      if (url.origin !== "https://sheets.googleapis.com") return driveTransport(raw,init);
+      assert.equal(init.redirect,"error");
+      if (url.pathname === "/v4/spreadsheets/fake-sheet:batchUpdate") {
+        assert.equal(init.method,"POST");
+        const {requests} = JSON.parse(init.body);
+        assert.equal(requests.length,2);
+        const [{appendCells},{createDeveloperMetadata:{developerMetadata:marker}}] = requests;
+        assert.equal(appendCells.sheetId,0);
+        assert.equal(appendCells.fields,"userEnteredValue");
+        assert.equal(appendCells.rows.length,1);
+        assert.equal(appendCells.rows[0].values.length,4);
+        assert.deepEqual(marker.location,{sheetId:0});
+        if (sheets.failure === "before") {sheets.failure = null; return new Response(null,{status:503});}
+        if (metadata.has(marker.metadataId)) return new Response(null,{status:400});
+        metadata.set(marker.metadataId,marker);
+        rows.push(appendCells.rows[0].values.map(cell=>cell.userEnteredValue));
+        sheets.writes++;
+        if (sheets.failure === "after") {sheets.failure = null; throw new Error("synthetic lost Sheets response");}
+        return Response.json({replies:[{},{}]});
+      }
+      assert.match(url.pathname,/^\/v4\/spreadsheets\/fake-sheet\/developerMetadata\/\d+$/);
+      const marker = metadata.get(Number(url.pathname.split("/").at(-1)));
+      return marker ? Response.json(marker) : new Response(null,{status:404});
+    }
+  });
+  return {...f,receipts,journey,vehicle,target,history,rows,sheets};
+}
+
+test("fuel retries after Drive succeeds and appends kilometres once across two receipts",async()=>{
+  const {deps,receipt,receipts,state,files,history,rows,sheets} = fuelFixture();
+  sheets.failure = "before";
+  await assert.rejects(deliverFuelReceipt(deps,receipt.expenseId),/Sheets append failed \(503\)/);
+  assert.equal(state.uploads,1);
+  assert.deepEqual(rows,[history]);
+  sheets.failure = "after";
+  await assert.rejects(deliverFuelReceipt({...deps},receipt.expenseId),/lost Sheets response/);
+  assert.equal(sheets.writes,1);
+  const first = await deliverFuelReceipt({...deps},receipt.expenseId);
+  assert.equal(first.status,"sheets_verified");
+  assert.equal(first.fuelLitres,16.5);
+  assert.equal(state.uploads,1);
+  const second = {...receipt,expenseId:"synthetic-second-expense",confirmedReceiptDate:"2025-04-01",fuelLitres:8.25};
+  receipts.set(second.expenseId,second);
+  const result = await deliverFuelReceipt(deps,second.expenseId);
+  assert.equal(result.journeyId,first.journeyId);
+  assert.equal(result.fuelLitres,8.25);
+  assert.notEqual(result.driveFileId,first.driveFileId);
+  assert.equal(files.get(files.get(first.driveFileId).parents[0]).name,"03. kovas");
+  assert.equal(files.get(files.get(result.driveFileId).parents[0]).name,"04. balandis");
+  assert.equal(state.uploads,2);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula"},
+    {stringValue:"Synthetic A → B"},{numberValue:42.75}]]);
+});
+
+test("fuel rejects unconfirmed values and mismatched owner mappings before reading the original",async()=>{
+  for (const [change,error] of [
+    [({journey})=>{journey.actualDate = "2025-02-29";},/Invalid confirmed fuel journey/],
+    [({journey})=>{delete journey.actualKm;},/Invalid confirmed fuel journey/],
+    [({journey})=>{journey.route = " ";},/Invalid confirmed fuel journey/],
+    [({receipt})=>{receipt.fuelLitres = "16.5";},/Invalid fuel receipt linkage or litres/],
+    [({vehicle})=>{vehicle.verified = false;},/Vehicle not verified/],
+    [({target})=>{target.ownerId = "fake-other-owner";},/No verified personal fuel sheet mapping/]
+  ]) {
+    const f = fuelFixture();
+    change(f);
+    await assert.rejects(deliverFuelReceipt(f.deps,f.receipt.expenseId),error);
+    assert.equal(f.state.reads + f.state.calls + f.sheets.writes,0);
+    assert.deepEqual(f.rows,[f.history]);
+  }
+});
+test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
+  await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
+});

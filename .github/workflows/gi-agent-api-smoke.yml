@@ -1,0 +1,42 @@
+name: GI agent API one-shot smoke
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: gi-agent-api-smoke-20261130
+  cancel-in-progress: false
+jobs:
+  smoke:
+    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '85e39bab9a5b39190374efd94a086cd95503dcad' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Single bounded synthetic Responses API call (no repository checkout)
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, json, urllib.request, urllib.error, datetime
+          now=datetime.datetime.now(datetime.timezone.utc)
+          if not datetime.datetime(2026,11,30,8,26,tzinfo=datetime.timezone.utc)<=now<datetime.datetime(2026,11,30,11,0,tzinfo=datetime.timezone.utc):
+              raise SystemExit('STOP: outside authorized window')
+          key=os.environ.get('OPENAI_API_KEY','')
+          if not key:
+              raise SystemExit('BLOCKED: OPENAI_API_KEY not configured for this repository')
+          body={'model':'gpt-5.4-mini','input':'Synthetic connectivity test. Reply with exactly OK.','max_output_tokens':64,'reasoning':{'effort':'none'},'store':False}
+          req=urllib.request.Request('https://api.openai.com/v1/responses',data=json.dumps(body).encode(),headers={'Authorization':'Bearer '+key,'Content-Type':'application/json'},method='POST')
+          try:
+              with urllib.request.urlopen(req,timeout=40) as response:
+                  result=json.load(response)
+          except urllib.error.HTTPError as error:
+              raise SystemExit('BLOCKED: API HTTP '+str(error.code))
+          except Exception:
+              raise SystemExit('BLOCKED: API network or response error')
+          if result.get('status')!='completed':
+              raise SystemExit('BLOCKED: incomplete model response')
+          print('PASS: API model responded; usage:',json.dumps({k:result.get('usage',{}).get(k) for k in ['input_tokens','output_tokens','total_tokens']}))
+          PY

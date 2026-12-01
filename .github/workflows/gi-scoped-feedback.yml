@@ -1,0 +1,49 @@
+# V2 provisional feedback only; not a full release gate.
+# No secrets, no Supabase, no production; never a release gate by itself.
+name: GI scoped browser feedback
+on:
+  pull_request:
+    paths:
+      - 'pilot/scoped-cases.js'
+      - 'pilot/document-export.js'
+      - 'tests/acceptance/real_case_ui.py'
+      - '.github/workflows/gi-scoped-feedback.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gi-scoped-feedback-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  scoped-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      PLAYWRIGHT_BROWSERS_PATH: /tmp/gi-playwright
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: ${{ env.PLAYWRIGHT_BROWSERS_PATH }}
+          key: gi-scoped-playwright-ubuntu-24.04-${{ runner.arch }}-1.60.0
+      - name: Pinned browser tooling
+        run: |
+          python -m pip install playwright==1.60.0
+          python -m playwright install --with-deps chromium webkit
+      - name: Scoped browser test (mock SDK; no database)
+        run: python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/real_case_ui.py --mocked-sdk-only
+      - name: Publish bounded diagnostic
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi-ci-diagnostic
+          path: ${{ runner.temp }}/gi-ci-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 3

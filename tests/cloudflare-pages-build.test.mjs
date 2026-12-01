@@ -10,7 +10,7 @@ test('Cloudflare Pages bundle contains only public PWA assets',()=>{
   execFileSync(process.execPath,['scripts/build-pages.mjs'],{cwd:root});
   const required=[
     'index.html','sw.js','manifest.webmanifest','logo.png',
-    'pilot/index.html','pilot/app.js','pilot/privatumas.html',
+    'pilot/index.html','pilot/app.js','pilot/scoped-cases.js','pilot/privatumas.html',
     'pilot/sw.js','pilot/manifest.webmanifest','pilot/vendor/fflate-0.8.2.js','_headers'
   ];
   for(const file of required)assert.ok(existsSync(join(out,file)),file+' missing');

@@ -16,6 +16,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   local-attribution:
+    env:
+      GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -50,12 +52,20 @@ jobs:
           set -a
           source "$RUNNER_TEMP/gi-local.env"
           set +a
-          QA_PROJECT_BROWSER=1 GI_TEST_SDK="$RUNNER_TEMP/gi-project-sdk.js" python tests/acceptance/time_project_defaults.py
+          QA_PROJECT_BROWSER=1 GI_TEST_SDK="$RUNNER_TEMP/gi-project-sdk.js" python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/time_project_defaults.py
       - name: Run database advisors
-        run: supabase db advisors --local
+        run: python3 scripts/gi-ci-diagnostics.py -- supabase db advisors --local
       - name: Store exact recorded migration for audit
         uses: actions/upload-artifact@v4
         with:
           name: gi-project-default-migration
           path: supabase/migrations/*_gi_time_project_defaults.sql
           retention-days: 7
+      - name: Publish bounded synthetic failure diagnostic
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi-ci-diagnostic
+          path: ${{ runner.temp }}/gi-ci-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 3

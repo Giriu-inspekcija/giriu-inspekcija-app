@@ -388,3 +388,6 @@ if __name__=='__main__':
         member_id,member_email,_=fixture('access-ui')
         rpc('gi_approve_volunteer',{'p_user':member_id},login(user))
         exercise_access_ui(user,PASSWORD,member_id,member_email)
+
+    from real_case_core import exercise_real_case_core
+    exercise_real_case_core(login(user))

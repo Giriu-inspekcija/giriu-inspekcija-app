@@ -17,6 +17,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   restore-synthetic:
+    env:
+      GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -35,7 +37,7 @@ jobs:
       - name: Check guarded Auth compatibility parser
         run: |
           bash -n scripts/gi_restore.sh
-          python3 tests/acceptance/test_restore_auth_compat.py
+          python3 scripts/gi-ci-diagnostics.py -- python3 tests/acceptance/test_restore_auth_compat.py
       - name: Launch first disposable Supabase and generate synthetic private evidence
         run: |
           supabase init
@@ -51,7 +53,7 @@ jobs:
           set -a
           source "$RUNNER_TEMP/local-restore.env"
           set +a
-          python3 tests/acceptance/pilot.py
+          python3 scripts/gi-ci-diagnostics.py -- python3 tests/acceptance/pilot.py
       - name: Actually decrypt, restore and compare DB rows/RLS/Storage hashes in a SECOND disposable Supabase
         shell: bash
         run: |
@@ -59,4 +61,12 @@ jobs:
           set -a
           source "$RUNNER_TEMP/local-restore.env"
           set +a
-          bash tests/acceptance/isolated_restore_smoke.sh "$DB_URL" "$API_URL" "$SERVICE_ROLE_KEY"
+          python3 scripts/gi-ci-diagnostics.py -- bash tests/acceptance/isolated_restore_smoke.sh "$DB_URL" "$API_URL" "$SERVICE_ROLE_KEY"
+      - name: Publish bounded synthetic failure diagnostic
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: gi-ci-diagnostic
+          path: ${{ runner.temp }}/gi-ci-diagnostic.json
+          if-no-files-found: warn
+          retention-days: 3
