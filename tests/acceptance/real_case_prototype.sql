@@ -903,7 +903,8 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
    SELECT d.project_id,d.receipt_id FROM private.gi_real_receipt_delivery d
    JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
    JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(e.project_id,e.author_id,d.route_key)
-   JOIN private.gi_real_project_registry m ON m.project_id=d.project_id AND m.state='active'
+   JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+     AND m.state='active'
    WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
      AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
      AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=clock_timestamp())
@@ -942,7 +943,8 @@ BEGIN
    AND d.lease_id=p_lease AND d.lease_until>clock_timestamp()
    AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
    AND EXISTS(SELECT 1 FROM private.gi_real_project_registry m
-     WHERE m.project_id=d.project_id AND m.state='active' FOR SHARE OF m)
+     WHERE (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+       AND m.state='active' FOR SHARE OF m)
    AND EXISTS(SELECT 1 FROM private.gi_real_expenses e JOIN private.gi_real_receipt_routes r
      ON (r.project_id,r.user_id)=(e.project_id,e.author_id)
      WHERE (e.project_id,e.id)=(d.project_id,d.receipt_id) AND r.route_key=d.route_key)

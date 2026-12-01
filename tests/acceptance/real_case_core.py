@@ -811,6 +811,23 @@ def exercise_real_case_core(chief):
     try:
         assert resolve(key_a,'submit',fresh) is None
         assert resolve(replacement_key,'submit',fresh)==project
+        # The existing drive_stored lease is still eligible to record Sheets.
+        queued_filter=f"project_id='{project}' AND receipt_id='{routed['p_id']}'"
+        leased_filter=f"project_id='{project}' AND receipt_id='{leased_id}'"
+        delivery='private.gi_real_receipt_delivery'
+        sql(f"DO $$ DECLARE q jsonb; l jsonb; live_lease uuid; BEGIN "
+            f"SELECT to_jsonb(d) INTO STRICT q FROM {delivery} d WHERE {queued_filter} AND state='submitted'; "
+            f"SELECT to_jsonb(d),lease_id INTO STRICT l,live_lease FROM {delivery} d "
+            f"WHERE {leased_filter} AND state='drive_stored' AND lease_until>clock_timestamp(); "
+            "IF live_lease IS NULL THEN RAISE EXCEPTION 'Expected a live delivery lease'; END IF; "
+            f"IF {claim}('{project}','{routed['p_id']}') IS NOT NULL THEN "
+            "RAISE EXCEPTION 'Replacement registry key allowed an earlier claim'; END IF; "
+            f"IF {advance}('{project}','{leased_id}',live_lease,'sheets_recorded') IS DISTINCT FROM false THEN "
+            "RAISE EXCEPTION 'Replacement registry key allowed an earlier lease to advance'; END IF; "
+            f"IF (SELECT to_jsonb(d) FROM {delivery} d WHERE {queued_filter}) IS DISTINCT FROM q "
+            f"OR (SELECT to_jsonb(d) FROM {delivery} d WHERE {leased_filter}) IS DISTINCT FROM l THEN "
+            "RAISE EXCEPTION 'Denied worker operations changed a delivery'; END IF; END $$;")
+        print('PASS replacement registry key blocks queued claim and live leased advance without mutation',flush=True)
         assert rpc(workspace_projects,{},fresh)==[project]
         rpc(workspace_submit,routed,fresh,{400})
         assert expenses(other,expense_id=routed['p_id'])==[queued]
