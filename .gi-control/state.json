@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-staging-verified",
+  "status": "held",
+  "owner": "manual-business-control-wake-20261202-ocr-13805d47-01",
+  "mode": "manual",
+  "phase": "operator-wake",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2270,6 +2270,17 @@
         "comment": 7327891112,
         "snapshot": "6db6e6958e1dbf8368c5a56b027d021c54138931",
         "main": "023c63c7831a8e26d4943a129a9d0c7050308722"
+      },
+      "operator_wake": {
+        "marker": "GI_COORDINATOR_WAKE 20261202-ocr-13805d47-01",
+        "author_id": 358948849,
+        "session": "gi-receipt-ocr-20261201-01",
+        "pr": 107,
+        "head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
+        "status": "requested",
+        "signal_pr": 108,
+        "requested_at": "2026-12-01T23:58:46.898823+00:00",
+        "intended_effect": "one neutral wake comment; no production or paid worker invocation"
       }
     }
   },
@@ -2285,6 +2296,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T23:58:46.898823+00:00",
+  "target": {
+    "pr": 108,
+    "head": "13805d476cc1d24afdbe7368e1d8a2085c74a801"
+  }
 }
