@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-merge-v390-20261201",
+  "mode": "manual",
+  "phase": "merge-verified-v390",
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -1481,6 +1481,20 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T03:51:36.316Z",
+  "target": {
+    "pr": 101,
+    "head": "cc52c79de12516e130b6a4b6345fe9c5cacd47bf",
+    "base": "bce56ba54aae4476bdc508b034110637459d9056",
+    "production": true,
+    "side_effects": "squash merge gated public release; Cloudflare automatic deploy; no DB migration or edge deploy",
+    "previous_verified_main": "bce56ba54aae4476bdc508b034110637459d9056",
+    "previous_public_run": 46520532506,
+    "ci": [
+      46564846123,
+      46564846276,
+      46564846117,
+      46564846098
+    ]
+  }
 }
