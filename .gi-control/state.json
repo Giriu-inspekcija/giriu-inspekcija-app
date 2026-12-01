@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-disabled-receipt-edge-20261201",
-  "mode": "manual",
-  "phase": "production-disabled-edge-deploy-intent",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "production-closed-schema-and-edge-installed",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1930,6 +1930,16 @@
         "anon_expense_rpc": false
       },
       "next": "Never rerun the source migration; remote MCP version differs from repo version, reconcile explicitly later; keep both gates closed. Stage disabled receipt Edge, provision exact restricted worker/recovery secrets and approved project/route mappings, controlled live verification then release. #30 NO-GO."
+    },
+    "v4_production_edge": {
+      "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
+      "function": "receipt-workspace",
+      "version": 1,
+      "source_match": true,
+      "deploy_hash": "1e9bd8cee9a72d392848103850fe978ad722c2bdaa0dd7eec148e1dac8c6abaa",
+      "gateway": "handler checks Supabase Auth and recovery proof; verify_jwt=false for this endpoint only",
+      "status": "deployed but not activated; DB gates closed; no secret changes, no live invocation yet",
+      "next": "verify restricted worker/recovery configuration and approved registry/project/member/route mappings, configure recovery, test live controlled receipt, then v4.0 public release. Keep #30 closed."
     }
   },
   "recovery": {
@@ -1945,12 +1955,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
-    "production_mutation": true,
-    "edge": "receipt-workspace",
-    "expected": "deploy exact candidate; JWT gateway disabled only for this handler with explicit internal Auth/secret validation; both DB gates closed; no secret changes or external writes"
-  }
+  "target": null
 }
