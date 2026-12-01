@@ -58,7 +58,7 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "2bba49531400641feef360d9b31fff7e75ae1ddf",
     "api_max_usd": 8.0,
-    "api_reserved_usd": 0.0,
+    "api_reserved_usd": 0.65,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -68,20 +68,26 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
       "head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
-      "phase": "block-start",
+      "phase": "api-reserved",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
-      "used_calls": 0,
+      "used_calls": 1,
       "limit_calls": null,
-      "reserved_cents": 0,
+      "reserved_cents": 65,
       "limit_cents": 800,
       "complete": false,
       "blocks": [],
-      "v3_metrics": {},
+      "v3_metrics": {
+        "blocks": {
+          "Receipt OCR secure server and quota candidate": {
+            "developer_requests": 1
+          }
+        }
+      },
       "run_id": 46737539128,
       "reason": null,
-      "heartbeat": "2026-12-01T20:50:07.667921+00:00",
+      "heartbeat": "2026-12-01T20:50:21.951433+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -91,7 +97,9 @@
         46734133325
       ],
       "block_name": "Receipt OCR secure server and quota candidate",
-      "block_base": "2bba49531400641feef360d9b31fff7e75ae1ddf"
+      "block_base": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+      "last_request_context_bytes": 11407,
+      "last_request_effort": "medium"
     },
     "release_ci": [
       46457009362,
