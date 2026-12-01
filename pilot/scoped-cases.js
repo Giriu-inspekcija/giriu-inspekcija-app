@@ -58,9 +58,10 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   }
   // Keep one request UUID per form; a retry after an ambiguous network result
   // uses the identical ID. Server-side idempotency and revision guards remain authoritative.
-  function mutationForm(parent,label,fields,method,payload,after,stamp,uid){
-    if(!isStaff())return;
+  function mutationForm(parent,label,fields,method,payload,after,stamp,uid,authorScope=null){
     const lockLetterInputs=method==='gi_real_letter_change';
+    const canWrite=()=>authorScope ? lockLetterInputs&&!isStaff() : isStaff();
+    if(!canWrite())return;
     const requestId=uuid(),details=node('details',null,{className:'card'}),form=node('form');
     details.append(node('summary',label),form);parent.append(details);
     const inputs={};
@@ -84,7 +85,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     let retryArgs=null;
     form.addEventListener('submit',async e=>{
       e.preventDefault();
-      if(writing||!live(stamp,uid)||!isStaff())return;
+      if(writing||!live(stamp,uid)||!canWrite())return;
       const values=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));
       let args;
       try{args=payload(values,requestId)}catch(error){
@@ -101,9 +102,16 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       let confirmed=false,result;
       try{
         const allowed=await gate();
-        if(!live(stamp,uid)||!isStaff())return;
+        if(!live(stamp,uid)||!canWrite())return;
         if(!allowed){status.textContent='Atvejų darbo vieta šiuo metu neaktyvi. Pakeitimai neišsaugoti.';return;}
+        if(authorScope){
+          if(!['save','submit'].includes(args.p_action)||args.p_scope!==authorScope.p_scope||args.p_target!==authorScope.p_target)return;
+          const permitted=await rpc('gi_real_letter_access_state',authorScope).catch(()=>false);
+          if(!live(stamp,uid)||!canWrite())return;
+          if(permitted!==true){status.textContent='Raštų rengimo leidimas nepatvirtintas. Pakeitimai neišsaugoti.';return;}
+        }
         retryArgs=args;result=await rpc(method,args);
+        if(lockLetterInputs&&result!==args.p_revision+1)throw Error('unconfirmed');
         if(method==='gi_real_add_response'&&result!==requestId)throw Error('unconfirmed');
         confirmed=true;
         if(live(stamp,uid)){status.textContent='Išsaugota serveryje.';retryArgs=null}
@@ -609,7 +617,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         const editing=section('Atvejo tvarkymas');root.append(editing);editCase(editing,scope,desc,stamp,uid);
         if(isCase)void retentionReviews(scope,stamp,uid);
         await officialLetters(scope,stamp,uid);
-      }
+      }else await volunteerLetters(scope,stamp,uid);
+
     }catch{if(live(stamp,uid)){selected=null;root.replaceChildren(button('← Atvejų sąrašas',()=>open()));message(root,'Nepavyko patikrinti informacijos prieigos. Atnaujinkite sąrašą.')}}
   }
   async function retentionReviews(scope,stamp,uid){
