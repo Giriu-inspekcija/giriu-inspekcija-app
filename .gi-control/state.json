@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 67,
       "limit_calls": 77,
       "reserved_cents": 4392,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:46:41.470939+00:00",
+      "heartbeat": "2026-12-01T01:46:52.407513+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -229,27 +229,27 @@
         }
       ],
       "last_review": {
-        "head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+        "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
         "block": "Authorized official letters and related work",
         "criteria": {
           "L1": {
-            "verdict": "missing",
-            "reference": "`real_case_prototype.sql`: `gi_real_volunteer_letter_access`, `gi_real_letter_own_read`, and `gi_real_letter_change` enforce exact-scope enablement, current eligibility, ownership, and save/submit-only access for volunteers. `real_case_core.py` exercises these guards over REST.",
-            "gap": "`pilot/scoped-cases.js` mounts `officialLetters` only for staff, and `mutationForm` also rejects non-staff. An authorized volunteer cannot draft or submit in the PWA. The staff sharing UI cannot grant or revoke letter enablement, and `gi_real_scope_list` does not surface scopes that qualify solely through an active assignment and letter enablement."
+            "verdict": "met",
+            "reference": "In real_case_prototype.sql, gi_real_volunteer_letter_access requires a valid session, an eligible volunteer, explicit enablement for the exact scope, and document access or active work in that scope. gi_real_letter_own_read limits reads to the volunteer's own letters, and gi_real_letter_change rechecks access before accepting a write or replay and limits volunteers to saving or submitting their own letters. scoped-cases.js mirrors those guards. real_case_core.py verifies staff-draft isolation, denied self-approval, and denial after revocation.",
+            "gap": ""
           },
           "L2": {
             "verdict": "met",
-            "reference": "`real_case_prototype.sql`: `gi_real_letter_change` appends snapshots, requires a different staff reviewer, and deduplicates identical requests; `gi_real_add_response` preserves the exact-scope work relation and same-request retry. `real_case_core.py` checks the revision sequence, direct rewrite denial, independent approval, replay, and the response relation. The successful synthetic browser step covers unchanged approval and response retries, historical DOCX exporter inputs, and current-version print markup. Approval only records an unsigned version; it does not sign or send.",
+            "reference": "gi_real_letter_change enforces a distinct staff reviewer and appends snapshots without signing or sending. real_case_core.py verifies the return, revision, resubmission, and approval sequence, rejects a direct history rewrite, and reads back the institution response's exact-scope work association. real_case_ui.py checks the selected historical snapshot passed to DOCX export, the print output, and identical-payload retries after lost approval and response acknowledgements.",
             "gap": ""
           },
           "L3": {
-            "verdict": "missing",
-            "reference": "`real_case_core.py` covers volunteer save/submit, cross-scope denial, staff-history isolation, denied volunteer review, and replay denial after grant removal. In `real_case_ui.py`, the letter mock is staff-only; the final volunteer assertion expects the whole letters section to be absent. The change manifest shows no test edits.",
-            "gap": "Add browser assertions for authorized volunteer draft/submit, hidden staff drafts and review controls, and denial from an already-open form after revocation. Add letter-specific REST assertions that a stale session and the loss of a previously qualifying assignment deny own reads, writes, and replay. Keep the existing staff review, retry, and export assertions."
+            "verdict": "met",
+            "reference": "real_case_ui.py exercises staff grant and revoke controls, volunteer draft and submit, filtering of injected staff rows, hidden review controls, and no write or retry after revocation in Chromium and WebKit with a synthetic SDK. real_case_core.py exercises REST denials for wrong scope, forbidden review actions, revoked enablement, document access and work assignment, and a stale pre-suspension token. The trusted exact-head journey run 46555351838 passed; the manifest shows additions only in both acceptance test files.",
+            "gap": ""
           }
         },
-        "summary": "At `1ce782dd662d25b3b14261818c7b18f13ed3c9e8`, the verified equivalent-app-tree CI supports the existing staff workflow and volunteer REST guards. It does not establish the missing volunteer PWA flow or its acceptance coverage.",
-        "release_limitations": "Synthetic acceptance only. No physical-device or printer testing, production deployment, or live Workspace integration was verified."
+        "summary": "All three criteria are met at bba3f1fe236a6704207375897125e097cc82b5a5 within the supplied synthetic acceptance scope.",
+        "release_limitations": "The letter browser tests use a synthetic SDK, a DOCX export spy, and intercepted printing. They do not establish physical-device behavior, native printing, production deployment, or live institution or Workspace operation."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -265,7 +265,8 @@
             "review_requests": 2,
             "review_returns": 1,
             "developer_requests": 4,
-            "deferred_reviews": 3
+            "deferred_reviews": 3,
+            "review_accepts": 1
           }
         }
       },
