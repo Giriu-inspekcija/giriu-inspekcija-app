@@ -1376,9 +1376,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
          ELSE '{}'::jsonb END
       ELSE '{}'::jsonb END
     || CASE WHEN d.receipt_id IS NOT NULL THEN jsonb_build_object('delivery',jsonb_build_object(
-      'state',d.state,'kind',d.kind,'journey_id',d.journey_id,'submitted_at',d.submitted_at,
+      'state',CASE WHEN d.attempt_count=5 AND (d.state='retry'
+        OR (d.state IN ('processing','drive_stored') AND d.lease_until<=statement_timestamp()))
+        THEN 'operator_attention' ELSE d.state END,
+      'kind',d.kind,'journey_id',d.journey_id,'submitted_at',d.submitted_at,
       'processing_at',d.processing_at,'drive_stored_at',d.drive_stored_at,
-      'sheets_recorded_at',d.sheets_recorded_at,'retry_after',d.retry_after)) ELSE '{}'::jsonb END
+      'sheets_recorded_at',d.sheets_recorded_at,
+      'retry_after',CASE WHEN d.attempt_count<5 THEN d.retry_after END)) ELSE '{}'::jsonb END
   FROM private.gi_real_expenses e
   LEFT JOIN private.gi_real_receipt_delivery d ON d.project_id=e.project_id AND d.receipt_id=e.id
   WHERE e.project_id=p_project AND (p_id IS NULL OR e.id=p_id) AND (p_after IS NULL OR e.id>p_after)

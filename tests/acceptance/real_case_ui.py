@@ -538,6 +538,18 @@ def run_disposable_receipt_browser():
             page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
             ordinary.get_by_text('Kvito pristatymas: Apdorojama',exact=True).wait_for()
             assert ordinary.get_by_text('Pateikta',exact=True).is_visible()
+            ordinary_target=f"WHERE project_id='{project}' AND receipt_id='{common_id}'"
+            expire_ordinary=lambda:sql("UPDATE private.gi_real_receipt_delivery "
+                                       f"SET lease_until=clock_timestamp()-interval '1 second' {ordinary_target};")
+            for _ in range(4):
+                expire_ordinary()
+                assert loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))['state']=='processing'
+            assert lookup(common_id)['data'][0]['delivery']['state']=='processing'
+            expire_ordinary()
+            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            ordinary.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
+            assert ordinary.get_by_text('Pateikta',exact=True).is_visible() and ordinary.locator('time').count()==0
+            assert fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).is_visible()
             print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs, original bytes and scoped browser refresh')
 
             # Exercise provider calls through the worker, not fixture-supplied success transitions.
@@ -734,6 +746,25 @@ def run_disposable_receipt_browser():
             with page.expect_download() as downloaded:
                 card.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
             assert downloaded.value.suggested_filename=='workspace.pdf' and downloaded.value.path().read_bytes()==large
+            # The final failed attempt must retain its Drive checkpoint, not advertise a sixth attempt.
+            sql(f"UPDATE private.gi_real_receipt_delivery SET attempt_count=4 "
+                f"WHERE project_id='{project}' AND receipt_id='{mobile_id}';")
+            mobile_key=f"'{project}','{mobile_id}'"
+            last=UUID(loads(sql(f'SELECT private.gi_real_claim_receipt_delivery({mobile_key});'))['lease_id'])
+            assert sql(f"SELECT private.gi_real_advance_receipt_delivery({mobile_key},'{last}',"
+                       "'drive_stored','SyntheticMobileDriveRef');")=='t'
+            checkpoint=lookup(mobile_id)['data'][0]['delivery']['drive_stored_at']
+            assert checkpoint
+            assert sql(f"SELECT private.gi_real_advance_receipt_delivery({mobile_key},'{last}','retry',NULL);")=='t'
+            exhausted=lookup(mobile_id)['data'][0]['delivery']
+            assert exhausted['state']=='operator_attention' and exhausted['retry_after'] is None
+            assert exhausted['drive_stored_at']==checkpoint and exhausted['sheets_recorded_at'] is None
+            assert not {'lease_id','drive_ref','attempt_count'}.intersection(exhausted)
+            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            card.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
+            assert card.get_by_text('Originalas jau išsaugotas Drive.',exact=True).is_visible()
+            assert card.get_by_text('Pateikta',exact=True).is_visible() and card.locator('time').count()==0
+            assert card.get_by_text('Kvito pristatymas: Laukiama pakartotinio bandymo',exact=True).count()==0
             print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
             page.evaluate('asReceiptReviewer()')
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'

@@ -832,15 +832,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             const labels=new Map([
               ['submitted','Pateikta pristatyti'],['processing','Apdorojama'],
               ['drive_stored','Originalas išsaugotas Drive'],['sheets_recorded','Įrašyta Sheets'],
-              ['retry','Laukiama pakartotinio bandymo']
+              ['retry','Laukiama pakartotinio bandymo'],['operator_attention','Reikia administratoriaus pagalbos']
             ]);
             const delivery=node('div');delivery.style.overflowWrap='anywhere';card.append(delivery);
             message(delivery,'Kvito pristatymas: '+(labels.get(d.state)||'Nežinoma būsena'));
             message(delivery,'Kvito ID: '+x.id);
             if(d.kind==='fuel'&&d.journey_id)message(delivery,'Kelionės ID: '+d.journey_id);
-            if(d.state==='retry'){
+            if(d.state==='retry'||d.state==='operator_attention'){
               if(d.drive_stored_at)message(delivery,'Originalas jau išsaugotas Drive.');
-              if(d.retry_after){
+              if(d.state==='retry'&&d.retry_after){
                 const line=node('p','Kitas bandymas ne anksčiau kaip: ',{className:'small'});
                 line.append(node('time',new Date(d.retry_after).toLocaleString('lt-LT'),{dateTime:d.retry_after}));
                 delivery.append(line);
