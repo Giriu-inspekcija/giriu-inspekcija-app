@@ -509,6 +509,7 @@ body.map-lock{overflow:hidden}
     <button type="button" data-nav="tasks" aria-current="page">Darbai</button>
     <button type="button" data-nav="time">Valandos</button>
     <button type="button" data-nav="incidents">Įvykiai</button>
+    <button type="button" data-nav="realCases" id="realCasesNav" hidden>Atvejai</button>
     <button type="button" data-nav="documents" id="documentsNav" hidden>Dokumentai</button>
     <button type="button" data-nav="team" id="teamNav" hidden>Komanda</button>
     <button type="button" data-nav="feedback">Pastabos</button>
@@ -728,6 +729,7 @@ body.map-lock{overflow:hidden}
     </form>
     </details><h3>Pranešimų sąrašas</h3><div id="incidentsList"></div>
   </section>
+  <section id="realCasesSection" class="workspace-section" hidden aria-label="Atvejai"></section>
   <section id="documentsSection" class="workspace-section" hidden>
     <h2>Dokumentai</h2>
     <div class="doc-help"><b>GI dokumentų šablonai</b>
@@ -817,6 +819,7 @@ body.map-lock{overflow:hidden}
 </dialog>
 <script defer src="./team-thread.js"></script>
 <script defer src="./incident-location.js"></script>
+<script defer src="./scoped-cases.js"></script>
 <script defer src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator) {
