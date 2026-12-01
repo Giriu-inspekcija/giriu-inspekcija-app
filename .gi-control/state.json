@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "073bfabfc5797ec54fa0dd5217c06247d51eef44",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "publish-pending",
       "used_calls": 66,
       "limit_calls": 77,
       "reserved_cents": 4320,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:40:47.686038+00:00",
+      "heartbeat": "2026-12-01T01:41:04.265816+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -198,8 +198,8 @@
       "ci_seconds": 7421.4,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-      "pending_parent": null,
-      "pending_commit": null,
+      "pending_parent": "073bfabfc5797ec54fa0dd5217c06247d51eef44",
+      "pending_commit": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "final_ci": [
         {
           "id": 46516523052,
