@@ -142,7 +142,11 @@ $receipts$;
 SELECT 'storage-policy', to_jsonb(p) FROM pg_policies p
 WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
 ORDER BY p.policyname COLLATE "C";
-SELECT 'receipt-access-function', n.nspname, p.oid::regprocedure, md5(pg_get_functiondef(p.oid)), p.proacl
+-- Compare every ACL item, including grantor and grant options, independent of array order.
+SELECT 'receipt-access-function', n.nspname, p.oid::regprocedure, md5(pg_get_functiondef(p.oid)),
+  CASE WHEN p.proacl IS NOT NULL THEN
+    ARRAY(SELECT item::text FROM unnest(p.proacl) AS acl(item) ORDER BY item::text COLLATE "C")
+  END
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE (n.nspname='private' AND p.proname IN (
   'gi_real_receipt_upload_allowed','gi_real_receipt_download_allowed','gi_real_expense_access',
@@ -336,6 +340,19 @@ SELECT format('DO %L;', format(
 FROM pg_policies p
 WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
 ORDER BY p.policyname COLLATE "C";
+SQL
+# The source snapshot already requires these effective grants. Reapply the
+# exact client contract after the schema dump so target defaults cannot retain
+# PUBLIC/anon EXECUTE. Leave other principals and private worker grants alone.
+cat >> "$tmp/snapshot/schema.sql" <<'SQL'
+REVOKE EXECUTE ON FUNCTION public.gi_real_resolve_expense_project(text,text),
+  public.gi_real_workspace_receipt_projects(),
+  public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text)
+  FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.gi_real_resolve_expense_project(text,text),
+  public.gi_real_workspace_receipt_projects(),
+  public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text)
+  TO authenticated;
 SQL
 # Probe the restored public route after the privileged byte checks below.
 verify_private_receipt_routes() {

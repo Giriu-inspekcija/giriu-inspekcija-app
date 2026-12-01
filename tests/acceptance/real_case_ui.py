@@ -371,10 +371,18 @@ def run_disposable_receipt_browser():
             submit=lambda args:page.evaluate("args=>realRpc('gi_real_submit_workspace_receipt',args)",args)
             lookup=lambda rid:page.evaluate("args=>realRpc('gi_real_project_expenses',args)",
                                             {'p_project':project,'p_id':rid,'p_after':None})
-            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic_other');")
-            assert submit(common)['error']['code']=='42501'
+            registry_key='synthetic-browser-'+project
+            sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{registry_key}','{project}','active');"
+                f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic_other');")
+            assert submit(common)['error']['code']=='42501'  # Active binding, no submitter route.
             assert lookup(common['p_id'])=={'data':[],'error':None}
-            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{submitter}','synthetic_owner');")
+            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{submitter}','synthetic_owner');"
+                f"DELETE FROM private.gi_real_project_registry WHERE external_id='{registry_key}';")
+            assert page.evaluate("realRpc('gi_real_workspace_receipt_projects')")=={'data':[],'error':None}
+            assert submit(common)['error']['code']=='42501'  # Route and membership, no binding.
+            assert lookup(common['p_id'])=={'data':[],'error':None}
+            sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{registry_key}','{project}','active');")
+            assert page.evaluate("realRpc('gi_real_workspace_receipt_projects')")=={'data':[project],'error':None}
             assert submit({**common,'p_expected_user':reviewer})['error']['code']=='42501'
 
             # Exercise the public SQL RPC as authenticated, not the HTTP gateway's JWT filter.
