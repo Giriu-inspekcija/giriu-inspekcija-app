@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 45,
       "limit_calls": 77,
       "reserved_cents": 2925,
@@ -150,7 +150,7 @@
       "block_index": 4,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:08:22.190157+00:00",
+      "heartbeat": "2026-12-01T00:08:29.929237+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -202,22 +202,22 @@
         }
       ],
       "last_review": {
-        "head": "9f0f2bb369f4966a6ce23fcf5139b52b52b05183",
+        "head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c",
         "block": "Receipt Workspace mobile submission and durable delivery status",
         "criteria": {
           "D4": {
             "verdict": "missing",
-            "reference": "`tests/acceptance/real_case_prototype.sql`: `gi_real_submit_workspace_receipt` checks the authenticated user and project route, stores stable receipt and fuel journey IDs, and exposes delivery status through the existing author/reviewer scope. `pilot/scoped-cases.js`: `expenseSection` and `storeExpenseReceipt` still use the legacy submit/finalize RPCs.",
-            "gap": "The mobile form has no fuel category or travel confirmation fields, never calls the Workspace intake RPC, and does not display the returned delivery status. The prototype inserts `submitted` rows but has no worker or transition path to persist `processing`, `drive_stored`, `sheets_recorded`, or `retry`."
+            "reference": "tests/acceptance/real_case_prototype.sql: gi_real_submit_workspace_receipt, gi_real_claim_receipt_delivery, and gi_real_advance_receipt_delivery provide scoped intake, stable receipt and fuel journey IDs, and five durable states. gi_real_project_expenses exposes delivery status through the existing receipt permissions. Exact-head CI run 46542008751 passed the disposable receipt journey, which drives transitions directly through SQL.",
+            "gap": "pilot/scoped-cases.js still submits through the legacy receipt RPCs. It has no fuel travel confirmation fields, does not call the Workspace intake RPC, and renders only the expense review state, not delivery progress. The supplied flow also has no worker connecting the private state machine to Drive and Sheets through an injected transport."
           },
           "D5": {
             "verdict": "missing",
-            "reference": "`tests/acceptance/real_case_ui.py`: `run_disposable_receipt_browser` checks fuel/non-fuel validation, wrong-user routing and identity rejection, same-ID replay, changed-travel conflict, and exact inline PDF bytes. `run_real_receipt_storage` retains the legacy byte-for-byte download and revoked-access checks. Exact-head CI runs 46541090372 and 46541095279 passed.",
-            "gap": "No test submits through the Workspace RPC with the correctly mapped user's expired or invalidated session and asserts rejection with no receipt or delivery row. The identity mismatch and reviewer switch test different conditions. The supplied candidate also lacks a Receipt Workspace runbook specifying production route and worker configuration, migration order, and deployment preflight."
+            "reference": "tests/acceptance/real_case_ui.py: run_disposable_receipt_browser covers valid fuel and non-fuel payloads, invalid travel, wrong-user mapping, and same-ID replay; run_real_receipt_storage checks original bytes and revoked download access. Exact-head CI runs 46542003493 and 46542008751 passed the existing checks. The SQL fixture's deployment preflight documents migration order, private routing and worker configuration, verification, and rollback.",
+            "gap": "No Workspace intake test submits with a stale session for the correctly mapped user and verifies rejection without creating a receipt or delivery row. The expected-user mismatch and reviewer permission checks do not exercise that case."
           }
         },
-        "summary": "The candidate adds scoped, idempotent server intake with synthetic coverage. It does not yet connect the mobile form to that intake or advance delivery beyond `submitted`.",
-        "release_limitations": "Evidence is limited to isolated synthetic CI. Physical phone behavior, live Google Workspace integration, and production migration or deployment were not verified."
+        "summary": "The disposable backend demonstrates authorized intake and durable delivery states, and the legacy receipt tests pass. Mobile Workspace submission and status display are not wired, and stale-session rejection is not tested at the Workspace intake boundary.",
+        "release_limitations": "Synthetic acceptance only. No physical phone or camera testing, live Google Workspace integration, or production migration, deployment, or preflight was verified."
       },
       "retry_count": 1
     },
