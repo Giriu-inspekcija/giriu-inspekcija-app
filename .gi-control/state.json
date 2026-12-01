@@ -3,7 +3,7 @@
   "status": "free",
   "owner": null,
   "mode": null,
-  "phase": "production-routes-live-pass-scheduler-pending",
+  "phase": "production-scheduler-config-pass-awaiting-execution",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1980,6 +1980,14 @@
       "runtime": "enabled, database gates closed",
       "scheduler": "pg_net extension installed then reverted without queued requests because managed ACLs leave request queue headers visible to PUBLIC; never transmit recovery secret via pg_net until ACL fixed",
       "next": "secure trusted external scheduler or owner-approved alternative; no financial writes; controlled actual receipt and public release pending"
+    },
+    "v4_recovery_scheduler": {
+      "operator_result": "SCHEDULER CONFIG PASS | 3/3 ENABLED | GATES CLOSED | WRITES 0",
+      "provider": "Google Cloud Scheduler",
+      "schedule": "every minute",
+      "jobs": 3,
+      "execution_verified": false,
+      "next": "verify each job lastAttemptTime and status code, without headers; then controlled release and real receipt acceptance"
     }
   },
   "recovery": {
