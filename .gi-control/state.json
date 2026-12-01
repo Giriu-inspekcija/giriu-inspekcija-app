@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v401-browser-regression-20261201",
-  "mode": "manual",
-  "phase": "fix-browser-test-locator",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v4.0.1-browser-regression-fixed-ci-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2017,21 +2017,47 @@
     },
     "v4_feedback_hotfix": {
       "pr": 105,
-      "head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
+      "head": "2940095cbe580176bdb0e6331cacafaf189a2f57",
       "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
       "static_run": 46718334042,
       "static": "success",
       "preview": "success",
       "attribution_run": 46718333885,
       "browser_run": 46718334086,
-      "other_checks": "in_progress",
+      "other_checks": "new exact head CI pending",
       "merged": false,
       "public_verified": false,
       "feedback_resolution": "original feedback rows untouched; mobile bug not yet device-verified",
       "ocr_issue": 106,
-      "next": "verify exact head/base and all candidate CI success, then merge and verify public asset status; no sensitive-case or fuel activation, no AI calls",
+      "next": "verify exact head CI then merge and public assets; real nonfuel receipt; no new paid agent",
       "attribution": "success",
-      "browser": "failure: test locator matched intake and review status elements"
+      "browser": "failure: test locator matched intake and review status elements",
+      "prior_head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
+      "prior_checks": {
+        "static": "success",
+        "attribution": "success",
+        "browser": "failure: ambiguous role=status locator after review auto-load"
+      },
+      "correction": "test-only: scope locator to receipt intake; no application or security change"
+    },
+    "v4_next_plan": {
+      "sequence": [
+        {
+          "version": "4.0.1",
+          "pr": 105,
+          "scope": "usability and error recovery; actual phone/receipt confirmation"
+        },
+        {
+          "version": "4.0.2",
+          "issue": 106,
+          "scope": "one server-side vision request per authorized receipt, editable extracted data, date-based sorting, manual fallback, bounded spend; reuse current storage/delivery"
+        },
+        {
+          "version": "4.0.3",
+          "scope": "approved owner/vehicle/sheet mappings; actual journey purpose/route/km from confirmed records; real fuel acceptance"
+        }
+      ],
+      "constraints": "General GI accounting not ALF by default; do not repeat already verified backup/WIF/recovery setup; retain case #30 closed; no fabricated finance or journey values; no unapproved new spend; existing scheduler independent of AI."
     }
   },
   "recovery": {
@@ -2047,9 +2073,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "pr": 105,
-    "head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
-    "expected": "test-only locator scoping to receipt intake; no weaker checks; retain distinct review and auto default"
-  }
+  "target": null
 }
