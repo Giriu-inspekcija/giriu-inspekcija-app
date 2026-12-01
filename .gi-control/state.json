@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "48cda1ae32716aefc18e2bf56c7cbb1e35a7afab",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "testing",
+      "phase": "tested",
       "used_calls": 91,
       "limit_calls": null,
       "reserved_cents": 6201,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:04:16.265566+00:00",
+      "heartbeat": "2026-12-01T11:05:03.138746+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -111,13 +111,13 @@
       "candidate_head": "48cda1ae32716aefc18e2bf56c7cbb1e35a7afab",
       "last_ci": [
         {
-          "id": 46632197098,
+          "id": 46632878674,
           "name": "Synthetic pilot static contract checks",
           "result": "success",
-          "head": "90226ef5d878cb7bde5dd7e1c8337d8e9d7b3430"
+          "head": "48cda1ae32716aefc18e2bf56c7cbb1e35a7afab"
         }
       ],
-      "ci_seconds": 9321.799999999997,
+      "ci_seconds": 9359.099999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "pending_parent": null,
