@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "4acc2d4e92512cadd81e240ec399030010cad7be",
+    "agent_target": "be5b5a14d7467088ef913bed096e8a906e3b7615",
     "api_max_usd": 71.84,
     "api_reserved_usd": 59.19,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "4acc2d4e92512cadd81e240ec399030010cad7be",
+      "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 88,
       "limit_calls": null,
       "reserved_cents": 5919,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:51:36.324156+00:00",
+      "heartbeat": "2026-12-01T10:51:49.082563+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 3400.2,
-      "candidate_head": "4acc2d4e92512cadd81e240ec399030010cad7be",
+      "candidate_head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
       "last_ci": [
         {
           "id": 46630343850,
@@ -120,8 +120,8 @@
       "ci_seconds": 8990.599999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "4acc2d4e92512cadd81e240ec399030010cad7be",
-      "pending_commit": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
@@ -147,11 +147,7 @@
         "release_limitations": "This review does not verify a generated versioned migration or its rehearsal, production deployment or restore, real registry and Workspace configuration, production-worker reads of claimed Storage objects, live Drive or Sheets delivery, or physical-phone behavior."
       },
       "retry_count": 1,
-      "partial_next": {
-        "head": "4acc2d4e92512cadd81e240ec399030010cad7be",
-        "block": "Production receipt worker and final activation integration",
-        "feedback": "\nAuthor incomplete: Added the non-fuel receipt worker core: exact-owner authorization, lease and route rechecks, durable Drive ID reservations, private-original verification through the existing adapter, and a terminal Drive checkpoint. The Edge entry point is still disabled. Fuel delivery, scheduled recovery, and mobile invocation are not yet wired.\nContinue: Wire the Edge entry point to Supabase Auth and the owner-check RPC, a dedicated database role with access only to the worker function, an exact private Storage GET, and a server-issued Google token. Then add bounded queue recovery and fuel Sheets delivery with the approved template fingerprint and A:D mapping. Verify those boundaries with injected transport before enabling the mobile invocation.\nAuthor incomplete: Replace the unconditional Edge 503 with a gated non-fuel delivery endpoint. It verifies the caller with Supabase Auth, checks exact receipt ownership under the same JWT, and uses the existing worker and Drive adapter. Private Storage reads use the caller’s scope rather than a service-role key. Fuel delivery, independent recovery, and mobile invocation are not yet wired.\nContinue: Extend the private SQL boundary with bounded due-job recovery and a lease-scoped original read that does not depend on a browser JWT. Then wire fuel delivery: verify the approved template fingerprint and headers, reserve Sheets metadata durably, and assert the exact A:D row and lost-acknowledgment behavior before enabling mobile invocation."
-      },
+      "partial_next": null,
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
