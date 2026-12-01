@@ -73,6 +73,30 @@ test('quota, duplicate, premature retry, stale scope and unknown reservations ne
   }
 });
 
+test('quota RPC uses caller scope and only a successful scalar reservation reaches the provider', async () => {
+  const {createSupabaseReceiptReservation} = await import('../supabase/functions/receipt-scan/scan.mjs');
+  const digest = Buffer.from(await webcrypto.subtle.digest('SHA-256', png)).toString('hex');
+  for (const [reply, status] of [
+    [Response.json('reserved'), 200], [Response.json('duplicate'), 409],
+    [Response.json('quota_exhausted'), 429], [Response.json('forbidden'), 403],
+    [Response.json({status: 'reserved'}), 503], [new Response(null, {status: 403}), 403],
+    [new Response(null, {status: 502}), 503],
+  ]) {
+    const requests = [];
+    const reserve = createSupabaseReceiptReservation({url: 'https://auth.example.invalid', publicKey: 'synthetic-public',
+      fetchImpl: async (url, init) => {
+        requests.push({url: String(url), method: init.method, redirect: init.redirect, headers: init.headers, body: JSON.parse(init.body)});
+        return reply;
+      }});
+    const {handler, calls} = harness({reserve});
+    assert.equal((await handler(request({headers: {'x-receipt-attempt': '1'}}))).status, status);
+    assert.deepEqual(requests, [{url: 'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve',
+      method: 'POST', redirect: 'error', headers: {apikey: 'synthetic-public', Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json'},
+      body: {p_project: project, p_hash: digest, p_attempt: 1}}]);
+    assert.deepEqual(calls, status === 200 ? ['auth', 'scope', 'scan'] : ['auth', 'scope']);
+  }
+});
+
 test('a failed provider call is not retried; replay of a reserved slot stays unpaid', async () => {
   const seen = new Set();
   let paid = 0;

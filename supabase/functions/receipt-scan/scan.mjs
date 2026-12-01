@@ -134,6 +134,22 @@ export function createSupabaseAuthenticator({url, publicKey, fetchImpl}) {
   };
 }
 
+// Public wrapper contract: derive the owner from auth.uid(), independently
+// verify active submit permission and routing, then call the private ledger.
+export function createSupabaseReceiptReservation({url, publicKey, fetchImpl}) {
+  const endpoint = new URL('/rest/v1/rpc/receipt_scan_reserve', url);
+  return async ({jwt, project, hash, attempt}) => {
+    const response = await fetchImpl(endpoint, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
+      headers: {apikey: publicKey, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json'},
+      body: JSON.stringify({p_project: project, p_hash: hash, p_attempt: attempt}),
+    });
+    if (response.status === 401 || response.status === 403) return 'forbidden';
+    if (!response.ok) throw new Error('reservation_unavailable');
+    return boundedJson(response);
+  };
+}
+
 export function createOpenAIReceiptScanner({apiKey, model, fetchImpl}) {
   return async ({mime, bytes}) => {
     let binary = '';
