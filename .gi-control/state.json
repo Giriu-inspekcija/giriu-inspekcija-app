@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-release-v4-ccb9aa1",
+  "mode": "manual",
+  "phase": "prepare clean v4 release branch",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1799,7 +1799,15 @@
       "head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
       "additional_api_reservation_cents": 4000,
       "cumulative_api_reservation_cap_cents": 9184,
-      "previous_accepted_blocks": 8
+      "previous_accepted_blocks": 8,
+      "release_preparation": {
+        "source": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+        "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+        "branch": "release/v4.0-final-20261201",
+        "candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
+        "phase": "intended-staging-publication",
+        "no_production_changes": true
+      }
     },
     "activation_prep": "118a8fb6d09276d1a7a1f50ca5e4f61948925cfd",
     "activation_launch": "691f4d163eabe33f20f2950fe1d24c3506261fe3"
