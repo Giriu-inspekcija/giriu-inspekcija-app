@@ -3,7 +3,7 @@
   "status": "held",
   "owner": "work-girius-v2-activation-20261202",
   "mode": "manual",
-  "phase": "girius-v2-activation",
+  "phase": "girius-versme-resume-launch",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -56,26 +56,26 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "7a973eb7480f62b67daec57f7e68a0790266b155",
-    "api_max_usd": 8,
+    "agent_target": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
+    "api_max_usd": 16,
     "api_reserved_usd": 7.8,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
     "watch_pr": 107,
-    "watch_head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+    "watch_head": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
-      "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
-      "head": "7a973eb7480f62b67daec57f7e68a0790266b155",
-      "phase": "blocked",
+      "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
+      "head": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
+      "phase": "authorized-resume",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
       "used_calls": 11,
       "limit_calls": null,
       "reserved_cents": 780,
-      "limit_cents": 800,
+      "limit_cents": 1600,
       "complete": false,
       "blocks": [],
       "v3_metrics": {
@@ -89,10 +89,10 @@
           }
         }
       },
-      "run_id": 46737539128,
-      "reason": "cumulative API cap reached",
+      "run_id": null,
+      "reason": null,
       "heartbeat": "2026-12-01T22:18:02.825064+00:00",
-      "previous_run_id": 46734133388,
+      "previous_run_id": 46737539128,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
       "launch_ci": [
@@ -2162,14 +2162,14 @@
     "v4_ocr_agent": {
       "pr": 107,
       "branch": "release/v4.0.2-ocr-20261201",
-      "prep": "f4b4fd0513b2a8ed9efd4f96b4c8ce1981f30ecd",
-      "launch": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+      "prep": "71499be69f03a36449b7897ae55df49d759a04fe",
+      "launch": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
       "session": "gi-receipt-ocr-20261201-01",
-      "budget_estimate_usd": 8,
+      "budget_estimate_usd": 16,
       "hotfix_pr": 105,
       "mode": "fixed bootstrap then existing V3.2 staging publisher",
       "next": "verify worker run and checkpoint; after accepted OCR code, clean application PR without runner infrastructure, separately review quota migration and configure scan Edge; real fuel mapping remains separate",
-      "previous_run": 46734133388,
+      "previous_run": 46737539128,
       "recovery": "manual exact hotfix browser attempt 2; bounded auto retry on cancellation; unchanged staging tests reused",
       "verified_staging_runs": [
         46734133368,
@@ -2183,14 +2183,22 @@
       "previous_limit_cents": 800,
       "additional_cents": 800,
       "authorized_by": "owner explicit instruction in development control chat 2026-12-01",
-      "status": "authorized_pending_safe_activation",
+      "status": "activated",
       "activation_rule": "Girius: preserve used_calls and reserved_cents; current runner has hardcoded MAX_CENTS=800 and exact startup authorization checks. Do not edit the live runner, stop the active run, or launch a parallel worker. On terminal run or a safe reviewed handoff, reconcile exact head and ledger, update trusted runner's launch guard and registry cap to 1600 cents, then resume only if needed. No reset of usage, no extra beyond total 1600 cents. Preserve scope and all production safety gates.",
-      "active_run_id": 46737539128
+      "active_run_id": 46737539128,
+      "previous_head": "7a973eb7480f62b67daec57f7e68a0790266b155",
+      "resume_launch": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
+      "carried_calls": 11,
+      "carried_reserved_cents": 780
     },
     "girius_v2": {
-      "write_enabled": false,
+      "write_enabled": true,
       "candidate": "92e06ea84dca6cef2e7e4f308e981e30a316bd0e",
-      "pr": 108
+      "pr": 108,
+      "signal_pr": 108,
+      "relay_pr": 109,
+      "main": "023c63c7831a8e26d4943a129a9d0c7050308722",
+      "latest_verified_worker": 46737539128
     }
   },
   "recovery": {
