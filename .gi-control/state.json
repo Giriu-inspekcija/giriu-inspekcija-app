@@ -3,7 +3,7 @@
   "status": "free",
   "owner": null,
   "mode": null,
-  "phase": "v4.0.2-versme-relaunch-hotfix-retry",
+  "phase": "v4.0.1-public-verified-v4.0.2-agent",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -66,10 +66,10 @@
     "watch_head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
-      "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
+      "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
       "head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
-      "phase": "awaiting-hotfix",
-      "bootstrap_done": false,
+      "phase": "authorized-activation",
+      "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
       "used_calls": 0,
@@ -1751,9 +1751,9 @@
       "preview": "success",
       "attribution_run": 46718333885,
       "browser_run": 46718334086,
-      "other_checks": "new exact head CI pending",
-      "merged": false,
-      "public_verified": false,
+      "other_checks": "3/3 success",
+      "merged": true,
+      "public_verified": true,
       "feedback_resolution": "original feedback rows untouched; mobile bug not yet device-verified",
       "ocr_issue": 106,
       "next": "verify exact head CI then merge and public assets; real nonfuel receipt; no new paid agent",
@@ -1766,7 +1766,25 @@
         "browser": "failure: ambiguous role=status locator after review auto-load"
       },
       "correction": "test-only: scope locator to receipt intake; no application or security change",
-      "exact_browser_run": 46732510278
+      "exact_browser_run": 46732510278,
+      "merge_commit": "1bf90a1169850d2b210872c01a886a74573dfac4",
+      "verified_runs": [
+        {
+          "id": 46732510657,
+          "attempt": 1,
+          "head": "2940095cbe580176bdb0e6331cacafaf189a2f57"
+        },
+        {
+          "id": 46732510416,
+          "attempt": 1,
+          "head": "2940095cbe580176bdb0e6331cacafaf189a2f57"
+        },
+        {
+          "id": 46732510278,
+          "attempt": 3,
+          "head": "2940095cbe580176bdb0e6331cacafaf189a2f57"
+        }
+      ]
     },
     "v4_next_plan": {
       "sequence": [
