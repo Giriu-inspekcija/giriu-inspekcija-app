@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "753ddaad9f8bd268d3381f5226d26e7d899fa1df",
+    "agent_target": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
     "api_max_usd": 91.84,
     "api_reserved_usd": 75.21,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "753ddaad9f8bd268d3381f5226d26e7d899fa1df",
+      "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 103,
       "limit_calls": null,
       "reserved_cents": 7521,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:48:15.130332+00:00",
+      "heartbeat": "2026-12-01T11:48:28.243121+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 4457.699999999999,
-      "candidate_head": "753ddaad9f8bd268d3381f5226d26e7d899fa1df",
+      "candidate_head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
       "last_ci": [
         {
           "id": 46639477127,
@@ -120,8 +120,8 @@
       "ci_seconds": 10433.399999999998,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "753ddaad9f8bd268d3381f5226d26e7d899fa1df",
-      "pending_commit": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "b5b2efbe768d127b91ea181a0061005f302446b6",
@@ -147,11 +147,7 @@
         "release_limitations": "Synthetic acceptance only. No physical phone, live Workspace, or production deployment was verified. The trusted release operator must record and rehearse the migration, verify the approved backup restore, provision restricted Workspace access and the actual Sheet mapping, configure the gateway and recovery scheduler, and perform controlled production and physical-device checks."
       },
       "retry_count": 1,
-      "partial_next": {
-        "head": "753ddaad9f8bd268d3381f5226d26e7d899fa1df",
-        "block": "Production receipt worker and final activation integration",
-        "feedback": "Concrete independent reviewer gaps:\nB2 missing: The routed mobile form in pilot/scoped-cases.js never lets the submitter select an existing confirmed journey or send its journey_id. Each separately submitted mobile fuel receipt therefore starts a new journey, even when it belongs to one already recorded. The one-row behavior is covered through the RPC and adapter, not through the routed submission flow.\nB3 missing: On an acknowledged failure of the fifth lease, gi_real_run_original still returns true for retry and runtime.mjs returns HTTP 202 with status retry to both direct and scheduled callers, although SQL will not grant another lease. The list correctly shows operator_attention. Return the exhausted outcome at the Edge boundary too, and assert that the fifth failure does not advertise a retry.\nAuthor incomplete: The fifth acknowledged delivery failure now returns `operator_attention` to both direct and scheduled callers instead of advertising an impossible retry. SQL reports that outcome only after recording the failure under the live lease, and it preserves any Drive checkpoint. The mobile journey selector is still missing.\nContinue: Add an owner- and project-scoped confirmed-journey selector to the routed mobile fuel form. Populate it with the saved journey snapshot and submit its `journey_id` through the existing intake RPC. Extend the disposable browser test to submit a distinct second original against that journey and verify the shared journey ID. Also show the acknowledged `operator_attention` outcome immediately after submission. Then run exact-head synthetic CI and independent review."
-      },
+      "partial_next": null,
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
