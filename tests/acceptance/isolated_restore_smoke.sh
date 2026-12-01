@@ -97,6 +97,7 @@ WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
 ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
 \gexec
 DO $receipts$
+DECLARE missing_receipt_policies text[];
 BEGIN
   IF NOT EXISTS (SELECT FROM storage.buckets WHERE id = 'gi-real-receipts'
       AND public IS FALSE AND file_size_limit = 10485760
@@ -120,12 +121,19 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Finalized receipt reservation or Storage metadata mismatch';
   END IF;
-  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass)
-     OR (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
-         AND policyname IN ('gi_real_receipt_insert','gi_real_receipt_insert_guard',
-           'gi_real_receipt_download','gi_real_receipt_read_guard','gi_real_receipt_update_guard',
-           'gi_real_receipt_delete_guard','gi_real_receipt_anon_guard')) <> 7 THEN
-    RAISE EXCEPTION 'Receipt Storage RLS or scoped policies are missing';
+  IF (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass) IS NOT TRUE THEN
+    RAISE EXCEPTION 'Receipt Storage: RLS is disabled on storage.objects';
+  END IF;
+  SELECT ARRAY(
+    SELECT required.name FROM unnest(ARRAY['gi_real_receipt_insert','gi_real_receipt_insert_guard',
+      'gi_real_receipt_download','gi_real_receipt_read_guard','gi_real_receipt_update_guard',
+      'gi_real_receipt_delete_guard','gi_real_receipt_anon_guard']) AS required(name)
+    WHERE NOT EXISTS (SELECT FROM pg_policies p WHERE p.schemaname = 'storage'
+      AND p.tablename = 'objects' AND p.policyname = required.name)
+    ORDER BY required.name
+  ) INTO missing_receipt_policies;
+  IF cardinality(missing_receipt_policies) <> 0 THEN
+    RAISE EXCEPTION 'Receipt Storage: missing scoped policies: %', missing_receipt_policies;
   END IF;
 END;
 $receipts$;
@@ -169,6 +177,48 @@ psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
 # Export precisely the five database components used by the live backup.
 supabase db dump --db-url "$source_db" --role-only -f "$tmp/snapshot/roles.sql"
 supabase db dump --db-url "$source_db" -f "$tmp/snapshot/schema.sql"
+# Managed schemas can be omitted by the default dump. Archive this prototype's
+# actual Storage policy DDL, not the prototype SQL (which would reseed tables).
+# Leave already-dumped policies intact; source/target fingerprints check their definitions.
+psql "$source_db" -XAtq -v ON_ERROR_STOP=1 >> "$tmp/snapshot/schema.sql" <<'SQL'
+SET search_path = pg_catalog;
+SELECT format('DO %L;', format(
+  'BEGIN IF NOT EXISTS (SELECT FROM pg_catalog.pg_policies WHERE schemaname = ''storage'' AND tablename = ''objects'' AND policyname = %L) THEN %s; END IF; END;',
+  p.policyname,
+  format('CREATE POLICY %I ON storage.objects AS %s FOR %s TO %s%s%s',
+    p.policyname, p.permissive, p.cmd,
+    (SELECT string_agg(CASE WHEN r = 'public' THEN 'PUBLIC' ELSE quote_ident(r) END,
+                       ', ' ORDER BY r) FROM unnest(p.roles) AS role_names(r)),
+    CASE WHEN p.qual IS NOT NULL THEN ' USING (' || p.qual || ')' ELSE '' END,
+    CASE WHEN p.with_check IS NOT NULL THEN ' WITH CHECK (' || p.with_check || ')' ELSE '' END)))
+FROM pg_policies p
+WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
+  AND p.policyname::text ~ '^gi_real_(receipt|evidence)_'
+ORDER BY p.policyname COLLATE "C";
+SQL
+# Probe the restored public route after the privileged byte checks below.
+verify_private_receipt_routes() {
+  GI_TEST_ANON_KEY="${ANON_KEY:-${PUBLISHABLE_KEY:-}}" python3 - "$target_api" "$tmp/real-case-receipts.json" <<'PY'
+import json, os, sys
+from urllib.parse import quote
+import requests
+
+key = os.environ['GI_TEST_ANON_KEY']
+if not key:
+    raise SystemExit('Missing disposable target anonymous API key')
+with open(sys.argv[2], encoding='utf-8') as f:
+    receipts = json.load(f)
+with requests.Session() as session:
+    session.trust_env = False
+    for name in receipts:
+        for route in ('object/public', 'object'):
+            url = f'{sys.argv[1]}/storage/v1/{route}/gi-real-receipts/{quote(name, safe="/")}'
+            response = session.get(url, headers={'apikey': key}, timeout=(10, 30), allow_redirects=False)
+            if response.status_code not in {400, 401, 403, 404}:
+                raise SystemExit(f'Restored receipt anonymous GET was not denied: HTTP {response.status_code}')
+PY
+}
+# The existing EXIT cleanup stays in place; call this check before reporting success.
 supabase db dump --db-url "$source_db" --use-copy --data-only \
   -x storage.buckets_vectors -x storage.vector_indexes -f "$tmp/snapshot/data.sql"
 supabase db dump --db-url "$source_db" --schema supabase_migrations -f "$tmp/snapshot/migration-schema.sql"
