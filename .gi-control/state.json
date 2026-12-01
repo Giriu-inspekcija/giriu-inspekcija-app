@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-general-accounts-20261201",
-  "mode": "manual",
-  "phase": "prepare-general-accounting-scope",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "production-general-accounting-scope-prepared",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1950,6 +1950,30 @@
       "inherit": false,
       "scope": "only private.gi_real_run_original and recovery-only private.gi_real_claim_due_original; no application table access; checked transactionally",
       "next": "securely set unique passwords and login using operator-local secrets setup; both production gates closed"
+    },
+    "v4_receipt_credentials": {
+      "operator_result": "SETUP PASS | ALF=NE | GATES CLOSED | WORKER DISABLED | WRITES 0 (Drive/Sheets)",
+      "verified": {
+        "restricted_logins": 2,
+        "recovery_pending": 1,
+        "recovery_vault": 1
+      },
+      "secrets": "owner script reports saved; no secret values inspected"
+    },
+    "v4_general_accounting": {
+      "label": "Bendros GI išlaidos",
+      "registry": "approved existing general accounting receipt folder; no grant funding attribution",
+      "verified": {
+        "general_category": 1,
+        "submitters": 3,
+        "reviewers": 1,
+        "routes": 3,
+        "recovery_bindings": 3,
+        "gates_closed": 1,
+        "expenses": 0,
+        "alf_bindings": 0
+      },
+      "next": "operator-local route secret and closed-gate recovery endpoint preflight; verify actual runtime, schedule safe recovery, controlled live receipt then release. No ALF or fuel assumption; #30 stays closed."
     }
   },
   "recovery": {
@@ -1965,10 +1989,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "production_mutation": true,
-    "expected": "one general GI non-grant expense category anchored to verified accounting folder; three previously approved submitters, admin review only, no ALF assignment, no fuel mappings, both gates closed"
-  }
+  "target": null
 }
