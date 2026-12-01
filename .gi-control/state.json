@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "final-ci",
+      "phase": "review-required",
       "used_calls": 104,
       "limit_calls": null,
       "reserved_cents": 7628,
@@ -107,7 +107,7 @@
           ]
         }
       ],
-      "complete": false,
+      "complete": true,
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 owner authorized +$20 for remaining actual production integration only. Cumulative reservation estimate cap $71.84 ($51.84 prior + $20); do not redo eight accepted blocks. Staging PR103 from verified v3.9.0. No production writes from API worker. 2026-12-01 owner explicitly authorized another $20 for finishing #102, cumulative reservation cap $91.84; preserve all progress, no parallel writer.",
@@ -115,7 +115,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:55:27.525510+00:00",
+      "heartbeat": "2026-12-01T11:55:36.878428+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -156,7 +156,28 @@
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "pending_parent": null,
       "pending_commit": null,
-      "final_ci": null,
+      "final_ci": [
+        {
+          "id": 46640020661,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640026826,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640281046,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        },
+        {
+          "id": 46640288628,
+          "result": "success",
+          "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4"
+        }
+      ],
       "last_review": {
         "head": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
         "block": "Production receipt worker and final activation integration",
