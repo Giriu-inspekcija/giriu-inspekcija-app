@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "48cda1ae32716aefc18e2bf56c7cbb1e35a7afab",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "tested",
+      "phase": "partial-continue",
       "used_calls": 91,
       "limit_calls": null,
       "reserved_cents": 6201,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:05:03.138746+00:00",
+      "heartbeat": "2026-12-01T11:05:13.540521+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -163,7 +163,7 @@
           },
           "Production receipt worker and final activation integration": {
             "developer_requests": 5,
-            "deferred_reviews": 3,
+            "deferred_reviews": 4,
             "review_requests": 1,
             "review_returns": 1
           }
