@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
       "head": "7a973eb7480f62b67daec57f7e68a0790266b155",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -84,14 +84,14 @@
             "developer_requests": 9,
             "deferred_reviews": 4,
             "review_requests": 2,
-            "review_returns": 1,
+            "review_returns": 2,
             "high_requests": 1
           }
         }
       },
       "run_id": 46737539128,
       "reason": "unsafe change",
-      "heartbeat": "2026-12-01T22:17:40.430904+00:00",
+      "heartbeat": "2026-12-01T22:17:49.717219+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -110,11 +110,7 @@
       "pending_parent": null,
       "pending_commit": null,
       "candidate_head": "7a973eb7480f62b67daec57f7e68a0790266b155",
-      "partial_next": {
-        "head": "7a973eb7480f62b67daec57f7e68a0790266b155",
-        "block": "Receipt OCR secure server and quota candidate",
-        "feedback": "Invalid or incomplete response: unsafe change. Retry one small implementation slice with at most 1 compact exact edits.\nAuthor incomplete: Added a fail-closed runtime factory that wires Supabase Auth, quota reservation, and OpenAI through one injected transport. It requires explicit enablement, a Supabase publishable key, and a scope authorizer. The deployed entrypoint remains unchanged and disabled; the scoped authorization adapter and public reservation wrapper are still missing.\nContinue: Obtain the exact existing RPC contracts for active expense-submit permission and project routing. Use them to implement the scope adapter and the reservation wrapper’s independent scope check, then wire the entrypoint and verify with injected transport that denied requests never reach OpenAI.\nAuthor incomplete: Added a synthetic integration test for the runtime factory. It checks that disabled or incomplete configuration makes no outbound requests and that OpenAI is called only after authentication, project authorization, and a fresh quota reservation. The entrypoint remains disabled: the supplied source does not include the existing expense-submit and project-routing RPC contracts needed to wire it safely.\nContinue: Supply the existing scoped RPC signatures, return shapes, and permission semantics. Use them to implement the caller-JWT authorization adapter and the reservation wrapper’s independent scope check before wiring the disabled-by-default entrypoint."
-      },
+      "partial_next": null,
       "last_ci": [
         {
           "id": 46751415423,
@@ -126,27 +122,27 @@
       "ci_seconds": 173.90000000000003,
       "retry_count": 2,
       "last_review": {
-        "head": "36e42017d6c84b97244abf66149c8ac68f94e562",
+        "head": "7a973eb7480f62b67daec57f7e68a0790266b155",
         "block": "Receipt OCR secure server and quota candidate",
         "criteria": {
           "A1": {
             "verdict": "missing",
-            "reference": "`supabase/functions/receipt-scan/scan.mjs` implements the disabled-by-default handler, caller JWT verification via `/auth/v1/user`, bounded MIME-signature checks for JPEG/PNG/PDF, strict OpenAI Responses parsing, and manual fallback. `supabase/functions/receipt-scan/index.ts` still returns an unconditional 503.",
-            "gap": "Wire the edge entrypoint to the handler behind an explicit enable flag, and implement the `authorize` adapter using the existing caller-scoped RPCs to verify active, explicit expense-submit permission and project routing. The current tests inject that decision rather than exercising those checks."
+            "reference": "supabase/functions/receipt-scan/index.ts always returns 503. scan.mjs implements caller-JWT authentication through /auth/v1/user, bounded JPEG/PNG/PDF signature checks, and validated Responses suggestions with manual fallback. The injected-runtime test in tests/receipt-scan.test.mjs supplies a stub authorize callback.",
+            "gap": "Wire the edge entrypoint to createReceiptScanRuntime with OCR disabled by default, and implement the caller-JWT authorization adapter using the existing scoped RPCs to verify active, explicit expense-submit permission and project routing. The current synthetic test substitutes that check rather than exercising it."
           },
           "A2": {
             "verdict": "missing",
-            "reference": "`docs/receipt-scan-schema.sql` defines a private hash-only ledger with serialized UTC cap checks and two non-replayable attempt slots. `scan.mjs` requires `reserved` before calling the provider and makes no automatic retry. `docs/GI-RECEIPT-SCAN.md` documents operator deployment, migration, consent, retention, and scan-specific secrets.",
-            "gap": "The SQL candidate lacks the callable `receipt_scan_reserve` RPC expected by the handler. Add the minimally granted authenticated wrapper that derives the owner from `auth.uid()`, independently verifies active expense-submit permission and project routing, and invokes the private reservation function."
+            "reference": "docs/receipt-scan-schema.sql defines a private digest-only ledger with unique attempt slots and a serialized check for the per-owner and global UTC-day caps. scan.mjs requires a successful reservation before calling the provider and has no automatic retry. docs/GI-RECEIPT-SCAN.md covers operator deployment, migration, consent, retention, and scan-specific secrets.",
+            "gap": "The SQL candidate does not define public.receipt_scan_reserve, the RPC the handler calls before any paid attempt. Add the wrapper that derives ownership from auth.uid(), independently rechecks active expense-submit permission and project routing, and calls the private ledger. Restrict wrapper execution to the authenticated caller role and keep the ledger inaccessible directly."
           },
           "A3": {
             "verdict": "met",
-            "reference": "`tests/receipt-scan.test.mjs` covers malformed and oversized files, unauthorized and cross-project requests, disabled configuration, quota and duplicate denials, zero provider calls on denial, strict response validation, uncertain or missing values, and provider failure without automatic retry. It uses synthetic bytes, credentials, and injected transports. Trusted exact-head CI passed `npm test`; the change manifest shows no changes to Drive delivery code.",
+            "reference": "tests/receipt-scan.test.mjs covers malformed and oversize files, disabled configuration, unauthorized and cross-project requests, quota exhaustion, duplicate reservations, strict response validation, uncertain and missing values, and provider failures. Call-sequence assertions verify no provider call on denial and no automatic paid retry. Fixtures and transports are synthetic. Exact-head CI run 46751415423 reports npm test success, and the change manifest contains no Drive delivery changes.",
             "gap": ""
           }
         },
-        "summary": "At `36e42017d6c84b97244abf66149c8ac68f94e562`, the synthetic handler tests pass. The edge entrypoint remains a placeholder, and the SQL candidate lacks the scoped reservation RPC needed to connect the handler to the private ledger.",
-        "release_limitations": "No live provider calls, production migration or deployment, or physical-device testing were performed. The supplied CI does not establish database-level execution of this quota candidate. Production migration recording and application, consent and retention review, secret configuration, and deployment remain separate operator steps."
+        "summary": "At exact SHA 7a973eb7480f62b67daec57f7e68a0790266b155, the requested synthetic test coverage is present, but the edge function is still a placeholder and the scoped reservation RPC is absent. Green CI does not establish either missing boundary.",
+        "release_limitations": "This review does not validate live Supabase, OpenAI, or Workspace integrations, production deployment, or physical devices. The SQL remains an unapplied candidate; disposable-database verification, the recorded migration, and production configuration and deployment remain operator work."
       }
     },
     "release_ci": [
