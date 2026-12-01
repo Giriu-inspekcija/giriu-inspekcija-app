@@ -719,6 +719,12 @@ GRANT EXECUTE ON FUNCTION private.gi_real_receipt_upload_allowed(text),
 --    Bound provider calls to finish before the lease expires. Reconcile ambiguous provider
 --    writes using (project_id,receipt_id) and journey_id before retrying; write Sheets values
 --    as RAW and acknowledge only after all rows required by the category are confirmed.
+--    Before any provider mutation, persist a Drive files.generateIds allocation and
+--    immutable receipt-row and optional journey-row slots keyed by the receipt/journey.
+--    Enforce unique slots within each spreadsheet/tab; use separate protected receipt and
+--    journey tabs. Do not sort, insert, delete, or recycle rows in the worker ranges.
+--    Use the same Drive ID and exact Sheets ranges on every replay, including after a lost
+--    acknowledgement. This fixture injects those allocations; it does not provision them.
 -- 4. On the intended stack verify stale sessions, mapping, private bucket GET/list/sign
 --    isolation, byte equality, duplicate replay, lease expiry, and Drive/Sheets ambiguity using
 --    synthetic fixtures and injected transport. Verify retry/backlog monitoring without payload logs.

@@ -190,6 +190,104 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     print('PASS real private receipt Storage: invalid size, same-id retry, original bytes, revoked object GET')
 
 
+def deliver_workspace_receipt(project, receipt, *, claim, advance, destination, request, read_original):
+    """Disposable server candidate. No HTTP client or credentials are provided here.
+
+    request(method, path, query, headers, body, timeout) returns (status, payload).
+    destination resolves a server route and durable, non-recycled file/row slots.
+    read_original reads only the exact claimed private object and honors its timeout.
+    """
+    from datetime import datetime, timezone
+    from hashlib import sha256
+    from json import dumps
+    from re import fullmatch
+    from uuid import uuid4
+
+    job=claim(project,receipt)
+    if job is None:
+        return 'not_claimed'
+    lease=job['lease_id']
+    deadline=datetime.fromisoformat(job['lease_until'])
+
+    def timeout():
+        remaining=(deadline-datetime.now(timezone.utc)).total_seconds()-2
+        if remaining<=0:
+            raise TimeoutError('Receipt lease budget exhausted')
+        return min(10,remaining)
+
+    def google(method,path,query=None,headers=None,body=None):
+        return request(method,path,query or {},headers or {},body,timeout())
+
+    def change(state,ref=None):
+        return advance(project,receipt,lease,state,ref)
+
+    def slot(tab,row,width,values):
+        if type(row) is not int or row<2 or not tab or len(values)!=ord(width)-ord('A')+1:
+            raise ValueError('Invalid receipt sheet slot')
+        quoted=tab.replace("'","''")
+        return {'range':f"'{quoted}'!A{row}:{width}{row}",'values':[values]}
+
+    try:
+        journey=job['journey_id']
+        dest=destination(job['route_key'],project,receipt,journey)
+        drive,folder,sheet=(dest[key] for key in ('drive_id','folder_id','sheet_id'))
+        if any(not fullmatch(r'[A-Za-z0-9_-]{1,180}',value) for value in (drive,folder,sheet)):
+            raise ValueError('Invalid destination ID')
+        rows=[slot(dest['receipt_tab'],dest['receipt_row'],'H',
+                   [project,receipt,journey or '',job['kind'],job['amount_eur_cents'],
+                    job['purpose'],job['request_compensation'],drive])]
+        if journey:
+            if dest['journey_tab']==dest['receipt_tab']:
+                raise ValueError('Journey and receipt tabs must differ')
+            travel=job['travel']
+            rows.append(slot(dest['journey_tab'],dest['journey_row'],'G',
+                             [project,receipt,journey,travel['travel_on'],travel['origin'],
+                              travel['destination'],travel['distance_m']]))
+        if job['state']=='processing':
+            original=(b64decode(job['original_base64']) if job['storage_object'] is None
+                      else read_original('gi-real-receipts',job['storage_object'],timeout()))
+            mime=job['mime']
+            signature=(mime=='application/pdf' and original.startswith(b'%PDF-') and original.rstrip().endswith(b'%%EOF')
+                       or mime=='image/png' and original.startswith(bytes.fromhex('89504e470d0a1a0a0000000d49484452')) and original.endswith(bytes.fromhex('0000000049454e44ae426082'))
+                       or mime=='image/jpeg' and original.startswith(bytes.fromhex('ffd8ff')) and original.endswith(bytes.fromhex('ffd9')))
+            if not signature or len(original)!=job['size'] or sha256(original).hexdigest()!=job['sha256']:
+                raise ValueError('Original does not match claim')
+            props={'project_id':project,'receipt_id':receipt}
+            path='/drive/v3/files/'+drive
+            query={'fields':'id,parents,appProperties,mimeType,trashed','supportsAllDrives':'true'}
+            status,metadata=google('GET',path,query)
+            if status==404:
+                boundary=uuid4().hex
+                metadata={'id':drive,'name':job['filename'],'parents':[folder],'appProperties':props,'mimeType':mime}
+                prefix=(f'--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+dumps(metadata)
+                        +f'\r\n--{boundary}\r\nContent-Type: {mime}\r\n\r\n').encode()
+                status,_=google('POST','/upload/drive/v3/files',{'uploadType':'multipart','supportsAllDrives':'true'},
+                                {'Content-Type':'multipart/related; boundary='+boundary},
+                                prefix+original+f'\r\n--{boundary}--\r\n'.encode())
+                if status not in (200,201,409):
+                    raise OSError('Drive create not confirmed')
+                status,metadata=google('GET',path,query)
+            if (status!=200 or metadata.get('id')!=drive or metadata.get('parents')!=[folder]
+                or metadata.get('appProperties')!=props or metadata.get('mimeType')!=mime or metadata.get('trashed') is not False):
+                raise OSError('Drive destination or identity not confirmed')
+            status,stored=google('GET',path,{'alt':'media','supportsAllDrives':'true'})
+            if status!=200 or stored!=original:
+                raise OSError('Drive original not confirmed')
+            if not change('drive_stored',drive):
+                return 'lease_lost'
+        elif job['state']!='drive_stored' or job['drive_ref']!=drive:
+            raise ValueError('Drive checkpoint does not match destination')
+        status,result=google('POST','/v4/spreadsheets/'+sheet+'/values:batchUpdate',
+                             headers={'Content-Type':'application/json'},
+                             body=dumps({'valueInputOption':'RAW','data':rows}).encode())
+        if (status!=200 or len(result.get('responses',[]))!=len(rows)
+            or any(entry.get('updatedCells')!=len(row['values'][0]) for entry,row in zip(result['responses'],rows))):
+            raise OSError('Sheets batch not confirmed')
+    except (OSError,ValueError,KeyError,TypeError,AttributeError):
+        return 'retry' if change('retry') else 'lease_lost'
+    return 'sheets_recorded' if change('sheets_recorded') else 'lease_lost'
+
+
 def run_disposable_receipt_browser():
     """Use an already bootstrapped local stack and two authenticated synthetic fixtures."""
     from os import environ
@@ -360,6 +458,97 @@ def run_disposable_receipt_browser():
             ordinary.get_by_text('Kvito pristatymas: Apdorojama',exact=True).wait_for()
             assert ordinary.get_by_text('Pateikta',exact=True).is_visible()
             print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs, original bytes and scoped browser refresh')
+
+            # Exercise provider calls through the worker, not fixture-supplied success transitions.
+            from email import policy
+            from email.parser import BytesParser
+
+            worker_args={**fuel,'p_id':str(uuid4()),'p_purpose':'=Synthetic literal text'}
+            worker_id=worker_args['p_id']
+            assert submit(worker_args)=={'data':worker_id,'error':None}
+            worker_journey=lookup(worker_id)['data'][0]['delivery']['journey_id']
+            worker_key=f"'{project}','{worker_id}'"
+            drive_path='/drive/v3/files/SyntheticDriveRef'
+            uploaded={}
+            written={}
+            attempts=[]
+            expected_rows={"'Receipts'!A2:H2":[project,worker_id,worker_journey,'fuel',1230,
+                                                '=Synthetic literal text',False,'SyntheticDriveRef'],
+                           "'Journeys'!A3:G3":[project,worker_id,worker_journey,'2026-01-02',
+                                                'Synthetic A','Synthetic B',12000]}
+
+            def provider(method,path,query,headers,body,timeout):
+                assert 0<timeout<=10
+                attempts.append((method,path,query.get('alt')))
+                if method=='GET' and path==drive_path:
+                    assert query['supportsAllDrives']=='true'
+                    if not uploaded:
+                        return 404,None
+                    return 200,uploaded['bytes'] if query.get('alt')=='media' else uploaded['metadata']
+                if method=='POST' and path=='/upload/drive/v3/files':
+                    assert not uploaded and query=={'uploadType':'multipart','supportsAllDrives':'true'}
+                    envelope=('Content-Type: '+headers['Content-Type']+'\r\n\r\n').encode()+body
+                    meta,part=list(BytesParser(policy=policy.default).parsebytes(envelope).iter_parts())
+                    metadata=loads(meta.get_payload(decode=True))
+                    assert metadata=={'id':'SyntheticDriveRef','name':'workspace.pdf','parents':['SyntheticFolder'],
+                                      'appProperties':{'project_id':project,'receipt_id':worker_id},'mimeType':'application/pdf'}
+                    assert part.get_content_type()=='application/pdf' and part.get_payload(decode=True)==original
+                    uploaded.update(bytes=part.get_payload(decode=True),metadata={**metadata,'trashed':False})
+                    raise TimeoutError('Synthetic Drive response lost after commit')
+                assert method=='POST' and path=='/v4/spreadsheets/SyntheticSheet/values:batchUpdate'
+                payload=loads(body)
+                assert payload['valueInputOption']=='RAW' and len(payload['data'])==2
+                assert {item['range']:item['values'][0] for item in payload['data']}==expected_rows
+                first_write=not written
+                written.update(expected_rows)
+                if first_write:
+                    raise TimeoutError('Synthetic Sheets response lost after commit')
+                return 200,{'responses':[{'updatedCells':len(item['values'][0])} for item in payload['data']]}
+
+            def claim_worker(p,r):
+                assert (p,r)==(project,worker_id)
+                raw=sql(f'SELECT private.gi_real_claim_receipt_delivery({worker_key});')
+                return loads(raw) if raw else None
+
+            def advance_worker(p,r,lease,state,ref):
+                assert (p,r)==(project,worker_id) and state in ('drive_stored','sheets_recorded','retry')
+                assert ref is None or ref=='SyntheticDriveRef'
+                ref_sql="'SyntheticDriveRef'" if ref else 'NULL'
+                return sql(f"SELECT private.gi_real_advance_receipt_delivery({worker_key},'{UUID(lease)}','{state}',{ref_sql});")=='t'
+
+            def worker_destination(route,p,r,j):
+                assert (route,p,r,j)==('synthetic_owner',project,worker_id,worker_journey)
+                return {'drive_id':'SyntheticDriveRef','folder_id':'SyntheticFolder','sheet_id':'SyntheticSheet',
+                        'receipt_tab':'Receipts','receipt_row':2,'journey_tab':'Journeys','journey_row':3}
+
+            def no_storage(*_):
+                raise AssertionError('Inline original must not read Storage')
+
+            def deliver():
+                return deliver_workspace_receipt(project,worker_id,claim=claim_worker,advance=advance_worker,
+                                                 destination=worker_destination,request=provider,read_original=no_storage)
+
+            def due():
+                sql(f"UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second' WHERE project_id='{project}' AND receipt_id='{worker_id}';")
+
+            assert deliver()=='retry' and uploaded['bytes']==original and not written
+            waiting=lookup(worker_id)['data'][0]['delivery']
+            assert waiting['state']=='retry' and not waiting['drive_stored_at'] and deliver()=='not_claimed'
+            due()
+            assert deliver()=='retry' and written==expected_rows
+            checkpoint=lookup(worker_id)['data'][0]['delivery']
+            assert checkpoint['state']=='retry' and checkpoint['drive_stored_at'] and not checkpoint['sheets_recorded_at']
+            due()
+            assert deliver()=='sheets_recorded' and deliver()=='not_claimed'
+            finished,=lookup(worker_id)['data']
+            assert finished['delivery']['state']=='sheets_recorded' and finished['delivery']['journey_id']==worker_journey
+            assert finished['delivery']['drive_stored_at']==checkpoint['drive_stored_at']
+            assert b64decode(finished['receipt_base64'])==original and written==expected_rows
+            sheets_path='/v4/spreadsheets/SyntheticSheet/values:batchUpdate'
+            assert attempts==[('GET',drive_path,None),('POST','/upload/drive/v3/files',None),
+                              ('GET',drive_path,None),('GET',drive_path,'media'),
+                              ('POST',sheets_path,None),('POST',sheets_path,None)]
+            print('PASS disposable Receipt Workspace worker: exact Drive bytes, RAW Sheets rows, ambiguous commit recovery')
             page.evaluate('asReceiptReviewer()')
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}
