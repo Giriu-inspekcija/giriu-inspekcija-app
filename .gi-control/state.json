@@ -68,7 +68,7 @@
       "session": "gi-v32-20261201-09",
       "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 79,
       "limit_calls": null,
       "reserved_cents": 5184,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:37:46.295673+00:00",
+      "heartbeat": "2026-12-01T02:37:55.847090+00:00",
       "launch_ci": [
         46561056491,
         46561056376,
@@ -255,27 +255,27 @@
         }
       ],
       "last_review": {
-        "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
-        "block": "Authorized official letters and related work",
+        "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+        "block": "Project registry integration and migration readiness",
         "criteria": {
-          "L1": {
+          "M1": {
             "verdict": "met",
-            "reference": "In real_case_prototype.sql, gi_real_volunteer_letter_access requires a valid session, an eligible volunteer, explicit enablement for the exact scope, and document access or active work in that scope. gi_real_letter_own_read limits reads to the volunteer's own letters, and gi_real_letter_change rechecks access before accepting a write or replay and limits volunteers to saving or submitting their own letters. scoped-cases.js mirrors those guards. real_case_core.py verifies staff-draft isolation, denied self-approval, and denial after revocation.",
+            "reference": "`tests/acceptance/real_case_prototype.sql`: the private `gi_real_project_registry` enforces unique synthetic external IDs and unique project bindings. `gi_real_resolve_expense_project` requires an exact active binding and project-scoped permission. Workspace discovery and intake also require a submitter route; replay and worker operations require the exact binding recorded at intake. The supplied fixtures use synthetic IDs and injected Google transport, not live Drive access.",
             "gap": ""
           },
-          "L2": {
+          "M2": {
             "verdict": "met",
-            "reference": "gi_real_letter_change enforces a distinct staff reviewer and appends snapshots without signing or sending. real_case_core.py verifies the return, revision, resubmission, and approval sequence, rejects a direct history rewrite, and reads back the institution response's exact-scope work association. real_case_ui.py checks the selected historical snapshot passed to DOCX export, the print output, and identical-payload retries after lost approval and response acknowledgements.",
+            "reference": "`docs/GI-RELEASE-VERSIONS.md`, “Projektų registro migracijos kandidatas – peržiūrai, ne vykdymui,” separates prototype schema from the registry and membership fixtures in `real_case_core.py`. It specifies a default-closed server gate, scoped RPC grants, private Storage, rollback by closing the gate and pausing the worker without deleting originals or queued work, and isolated restore verification. It identifies the registry-owner and Workspace-admin mapping approvals still required. No production migration is included.",
             "gap": ""
           },
-          "L3": {
+          "M3": {
             "verdict": "met",
-            "reference": "real_case_ui.py exercises staff grant and revoke controls, volunteer draft and submit, filtering of injected staff rows, hidden review controls, and no write or retry after revocation in Chromium and WebKit with a synthetic SDK. real_case_core.py exercises REST denials for wrong scope, forbidden review actions, revoked enablement, document access and work assignment, and a stale pre-suspension token. The trusted exact-head journey run 46555351838 passed; the manifest shows additions only in both acceptance test files.",
+            "reference": "`real_case_core.py` asserts duplicate-binding rejection, exact lookup, missing/ambiguous/inactive denial, cross-project isolation, and independent membership and route removal. `isolated_restore_smoke.sh` checks restored uniqueness, effective grants, closed-gate client and worker behavior, and Storage hashes. Trusted exact-head CI runs 46561882792 and 46561893069 report success for the disposable journeys and encrypted restore. `docs/GI-RELEASE-VERSIONS.md` lists the remaining human, device, and real-archive checks and explicitly limits Google testing to injected synthetic transport.",
             "gap": ""
           }
         },
-        "summary": "All three criteria are met at bba3f1fe236a6704207375897125e097cc82b5a5 within the supplied synthetic acceptance scope.",
-        "release_limitations": "The letter browser tests use a synthetic SDK, a DOCX export spy, and intercepted printing. They do not establish physical-device behavior, native printing, production deployment, or live institution or Workspace operation."
+        "summary": "The source and trusted CI evidence at `e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce` satisfy the three synthetic acceptance criteria. No edits were made.",
+        "release_limitations": "This review does not establish live readiness. Before any separately authorized rollout, the registry owner must approve the source, ID lifecycle, conflict handling, and membership matrix; the Workspace administrator must verify Drive destinations, account and folder permissions, and the Sheets template. On physical Android Chrome and iOS Safari devices, verify project selection, camera and file picking, interrupted-upload retry, original download, and loss of access after logout. A backup operator must decrypt and checksum an approved real archive, restore it into an authorized isolated environment with the gate closed, and compare bindings, memberships, grants, object inventory, and hashes. No physical-device testing, live Workspace verification, real-archive restore, or production migration is evidenced."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -297,7 +297,8 @@
           "Project registry integration and migration readiness": {
             "developer_requests": 11,
             "deferred_reviews": 10,
-            "review_requests": 1
+            "review_requests": 1,
+            "review_accepts": 1
           }
         }
       },
