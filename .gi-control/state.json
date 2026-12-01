@@ -68,13 +68,13 @@
       "session": "gi-v25-20261201-06",
       "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 56,
       "limit_calls": 77,
       "reserved_cents": 3640,
       "limit_cents": 5050,
-      "input_tokens": 3154306,
-      "output_tokens": 110149,
+      "input_tokens": 3205945,
+      "output_tokens": 114744,
       "blocks": [
         {
           "block": "Pilot map point clearing and compact permit information",
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:42:47.307134+00:00",
+      "heartbeat": "2026-12-01T00:44:12.481994+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -171,7 +171,7 @@
         46536943001
       ],
       "block_name": "Receipt originals backup and restore",
-      "model_seconds": 1859.0000000000005,
+      "model_seconds": 1937.8000000000004,
       "candidate_head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "last_ci": [
         {
