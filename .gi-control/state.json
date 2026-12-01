@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "business-girius-ocr-repair-13805d47",
-  "mode": "manual",
-  "phase": "publish-ocr-scope-repair",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ocr-staging-checkpoint",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,15 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "repair caller authorization and quota RPC on PR107; isolate release and verify restore before migration"
+        "next": "repair caller authorization and quota RPC on PR107; isolate release and verify restore before migration",
+        "last_repair": {
+          "pr": 107,
+          "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
+          "local_ocr_tests": 12,
+          "local_unit_pass": 179,
+          "local_skip": 7,
+          "next": "Verify exact staging CI, disposable SQL test, UI, release-specific restore and scan-only key before activation"
+        }
       },
       "last": {
         "owner": "business-girius-16b7de38-46759927413-1",
@@ -2275,11 +2283,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T22:56:34.767Z",
-  "target": {
-    "pr": 107,
-    "expected_head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-    "commit": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
-    "effect": "staging"
-  }
+  "started_at": null,
+  "target": null
 }
