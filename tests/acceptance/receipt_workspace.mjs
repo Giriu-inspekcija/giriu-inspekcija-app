@@ -629,6 +629,61 @@ test('production fuel runtime checkpoints Drive and reconciles a lost Sheets ack
     {numberValue:42.75},{numberValue:16.5}]]);
 });
 
+test('direct and scheduled Edge callers get operator attention, not a retry, on the fifth acknowledged failure',async()=>{
+  const [projectId,ownerId,receiptId] = [1,2,3].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const route = {projectId,ownerId,routeKey:'fake-route',registryId:'fake-registry',driveId:'fake-drive',rootId:'fake-root'};
+  const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
+    modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test';
+  for (const scheduled of [false,true]) {
+    let attempts = 0, lease;
+    const ops = [];
+    const claim = () => {
+      if (attempts === 5) return null;
+      attempts++;
+      lease = webcrypto.randomUUID();
+      return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:lease,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId};
+    };
+    const work = async ({p_project,p_owner,p_receipt,p_lease,p_op}) => {
+      assert.deepEqual([p_project,p_owner,p_receipt],[projectId,ownerId,receiptId]);
+      if (p_op === 'claim') { assert.equal(p_lease,null); return claim(); }
+      assert.equal(p_lease,lease);
+      ops.push(p_op);
+      if (p_op === 'pin') return false; // Inject a delivery failure before any original or provider access.
+      assert.equal(p_op,'retry');
+      return attempts === 5 ? 'operator_attention' : true;
+    };
+    const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+      worker:work,claimDue:async scope=>{assert.deepEqual(scope,route);return claim();}};
+    const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
+      routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+      googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
+      worker:scheduled ? async()=>assert.fail('Recovery must not use the direct worker') : work,
+      fetcher:async (url,init)=>{
+        assert.equal(scheduled,false);
+        assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
+        if (url === `${api}/auth/v1/user`) return Response.json({id:ownerId});
+        assert.equal(url,`${api}/rest/v1/rpc/gi_real_can_trigger_receipt`);
+        assert.deepEqual(JSON.parse(init.body),{p_project:projectId,p_receipt:receiptId});
+        return Response.json(true);
+      }});
+    const invoke = () => handler(new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
+      headers:scheduled ? {'x-gi-receipt-recovery':recovery.secret} : {authorization:'Bearer fake.owner.jwt'},
+      body:JSON.stringify(scheduled ? {routeKey:route.routeKey} : {projectId,receiptId})}),recovery);
+    for (let i=1;i<=5;i++) {
+      const response = await invoke();
+      assert.equal(response.status,i===5 ? 200 : 202);
+      assert.deepEqual(await response.json(),{status:i===5 ? 'operator_attention' : 'retry'});
+    }
+    assert.deepEqual(await (await invoke()).json(),{status:'not_claimed'});
+    assert.equal(attempts,5);
+    assert.deepEqual(ops,Array.from({length:5},()=>['pin','retry']).flat());
+  }
+});
+
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
 });

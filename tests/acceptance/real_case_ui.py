@@ -755,7 +755,12 @@ def run_disposable_receipt_browser():
                        "'drive_stored','SyntheticMobileDriveRef');")=='t'
             checkpoint=lookup(mobile_id)['data'][0]['delivery']['drive_stored_at']
             assert checkpoint
-            assert sql(f"SELECT private.gi_real_advance_receipt_delivery({mobile_key},'{last}','retry',NULL);")=='t'
+            worker_call=f"private.gi_real_run_original({mobile_key},'{submitter}'"
+            assert loads(sql(f"SELECT {worker_call},'{last}','retry',NULL);"))=='operator_attention'
+            # Even when the backoff is due, the worker cannot grant another lease.
+            sql(f"UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second' "
+                f"WHERE project_id='{project}' AND receipt_id='{mobile_id}';")
+            assert sql(f"SELECT {worker_call},NULL,'claim',NULL);")==''
             exhausted=lookup(mobile_id)['data'][0]['delivery']
             assert exhausted['state']=='operator_attention' and exhausted['retry_after'] is None
             assert exhausted['drive_stored_at']==checkpoint and exhausted['sheets_recorded_at'] is None

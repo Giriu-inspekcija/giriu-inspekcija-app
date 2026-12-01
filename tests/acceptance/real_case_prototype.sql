@@ -1252,7 +1252,15 @@ BEGIN
    UPDATE private.gi_real_receipt_delivery SET lease_id=NULL,lease_until=NULL
      WHERE (project_id,receipt_id)=(p_project,p_receipt);
    RETURN 'true'::jsonb;
- WHEN 'retry' THEN RETURN to_jsonb(private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,'retry',NULL));
+ WHEN 'retry' THEN
+   IF private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,'retry',NULL) IS NOT TRUE THEN
+     RETURN NULL;
+   END IF;
+   IF EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
+     WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt) AND d.attempt_count=5) THEN
+     RETURN '"operator_attention"'::jsonb;
+   END IF;
+   RETURN 'true'::jsonb;
  ELSE RETURN NULL;
  END CASE;
 END $$;

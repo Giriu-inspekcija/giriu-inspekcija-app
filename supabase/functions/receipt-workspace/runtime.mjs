@@ -167,7 +167,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     try {
       const outcome = await run({token,projectId:input.projectId,receiptId:input.receiptId});
       return reply(({unauthorized:403,invalid_request:400,not_configured:503,unconfirmed:502,
-        retry:202,not_claimed:202,drive_stored:200,sheets_recorded:200})[outcome] ?? 502,outcome);
+        retry:202,not_claimed:202,drive_stored:200,sheets_recorded:200,operator_attention:200})[outcome] ?? 502,outcome);
     } catch { return reply(502,'unconfirmed'); }
   };
 }
@@ -289,7 +289,9 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
       return 'unconfirmed';
     } catch {
       // Neither provider response bodies nor receipt contents leave this boundary.
-      if (await call('retry').catch(()=>false) === true) return 'retry';
+      const failure = await call('retry').catch(()=>null);
+      if (failure === 'operator_attention') return failure;
+      if (failure === true) return 'retry';
       return 'unconfirmed';
     }
   };
