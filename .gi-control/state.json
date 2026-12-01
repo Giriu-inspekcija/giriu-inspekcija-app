@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-release-completion-rule-v4-20261201",
-  "mode": "manual",
-  "phase": "record successful final CI and end-to-end agent delivery rule; metadata only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Check exact PR104 CI and prepare actual admin prerequisites; no repeat of prior agent session, no premature production activation",
+    "next": "Obtain approved real-archive restore evidence; prepare restricted Google Workspace destination and separate runtime identity, verify actual sheet append layout and mappings; then safely migrate, deploy, verify production and controlled user journeys. No paid programming restart absent concrete code issue.",
     "primary_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
     "stacked_head": null,
     "runs": [
@@ -1776,7 +1776,7 @@
     },
     "production_activation": {
       "issue": 102,
-      "phase": "authorized-agent",
+      "phase": "release-candidate-verified-production-blocked",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
       "source": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "backup_run": 46576017492,
@@ -1805,7 +1805,7 @@
         "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
         "branch": "release/v4.0-final-20261201",
         "candidate": "7b625c8aa557f67b5b5cace1107a35618aaa01ef",
-        "phase": "final-release-ci-pending",
+        "phase": "all-final-ci-success",
         "no_production_changes": true,
         "observed": "7b625c8aa557f67b5b5cace1107a35618aaa01ef",
         "migration": "20261201123612_gi_scoped_workspace.sql",
@@ -1820,11 +1820,52 @@
           "Restricted accounting Shared Drive and separate Google runtime identity not configured; verify organization key policy",
           "Existing personal travel sheet found; static footer Iš viso makes blind append unsuitable; approve append-only target or footer-aware write",
           "Live registry/vehicle/route mapping, Edge configuration and controlled acceptance pending"
-        ]
+        ],
+        "final_ci": [
+          {
+            "id": 46648224880,
+            "result": "success",
+            "head": "7b625c8aa557f67b5b5cace1107a35618aaa01ef"
+          },
+          {
+            "id": 46648224935,
+            "result": "success",
+            "head": "7b625c8aa557f67b5b5cace1107a35618aaa01ef"
+          },
+          {
+            "id": 46648224818,
+            "result": "success",
+            "head": "7b625c8aa557f67b5b5cace1107a35618aaa01ef"
+          },
+          {
+            "id": 46648224888,
+            "result": "success",
+            "head": "7b625c8aa557f67b5b5cace1107a35618aaa01ef"
+          }
+        ],
+        "production_catalog_preflight": {
+          "new_relations": 0,
+          "new_functions": 0,
+          "new_buckets": 0,
+          "required_legacy_dependencies_present": true
+        }
       }
     },
     "activation_prep": "118a8fb6d09276d1a7a1f50ca5e4f61948925cfd",
-    "activation_launch": "691f4d163eabe33f20f2950fe1d24c3506261fe3"
+    "activation_launch": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
+    "delivery_rule": {
+      "owner_authorized": "2026-12-01",
+      "definition_of_done": "Production deployed and verified; not merely coding or synthetic CI success",
+      "required": [
+        "Discover external prerequisites before paid implementation",
+        "Implement and validate only necessary changed scope",
+        "Prepare and rehearse migrations, verify backup and actual restoration",
+        "Configure minimum-privilege infrastructure and deployment with existing approved authority",
+        "Publish exact tested release and verify public build, production schema and bounded live workflows",
+        "Record rollback and user-only practical checks; report BLOCKED rather than SUCCESS when required operator access is unavailable"
+      ],
+      "implementation_status": "Operating instruction recorded; current code worker still staging-only; future coordinated deployment automation must be implemented and validated before claiming autonomous end-to-end capability"
+    }
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
