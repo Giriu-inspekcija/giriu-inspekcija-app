@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-girius-v2-activation-20261202",
-  "mode": "manual",
-  "phase": "girius-relay-preparation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "girius-relay-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2186,6 +2186,10 @@
       "status": "authorized_pending_safe_activation",
       "activation_rule": "Girius: preserve used_calls and reserved_cents; current runner has hardcoded MAX_CENTS=800 and exact startup authorization checks. Do not edit the live runner, stop the active run, or launch a parallel worker. On terminal run or a safe reviewed handoff, reconcile exact head and ledger, update trusted runner's launch guard and registry cap to 1600 cents, then resume only if needed. No reset of usage, no extra beyond total 1600 cents. Preserve scope and all production safety gates.",
       "active_run_id": 46737539128
+    },
+    "girius_v2": {
+      "write_enabled": false,
+      "candidate": "92e06ea84dca6cef2e7e4f308e981e30a316bd0e"
     }
   },
   "recovery": {
@@ -2200,6 +2204,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T22:25:24.619Z",
-  "target": "Girius relay PRs staging only"
+  "started_at": null,
+  "target": null
 }
