@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "ddd5bbaef1e63c814571fbb1e8d3cf836651370a",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 53,
       "limit_calls": 77,
       "reserved_cents": 3445,
@@ -150,7 +150,7 @@
       "block_index": 4,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:35:14.370724+00:00",
+      "heartbeat": "2026-12-01T00:35:20.990243+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -202,22 +202,22 @@
         }
       ],
       "last_review": {
-        "head": "cd1804d5a666b94681b75217fd44a19bfa97b017",
+        "head": "ddd5bbaef1e63c814571fbb1e8d3cf836651370a",
         "block": "Receipt Workspace mobile submission and durable delivery status",
         "criteria": {
           "D4": {
             "verdict": "met",
-            "reference": "In pilot/scoped-cases.js, expenseSection and storeExpenseReceipt pass the receipt fields and explicitly confirmed fuel travel to gi_real_submit_workspace_receipt for routed projects, while retaining the legacy form and download flow. In tests/acceptance/real_case_prototype.sql, intake checks the session, submit permission, and authenticated user's project route; it persists stable receipt and fuel journey IDs. The private claim/advance functions persist all five delivery states, and gi_real_project_expenses exposes status only within the existing author/reviewer scope. Exact-head CI run 46544862357 passed the disposable browser journey, including state recovery after reopening and Drive/Sheets retry through injected transport.",
+            "reference": "pilot/scoped-cases.js routes eligible projects to gi_real_submit_workspace_receipt, requires fuel travel confirmation, and renders delivery status separately from expense review. tests/acceptance/real_case_prototype.sql checks session, identity, and project mapping; persists receipt and fuel journey IDs; and projects all five delivery states through the existing scoped expense lookup. real_case_ui.py exercises the private worker with injected Drive/Sheets transport and verifies that persisted status reappears after browser reopen.",
             "gap": ""
           },
           "D5": {
             "verdict": "missing",
-            "reference": "In tests/acceptance/real_case_ui.py, run_disposable_receipt_browser asserts fuel and non-fuel validation, wrong-user and unmapped-user rejection, identical replay, changed-payload rejection, and original-byte equality. The legacy private Storage journey checks downloaded bytes and revocation. Exact-head CI runs 46544856791 and 46544862357 passed. The SQL prototype's deployment preflight documents migration order, destination and credential handling, replay, and rollback.",
-            "gap": "No isolated assertion submits a valid Receipt Workspace request from a previously authorized, correctly mapped session after that session becomes stale and verifies rejection with no expense or delivery row created. The wrong-user, revoked-review, and legacy UI checks do not exercise stale-session rejection at Workspace intake."
+            "reference": "At ddd5bbaef1e63c814571fbb1e8d3cf836651370a, CI runs 46545776449 and 46545781567 passed. real_case_ui.py checks server-side fuel and non-fuel validation, stale sessions, wrong-user mapping, same-ID replay, and receipt byte equality. real_case_prototype.sql documents migration order, route configuration, worker permissions, and deployment preflight.",
+            "gap": "The new intake tests call the RPC directly, and the browser submission tests use the legacy path. No routed mobile form test asserts that unconfirmed fuel travel makes no submission call, that confirmed fuel and non-fuel send the correct payloads, or that a lost acknowledgement resends the identical Workspace payload and receipt ID."
           }
         },
-        "summary": "The synthetic candidate connects receipt intake to durable, scoped delivery status. The outstanding acceptance gap is a stale-session test for the new intake RPC.",
-        "release_limitations": "Evidence is limited to disposable Supabase, browser automation, and injected Google transport. Physical phones, live Workspace destinations and credentials, and production migration and worker deployment were not tested."
+        "summary": "The synthetic delivery flow persists scoped status and recovers from lost provider acknowledgements. The remaining acceptance gap is browser coverage of the new submission path.",
+        "release_limitations": "No physical-device camera or picker testing, live Google Workspace calls, production migration, or deployment was verified. The synthetic worker uses injected transport and preallocated destinations; production provisioning and preflight remain separate."
       },
       "retry_count": 1
     },
