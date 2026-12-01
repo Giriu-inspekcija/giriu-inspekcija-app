@@ -770,8 +770,52 @@ def run_disposable_receipt_browser():
             assert card.get_by_text('Originalas jau išsaugotas Drive.',exact=True).is_visible()
             assert card.get_by_text('Pateikta',exact=True).is_visible() and card.locator('time').count()==0
             assert card.get_by_text('Kvito pristatymas: Laukiama pakartotinio bandymo',exact=True).count()==0
+            journey=committed['delivery']['journey_id']
+            second_original=b'%PDF-1.4\nDistinct synthetic fuel receipt\n%%EOF\n'
+            fill_receipt(second_original)
+            category.select_option('fuel')
+            field('Išlaidų paskirtis').fill('Replace with saved journey purpose')
+            field('Patvirtinta kelionė').select_option(journey)
+            assert field('Išlaidų paskirtis').input_value()==common['p_purpose']
+            for label,value in [('Kelionės data',travel['travel_on']),('Išvykimo vieta',travel['origin']),
+                                ('Kelionės tikslas',travel['destination']),('Atstumas (km)','12')]:
+                assert field(label).input_value()==value and not field(label).is_editable()
+            assert field('Transporto priemonė').input_value()==vehicle_id
+            assert field('Transporto priemonė').is_disabled() and not confirm.is_checked()
+            field('Kvito data').fill('2026-02-01')
+            field('Patvirtinu kvito datą').check()
+            field('Kuro kiekis (l)').fill('8,25')
+            confirm.check()
+            page.route(edge_url,lambda route:route.fulfill(status=200,json={'status':'operator_attention'}),times=1)
+            with page.expect_response(edge_url) as linked_edge:
+                send.click()
+            attention=success.filter(has_text='Pristatymui reikia administratoriaus pagalbos.')
+            attention.wait_for()
+            name,args=writes()[-1]
+            linked_id=args['p_id']
+            assert UUID(linked_id).version==4 and linked_id!=mobile_id
+            assert name==workspace_rpc and args=={**fuel,'p_id':linked_id,
+                'p_travel':{**intake,'journey_id':journey,'receipt_on':'2026-02-01','fuel_litres':8.25},
+                'p_receipt_base64':b64encode(second_original).decode()}
+            request=linked_edge.value.request
+            assert request.method=='POST' and request.headers.get('authorization')=='Bearer '+submit_token
+            assert request.post_data_json=={'projectId':project,'receiptId':linked_id}
+            assert linked_id in attention.inner_text() and 'Pristatymas nepatvirtintas.' not in attention.inner_text()
+            assert 'Laukiama pakartotinio' not in attention.inner_text()
+            linked_row,=lookup(linked_id)['data']
+            assert linked_row['delivery']['journey_id']==journey and b64decode(linked_row['receipt_base64'])==second_original
+            assert lookup(mobile_id)['data'][0]['receipt_storage_path']==path
+            list_journeys=lambda project_id:page.evaluate(
+                "args=>realRpc('gi_real_workspace_receipt_journeys',args)",{'p_project':project_id})
+            choices=list_journeys(project)
+            assert choices['error'] is None
+            assert [j for j in choices['data'] if j['journey_id']==journey]==[
+                {'journey_id':journey,'vehicle_id':vehicle_id,'purpose':common['p_purpose'],'travel':travel}]
+            assert list_journeys(str(uuid4()))=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
+            print('PASS disposable receipt journey picker: distinct originals share one confirmed journey; immediate operator attention')
             page.evaluate('asReceiptReviewer()')
+            assert list_journeys(project)=={'data':[],'error':None}
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace intake: mapping, fuel validation, stable IDs and original bytes')

@@ -834,6 +834,26 @@ REVOKE ALL ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.g
 GRANT EXECUTE ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.gi_real_workspace_receipt_vehicles(uuid)
  TO authenticated;
 
+CREATE FUNCTION public.gi_real_workspace_receipt_journeys(p_project uuid,
+ p_before_day text DEFAULT NULL,p_before_id uuid DEFAULT NULL)
+RETURNS TABLE(journey_id uuid,vehicle_id uuid,purpose text,travel jsonb)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT d.journey_id,d.vehicle_id,e.description,d.travel
+ FROM private.gi_real_receipt_delivery d
+ JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+ JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(d.project_id,e.author_id,d.route_key)
+ JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+ JOIN private.gi_real_receipt_vehicles v ON (v.project_id,v.vehicle_id,v.owner_id)=(d.project_id,d.vehicle_id,e.author_id)
+ WHERE d.project_id=p_project AND e.author_id=(SELECT auth.uid())
+   AND (SELECT private.gi_real_expense_access(p_project,'submit')) IS TRUE
+   AND d.kind='fuel' AND NOT d.journey_linked AND m.state='active' AND v.active
+   AND ((p_before_day IS NULL AND p_before_id IS NULL)
+     OR (d.travel->>'travel_on',d.journey_id)<(p_before_day,p_before_id))
+ ORDER BY d.travel->>'travel_on' DESC,d.journey_id DESC LIMIT 25
+$$;
+REVOKE ALL ON FUNCTION public.gi_real_workspace_receipt_journeys(uuid,text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.gi_real_workspace_receipt_journeys(uuid,text,uuid) TO authenticated;
+
 -- Only the original receipt creates the journey; linked receipts never create another root.
 CREATE UNIQUE INDEX gi_real_receipt_journey_root ON private.gi_real_receipt_delivery(project_id,journey_id)
  WHERE NOT journey_linked AND journey_id IS NOT NULL;
