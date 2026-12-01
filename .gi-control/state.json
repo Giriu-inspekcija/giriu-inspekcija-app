@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-receipt-browser-fixture-20261201",
-  "mode": "manual",
-  "phase": "fix-browser-receipt-only-fixture",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "receipt-only-browser-fixture-corrected-ci-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1888,10 +1888,16 @@
       "issue_comment": 7318511460
     },
     "v4_independent_gate": {
-      "candidate": "fd3544d567e31ac402709837f5a6bbdd53557560",
-      "previous": "395033b7612d06466748da868431fd1f318be472",
-      "static_failure": "46698679566: new SQL dollar delimiters collapsed by JS replace",
-      "correction": "literal delimiter repair in both identical SQL files",
+      "candidate": "84c8545f540bfd6eee18ea37800201c7806fafa1",
+      "previous": "fd3544d567e31ac402709837f5a6bbdd53557560",
+      "previous_ci": {
+        "static": 46698983198,
+        "restore": 46698983387,
+        "attribution": 46698983545,
+        "pilot_failure": 46698983371
+      },
+      "cause": "Disposable receipt browser fixture still opened only old case flag; actual receipt-only authorization correctly denied invalid-size test before size check",
+      "correction": "open only expenses_enabled, test case gate closed and member gate open, verify review revocation and unchanged owner case flag, disambiguate nested heading locator; test files only",
       "production": "unchanged",
       "next": "verify exact candidate CI, then scoped configuration and live acceptance; #30 stays closed"
     }
@@ -1909,9 +1915,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "head": "fd3544d567e31ac402709837f5a6bbdd53557560"
-  }
+  "target": null
 }
