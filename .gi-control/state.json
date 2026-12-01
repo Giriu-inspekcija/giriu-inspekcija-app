@@ -68,13 +68,13 @@
       "session": "gi-v25-20261201-06",
       "head": "ddd5bbaef1e63c814571fbb1e8d3cf836651370a",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 54,
       "limit_calls": 77,
       "reserved_cents": 3510,
       "limit_cents": 5050,
-      "input_tokens": 2997094,
-      "output_tokens": 105885,
+      "input_tokens": 3075026,
+      "output_tokens": 109436,
       "blocks": [
         {
           "block": "Pilot map point clearing and compact permit information",
@@ -150,7 +150,7 @@
       "block_index": 4,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:35:30.457252+00:00",
+      "heartbeat": "2026-12-01T00:36:33.291860+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -158,7 +158,7 @@
         46536943001
       ],
       "block_name": "Receipt Workspace mobile submission and durable delivery status",
-      "model_seconds": 1787.1000000000004,
+      "model_seconds": 1843.3000000000004,
       "candidate_head": "ddd5bbaef1e63c814571fbb1e8d3cf836651370a",
       "last_ci": [
         {
