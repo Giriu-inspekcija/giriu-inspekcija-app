@@ -804,7 +804,8 @@ BEGIN
    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
  END IF;
  SELECT r.route_key INTO v_route FROM private.gi_real_receipt_routes r
-   WHERE r.project_id=p_project AND r.user_id=auth.uid() FOR SHARE;
+   JOIN private.gi_real_project_registry m ON m.project_id=r.project_id AND m.state='active'
+   WHERE r.project_id=p_project AND r.user_id=auth.uid() FOR SHARE OF r,m;
  IF NOT FOUND OR v_exp<=extract(epoch FROM clock_timestamp())
     OR private.gi_real_expense_access(p_project,'submit') IS NOT TRUE THEN
    RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='Receipt Workspace submission unavailable';
@@ -869,6 +870,7 @@ CREATE FUNCTION private.gi_real_workspace_receipt_projects() RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT coalesce(array_agg(r.project_id ORDER BY r.project_id),'{}'::uuid[])
  FROM private.gi_real_receipt_routes r
+ JOIN private.gi_real_project_registry m ON m.project_id=r.project_id AND m.state='active'
  WHERE r.user_id=auth.uid() AND private.gi_real_expense_access(r.project_id,'submit') IS TRUE
 $$;
 CREATE FUNCTION public.gi_real_workspace_receipt_projects() RETURNS uuid[]

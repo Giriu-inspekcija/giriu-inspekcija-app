@@ -759,6 +759,32 @@ def exercise_real_case_core(chief):
             assert rpc(finalize,args,fresh)==file_id
             check_original(file_url,other,data)
 
+    # Leave the route, membership, and gate unchanged while revoking the mapping.
+    workspace_submit='gi_real_submit_workspace_receipt'
+    workspace_projects='gi_real_workspace_receipt_projects'
+    sql(f"INSERT INTO private.gi_real_receipt_routes(project_id,user_id,route_key) VALUES "
+        f"('{project}','{author}','synthetic-registry-route')")
+    routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=None)
+    blocked=dict(routed,p_id=str(uuid.uuid4()))
+    assert rpc(workspace_projects,{},fresh)==[project]
+    assert rpc(workspace_submit,routed,fresh)==routed['p_id']
+    assert rpc(workspace_submit,routed,fresh)==routed['p_id']
+    queued,=expenses(other,expense_id=routed['p_id'])
+    assert queued['delivery']['state']=='submitted'
+    for changes in ("state='inactive'", "state='ambiguous',project_id=NULL"):
+        sql(f"UPDATE private.gi_real_project_registry SET {changes} WHERE external_id='{key_a}'")
+        assert rpc(workspace_projects,{},fresh)==[]
+        rpc(workspace_submit,routed,fresh,{403})
+        rpc(workspace_submit,blocked,fresh,{403})
+        assert expenses(other,expense_id=blocked['p_id'])==[]
+        assert expenses(other,expense_id=routed['p_id'])==[queued]
+    sql(f"UPDATE private.gi_real_project_registry SET state='active',project_id='{project}' "
+        f"WHERE external_id='{key_a}'")
+    assert rpc(workspace_projects,{},fresh)==[project]
+    assert rpc(workspace_submit,routed,fresh)==routed['p_id']
+    assert expenses(other,expense_id=routed['p_id'])==[queued]
+    print('PASS Workspace registry gates discovery, new intake and replay without changing queued receipts',flush=True)
+
     # An unused reservation must not retain upload rights after its submit grant is revoked.
     unused_path=rpc(reserve,dict(reservation,p_id=str(uuid.uuid4())),fresh)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
