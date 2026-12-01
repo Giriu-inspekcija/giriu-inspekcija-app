@@ -848,7 +848,9 @@ def exercise_real_case_core(chief):
     terminal_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=terminal_id),fresh)==terminal_id
     sql(f"""DO $$
-    DECLARE j jsonb; l uuid; reserved jsonb;
+    DECLARE j jsonb; l uuid; reserved jsonb; folder jsonb; b text;
+      allocation text:='["receipt-workspace:v1","expense","{project}_{terminal_id}"]';
+      foreign_allocation text:='["receipt-workspace:v1","expense","{project}_{routed['p_id']}"]';
     BEGIN
       IF has_function_privilege('authenticated','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE')
          OR has_function_privilege('service_role','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') THEN
@@ -860,14 +862,36 @@ def exercise_real_case_core(chief):
           '["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb THEN
         RAISE EXCEPTION 'Expected a pinned live claim';
       END IF;
+      b:=jsonb_build_array('SyntheticDrive','SyntheticRoot','SyntheticMonth',j->>'receipt_on',
+        j->>'mime',j->'size',j->>'sha256')::text;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',foreign_allocation,'binding',b,'id','Foreign_'||l::text)) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',allocation,'binding',replace(b,j->>'sha256',repeat('0',64)),
+            'id','BadHash_'||l::text)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Worker accepted a foreign key or a changed source binding';
+      END IF;
+      folder:=private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+        jsonb_build_object('key','["receipt-workspace:v1","folder","SyntheticDrive","SyntheticRoot","2026 m."]',
+          'binding','["application/vnd.google-apps.folder"]','id','Folder_'||l::text));
+      IF folder->>'id' IS NULL THEN RAISE EXCEPTION 'Expected a scoped folder reservation'; END IF;
       reserved:=private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
-        jsonb_build_object('key','synthetic-terminal-'||l::text,'binding','OriginalBinding','id','Terminal_'||l::text));
-      IF reserved->>'id' IS DISTINCT FROM 'Terminal_'||l::text OR reserved->>'binding' IS DISTINCT FROM 'OriginalBinding' THEN
+        jsonb_build_object('key',allocation,'binding',b,'id','Terminal_'||l::text));
+      IF reserved->>'id' IS DISTINCT FROM 'Terminal_'||l::text OR reserved->>'binding' IS DISTINCT FROM b THEN
         RAISE EXCEPTION 'Allocation not recorded';
       END IF;
       IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
-          jsonb_build_object('key','synthetic-terminal-'||l::text,'binding','Changed','id','Unused_'||l::text))
-          IS DISTINCT FROM reserved THEN RAISE EXCEPTION 'Allocation was overwritten'; END IF;
+          jsonb_build_object('key',allocation,'binding',b,'id','Unused_'||l::text)) IS DISTINCT FROM reserved
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key',allocation,'binding',replace(b,'SyntheticMonth','OtherMonth'))) IS NOT NULL THEN
+        RAISE EXCEPTION 'Allocation was overwritten or returned for a changed binding';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id',folder->>'id')) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id','Unreserved_'||l::text)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Worker finished with an ID not reserved for this receipt';
+      END IF;
       IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
           jsonb_build_object('id',reserved->>'id')) IS DISTINCT FROM 'true'::jsonb THEN
         RAISE EXCEPTION 'Verified original did not become terminal';

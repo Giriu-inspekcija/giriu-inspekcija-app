@@ -1065,9 +1065,18 @@ ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN workspace_drive_target j
 -- this function to a dedicated database login; the login needs no table grants.
 CREATE FUNCTION private.gi_real_run_original(p_project uuid,p_receipt uuid,p_owner uuid,p_lease uuid,
  p_op text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE v_target jsonb; v_result jsonb;
+DECLARE
+ v_target jsonb; v_result jsonb; v_parts jsonb; v_binding jsonb;
+ v_key text; v_date date; v_mime text; v_size integer; v_hash text;
+ v_year text; v_month text; v_parent text; v_name text;
+ v_expense_key text:=format('["receipt-workspace:v1","expense","%s_%s"]',p_project,p_receipt);
+ v_months constant text[]:=ARRAY['sausis','vasaris','kovas','balandis','gegužė','birželis',
+   'liepa','rugpjūtis','rugsėjis','spalis','lapkritis','gruodis'];
 BEGIN
- SELECT d.workspace_drive_target INTO v_target FROM private.gi_real_receipt_delivery d
+ SELECT d.workspace_drive_target,d.receipt_on,e.receipt_mime,
+   coalesce(e.receipt_size,octet_length(e.receipt_bytes)),
+   encode(coalesce(e.receipt_sha256,e.receipt_claimed_sha256),'hex')
+ INTO v_target,v_date,v_mime,v_size,v_hash FROM private.gi_real_receipt_delivery d
  JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
  JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(d.project_id,e.author_id,d.route_key)
  JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
@@ -1093,16 +1102,44 @@ BEGIN
    RETURN 'true'::jsonb;
  WHEN 'check' THEN RETURN to_jsonb(v_target IS NOT NULL);
  WHEN 'reserve' THEN
-   IF v_target IS NULL THEN RETURN NULL; END IF;
+   v_key:=p_data->>'key';
+   IF v_target IS NULL OR coalesce(octet_length(v_key),0) NOT BETWEEN 1 AND 1024
+      OR coalesce(octet_length(p_data->>'binding'),0) NOT BETWEEN 1 AND 2048 THEN RETURN NULL; END IF;
+   BEGIN
+     v_parts:=v_key::jsonb;
+     v_binding:=(p_data->>'binding')::jsonb;
+   EXCEPTION WHEN data_exception THEN RETURN NULL;
+   END;
+   IF v_key=v_expense_key THEN
+     IF coalesce(v_binding->>2,'') COLLATE "C" !~ '^[A-Za-z0-9_-]{1,128}$'
+        OR v_binding IS DISTINCT FROM jsonb_build_array(v_target->>0,v_target->>1,
+          v_binding->>2,to_char(v_date,'YYYY-MM-DD'),v_mime,v_size,v_hash) THEN RETURN NULL; END IF;
+   ELSE
+     v_parent:=v_parts->>3;
+     v_name:=v_parts->>4;
+     v_year:=to_char(v_date,'YYYY')||' m.';
+     v_month:=to_char(v_date,'MM')||'. '||v_months[extract(month FROM v_date)::integer];
+     -- The adapter verifies the month parent's ancestry in Drive; here restrict
+     -- allocations to the canonical folder keys for this route and receipt date.
+     IF coalesce(v_parent,'') COLLATE "C" !~ '^[A-Za-z0-9_-]{1,128}$'
+        OR v_name IS NULL
+        OR NOT ((v_name=v_year AND v_parent=v_target->>1) OR (v_name=v_month AND v_parent<>v_target->>1))
+        OR v_key IS DISTINCT FROM format('["receipt-workspace:v1","folder",%s,%s,%s]',
+          to_json(v_target->>0),to_json(v_parent),to_json(v_name))
+        OR v_binding IS DISTINCT FROM '["application/vnd.google-apps.folder"]'::jsonb THEN RETURN NULL; END IF;
+   END IF;
    IF p_data->>'id' IS NOT NULL THEN
      INSERT INTO private.gi_real_receipt_drive_allocations(allocation_key,binding,drive_id)
      VALUES(p_data->>'key',p_data->>'binding',p_data->>'id') ON CONFLICT(allocation_key) DO NOTHING;
    END IF;
    SELECT jsonb_build_object('id',a.drive_id,'binding',a.binding) INTO v_result
-   FROM private.gi_real_receipt_drive_allocations a WHERE a.allocation_key=p_data->>'key';
+   FROM private.gi_real_receipt_drive_allocations a
+   WHERE a.allocation_key=v_key AND a.binding=p_data->>'binding';
    RETURN v_result;
  WHEN 'finish' THEN
-   IF v_target IS NULL OR private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,
+   IF v_target IS NULL OR NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_drive_allocations a
+      WHERE a.allocation_key=v_expense_key AND a.drive_id=p_data->>'id') THEN RETURN NULL; END IF;
+   IF private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,
       'drive_stored',p_data->>'id') IS NOT TRUE THEN RETURN NULL; END IF;
    UPDATE private.gi_real_receipt_delivery SET lease_id=NULL,lease_until=NULL
      WHERE (project_id,receipt_id)=(p_project,p_receipt);
