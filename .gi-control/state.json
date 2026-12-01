@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-merge-v390-20261201",
-  "mode": "manual",
-  "phase": "merge-verified-v390",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "verify exact corrected candidate full CI; merge after success and verify public assets",
+    "next": "verify gi/public-deployment success and exact main assets for v3.9.0; no further merge, no production DB migration; reconcile and revert only on proven deployment failure",
     "primary_head": "614fb750c9844d6da4880f1d9019bffda5253565",
     "stacked_head": null,
     "runs": [
@@ -1455,7 +1455,7 @@
     "v32_prep": "f1f6505d0dbb429cfbde8a22a57d147047c74ae6",
     "v32_launch": "614fb750c9844d6da4880f1d9019bffda5253565",
     "release_v390": {
-      "phase": "candidate-ci",
+      "phase": "merged-public-verification",
       "pr": 101,
       "head": "cc52c79de12516e130b6a4b6345fe9c5cacd47bf",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
@@ -1464,9 +1464,17 @@
       "production_gate": "absent RPCs, closed",
       "version": "3.9.0",
       "release_scope": "gated public frontend + repository-only tested integration candidate; no production DB migration or edge deployment",
-      "next": "verify exact corrected candidate full CI; merge after success and verify public assets",
+      "next": "verify gi/public-deployment success and exact main assets for v3.9.0; no further merge, no production DB migration; reconcile and revert only on proven deployment failure",
       "previous_candidate": "0c65b90e8e844ebc73352229f60f842b2e11a282",
-      "repair": "source HTML and cache version aligned with package.json; prior browser assertion failure 46563461071"
+      "repair": "source HTML and cache version aligned with package.json; prior browser assertion failure 46563461071",
+      "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+      "ci": [
+        46564846123,
+        46564846276,
+        46564846117,
+        46564846098
+      ],
+      "merged_at": "2026-12-01T03:52:13.369Z"
     }
   },
   "recovery": {
@@ -1481,20 +1489,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T03:51:36.316Z",
-  "target": {
-    "pr": 101,
-    "head": "cc52c79de12516e130b6a4b6345fe9c5cacd47bf",
-    "base": "bce56ba54aae4476bdc508b034110637459d9056",
-    "production": true,
-    "side_effects": "squash merge gated public release; Cloudflare automatic deploy; no DB migration or edge deploy",
-    "previous_verified_main": "bce56ba54aae4476bdc508b034110637459d9056",
-    "previous_public_run": 46520532506,
-    "ci": [
-      46564846123,
-      46564846276,
-      46564846117,
-      46564846098
-    ]
-  }
+  "started_at": null,
+  "target": null
 }
