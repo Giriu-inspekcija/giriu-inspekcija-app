@@ -796,6 +796,39 @@ ALTER TABLE private.gi_real_receipt_routes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.gi_real_receipt_delivery ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.gi_real_receipt_routes,private.gi_real_receipt_delivery FROM PUBLIC,anon,authenticated;
 
+-- Provisioned by the operator, never from receipt input. Keep the directory
+-- independent of route rows so revoking a route needs no directory cleanup.
+CREATE TABLE private.gi_real_receipt_vehicles(
+ project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+ vehicle_id uuid NOT NULL,
+ owner_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ label text NOT NULL CHECK(char_length(label) BETWEEN 1 AND 120 AND label=btrim(label)
+   AND label COLLATE "C" !~ '[[:cntrl:]]' AND label COLLATE "C" ~ '[^[:space:]]'),
+ active boolean NOT NULL DEFAULT false,
+ PRIMARY KEY(project_id,vehicle_id)
+);
+ALTER TABLE private.gi_real_receipt_vehicles ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_receipt_vehicles FROM PUBLIC,anon,authenticated;
+CREATE INDEX gi_real_receipt_vehicles_owner ON private.gi_real_receipt_vehicles(project_id,owner_id) WHERE active;
+
+CREATE FUNCTION private.gi_real_workspace_receipt_vehicles(p_project uuid)
+RETURNS TABLE(vehicle_id uuid,label text) LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT v.vehicle_id,v.label FROM private.gi_real_receipt_vehicles v
+ JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id)=(v.project_id,v.owner_id)
+ JOIN private.gi_real_project_registry m ON m.project_id=v.project_id AND m.state='active'
+ WHERE v.project_id=p_project AND v.owner_id=(SELECT auth.uid()) AND v.active
+   AND (SELECT private.gi_real_expense_access(p_project,'submit')) IS TRUE
+ ORDER BY v.label COLLATE "C",v.vehicle_id
+$$;
+CREATE FUNCTION public.gi_real_workspace_receipt_vehicles(p_project uuid)
+RETURNS TABLE(vehicle_id uuid,label text) LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT * FROM private.gi_real_workspace_receipt_vehicles(p_project)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.gi_real_workspace_receipt_vehicles(uuid)
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.gi_real_workspace_receipt_vehicles(uuid)
+ TO authenticated;
+
 CREATE FUNCTION private.gi_real_submit_workspace_receipt(p_project uuid,p_id uuid,p_expected_user uuid,
  p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
  p_receipt_base64 text,p_mime text,p_filename text) RETURNS uuid
@@ -926,7 +959,9 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
    'kind',d.kind,'travel',d.travel,'route_key',d.route_key,'state',d.state,'lease_id',d.lease_id,
    'lease_until',d.lease_until,'drive_ref',d.drive_ref,'mime',e.receipt_mime,'filename',e.receipt_filename,
    'amount_eur_cents',e.amount_eur_cents,'purpose',e.description,'request_compensation',e.request_compensation,
+   'owner_id',e.author_id,'registry_external_id',d.registry_external_id,
    'original_base64',encode(e.receipt_bytes,'base64'),'storage_object',e.receipt_object,
+   'storage_bucket',CASE WHEN e.receipt_object IS NOT NULL THEN 'gi-real-receipts' END,
    'size',coalesce(e.receipt_size,octet_length(e.receipt_bytes)),
    'sha256',encode(coalesce(e.receipt_sha256,e.receipt_claimed_sha256),'hex'))
  FROM claimed d JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)

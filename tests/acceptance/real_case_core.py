@@ -778,6 +778,32 @@ def exercise_real_case_core(chief):
     workspace_projects='gi_real_workspace_receipt_projects'
     sql(f"INSERT INTO private.gi_real_receipt_routes(project_id,user_id,route_key) VALUES "
         f"('{project}','{author}','synthetic-registry-route')")
+    author_vehicle,reviewer_vehicle,inactive_vehicle,other_vehicle=(str(uuid.uuid4()) for _ in range(4))
+    sql(f"INSERT INTO private.gi_real_receipt_vehicles(project_id,vehicle_id,owner_id,label,active) VALUES "
+        f"('{project}','{author_vehicle}','{author}','Synthetic author vehicle',true),"
+        f"('{project}','{reviewer_vehicle}','{reviewer}','Synthetic reviewer vehicle',true),"
+        f"('{unrelated}','{other_vehicle}','{author}','Synthetic other project vehicle',true); "
+        f"INSERT INTO private.gi_real_receipt_vehicles(project_id,vehicle_id,owner_id,label) VALUES "
+        f"('{project}','{inactive_vehicle}','{author}','Synthetic inactive vehicle');")
+    def vehicles(token, project_id=project, expected=None):
+        return rpc('gi_real_workspace_receipt_vehicles',{'p_project':project_id},token,expected)
+    author_choices=[{'vehicle_id':author_vehicle,'label':'Synthetic author vehicle'}]
+    assert vehicles(fresh)==author_choices and vehicles(fresh,unrelated)==[]
+    assert vehicles(other)==[]  # Has submit membership and a vehicle, but no route.
+    assert vehicles(outsider)==[] and vehicles(vol)==[]
+    vehicles(None,expected={401,403,404})
+    reviewer_route=f"project_id='{project}' AND user_id='{reviewer}'"
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic-reviewer-route')")
+    try:
+        assert vehicles(other)==[{'vehicle_id':reviewer_vehicle,'label':'Synthetic reviewer vehicle'}]
+        assert vehicles(fresh)==author_choices
+        sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+        assert vehicles(fresh)==[] and vehicles(other)==[]
+    finally:
+        sql(f"UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton; "
+            f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
+    assert vehicles(fresh)==author_choices
+    print('PASS Workspace vehicle choices isolate owners and require active vehicles, routes and an open gate',flush=True)
     routed=dict(pdf_receipt,p_id=str(uuid.uuid4()),p_expected_user=author,p_kind='non_fuel',p_travel=None)
     blocked=dict(routed,p_id=str(uuid.uuid4()))
     assert rpc(workspace_projects,{},fresh)==[project]
@@ -789,8 +815,14 @@ def exercise_real_case_core(chief):
     assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
     claim='private.gi_real_claim_receipt_delivery'
     advance='private.gi_real_advance_receipt_delivery'
-    sql(f"DO $$ BEGIN IF {claim}('{project}','{leased_id}')->>'state' IS DISTINCT FROM 'processing' "
-        "THEN RAISE EXCEPTION 'Active registry binding must allow claim'; END IF; END $$;")
+    expected_bytes=pdf_receipt['p_receipt_base64']
+    sql(f"DO $$ DECLARE job jsonb:={claim}('{project}','{leased_id}'); BEGIN "
+        f"IF job->>'state' IS DISTINCT FROM 'processing' OR job->>'owner_id' IS DISTINCT FROM '{author}' "
+        f"OR job->>'registry_external_id' IS DISTINCT FROM '{key_a}' "
+        "OR job->'storage_bucket' IS DISTINCT FROM 'null'::jsonb "
+        "OR job->'storage_object' IS DISTINCT FROM 'null'::jsonb "
+        f"OR decode(job->>'original_base64','base64') IS DISTINCT FROM decode('{expected_bytes}','base64') "
+        "THEN RAISE EXCEPTION 'Active claim must preserve owner, registry and exact original'; END IF; END $$;")
     leased,=expenses(other,expense_id=leased_id)
     assert leased['delivery']['state']=='processing'
     advance_call=(f"{advance}('{project}','{leased_id}',(SELECT lease_id "
