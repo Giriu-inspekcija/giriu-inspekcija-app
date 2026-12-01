@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-accepted",
+      "phase": "block-start",
       "used_calls": 67,
       "limit_calls": 77,
       "reserved_cents": 4392,
@@ -188,17 +188,17 @@
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 owner explicitly requested V3.1 resume and adaptive reasoning; 61/77 reserved, 16 maximum remaining; same $50.50 estimated ceiling and 04:30 Vilnius deadline",
       "previous_run": 46550577545,
-      "block_index": 6,
+      "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:47:03.445900+00:00",
+      "heartbeat": "2026-12-01T01:47:14.642148+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
         46551576714,
         46551581239
       ],
-      "block_name": "Authorized official letters and related work",
+      "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2344.4,
       "candidate_head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "last_ci": [
@@ -217,7 +217,7 @@
       ],
       "ci_seconds": 7682.599999999999,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "block_base": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+      "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": [
