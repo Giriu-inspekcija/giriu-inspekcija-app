@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "25c4fb18dc0d1c403e414ab94a110b400c2e9adf",
+    "agent_target": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
     "api_max_usd": 50.5,
     "api_reserved_usd": 37.05,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v25-20261201-06",
-      "head": "25c4fb18dc0d1c403e414ab94a110b400c2e9adf",
+      "head": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 57,
       "limit_calls": 77,
       "reserved_cents": 3705,
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:49:57.228333+00:00",
+      "heartbeat": "2026-12-01T00:50:06.968998+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -172,7 +172,7 @@
       ],
       "block_name": "Receipt originals backup and restore",
       "model_seconds": 2001.9000000000003,
-      "candidate_head": "25c4fb18dc0d1c403e414ab94a110b400c2e9adf",
+      "candidate_head": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
       "last_ci": [
         {
           "id": 46547769886,
@@ -202,8 +202,8 @@
       "ci_seconds": 6789.9,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
-      "pending_parent": "25c4fb18dc0d1c403e414ab94a110b400c2e9adf",
-      "pending_commit": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
