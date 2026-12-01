@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v4.0.1-feedback-pr-ci-pending",
+  "status": "held",
+  "owner": "manual-v401-browser-regression-20261201",
+  "mode": "manual",
+  "phase": "fix-browser-test-locator",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2029,7 +2029,9 @@
       "public_verified": false,
       "feedback_resolution": "original feedback rows untouched; mobile bug not yet device-verified",
       "ocr_issue": 106,
-      "next": "verify exact head/base and all candidate CI success, then merge and verify public asset status; no sensitive-case or fuel activation, no AI calls"
+      "next": "verify exact head/base and all candidate CI success, then merge and verify public asset status; no sensitive-case or fuel activation, no AI calls",
+      "attribution": "success",
+      "browser": "failure: test locator matched intake and review status elements"
     }
   },
   "recovery": {
@@ -2045,5 +2047,9 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "pr": 105,
+    "head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
+    "expected": "test-only locator scoping to receipt intake; no weaker checks; retain distinct review and auto default"
+  }
 }
