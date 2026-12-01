@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-accepted",
+      "phase": "block-start",
       "used_calls": 55,
       "limit_calls": 77,
       "reserved_cents": 3575,
@@ -160,17 +160,17 @@
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 user authorized 20 additional API requests; preserve 34 reserved, 43 remain, cumulative estimated ceiling $50.50",
       "previous_run": 46536426033,
-      "block_index": 4,
+      "block_index": 5,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:42:30.738189+00:00",
+      "heartbeat": "2026-12-01T00:42:37.904061+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
         46536943063,
         46536943001
       ],
-      "block_name": "Receipt Workspace mobile submission and durable delivery status",
+      "block_name": "Receipt originals backup and restore",
       "model_seconds": 1859.0000000000005,
       "candidate_head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "last_ci": [
@@ -189,7 +189,7 @@
       ],
       "ci_seconds": 6562.0,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "block_base": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
+      "block_base": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": [
