@@ -766,6 +766,8 @@ CREATE TABLE private.gi_real_receipt_routes(
 CREATE TABLE private.gi_real_receipt_delivery(
  project_id uuid NOT NULL,
  receipt_id uuid NOT NULL,
+ -- Historical intake key: registry edits must not rewrite queued deliveries.
+ registry_external_id text COLLATE "C" NOT NULL CHECK(registry_external_id ~ '^synthetic-[a-z0-9][a-z0-9-]{0,79}$'),
  route_key text NOT NULL,
  kind text NOT NULL CHECK(kind IN ('non_fuel','fuel')),
  journey_id uuid UNIQUE,
@@ -843,10 +845,15 @@ BEGIN
    PERFORM private.gi_real_submit_expense_receipt(p_project,p_id,p_amount_eur_cents,p_purpose,
      p_receipt_base64,p_mime,p_filename,p_request_compensation);
  END IF;
- INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,route_key,kind,journey_id,travel)
- VALUES(p_project,p_id,v_route,p_kind,CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel)
+ -- The active registry row is already locked FOR SHARE by route lookup.
+ INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,registry_external_id,route_key,kind,journey_id,travel)
+ VALUES(p_project,p_id,(SELECT m.external_id FROM private.gi_real_project_registry m
+   WHERE m.project_id=p_project AND m.state='active'),v_route,p_kind,
+   CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel)
  ON CONFLICT(project_id,receipt_id) DO NOTHING;
  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
+     JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+       AND m.state='active'
      WHERE d.project_id=p_project AND d.receipt_id=p_id AND d.route_key=v_route AND d.kind=p_kind
        AND d.travel IS NOT DISTINCT FROM v_travel) THEN
    RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Receipt delivery request conflicts';

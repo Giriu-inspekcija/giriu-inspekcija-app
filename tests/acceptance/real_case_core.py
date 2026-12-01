@@ -805,6 +805,23 @@ def exercise_real_case_core(chief):
     assert expenses(other,expense_id=routed['p_id'])==[queued]
     print('PASS Workspace registry gates discovery, new intake and replay without changing queued receipts',flush=True)
 
+    # Replace only the external ID; a valid route is not enough to replay an older receipt.
+    replacement_key='synthetic-registry-replacement'
+    sql(f"UPDATE private.gi_real_project_registry SET external_id='{replacement_key}' WHERE external_id='{key_a}'")
+    try:
+        assert resolve(key_a,'submit',fresh) is None
+        assert resolve(replacement_key,'submit',fresh)==project
+        assert rpc(workspace_projects,{},fresh)==[project]
+        rpc(workspace_submit,routed,fresh,{400})
+        assert expenses(other,expense_id=routed['p_id'])==[queued]
+        assert rpc(workspace_submit,blocked,fresh)==blocked['p_id']
+        assert rpc(workspace_submit,blocked,fresh)==blocked['p_id']
+    finally:
+        sql(f"UPDATE private.gi_real_project_registry SET external_id='{key_a}' WHERE external_id='{replacement_key}'")
+    assert rpc(workspace_submit,routed,fresh)==routed['p_id']
+    rpc(workspace_submit,blocked,fresh,{400})
+    print('PASS Workspace replay requires the exact registry ID pinned at intake',flush=True)
+
     # An unused reservation must not retain upload rights after its submit grant is revoked.
     unused_path=rpc(reserve,dict(reservation,p_id=str(uuid.uuid4())),fresh)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
