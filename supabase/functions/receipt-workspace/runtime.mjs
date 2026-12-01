@@ -112,7 +112,9 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
         return readBounded(response.body,10485760);
       },
       transport:async (url,init) => {
-        if (new URL(url).origin !== 'https://www.googleapis.com') throw new Error('Unexpected Google origin');
+        if (!['https://www.googleapis.com','https://sheets.googleapis.com'].includes(new URL(url).origin)) {
+          throw new Error('Unexpected Google origin');
+        }
         const access = await (tokenPromise ??= googleAccessToken(init.signal));
         return fetcher(url,{...init,redirect:'error',headers:{...init.headers,authorization:`Bearer ${access}`}});
       }
@@ -120,7 +122,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     try {
       const outcome = await run({token,projectId:input.projectId,receiptId:input.receiptId});
       return reply(({unauthorized:403,invalid_request:400,not_configured:503,unconfirmed:502,
-        retry:202,not_claimed:202,drive_stored:200})[outcome] ?? 502,outcome);
+        retry:202,not_claimed:202,drive_stored:200,sheets_recorded:200})[outcome] ?? 502,outcome);
     } catch { return reply(502,'unconfirmed'); }
   };
 }
@@ -143,7 +145,7 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
     const job = await call('claim');
     if (!job) return 'not_claimed';
     if (job.project_id !== projectId || job.receipt_id !== receiptId || job.owner_id !== owner ||
-        job.kind !== 'non_fuel' || !uuid(job.lease_id)) throw new Error('Invalid original delivery claim');
+        !['non_fuel','fuel'].includes(job.kind) || !uuid(job.lease_id)) throw new Error('Invalid receipt delivery claim');
     lease = job.lease_id;
     const deadline = Date.parse(job.lease_until);
     const signal = () => {
@@ -189,9 +191,10 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
         if (!valid) throw new Error('Invalid original format markers');
         return bytes;
       };
-      const result = await deliverReceipt({driveId,rootId,crypto,
-        loadAuthorizedReceipt:async id => id === expenseId ? {expenseId, confirmedReceiptDate:job.receipt_on,
-          mimeType:job.mime, size:job.size, sha256:job.sha256, readOriginal} : null,
+      const receipt = {expenseId, ownerId:owner, confirmedReceiptDate:job.receipt_on,
+        mimeType:job.mime, size:job.size, sha256:job.sha256, readOriginal};
+      const deps = {driveId,rootId,crypto,
+        loadAuthorizedReceipt:async id => id === expenseId ? receipt : null,
         transport:async (url,init) => transport(url,{...init,signal:await check()}),
         reserveDriveId:async (key,binding,generate) => {
           await check();
@@ -201,7 +204,41 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
           await check();
           return call('reserve',{key,binding,id});
         }
-      },expenseId);
+      };
+      if (job.kind === 'fuel') {
+        const travel = job.travel;
+        if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true ||
+            !Number.isInteger(travel.distance_m) || typeof travel.origin !== 'string' || !travel.origin.trim() ||
+            typeof travel.destination !== 'string' || !travel.destination.trim()) throw new Error('Invalid fuel snapshot');
+        const sheet = await call('fuel_target');
+        if (!sheet) throw new Error('No approved fuel destination');
+        const journeyId = `${projectId}_${job.journey_id}`;
+        Object.assign(receipt,{journeyId, fuelLitres:job.fuel_litres});
+        let marker;
+        const {deliverFuelReceipt} = await import('./workspace.mjs');
+        await deliverFuelReceipt({...deps,
+          loadFuelJourney:async (o,j) => o === owner && j === journeyId ? {id:j, ownerId:o,
+            actualDate:travel.travel_on, purpose:job.purpose, route:`${travel.origin} → ${travel.destination}`,
+            actualKm:travel.distance_m/1000, vehicleId:job.vehicle_id} : null,
+          loadVerifiedVehicle:async (o,id) => o === owner && id === job.vehicle_id && await check()
+            ? {id,ownerId:o,verified:true} : null,
+          loadPersonalSheet:async o => o === owner ? {...sheet,ownerId:o} : null,
+          reserveSheetMarker:async (key,book,binding) => {
+            if (key !== JSON.stringify(['fuel-journey:v1',journeyId]) || book !== sheet.spreadsheetId) return null;
+            await check();
+            return marker = await call('reserve_sheet',{book,binding});
+          },
+          onDriveVerified:async ({driveFileId:id}) => {
+            await check();
+            if ((job.drive_ref !== null && job.drive_ref !== id) || await call('checkpoint_drive',{id}) !== true) {
+              throw new Error('Drive checkpoint not confirmed');
+            }
+          }
+        },expenseId);
+        await check();
+        return await call('finish_sheets',{id:marker.id,binding:marker.binding}) === true ? 'sheets_recorded' : 'unconfirmed';
+      }
+      const result = await deliverReceipt(deps,expenseId);
       if (job.drive_ref !== null && job.drive_ref !== result.driveFileId) throw new Error('Drive checkpoint mismatch');
       if (await call('finish',{id:result.driveFileId}) === true) return 'drive_stored';
       return 'unconfirmed';

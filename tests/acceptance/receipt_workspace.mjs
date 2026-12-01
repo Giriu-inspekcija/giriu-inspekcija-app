@@ -473,6 +473,84 @@ test('runtime scopes a private original to its owner and resumes a lost Drive ac
   assert.equal(ops.filter(op=>op==='finish').length,1);
 });
 
+test('production fuel runtime checkpoints Drive and reconciles a lost Sheets acknowledgment',async()=>{
+  const {deps,receipt,target,state,sheets,rows,history} = fuelFixture();
+  const [projectId,ownerId,receiptId,journeyId,vehicleId,leaseId] = [1,2,3,4,5,6]
+    .map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const route = {projectId,ownerId,registryId:'fake-registry',driveId:deps.driveId,rootId:deps.rootId};
+  const job = {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,kind:'fuel',
+    journey_id:journeyId,vehicle_id:vehicleId,fuel_litres:16.5,drive_ref:null,lease_id:leaseId,
+    route_key:'fake-route',registry_external_id:route.registryId,
+    travel:{confirmed:true,travel_on:'2025-02-28',origin:'Synthetic A',destination:'B',distance_m:42750},
+    purpose:'=not a formula',receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
+    size:receipt.size,sha256:receipt.sha256,storage_bucket:null,storage_object:null,
+    original_base64:Buffer.from(await receipt.readOriginal()).toString('base64')};
+  const allocations = new Map(), ops = [];
+  let marker, terminal = false, approved = false;
+  const runtime = ()=>createOriginalReceiptRuntime({crypto:webcrypto,routes:new Map([['fake-route',route]]),
+    authorize:async token=>token==='synthetic-owner' ? ownerId : null,
+    storageRead:async()=>assert.fail('Inline original must not read Storage'),
+    transport:async (url,init)=>{
+      if (url.endsWith(':batchUpdate')) assert.ok(job.drive_ref,'Sheets write must follow durable Drive checkpoint');
+      return deps.transport(url,init);
+    },
+    worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data})=>{
+      assert.deepEqual([p_project,p_receipt,p_owner],[projectId,receiptId,ownerId]);
+      ops.push(p_op);
+      if (p_op==='claim') return terminal ? null : {...job,lease_until:new Date(Date.now()+60000).toISOString()};
+      assert.equal(p_lease,leaseId);
+      if (p_op==='pin') {assert.deepEqual(p_data,[route.driveId,route.rootId]);return true;}
+      if (p_op==='fuel_target') return approved ? target : null;
+      if (p_op==='check' || p_op==='retry') return true;
+      if (p_op==='reserve_sheet') {
+        assert.equal(p_data.book,target.spreadsheetId);
+        assert.match(p_data.binding,/^[a-f0-9]{64}$/);
+        marker ??= {id:381,binding:p_data.binding};
+        assert.equal(p_data.binding,marker.binding);
+        return marker;
+      }
+      if (p_op==='reserve') {
+        const {id,key,binding}=p_data;
+        if (id && !allocations.has(key)) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      if (p_op==='checkpoint_drive') {
+        assert.equal(p_data.id,allocations.get(JSON.stringify(['receipt-workspace:v1','expense',`${projectId}_${receiptId}`])).id);
+        if (job.drive_ref) assert.equal(p_data.id,job.drive_ref);
+        job.drive_ref=p_data.id;
+        return true;
+      }
+      assert.equal(p_op,'finish_sheets');
+      assert.deepEqual(p_data,marker);
+      assert.equal(sheets.writes,1);
+      terminal=true;
+      return true;
+    }});
+  const args = {projectId,receiptId,token:'synthetic-owner'};
+  assert.equal(await runtime()({...args,token:'foreign'}),'unauthorized');
+  assert.deepEqual(ops,[]);
+  assert.equal(await runtime()(args),'retry');
+  assert.equal(state.calls + sheets.writes,0);
+  approved=true;
+  sheets.failure='before';
+  assert.equal(await runtime()(args),'retry');
+  const checkpoint=job.drive_ref;
+  assert.ok(checkpoint);
+  assert.deepEqual(rows,[history]);
+  sheets.failure='after';
+  assert.equal(await runtime()(args),'retry');
+  assert.equal(sheets.writes,1);
+  assert.equal(await runtime()(args),'sheets_recorded');
+  assert.equal(job.drive_ref,checkpoint);
+  const before={...state};
+  assert.equal(await runtime()(args),'not_claimed');
+  assert.deepEqual(state,before);
+  assert.equal(state.uploads,1);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows,[history,[{stringValue:'2025-02-28'},{stringValue:'=not a formula · Synthetic A → B'},
+    {numberValue:42.75},{numberValue:16.5}]]);
+});
+
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
 });

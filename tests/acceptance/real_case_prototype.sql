@@ -1061,7 +1061,32 @@ ALTER TABLE private.gi_real_receipt_drive_allocations ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.gi_real_receipt_drive_allocations FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN workspace_drive_target jsonb;
 
--- Server-only non-fuel boundary. The release operator grants EXECUTE only on
+-- Operator-provisioned personal sheet targets, separate from browser intake.
+CREATE TABLE private.gi_real_receipt_fuel_sheets(
+ project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
+ owner_id uuid NOT NULL REFERENCES public.gi_profiles(id),
+ route_key text NOT NULL,
+ active boolean NOT NULL DEFAULT false,
+ target jsonb NOT NULL CHECK(jsonb_typeof(target)='object'
+   AND coalesce(target->>'spreadsheetId','') COLLATE "C" ~ '^[A-Za-z0-9_-]{1,128}$'),
+ PRIMARY KEY(project_id,owner_id,route_key)
+);
+CREATE TABLE private.gi_real_receipt_sheet_markers(
+ project_id uuid NOT NULL,
+ owner_id uuid NOT NULL,
+ journey_id uuid NOT NULL,
+ marker_id integer GENERATED ALWAYS AS IDENTITY UNIQUE,
+ spreadsheet_id text NOT NULL,
+ binding text NOT NULL CHECK(binding COLLATE "C" ~ '^[0-9a-f]{64}$'),
+ PRIMARY KEY(project_id,owner_id,journey_id)
+);
+ALTER TABLE private.gi_real_receipt_fuel_sheets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private.gi_real_receipt_sheet_markers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_receipt_fuel_sheets,private.gi_real_receipt_sheet_markers
+ FROM PUBLIC,anon,authenticated,service_role;
+ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN workspace_sheet_target jsonb;
+
+-- Server-only receipt boundary. The release operator grants EXECUTE only on
 -- this function to a dedicated database login; the login needs no table grants.
 CREATE FUNCTION private.gi_real_run_original(p_project uuid,p_receipt uuid,p_owner uuid,p_lease uuid,
  p_op text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
@@ -1084,12 +1109,65 @@ BEGIN
  JOIN public.gi_profiles u ON u.id=e.author_id
  JOIN private.gi_real_case_gate g ON g.singleton AND g.enabled
  WHERE (d.project_id,d.receipt_id,e.author_id)=(p_project,p_receipt,p_owner)
-   AND m.state='active' AND d.kind='non_fuel'
+   AND m.state='active'
    AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
    AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=u.id AND a.suspended)
    AND (p_op='claim' OR (d.lease_id=p_lease AND d.lease_until>clock_timestamp()))
  FOR UPDATE OF d SKIP LOCKED FOR SHARE OF r,m,s,u,g;
  IF NOT FOUND THEN RETURN NULL; END IF;
+ IF p_op IN ('check','finish','fuel_target','reserve_sheet','checkpoint_drive','finish_sheets') THEN
+   DECLARE
+     job private.gi_real_receipt_delivery%ROWTYPE;
+     target jsonb;
+   BEGIN
+     SELECT * INTO STRICT job FROM private.gi_real_receipt_delivery
+       WHERE (project_id,receipt_id)=(p_project,p_receipt);
+     IF job.kind='fuel' THEN
+       IF p_op='finish' OR v_target IS NULL THEN RETURN NULL; END IF;
+       PERFORM 1 FROM private.gi_real_receipt_vehicles v
+         WHERE (v.project_id,v.vehicle_id,v.owner_id)=(p_project,job.vehicle_id,p_owner) AND v.active FOR SHARE;
+       IF NOT FOUND THEN RETURN NULL; END IF;
+       SELECT f.target INTO target FROM private.gi_real_receipt_fuel_sheets f
+         WHERE (f.project_id,f.owner_id,f.route_key)=(p_project,p_owner,job.route_key) AND f.active FOR SHARE;
+       IF NOT FOUND OR (job.workspace_sheet_target IS NOT NULL AND job.workspace_sheet_target IS DISTINCT FROM target)
+         THEN RETURN NULL; END IF;
+       IF p_op='fuel_target' THEN
+         UPDATE private.gi_real_receipt_delivery SET workspace_sheet_target=target
+           WHERE (project_id,receipt_id)=(p_project,p_receipt) AND workspace_sheet_target IS NULL;
+         RETURN target;
+       END IF;
+       IF job.workspace_sheet_target IS NULL THEN RETURN NULL; END IF;
+       CASE p_op
+       WHEN 'check' THEN RETURN 'true'::jsonb;
+       WHEN 'reserve_sheet' THEN
+         IF p_data->>'book' IS DISTINCT FROM target->>'spreadsheetId'
+            OR coalesce(p_data->>'binding','') COLLATE "C" !~ '^[0-9a-f]{64}$' THEN RETURN NULL; END IF;
+         INSERT INTO private.gi_real_receipt_sheet_markers(project_id,owner_id,journey_id,spreadsheet_id,binding)
+         SELECT p_project,p_owner,job.journey_id,target->>'spreadsheetId',p_data->>'binding'
+         WHERE NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_sheet_markers a
+           WHERE (a.project_id,a.owner_id,a.journey_id)=(p_project,p_owner,job.journey_id))
+         ON CONFLICT(project_id,owner_id,journey_id) DO NOTHING;
+         SELECT jsonb_build_object('id',a.marker_id,'binding',a.binding) INTO v_result
+         FROM private.gi_real_receipt_sheet_markers a
+         WHERE (a.project_id,a.owner_id,a.journey_id)=(p_project,p_owner,job.journey_id)
+           AND (a.spreadsheet_id,a.binding)=(target->>'spreadsheetId',p_data->>'binding');
+         RETURN v_result;
+       WHEN 'checkpoint_drive' THEN
+         IF NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_drive_allocations a
+           WHERE a.allocation_key=v_expense_key AND a.drive_id=p_data->>'id') THEN RETURN NULL; END IF;
+         IF job.state='drive_stored' THEN RETURN to_jsonb(job.drive_ref=p_data->>'id'); END IF;
+         RETURN to_jsonb(private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,'drive_stored',p_data->>'id'));
+       WHEN 'finish_sheets' THEN
+         IF NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_sheet_markers a
+           WHERE (a.project_id,a.owner_id,a.journey_id)=(p_project,p_owner,job.journey_id)
+             AND a.spreadsheet_id=target->>'spreadsheetId' AND a.marker_id::text=p_data->>'id'
+             AND a.binding=p_data->>'binding') THEN RETURN NULL; END IF;
+         RETURN to_jsonb(private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,'sheets_recorded',NULL));
+       END CASE;
+     ELSIF p_op NOT IN ('check','finish') THEN RETURN NULL;
+     END IF;
+   END;
+ END IF;
  CASE p_op
  WHEN 'claim' THEN RETURN private.gi_real_claim_receipt_delivery(p_project,p_receipt);
  WHEN 'pin' THEN
