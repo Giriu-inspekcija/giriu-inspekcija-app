@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-activation-20261201",
+  "mode": "manual",
+  "phase": "record-production-activation",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1492,6 +1492,10 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T09:48:39.127Z",
+  "target": {
+    "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+    "production": false,
+    "scope": "single activation delivery issue, no data change"
+  }
 }
