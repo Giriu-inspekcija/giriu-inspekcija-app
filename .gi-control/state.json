@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "locked",
+  "owner": "manual-104-sheet-20261201-797dbd",
+  "mode": "manual",
+  "phase": "prepare private append-only travel tab, no activation",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1879,6 +1879,8 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T13:00:05.237Z",
+  "target": null,
+  "target_issue": 102,
+  "target_pr": 104
 }
