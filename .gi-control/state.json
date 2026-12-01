@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
       "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-      "phase": "final-ci",
+      "phase": "incomplete",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -98,7 +98,7 @@
       },
       "run_id": 46759927413,
       "reason": null,
-      "heartbeat": "2026-12-01T22:39:20.963272+00:00",
+      "heartbeat": "2026-12-01T22:43:11.523162+00:00",
       "previous_run_id": 46737539128,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -150,7 +150,24 @@
         },
         "summary": "At exact head `e2bbce3b9ef60ae058c4976a54c862b77eb2ac26`, the synthetic test criterion is met. The server entrypoint still needs the scoped authorization adapter, and the SQL candidate still needs the caller-scoped reservation RPC.",
         "release_limitations": "No production migration, live OCR or Workspace integration, or physical-device testing was performed. After the missing code is reviewed, the release operator must verify the completed SQL candidate in disposable Supabase, generate the recorded migration, configure scan-specific secrets, and confirm consent and retention arrangements before enabling OCR."
-      }
+      },
+      "final_ci": [
+        {
+          "id": 46760238935,
+          "result": "success",
+          "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26"
+        },
+        {
+          "id": 46760789592,
+          "result": "success",
+          "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26"
+        },
+        {
+          "id": 46762315268,
+          "result": "success",
+          "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26"
+        }
+      ]
     },
     "release_ci": [
       46457009362,
