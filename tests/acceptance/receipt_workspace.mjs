@@ -687,3 +687,36 @@ test('direct and scheduled Edge callers get operator attention, not a retry, on 
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
 });
+
+test('Receipt federation exchanges only the dedicated subject and scopes the final token to Drive', async () => {
+  const {configureFederation} = await import('../../supabase/functions/receipt-workspace/runtime.mjs');
+  const subject = '00000000-0000-4000-8000-000000000001';
+  const audience = '//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/receipts/providers/supabase';
+  const api = 'https://auth.example.test', googleEmail = 'worker@fixture.iam.gserviceaccount.com';
+  let returnedSubject = subject;
+  const calls = [];
+  const token = configureFederation({api,googleEmail,anonKey:'example',federation:{
+    subject,audience,email:'worker@example.test',password:'fixture'},fetcher:async (url, init) => {
+    calls.push(url);
+    const body = JSON.parse(init.body);
+    assert.equal(init.redirect,'error');
+    if (url === api+'/auth/v1/token?grant_type=password') {
+      assert.deepEqual(body,{email:'worker@example.test',password:'fixture'});
+      return Response.json({user:{id:returnedSubject},access_token:'worker.jwt.fixture'});
+    }
+    if (url === 'https://sts.googleapis.com/v1/token') {
+      assert.equal(body.subjectToken,'worker.jwt.fixture');
+      assert.equal(body.audience,audience);
+      return Response.json({access_token:'federated',token_type:'Bearer'});
+    }
+    assert.equal(url,'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'+googleEmail+':generateAccessToken');
+    assert.equal(init.headers.authorization,'Bearer federated');
+    assert.deepEqual(body,{scope:['https://www.googleapis.com/auth/drive'],lifetime:'600s'});
+    return Response.json({accessToken:'receipt-token'});
+  }});
+  assert.equal(await token(),'receipt-token');
+  calls.length = 0;
+  returnedSubject = 'another-user';
+  await assert.rejects(token(),/Wrong receipt identity/);
+  assert.equal(calls.length,1);
+});

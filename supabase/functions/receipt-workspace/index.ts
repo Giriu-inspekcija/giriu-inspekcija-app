@@ -41,5 +41,6 @@ const recovery = recoverySql && {
 const handler = await createReceiptEdgeHandler({worker:runner(pool('GI_RECEIPT_WORKER_DSN')),supabaseUrl:env('SUPABASE_URL'),
   anonKey:env('SUPABASE_ANON_KEY'),appOrigin:env('GI_RECEIPT_APP_ORIGIN'),
   routesJson:env('GI_RECEIPT_ROUTES_JSON'),googleEmail:env('GI_RECEIPT_GOOGLE_EMAIL'),
-  googleKey:env('GI_RECEIPT_GOOGLE_PRIVATE_KEY')});
+  federation:{audience:env('GI_RECEIPT_WIF_AUDIENCE'), subject:env('GI_RECEIPT_WIF_SUBJECT'),
+    email:env('GI_RECEIPT_WIF_EMAIL'), password:env('GI_RECEIPT_WIF_PASSWORD')}});
 Deno.serve((request:Request) => handler(request,recovery));

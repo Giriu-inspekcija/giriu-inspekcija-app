@@ -26,14 +26,47 @@ async function readBounded(body, limit) {
   return bytes;
 }
 
+export function configureFederation({federation, api, anonKey, googleEmail, fetcher}) {
+  const {audience, subject, email, password} = federation;
+  const provider = /^\/\/iam\.googleapis\.com\/projects\/[0-9]+\/locations\/global\/workloadIdentityPools\/[a-z0-9-]+\/providers\/[a-z0-9-]+$/;
+  if (!provider.test(audience ?? '') || !uuid(subject) || !email || !password) {
+    throw new Error('Incomplete receipt federation configuration');
+  }
+  async function post(url, body, headers, signal) {
+    const response = await fetcher(url, {method:'POST', redirect:'error', signal,
+      headers:{'content-type':'application/json', ...headers}, body:JSON.stringify(body)});
+    if (!response.ok) throw new Error('Receipt identity exchange failed');
+    return JSON.parse(new TextDecoder().decode(await readBounded(response.body, 65536)));
+  }
+  const accessToken = value => typeof value === 'string' && /^[A-Za-z0-9._~-]{1,8192}$/.test(value);
+  return async signal => {
+    const identity = await post(api+'/auth/v1/token?grant_type=password', {email,password}, {apikey:anonKey}, signal);
+    if (identity.user?.id !== subject || !accessToken(identity.access_token)) throw new Error('Wrong receipt identity');
+    const exchanged = await post('https://sts.googleapis.com/v1/token', {
+      audience, grantType:'urn:ietf:params:oauth:grant-type:token-exchange',
+      subjectTokenType:'urn:ietf:params:oauth:token-type:jwt', subjectToken:identity.access_token,
+      requestedTokenType:'urn:ietf:params:oauth:token-type:access_token',
+      scope:'https://www.googleapis.com/auth/cloud-platform'
+    }, {}, signal);
+    if (!accessToken(exchanged.access_token) || exchanged.token_type?.toLowerCase() !== 'bearer') {
+      throw new Error('Invalid federated credential');
+    }
+    const credential = await post('https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'+
+      googleEmail+':generateAccessToken', {scope:['https://www.googleapis.com/auth/drive'], lifetime:'600s'},
+      {authorization:'Bearer '+exchanged.access_token}, signal);
+    if (!accessToken(credential.accessToken)) throw new Error('Invalid receipt service credential');
+    return credential.accessToken;
+  };
+}
+
 export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, appOrigin, routesJson,
-  googleEmail, googleKey, fetcher = globalThis.fetch, crypto = globalThis.crypto} = {}) {
+  googleEmail, googleKey, federation, fetcher = globalThis.fetch, crypto = globalThis.crypto} = {}) {
   const secureOrigin = raw => {
     const url = new URL(raw);
     if (url.protocol !== 'https:' || ![url.origin,url.origin+'/'].includes(raw)) throw new Error('Invalid origin');
     return url.origin;
   };
-  let origin, api, routes, key;
+  let origin, api, routes, key, federatedToken;
   try {
     origin = secureOrigin(appOrigin);
     api = secureOrigin(supabaseUrl);
@@ -51,10 +84,14 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
           ![route.driveId,route.rootId].every(providerId)) throw new Error('Invalid approved route');
       routes.set(route.routeKey,route);
     }
-    const pem = googleKey?.trim().match(/^-----BEGIN PRIVATE KEY-----\s+([A-Za-z0-9+/=\s]+)-----END PRIVATE KEY-----$/);
-    if (!pem) throw new Error('Missing Google signing key');
-    key = await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem[1]),c=>c.charCodeAt(0)),
-      {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+    if (federation) {
+      federatedToken = configureFederation({federation, api, anonKey, googleEmail, fetcher});
+    } else {
+      const pem = googleKey?.trim().match(/^-----BEGIN PRIVATE KEY-----\s+([A-Za-z0-9+/=\s]+)-----END PRIVATE KEY-----$/);
+      if (!pem) throw new Error('Missing Google signing key');
+      key = await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem[1]),c=>c.charCodeAt(0)),
+        {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+    }
   } catch { key = null; }
 
   return async (request, recovery) => {
@@ -67,7 +104,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       'access-control-allow-methods':'POST, OPTIONS',
       'access-control-allow-headers':'authorization, apikey, content-type, x-client-info'}});
     if (request.method !== 'POST') return reply(405,'invalid_request');
-    if (!key) return reply(503,'not_configured');
+    if (!key && !federatedToken) return reply(503,'not_configured');
     const schedulerProof = request.headers.get('x-gi-receipt-recovery');
     const scheduled = schedulerProof !== null;
     let token, job, input;
@@ -114,6 +151,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     };
     let tokenPromise;
     async function googleAccessToken(signal) {
+      if (federatedToken) return federatedToken(signal);
       const iat = Math.floor(Date.now()/1000);
       const assertion = [ {alg:'RS256',typ:'JWT'}, {iss:googleEmail,aud:oauthUrl,iat,exp:iat+300,
         scope:'https://www.googleapis.com/auth/drive'} ].map(part=>b64url(utf8.encode(JSON.stringify(part)))).join('.');

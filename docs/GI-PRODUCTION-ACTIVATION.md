@@ -51,3 +51,19 @@ Keep the source transaction intact. Record the source commit, migration version,
 - A real existing personal travel worksheet was found: A:D header layout matches the approved field meanings, but a historical static total/footer row exists. The current appendCells path would append after that footer. Do not connect this worksheet or alter its historical totals blindly. Approve a dedicated append-only target or implement and verify a footer-aware write with correct totals before enabling fuel delivery. Keep actual file identifiers private.
 - The restricted accounting Shared Drive and dedicated Google runtime identity are not configured. The existing backup WIF identity is not a receipt worker. The documented Google organization prohibits long-lived service-account key creation for the backup setup; verify the applicable policy and provision an approved separate authentication method. Do not relax organization-wide policy or reuse backup credentials to make this release pass.
 - #30 remains NO-GO. No production migration, worker deployment, external writes, or gate opening until applicable preconditions are evidenced. Maintain current live v3.9.0 until an authorized release decision.
+
+### Keyless accounting identity (supersedes the private-key configuration above)
+The Edge entry point uses GI_RECEIPT_GOOGLE_EMAIL and GI_RECEIPT_WIF_AUDIENCE
+(the full //iam.googleapis.com/projects/NUMBER/locations/global/workloadIdentityPools/POOL/providers/PROVIDER).
+Create a dedicated confirmed Supabase Auth account with no GI membership or privileged roles.
+Store its UUID, email and random password only in the receipt function's server configuration
+(GI_RECEIPT_WIF_SUBJECT, GI_RECEIPT_WIF_EMAIL, GI_RECEIPT_WIF_PASSWORD).
+Use a dedicated Google workload identity pool and OIDC provider bound to the exact project's
+/auth/v1 issuer, authenticated audience, google.subject=assertion.sub and a condition
+pinning assertion.sub to this account UUID and assertion.role to authenticated.
+Confirm discovery or supply the verified public JWKS and maintain key rotation.
+Grant roles/iam.workloadIdentityUser on the dedicated accounting service account only to
+the exact subject principal in this pool. Enable STS, IAM Credentials, Sheets and Drive APIs.
+Grant that service account Contributor on the accounting drive and edit on the approved
+personal travel workbook only. Do not assign project-wide roles or domain-wide delegation.
+Verify token exchange, destination permissions and duplicate-free replay before activation.
