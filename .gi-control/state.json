@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "production-closed-schema-edge-db-roles-prepared",
+  "status": "held",
+  "owner": "manual-v4-general-accounts-20261201",
+  "mode": "manual",
+  "phase": "prepare-general-accounting-scope",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1965,5 +1965,10 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "issue": 102,
+    "pr": 104,
+    "production_mutation": true,
+    "expected": "one general GI non-grant expense category anchored to verified accounting folder; three previously approved submitters, admin review only, no ALF assignment, no fuel mappings, both gates closed"
+  }
 }
