@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-v30-20261201-07",
+  "mode": "manual",
+  "phase": "authorize-v30-staging-only",
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -199,7 +199,7 @@
           "head": "9ee717ae4146a6b0e52ad98790781896ae0f6ace"
         }
       ],
-      "ci_seconds": 7049.0,
+      "ci_seconds": 7049,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "pending_parent": null,
@@ -768,6 +768,11 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T01:00:00Z",
+  "target": {
+    "pr": 94,
+    "old_head": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
+    "launch": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
+    "production": false
+  }
 }
