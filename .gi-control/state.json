@@ -68,7 +68,7 @@
       "session": "gi-v30-20261201-07",
       "head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 58,
       "limit_calls": 77,
       "reserved_cents": 3770,
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": null,
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:10:29.399197+00:00",
+      "heartbeat": "2026-12-01T01:10:36.924376+00:00",
       "launch_ci": [
         46550577230,
         46550577352,
@@ -227,29 +227,25 @@
         }
       ],
       "last_review": {
-        "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
-        "block": "Receipt Workspace mobile submission and durable delivery status",
+        "head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
+        "block": "Receipt originals backup and restore",
         "criteria": {
-          "D4": {
-            "verdict": "met",
-            "reference": "`pilot/scoped-cases.js` routes eligible submissions through `gi_real_submit_workspace_receipt` and clears fuel confirmation when travel fields change. `tests/acceptance/real_case_prototype.sql` checks session, caller, and project permissions; persists stable receipt and fuel journey IDs; and exposes five distinct delivery states through the existing scoped expense query. `tests/acceptance/real_case_ui.py` exercises the mobile form, server-backed status refresh, and private worker transitions with an injected Google transport. Unrouted submissions retain the legacy flow.",
-            "gap": ""
-          },
-          "D5": {
-            "verdict": "met",
-            "reference": "`tests/acceptance/real_case_ui.py` asserts exact routed payloads, fuel versus non-fuel validation, rejection of expired sessions and wrong user mappings, and identical replay without duplicate records. It checks byte equality on private Storage download and, separately, on inline receipt transfer through the injected Drive transport. Exact-head CI runs 46546661213 and 46546735269 passed the existing suites. The SQL fixture’s deployment preflight documents migration order, destination allowlisting, worker permissions, replay checks, and rollback without live credentials or user records.",
-            "gap": ""
+          "F4c": {
+            "verdict": "missing",
+            "reference": "Exact-head CI run 46550577191 passed the encrypted restore into a second disposable Supabase. In tests/acceptance/isolated_restore_smoke.sh, real_case_snapshot checks receipt and reservation metadata, compares the Storage policies and receipt helper definitions and ACLs, hashes legacy inline originals, and requires the gate to remain closed. The manifest and restored-object GET checks verify nonempty finalized originals by byte count and SHA-256. verify_private_receipt_routes checks anonymous denial. Run 46550577352 also passed the separate private Storage browser journey.",
+            "gap": "The restore test does not verify effective authenticated receipt access on the restored target: successful reads use the service role, and denial probes are anonymous only. Add a target-side assertion that a valid synthetic reviewer who retains the receipt's project grant cannot fetch the known-existing original while the restored gate remains closed."
           }
         },
-        "summary": "Both criteria are met for synthetic acceptance at 7f10e733dc5d1cea5755f0ddaae037ed89428c02. Receipt delivery status is persisted and displayed separately from expense review status.",
-        "release_limitations": "No physical phone, live Google Workspace, or production deployment was tested. Production still requires a separately reviewed migration, provisioned worker identity and destination mappings, durable file and row allocations, and deployment preflight. Do not apply the disposable SQL fixture to production."
+        "summary": "The Storage backend exists, and the isolated restore verifies new originals, metadata, hashes, legacy receipts, and the closed gate state. The remaining gap is authenticated enforcement of that gate after restore.",
+        "release_limitations": "Synthetic disposable Supabase only. No production backup or deployment, live Workspace integration, or physical-device testing was verified."
       },
       "retry_count": 1,
       "partial_next": null,
       "v3_metrics": {
         "blocks": {
           "Receipt originals backup and restore": {
-            "review_requests": 1
+            "review_requests": 1,
+            "review_returns": 1
           }
         }
       },
