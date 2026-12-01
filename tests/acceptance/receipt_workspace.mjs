@@ -418,6 +418,84 @@ test('Edge verifies exact ownership before DB or provider and fetches only the l
   assert.equal(state.uploads,1);
 });
 
+test('scheduled Edge delivery authenticates before claiming and reads only the scoped leased original',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [projectId,ownerId,receiptId,object,leaseId] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
+    modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test';
+  const route = {projectId,ownerId,routeKey:'fake-recovery-route',registryId:'fake-recovery-registry',
+    driveId:deps.driveId,rootId:deps.rootId};
+  const paths = [], claims = [], ops = [], allocations = new Map();
+  const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+    claimDue:async scope => {
+      claims.push(scope);
+      return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:leaseId,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId,storage_bucket:'gi-real-receipts',storage_object:object,
+        original_base64:null,receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
+        size:receipt.size,sha256:receipt.sha256,drive_ref:null};
+    },worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data}) => {
+      assert.deepEqual([p_project,p_receipt,p_owner,p_lease],[projectId,receiptId,ownerId,leaseId]);
+      ops.push(p_op);
+      if (p_op==='pin') { assert.deepEqual(p_data,[route.driveId,route.rootId]); return true; }
+      if (p_op==='check') return true;
+      if (p_op==='reserve') {
+        const {key,binding,id}=p_data;
+        if (id) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      assert.equal(p_op,'finish');
+      assert.equal(p_data.id,allocations.get(JSON.stringify(['receipt-workspace:v1','expense',`${projectId}_${receiptId}`])).id);
+      return true;
+    }};
+  const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
+    routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+    googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
+    worker:async()=>assert.fail('Scheduled request must not use the direct worker'),
+    fetcher:async (raw,init) => {
+      const url=new URL(raw);
+      paths.push(url.pathname);
+      if (url.origin===api) {
+        assert.equal(init.headers.apikey,'fake-anon');
+        if (url.pathname==='/auth/v1/token') {
+          assert.equal(url.search,'?grant_type=password');
+          assert.equal(init.method,'POST');
+          assert.equal(init.headers.authorization,undefined);
+          assert.deepEqual(JSON.parse(init.body),{email:recovery.storageEmail,password:recovery.storagePassword});
+          return Response.json({access_token:'fake.recovery.jwt'});
+        }
+        assert.equal(url.pathname,`/storage/v1/object/authenticated/gi-real-receipts/${object}`);
+        assert.equal(init.method ?? 'GET','GET');
+        assert.equal(init.headers.authorization,'Bearer fake.recovery.jwt');
+        assert.equal(init.headers['x-gi-receipt-lease'],leaseId);
+        return new Response(await receipt.readOriginal());
+      }
+      if (raw==='https://oauth2.googleapis.com/token') {
+        return Response.json({token_type:'Bearer',access_token:'fake-google-access',expires_in:3600});
+      }
+      assert.equal(init.headers.authorization,'Bearer fake-google-access');
+      return deps.transport(raw,init);
+    }});
+  const request = proof => new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
+    headers:{'x-gi-receipt-recovery':proof},body:JSON.stringify({routeKey:route.routeKey})});
+  const denied = await handler(request('cd'.repeat(32)),recovery);
+  assert.equal(denied.status,403);
+  assert.deepEqual(await denied.json(),{status:'unauthorized'});
+  assert.deepEqual([claims,ops,paths],[[],[],[]]);
+  const result = await handler(request(recovery.secret),recovery);
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{status:'drive_stored'});
+  assert.deepEqual(claims,[route]);
+  assert.equal(ops[0],'pin');
+  assert.equal(ops.at(-1),'finish');
+  assert.deepEqual(paths.slice(0,3),['/auth/v1/token',`/storage/v1/object/authenticated/gi-real-receipts/${object}`,'/token']);
+  assert.equal(paths.filter(p=>p.startsWith('/storage/')).length,1);
+  assert.equal(state.reads,1);
+  assert.equal(state.uploads,1);
+});
+
 test('runtime scopes a private original to its owner and resumes a lost Drive acknowledgment',async()=>{
   const {deps,state,receipt} = fixture();
   const [project,owner,id,object,lease] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);

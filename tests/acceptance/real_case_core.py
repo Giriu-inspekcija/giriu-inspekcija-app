@@ -889,6 +889,34 @@ def exercise_real_case_core(chief):
       IF {run_original},l,'finish_sheets',jsonb_build_object('id',0,'binding',binding)) IS NOT NULL THEN
         RAISE EXCEPTION 'Recovered fuel job accepted wrong marker';
       END IF;
+      -- Keep the existing terminal success check; roll back only the exhaustion scenario.
+      DECLARE
+        prior_lease uuid:=l;
+        next_job jsonb;
+      BEGIN
+        FOR attempt IN 4..5 LOOP
+          UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+            WHERE project_id='{project}' AND receipt_id='{fuel_id}';
+          next_job:=CASE WHEN attempt=4 THEN {run_original},NULL,'claim',NULL) ELSE {due} END;
+          IF next_job->>'receipt_id' IS DISTINCT FROM '{fuel_id}' OR next_job->>'lease_id' IS NULL
+             OR next_job->>'lease_id'=prior_lease::text OR next_job->>'drive_ref' IS DISTINCT FROM drive_id
+             OR NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery
+               WHERE project_id='{project}' AND receipt_id='{fuel_id}' AND attempt_count=attempt) THEN
+            RAISE EXCEPTION 'Direct and scheduled leases must share the counter and preserve the Drive checkpoint';
+          END IF;
+          prior_lease:=(next_job->>'lease_id')::uuid;
+        END LOOP;
+        UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+          WHERE project_id='{project}' AND receipt_id='{fuel_id}';
+        IF {run_original},NULL,'claim',NULL) IS NOT NULL OR {due} IS NOT NULL
+           OR NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery
+             WHERE project_id='{project}' AND receipt_id='{fuel_id}' AND attempt_count=5
+               AND drive_ref=drive_id AND drive_stored_at IS NOT NULL AND lease_id=prior_lease) THEN
+          RAISE EXCEPTION 'An expired fifth lease must not be reclaimed or lose its Drive checkpoint';
+        END IF;
+        RAISE SQLSTATE 'GX001' USING MESSAGE='Rollback synthetic attempt exhaustion scenario';
+      EXCEPTION WHEN SQLSTATE 'GX001' THEN NULL;
+      END;
       IF {run_original},l,'finish_sheets',marker) IS DISTINCT FROM 'true'::jsonb OR {due} IS NOT NULL THEN
         RAISE EXCEPTION 'Verified fuel completion was not terminal';
       END IF;

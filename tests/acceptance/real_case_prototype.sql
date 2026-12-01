@@ -996,6 +996,7 @@ GRANT EXECUTE ON FUNCTION private.gi_real_workspace_receipt_projects(),public.gi
 -- Disposable worker boundary. No public RPC or browser grants.
 ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN lease_id uuid,
  ADD COLUMN lease_until timestamptz, ADD COLUMN drive_ref text,
+ ADD COLUMN attempt_count integer NOT NULL DEFAULT 0 CHECK(attempt_count BETWEEN 0 AND 5),
  ADD CHECK((lease_id IS NULL)=(lease_until IS NULL)),
  ADD CHECK((state='processing' AND lease_id IS NOT NULL) OR state='drive_stored'
    OR (state<>'processing' AND lease_id IS NULL)),
@@ -1011,12 +1012,15 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
      AND m.state='active'
    WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
      AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+     AND d.attempt_count<5
      AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=clock_timestamp())
        OR (d.state IN ('processing','drive_stored') AND d.lease_until<=clock_timestamp()))
    FOR UPDATE OF d SKIP LOCKED FOR SHARE OF m
  ), claimed AS (
    UPDATE private.gi_real_receipt_delivery d
-   SET state=CASE WHEN d.drive_ref IS NULL THEN 'processing' ELSE 'drive_stored' END,
+   -- Count a lease when granted, including attempts whose worker never reports a result.
+   SET attempt_count=d.attempt_count+1,
+       state=CASE WHEN d.drive_ref IS NULL THEN 'processing' ELSE 'drive_stored' END,
        processing_at=coalesce(d.processing_at,clock_timestamp()),retry_after=NULL,
        lease_id=gen_random_uuid(),lease_until=clock_timestamp()+interval '5 minutes'
    FROM candidate c WHERE (d.project_id,d.receipt_id)=(c.project_id,c.receipt_id)
@@ -1272,6 +1276,7 @@ BEGIN
    AND m.state='active' AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
    AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
    AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=u.id AND a.suspended)
+   AND d.attempt_count<5
    AND (d.state='submitted' OR d.state='retry' OR d.lease_id IS NOT NULL)
    AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=v_now)
      OR (d.state IN ('processing','drive_stored') AND d.lease_until<=v_now))
