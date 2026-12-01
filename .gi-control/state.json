@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "d90995021288a10cc14df47171c11827fedd48cd",
+    "agent_target": "1ec7ff17ae5c6d1f65184d3ddca438c540b07344",
     "api_max_usd": 50.5,
     "api_reserved_usd": 47.17,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
-      "head": "d90995021288a10cc14df47171c11827fedd48cd",
+      "head": "1ec7ff17ae5c6d1f65184d3ddca438c540b07344",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 72,
       "limit_calls": 77,
       "reserved_cents": 4717,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:59:31.604013+00:00",
+      "heartbeat": "2026-12-01T01:59:47.577379+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -200,7 +200,7 @@
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2548.6000000000004,
-      "candidate_head": "d90995021288a10cc14df47171c11827fedd48cd",
+      "candidate_head": "1ec7ff17ae5c6d1f65184d3ddca438c540b07344",
       "last_ci": [
         {
           "id": 46557371835,
@@ -212,8 +212,8 @@
       "ci_seconds": 7835.5999999999985,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
-      "pending_parent": "d90995021288a10cc14df47171c11827fedd48cd",
-      "pending_commit": "1ec7ff17ae5c6d1f65184d3ddca438c540b07344",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
@@ -261,9 +261,9 @@
       },
       "retry_count": 1,
       "partial_next": {
-        "head": "d90995021288a10cc14df47171c11827fedd48cd",
+        "head": "1ec7ff17ae5c6d1f65184d3ddca438c540b07344",
         "block": "Project registry integration and migration readiness",
-        "feedback": "ants, and closed-gate behavior.\nAuthor incomplete: The synthetic registry lookup failed closed, but Workspace intake and project discovery still trusted a UUID route without checking the registry. This slice requires an active mapping for both operations, including receipt replay, while preserving the existing UUID API and legacy expense flows. It adds a disposable regression for inactive and disputed mappings. Worker enforcement and restore verification remain unfinished.\nContinue: Pin each delivery to the external registry ID accepted at intake and require that same active binding in both claim and advance. Seed the other disposable Workspace route fixtures and test that an inactive or disputed mapping blocks a previously claimable receipt and prevents an already leased receipt from advancing. Extend isolated restore assertions for mapping constraints, grants, and closed-gate behavior, update the candidate documentation, and have the orchestrator run the exact-head synthetic journeys and restore.\nAuthor incomplete: Workspace intake already checks the registry, but worker claim and advance still trusted the receipt route alone. This slice makes both worker operations require and lock an active project mapping. The synthetic regression checks that disabling or disputing only the mapping blocks a queued claim and an existing lease, without changing either delivery.\nContinue: Pin the external registry ID on each delivery at intake and require that exact binding on replay, claim, and advance. Add a regression showing that a different active key for the same project cannot resume an older delivery. Seed the remaining disposable Workspace route fixtures, update the candidate documentation, and add isolated restore assertions for registry constraints, grants, and closed-gate behavior. Then have the orchestrator run the exact-head synthetic journeys and restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified.\nAuthor incomplete: This slice records the authoritative external registry ID on each new Workspace delivery and requires the same ID on replay. The regression replaces the registry key while keeping the project UUID, route, membership, and gate unchanged: the old receipt must be rejected, a new receipt must succeed, and restoring the original key must make the original replay valid again. Legacy expense APIs are unchanged. Worker enforcement is still incomplete.\nContinue: Require the pinned external ID in both worker claim and advance, and extend the replacement-key regression to cover a queued receipt and an existing lease. Check and seed the remaining disposable Workspace route fixtures, add isolated restore assertions for registry constraints, grants, and closed-gate behavior, and update the migration notes. Have the orchestrator run the exact-head synthetic journeys and isolated restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified."
+        "feedback": "nd closed-gate behavior, update the candidate documentation, and have the orchestrator run the exact-head synthetic journeys and restore.\nAuthor incomplete: Workspace intake already checks the registry, but worker claim and advance still trusted the receipt route alone. This slice makes both worker operations require and lock an active project mapping. The synthetic regression checks that disabling or disputing only the mapping blocks a queued claim and an existing lease, without changing either delivery.\nContinue: Pin the external registry ID on each delivery at intake and require that exact binding on replay, claim, and advance. Add a regression showing that a different active key for the same project cannot resume an older delivery. Seed the remaining disposable Workspace route fixtures, update the candidate documentation, and add isolated restore assertions for registry constraints, grants, and closed-gate behavior. Then have the orchestrator run the exact-head synthetic journeys and restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified.\nAuthor incomplete: This slice records the authoritative external registry ID on each new Workspace delivery and requires the same ID on replay. The regression replaces the registry key while keeping the project UUID, route, membership, and gate unchanged: the old receipt must be rejected, a new receipt must succeed, and restoring the original key must make the original replay valid again. Legacy expense APIs are unchanged. Worker enforcement is still incomplete.\nContinue: Require the pinned external ID in both worker claim and advance, and extend the replacement-key regression to cover a queued receipt and an existing lease. Check and seed the remaining disposable Workspace route fixtures, add isolated restore assertions for registry constraints, grants, and closed-gate behavior, and update the migration notes. Have the orchestrator run the exact-head synthetic journeys and isolated restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified.\nAuthor incomplete: Worker claim and advance now require the exact active external registry ID pinned at Workspace intake, not just any active mapping for the same project UUID. The synthetic regression replaces only the registry key and checks that the worker cannot claim the queued receipt or advance a live lease, and that neither delivery row changes. Legacy expense APIs are unchanged.\nContinue: Seed active synthetic mappings for the remaining disposable Workspace route fixtures. Extend isolated restore to assert registry uniqueness constraints, effective grants, and closed-gate behavior for resolution and worker operations. Update the migration notes to describe the pinned binding and the remaining registry owner, Workspace administrator, physical-device, and real-archive checks. Have the orchestrator run the exact-head synthetic journeys and isolated restore."
       },
       "v3_metrics": {
         "blocks": {
