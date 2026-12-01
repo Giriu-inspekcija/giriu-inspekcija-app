@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
       "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-      "phase": "api-completed",
+      "phase": "block-partial",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -77,7 +77,14 @@
       "reserved_cents": 1040,
       "limit_cents": 1600,
       "complete": false,
-      "blocks": [],
+      "blocks": [
+        {
+          "block": "Receipt OCR secure server and quota candidate",
+          "status": "partial",
+          "reason": "Concrete independent reviewer gaps:A1 missing: Implement and wire the caller-JWT authorization adapter against the existing scoped RPCs to verify active, explicit expense-submit permission and routed-project access. The entrypoint currently returns 503 even when enabled and configured; the successful synthetic path substitutes a mock scope check.A2 missing: The SQL candidate omits the receipt_scan_reserve RPC that the handler calls. Add a minimally granted wrapper that derives the owner from aut",
+          "head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26"
+        }
+      ],
       "v3_metrics": {
         "blocks": {
           "Receipt OCR secure server and quota candidate": {
@@ -91,7 +98,7 @@
       },
       "run_id": 46759927413,
       "reason": null,
-      "heartbeat": "2026-12-01T22:39:04.044110+00:00",
+      "heartbeat": "2026-12-01T22:39:12.435439+00:00",
       "previous_run_id": 46737539128,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
