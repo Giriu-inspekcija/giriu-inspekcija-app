@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "9561128969e06829430a2824e25ab275999dd948",
+    "agent_target": "fedad06eba652d52c0cc061e4ad326e0234fabcf",
     "api_max_usd": 91.84,
     "api_reserved_usd": 71.05,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "9561128969e06829430a2824e25ab275999dd948",
+      "head": "fedad06eba652d52c0cc061e4ad326e0234fabcf",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 99,
       "limit_calls": null,
       "reserved_cents": 7105,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:33:54.810702+00:00",
+      "heartbeat": "2026-12-01T11:34:08.428201+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 4207.099999999999,
-      "candidate_head": "9561128969e06829430a2824e25ab275999dd948",
+      "candidate_head": "fedad06eba652d52c0cc061e4ad326e0234fabcf",
       "last_ci": [
         {
           "id": 46637253531,
@@ -120,8 +120,8 @@
       "ci_seconds": 10065.199999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "9561128969e06829430a2824e25ab275999dd948",
-      "pending_commit": "fedad06eba652d52c0cc061e4ad326e0234fabcf",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16",
@@ -148,9 +148,9 @@
       },
       "retry_count": 1,
       "partial_next": {
-        "head": "9561128969e06829430a2824e25ab275999dd948",
+        "head": "fedad06eba652d52c0cc061e4ad326e0234fabcf",
         "block": "Production receipt worker and final activation integration",
-        "feedback": "Concrete independent reviewer gaps:\nB3 missing: Invoke the Edge endpoint with the submitter's authenticated session and exact project and receipt IDs after confirmed routed intake, for both inline and Storage-backed receipts. Assert this in the mobile-width browser test, including no invocation for legacy or unconfirmed intake and no confusion between delivery failure and submission failure. Add a fake-transport test of the scheduled Edge request itself: reject invalid recovery authentication before claim and verify a valid request processes one scoped lease with the recovery Storage credential. Recovery currently bounds work per call, but a permanently failing receipt can retry every minute indefinitely; add a durable per-receipt retry bound.\nAuthor incomplete: The proposed edits connect confirmed routed receipt submissions to the authenticated Edge endpoint for both inline and Storage-backed receipts. Delivery is requested separately from submission, so an Edge failure neither reverses the confirmed result nor puts the form into submission retry mode. The mobile-width browser test adds exact request assertions while retaining the existing private Storage and same-ID retry checks.\nContinue: Add a durable per-receipt attempt limit shared by direct and scheduled claims, counting expired leases and preserving verified Drive checkpoints. Add database assertions that neither path can reclaim an exhausted receipt, plus an injected-transport test proving invalid scheduler authentication cannot claim work and a valid request processes one scoped lease using the recovery Storage credential. Update the activation handoff with the retry limit and exhausted-receipt procedure."
+        "feedback": "Concrete independent reviewer gaps:\nB3 missing: Invoke the Edge endpoint with the submitter's authenticated session and exact project and receipt IDs after confirmed routed intake, for both inline and Storage-backed receipts. Assert this in the mobile-width browser test, including no invocation for legacy or unconfirmed intake and no confusion between delivery failure and submission failure. Add a fake-transport test of the scheduled Edge request itself: reject invalid recovery authentication before claim and verify a valid request processes one scoped lease with the recovery Storage credential. Recovery currently bounds work per call, but a permanently failing receipt can retry every minute indefinitely; add a durable per-receipt retry bound.\nAuthor incomplete: The proposed edits connect confirmed routed receipt submissions to the authenticated Edge endpoint for both inline and Storage-backed receipts. Delivery is requested separately from submission, so an Edge failure neither reverses the confirmed result nor puts the form into submission retry mode. The mobile-width browser test adds exact request assertions while retaining the existing private Storage and same-ID retry checks.\nContinue: Add a durable per-receipt attempt limit shared by direct and scheduled claims, counting expired leases and preserving verified Drive checkpoints. Add database assertions that neither path can reclaim an exhausted receipt, plus an injected-transport test proving invalid scheduler authentication cannot claim work and a valid request processes one scoped lease using the recovery Storage credential. Update the activation handoff with the retry limit and exhausted-receipt procedure.\nAuthor incomplete: Adds a durable five-attempt limit shared by direct delivery and scheduled recovery. A claim consumes an attempt when it grants a lease, so a worker crash or timeout cannot restart the budget. Adds database regression coverage for exhaustion with a preserved Drive checkpoint and an injected Edge test for scheduler authentication and scoped Storage access.\nContinue: Expose an exhausted delivery as requiring operator attention in the scoped expense list, rather than showing it as processing or waiting for another retry. Add a mobile-width assertion for that state and document how the release operator reconciles the original Drive and Sheets reservations before authorizing a scoped retry."
       },
       "v3_metrics": {
         "blocks": {
