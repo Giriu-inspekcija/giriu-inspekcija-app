@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-release-v4-7b625c8",
+  "mode": "manual",
+  "phase": "stage rehearsed v4 migration and final draft PR",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1804,10 +1804,14 @@
         "source": "2360b60cc1244b0dd99fa910d133cddee14ebed4",
         "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
         "branch": "release/v4.0-final-20261201",
-        "candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
-        "phase": "isolated-rehearsal-triggered",
+        "candidate": "7b625c8aa557f67b5b5cace1107a35618aaa01ef",
+        "phase": "intended-migration-publication",
         "no_production_changes": true,
-        "observed": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c"
+        "observed": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
+        "migration": "20261201123612_gi_scoped_workspace.sql",
+        "rehearsal_run": 46647535006,
+        "rehearsal_result": "success",
+        "previous_candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c"
       }
     },
     "activation_prep": "118a8fb6d09276d1a7a1f50ca5e4f61948925cfd",
