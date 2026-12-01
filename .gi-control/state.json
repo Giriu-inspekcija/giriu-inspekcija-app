@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-expenses-pilot-20261201",
-  "mode": "manual",
-  "phase": "activate-scoped-general-expenses",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v4-public-verified-scoped-expenses-active-awaiting-receipt",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1996,10 +1996,24 @@
       "commit": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
       "candidate_checks": "4/4 success",
       "public_verified": true,
-      "expense_gate": "closed",
+      "expense_gate": "open",
       "case_gate": "closed",
-      "next": "verify gi/public-deployment success on merge commit; then enable only scoped expense gate, real receipt acceptance, verify Drive; no ALF/fuel mapping; case #30 NO-GO",
+      "next": "operator submits genuine non-fuel GI receipt; check transfer and Drive destination; fuel mapping and sensitive cases remain disabled",
       "public_verification_run": 46714095888
+    },
+    "v4_expenses_activation": {
+      "verified": {
+        "expenses_enabled": true,
+        "case_enabled": false,
+        "submitters": 3,
+        "reviewers": 1,
+        "routes": 3,
+        "recovery_bindings": 3,
+        "vehicles": 0,
+        "fuel_sheets": 0,
+        "expenses_before_activation": 0
+      },
+      "scope": "Bendros GI išlaidos; non-fuel acceptance only"
     }
   },
   "recovery": {
@@ -2015,9 +2029,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "pr": 104,
-    "production_mutation": true,
-    "expected": "only expenses_enabled=true; keep case gate closed; approved three submitters, one reviewer, no fuel or ALF mapping; no test financial writes"
-  }
+  "target": null
 }
