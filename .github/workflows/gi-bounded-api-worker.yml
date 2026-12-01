@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   develop:
-    if: github.event.pull_request.number == 107 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v4.0.2-ocr-20261201' && github.event.before == 'f4b4fd0513b2a8ed9efd4f96b4c8ce1981f30ecd' && github.run_attempt == 1
+    if: github.event.pull_request.number == 107 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v4.0.2-ocr-20261201' && github.event.before == '71499be69f03a36449b7897ae55df49d759a04fe' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -25,7 +25,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GI_ACTIVATION_PREP_HEAD: 'f4b4fd0513b2a8ed9efd4f96b4c8ce1981f30ecd'
+          GI_ACTIVATION_PREP_HEAD: '71499be69f03a36449b7897ae55df49d759a04fe'
           GI_ACTIVATION_LAUNCH_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m py_compile scripts/gi-bounded-api-worker.py
