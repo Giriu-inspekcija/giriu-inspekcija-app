@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "live-wif-pass-activation-blocked",
+  "status": "held",
+  "owner": "manual-v4-independent-expense-gate-20261201",
+  "mode": "manual",
+  "phase": "stage-independent-expense-gate",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1901,5 +1901,9 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "issue": 102,
+    "pr": 104,
+    "head": "0914b84e55545bbe1b4c78319fd99126bb952366"
+  }
 }
