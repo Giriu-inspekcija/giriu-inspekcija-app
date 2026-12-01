@@ -5,13 +5,13 @@
   "mode": null,
   "phase": null,
   "checkpoint": {
-    "main": "bce56ba54aae4476bdc508b034110637459d9056",
+    "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
     "primary_pr": 94,
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "verify gi/public-deployment success and exact main assets for v3.9.0; no further merge, no production DB migration; reconcile and revert only on proven deployment failure",
+    "next": "Separate production activation prerequisites; no DB or Workspace activation.",
     "primary_head": "614fb750c9844d6da4880f1d9019bffda5253565",
     "stacked_head": null,
     "runs": [
@@ -1455,7 +1455,7 @@
     "v32_prep": "f1f6505d0dbb429cfbde8a22a57d147047c74ae6",
     "v32_launch": "614fb750c9844d6da4880f1d9019bffda5253565",
     "release_v390": {
-      "phase": "merged-public-verification",
+      "phase": "public-verified",
       "pr": 101,
       "head": "cc52c79de12516e130b6a4b6345fe9c5cacd47bf",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
@@ -1464,7 +1464,7 @@
       "production_gate": "absent RPCs, closed",
       "version": "3.9.0",
       "release_scope": "gated public frontend + repository-only tested integration candidate; no production DB migration or edge deployment",
-      "next": "verify gi/public-deployment success and exact main assets for v3.9.0; no further merge, no production DB migration; reconcile and revert only on proven deployment failure",
+      "next": "Separate production activation prerequisites; no DB or Workspace activation.",
       "previous_candidate": "0c65b90e8e844ebc73352229f60f842b2e11a282",
       "repair": "source HTML and cache version aligned with package.json; prior browser assertion failure 46563461071",
       "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -1474,7 +1474,10 @@
         46564846117,
         46564846098
       ],
-      "merged_at": "2026-12-01T03:52:13.369Z"
+      "merged_at": "2026-12-01T03:52:13.369Z",
+      "public_run": 46571619225,
+      "public_verified_at": "2026-12-01T03:52:30Z",
+      "public_build": "v3.9.0 · b431c025"
     }
   },
   "recovery": {
