@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-feedback-hotfix-20261201",
-  "mode": "manual",
-  "phase": "prepare-v4-feedback-hotfix",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v4.0.1-feedback-pr-ci-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2014,6 +2014,22 @@
         "expenses_before_activation": 0
       },
       "scope": "Bendros GI išlaidos; non-fuel acceptance only"
+    },
+    "v4_feedback_hotfix": {
+      "pr": 105,
+      "head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
+      "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
+      "static_run": 46718334042,
+      "static": "success",
+      "preview": "success",
+      "attribution_run": 46718333885,
+      "browser_run": 46718334086,
+      "other_checks": "in_progress",
+      "merged": false,
+      "public_verified": false,
+      "feedback_resolution": "original feedback rows untouched; mobile bug not yet device-verified",
+      "ocr_issue": 106,
+      "next": "verify exact head/base and all candidate CI success, then merge and verify public asset status; no sensitive-case or fuel activation, no AI calls"
     }
   },
   "recovery": {
@@ -2029,9 +2045,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
-    "branch": "fix/v4.0.1-feedback",
-    "expected": "one receipt picker, separate review UI, default sole category, recoverable connection errors without bypass, girininkija lookup, no production schema changes or financial writes; tests before merge; OCR separate"
-  }
+  "target": null
 }
