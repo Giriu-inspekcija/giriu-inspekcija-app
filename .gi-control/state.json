@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
+    "agent_target": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
     "api_max_usd": 71.84,
     "api_reserved_usd": 52.6,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
+      "head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 80,
       "limit_calls": null,
       "reserved_cents": 5260,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:23:15.386193+00:00",
+      "heartbeat": "2026-12-01T10:23:28.644213+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -93,17 +93,21 @@
       ],
       "block_name": "Production schema and routed receipt intake",
       "model_seconds": 2846.7999999999997,
-      "candidate_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
+      "candidate_head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
       "last_ci": null,
       "ci_seconds": 8327.899999999998,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
-      "pending_parent": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
-      "pending_commit": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": null,
       "retry_count": 1,
-      "partial_next": null,
+      "partial_next": {
+        "head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
+        "block": "Production schema and routed receipt intake",
+        "feedback": "\nAuthor incomplete: Prepared the canonical schema source for production project labels and bounded, case-sensitive registry IDs. Live bindings and queued deliveries now share the same ID contract. The gate still defaults closed, and the existing access, private Storage, and letter policies are unchanged. Added synthetic REST and database assertions for exact lookup and invalid IDs. Routed receipt fields and the activation handoff are not yet implemented.\nContinue: Record migration generation and rollback in the activation doc. Then extend the routed intake RPC and worker snapshot with an independently confirmed receipt date, fuel litres, and a server-verified vehicle/owner binding. Test that changing any of those values on replay leaves the original submission intact, then wire the mobile form to the same contract."
+      },
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
