@@ -185,6 +185,83 @@ BEGIN
 END;
 $closed_receipts$;
 COMMIT;
+-- Refresh only the test lease inside a rollback-only transaction. Archive age
+-- must not make the advance denial pass merely because the lease expired.
+BEGIN;
+DO $registry$
+DECLARE
+  registry regclass := 'private.gi_real_project_registry'::regclass;
+  reader text;
+  sig text;
+  queued private.gi_real_receipt_delivery%ROWTYPE;
+  leased private.gi_real_receipt_delivery%ROWTYPE;
+BEGIN
+  IF (SELECT relrowsecurity FROM pg_class WHERE oid=registry) IS NOT TRUE OR EXISTS (
+    SELECT FROM (VALUES ('external_id','p'),('project_id','u')) AS k(col,kind)
+    WHERE NOT EXISTS (
+      SELECT FROM pg_constraint c JOIN pg_attribute a ON a.attrelid=c.conrelid
+      JOIN pg_index i ON i.indexrelid=c.conindid
+      WHERE c.conrelid=registry AND a.attname=k.col AND c.conkey=ARRAY[a.attnum]
+        AND c.contype::text=k.kind AND i.indisunique AND i.indisvalid)) THEN
+    RAISE EXCEPTION 'Registry RLS or binding uniqueness is missing';
+  END IF;
+  FOREACH reader IN ARRAY ARRAY['anon','authenticated'] LOOP
+    IF has_any_column_privilege(reader,registry,'SELECT,INSERT,UPDATE,REFERENCES')
+       OR has_table_privilege(reader,registry,'DELETE,TRUNCATE,TRIGGER') THEN
+      RAISE EXCEPTION 'Client has direct registry privileges';
+    END IF;
+  END LOOP;
+  FOREACH sig IN ARRAY ARRAY['private.gi_real_resolve_expense_project(text,text)',
+                             'public.gi_real_resolve_expense_project(text,text)'] LOOP
+    IF has_function_privilege('anon',sig,'EXECUTE')
+       OR NOT has_function_privilege('authenticated',sig,'EXECUTE') THEN
+      RAISE EXCEPTION 'Unexpected registry resolver grants';
+    END IF;
+  END LOOP;
+  FOREACH sig IN ARRAY ARRAY['private.gi_real_claim_receipt_delivery(uuid,uuid)',
+                             'private.gi_real_advance_receipt_delivery(uuid,uuid,uuid,text,text)'] LOOP
+    FOREACH reader IN ARRAY ARRAY['anon','authenticated','service_role'] LOOP
+      IF has_function_privilege(reader,sig,'EXECUTE') THEN
+        RAISE EXCEPTION 'Unexpected receipt worker grant';
+      END IF;
+    END LOOP;
+  END LOOP;
+  SELECT d.* INTO STRICT queued FROM private.gi_real_receipt_delivery d
+    JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+    JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+    JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(e.project_id,e.author_id,d.route_key)
+    WHERE m.external_id='synthetic-registry-a' AND m.state='active' AND d.state='submitted'
+    ORDER BY d.receipt_id LIMIT 1;
+  UPDATE private.gi_real_receipt_delivery d SET lease_until=clock_timestamp()+interval '5 minutes'
+    FROM private.gi_real_expenses e JOIN private.gi_real_receipt_routes r
+      ON (r.project_id,r.user_id)=(e.project_id,e.author_id)
+    WHERE d.project_id=queued.project_id AND d.registry_external_id=queued.registry_external_id
+      AND (d.project_id,d.receipt_id,d.route_key)=(e.project_id,e.id,r.route_key)
+      AND d.state='drive_stored' AND d.lease_id IS NOT NULL
+    RETURNING d.* INTO STRICT leased;
+  IF private.gi_real_claim_receipt_delivery(queued.project_id,queued.receipt_id) IS NOT NULL
+     OR private.gi_real_advance_receipt_delivery(leased.project_id,leased.receipt_id,leased.lease_id,
+        'sheets_recorded') IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Closed gate allowed receipt worker operations';
+  END IF;
+END;
+$registry$;
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub',m.user_id,'role','authenticated',
+  'iat',floor(extract(epoch FROM now())), 'exp',floor(extract(epoch FROM now()))+300)::text,true) AS registry_claims
+FROM private.gi_real_project_registry r JOIN private.gi_real_expense_members m ON m.project_id=r.project_id
+WHERE r.external_id='synthetic-registry-a' AND r.state='active' AND m.permission='review'
+ORDER BY m.user_id LIMIT 1
+\gset
+SET LOCAL ROLE authenticated;
+DO $closed_registry$
+BEGIN
+  IF auth.uid() IS NULL OR public.gi_real_resolve_expense_project('synthetic-registry-a','review') IS NOT NULL THEN
+    RAISE EXCEPTION 'Closed registry resolver probe failed';
+  END IF;
+END;
+$closed_registry$;
+ROLLBACK;
+\echo PASS registry uniqueness, effective grants and closed-gate resolution and worker checks
 SQL
 }
 real_case_snapshot "$source_db" > "$tmp/real-case-source.txt"

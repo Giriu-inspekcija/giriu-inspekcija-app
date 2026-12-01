@@ -839,6 +839,27 @@ def exercise_real_case_core(chief):
     rpc(workspace_submit,blocked,fresh,{400})
     print('PASS Workspace replay requires the exact registry ID pinned at intake',flush=True)
 
+    # Project B has a genuine submitter and route, independent of project A.
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{unrelated}','{nonmember}','synthetic-registry-route-b')")
+    second_route=dict(routed,p_project=unrelated,p_id=str(uuid.uuid4()),p_expected_user=nonmember)
+    assert rpc(workspace_projects,{},outsider)==[]
+    rpc(workspace_submit,second_route,outsider,{403})  # Existing key is ambiguous.
+    sql(f"DELETE FROM private.gi_real_project_registry WHERE external_id='{key_b}'")
+    try:
+        assert rpc(workspace_projects,{},outsider)==[]
+        rpc(workspace_submit,second_route,outsider,{403})  # No binding at all.
+        assert expenses(outsider,unrelated,second_route['p_id'])==[]
+        sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}','{unrelated}','active')")
+        assert rpc(workspace_projects,{},outsider)==[unrelated]
+        assert rpc(workspace_submit,second_route,outsider)==second_route['p_id']
+        assert expenses(outsider,unrelated,second_route['p_id'])[0]['delivery']['state']=='submitted'
+        for token in (fresh,other):
+            assert expenses(token,unrelated,second_route['p_id'])==[]
+    finally:
+        sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}',NULL,'ambiguous') "
+            "ON CONFLICT (external_id) DO UPDATE SET project_id=NULL,state='ambiguous'")
+    print('PASS second Workspace project requires its own active registry binding and isolates receipt reads',flush=True)
+
     # An unused reservation must not retain upload rights after its submit grant is revoked.
     unused_path=rpc(reserve,dict(reservation,p_id=str(uuid.uuid4())),fresh)
     sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{project}' AND user_id='{author}'")
