@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "9561128969e06829430a2824e25ab275999dd948",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "testing",
+      "phase": "tested",
       "used_calls": 98,
       "limit_calls": null,
       "reserved_cents": 7003,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:31:16.111852+00:00",
+      "heartbeat": "2026-12-01T11:32:01.852966+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -111,31 +111,13 @@
       "candidate_head": "9561128969e06829430a2824e25ab275999dd948",
       "last_ci": [
         {
-          "id": 46635980207,
+          "id": 46637253531,
           "name": "Synthetic pilot static contract checks",
           "result": "success",
-          "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16"
-        },
-        {
-          "id": 46635986875,
-          "name": "Pilot user journeys",
-          "result": "success",
-          "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16"
-        },
-        {
-          "id": 46636243793,
-          "name": "GI automatic project attribution acceptance",
-          "result": "success",
-          "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16"
-        },
-        {
-          "id": 46636250984,
-          "name": "GI isolated encrypted backup and restore acceptance",
-          "result": "success",
-          "head": "42ec1c772ce17eadbaa705924ca2c93a1a40dd16"
+          "head": "9561128969e06829430a2824e25ab275999dd948"
         }
       ],
-      "ci_seconds": 10028.299999999997,
+      "ci_seconds": 10065.199999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "pending_parent": null,
