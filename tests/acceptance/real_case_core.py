@@ -845,6 +845,48 @@ def exercise_real_case_core(chief):
     letter_change(dict(assigned_draft,p_target=target,p_letter=str(uuid.uuid4())),outsider,deny)
     assert letters(outsider)==[]  # The revoked target assignment does not qualify.
 
+    # The pre-suspension token cannot use a grant that works for the fresh session.
+    access_rpc='gi_real_letter_access_state'
+    own_scope={'p_scope':'incident','p_target':target}
+    assert rpc(access_rpc,own_scope,fresh) is True
+    assert rpc(access_rpc,own_scope,vol) is False
+    assert discover(vol,search=target)==[]
+    assert letters(vol)==[] and rows('gi_real_letter_versions',vol,volunteer_history)==[]
+    letter_change(volunteer_submit,vol,deny)
+    letter_change(dict(volunteer_draft,p_letter=str(uuid.uuid4())),vol,deny)
+    assert letters(fresh)[0]['action']=='approve'
+
+    # Assignment-only discovery has a redacted label and never includes the parent.
+    assert [(v['scope_kind'],v['id'],v['label'],v['description_visible']) for v in discover(outsider)]==[
+        ('incident',incidents[1],'Įvykis · ribota prieiga',False)]
+    assert rows('gi_real_incidents',outsider,'select=id')==[]
+    # Use a separate assignment so the response's restore fixture stays active.
+    work_id=str(uuid.uuid4())
+    work_scope={'p_scope':'case','p_target':second}
+    staff_scope=dict(work_scope,p_user=outsider_id)
+    work_draft=dict(assigned_draft,**work_scope,p_letter=str(uuid.uuid4()),p_request=str(uuid.uuid4()))
+    work_history='select=*&letter_id=eq.'+work_draft['p_letter']
+    assert rpc(access_rpc,staff_scope,other) is False
+    rpc(access_rpc,staff_scope,outsider,{403})
+    assert rpc('gi_real_grant_work',dict(assignment,p_id=work_id,p_case=second,p_assignee=outsider_id),other)==work_id
+    assert discover(outsider,search=second)==[]
+    assert enable_letters(staff_scope,True,other) is True
+    assert rpc(access_rpc,staff_scope,other) is True and rpc(access_rpc,work_scope,outsider) is True
+    discovered,=discover(outsider,search=second)
+    assert (discovered['id'],discovered['label'],discovered['description_visible'])==(second,'Atvejis · ribota prieiga',False)
+    assert rows('gi_real_cases',outsider,'select=id')==[]
+    assert letter_change(work_draft,outsider)==1 and letter_change(work_draft,outsider)==1
+    saved_work_letter,=rows('gi_real_letter_versions',outsider,work_history)
+    assert letters(outsider,'case',second)==[saved_work_letter]
+    assert rpc('gi_real_revoke_work',{'p_id':work_id},other) is True
+    assert rpc(access_rpc,staff_scope,other) is True and rpc(access_rpc,work_scope,outsider) is False
+    assert discover(outsider,search=second)==[] and letters(outsider,'case',second)==[]
+    assert rows('gi_real_letter_versions',outsider,work_history)==[]
+    letter_change(work_draft,outsider,deny)
+    letter_change(dict(work_draft,p_letter=str(uuid.uuid4())),outsider,deny)
+    assert rows('gi_real_letter_versions',other,work_history)==[saved_work_letter]
+    print('PASS scoped letter discovery, stale session and revoked assignment deny reads, writes and replay',flush=True)
+
     # Keep a typed response and its exact-scope work association for isolated restore.
     response_id=str(uuid.uuid4())
     typed_response={'p_id':response_id,'p_scope':'incident','p_target':incidents[1],

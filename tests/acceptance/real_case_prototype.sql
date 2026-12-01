@@ -1410,6 +1410,30 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.gi_real_volunteer_letter_access(text,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_volunteer_letter_access(text,uuid) TO authenticated;
+-- With no member argument, expose only the caller's effective volunteer permission.
+-- Staff inspecting a selected member get the exact saved flag, not inherited access.
+CREATE FUNCTION private.gi_real_letter_access_state(p_scope text,p_target uuid,p_user uuid)
+RETURNS boolean LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ IF p_user IS NULL THEN
+   RETURN private.gi_real_volunteer_letter_access(p_scope,p_target) IS TRUE;
+ END IF;
+ IF private.gi_real_staff() IS NOT TRUE THEN
+   RAISE EXCEPTION USING ERRCODE='42501', MESSAGE='GI staff access required';
+ END IF;
+ PERFORM private.gi_real_scope_case(p_scope,p_target);
+ RETURN EXISTS(SELECT 1 FROM private.gi_real_letter_enabled_volunteers e WHERE e.user_id=p_user
+   AND ((p_scope='case' AND e.case_id=p_target) OR (p_scope='incident' AND e.incident_id=p_target)));
+END $$;
+CREATE FUNCTION public.gi_real_letter_access_state(p_scope text,p_target uuid,p_user uuid DEFAULT NULL)
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT private.gi_real_letter_access_state(p_scope,p_target,p_user)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_letter_access_state(text,uuid,uuid),
+ public.gi_real_letter_access_state(text,uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_letter_access_state(text,uuid,uuid),
+ public.gi_real_letter_access_state(text,uuid,uuid) TO authenticated;
+
 CREATE POLICY gi_real_letter_own_read ON public.gi_real_letter_versions FOR SELECT TO authenticated
  USING (author_id=(SELECT auth.uid()) AND private.gi_real_volunteer_letter_access(
    CASE WHEN incident_id IS NULL THEN 'case' ELSE 'incident' END,coalesce(incident_id,case_id)));
@@ -1510,13 +1534,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT 'case:'||c.id::text AS k,'case'::text AS kind,c.id,
  CASE WHEN private.gi_real_can_read_case_category(c.id,'description') THEN c.title ELSE 'Atvejis · ribota prieiga' END AS label,
  private.gi_real_can_read_case_category(c.id,'description') AS descr
- FROM public.gi_real_cases c WHERE private.gi_real_can_read_case(c.id) OR EXISTS(
+ FROM public.gi_real_cases c WHERE private.gi_real_can_read_case(c.id)
+ OR private.gi_real_volunteer_letter_access('case',c.id) OR EXISTS(
  SELECT 1 FROM private.gi_real_partial_access a WHERE a.user_id=auth.uid() AND a.case_id=c.id AND cardinality(a.categories)>0)
  UNION ALL
  SELECT 'incident:'||i.id::text,'incident'::text,i.id,
  CASE WHEN private.gi_real_can_read_incident_category(i.id,'description') THEN left(i.description,180) ELSE 'Įvykis · ribota prieiga' END,
  private.gi_real_can_read_incident_category(i.id,'description')
- FROM public.gi_real_incidents i WHERE private.gi_real_can_read_incident(i.id) OR EXISTS(
+ FROM public.gi_real_incidents i WHERE private.gi_real_can_read_incident(i.id)
+ OR private.gi_real_volunteer_letter_access('incident',i.id) OR EXISTS(
  SELECT 1 FROM private.gi_real_partial_access a WHERE a.user_id=auth.uid() AND (a.incident_id=i.id OR a.case_id=i.case_id) AND cardinality(a.categories)>0)
  )
  SELECT v.k,v.kind,v.id,v.label,v.descr FROM visible v
