@@ -475,10 +475,10 @@ REVOKE ALL ON private.gi_real_expense_projects,private.gi_real_expense_members,p
 
 -- Separate financial activation from the resident-case gate.
 CREATE FUNCTION private.gi_real_expenses_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
  SELECT auth.uid() IS NOT NULL AND (SELECT private.gi_access_session_ok())
    AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND expenses_enabled)
-$;
+$$;
 REVOKE ALL ON FUNCTION private.gi_real_expenses_enabled() FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION private.gi_real_expense_access(p_project uuid,p_permission text) RETURNS boolean
@@ -544,9 +544,9 @@ $$;
 REVOKE ALL ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() TO authenticated;
 CREATE FUNCTION public.gi_real_expense_workspace_enabled() RETURNS boolean
-LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
  SELECT EXISTS(SELECT 1 FROM private.gi_real_my_expense_projects())
-$;
+$$;
 REVOKE ALL ON FUNCTION public.gi_real_expense_workspace_enabled() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.gi_real_expense_workspace_enabled() TO authenticated;
 
