@@ -12,9 +12,9 @@ RESUME_USED=0
 SESSION='gi-receipt-ocr-20261201-01'
 PREP_HEAD=os.environ.get('GI_ACTIVATION_PREP_HEAD','')
 LAUNCH_HEAD=os.environ.get('GI_ACTIVATION_LAUNCH_HEAD','')
-TESTED_HEAD='2940095cbe580176bdb0e6331cacafaf189a2f57'
-TESTED_RUNS=[]
-TESTED_BRANCH='fix/v4.0.1-feedback'
+TESTED_HEAD='731e642c5d9d11fa4fcb8e47d904c1e92f38576e'
+TESTED_RUNS=[46734133368,46734133425,46734133325]
+TESTED_BRANCH=BRANCH
 RUNTIME_SEED_BLOB='d49b7e28aa8d547b717e2a482d83b3329bab510a'
 INFRA_ONLY={'.github/workflows/gi-bounded-api-worker.yml','scripts/gi-bounded-api-worker.py'}
 MAP_BASE='0e80052c23e2294afe749a89544d81c06d53005c'
@@ -677,6 +677,7 @@ def bootstrap_hotfix():
  if p['head']['sha']!=LAUNCH_HEAD or not p['draft'] or p['state']!='open' or p['head']['repo']['full_name']!=REPO:raise GitHubError('staging PR changed')
  trigger=gh(ROOT+'/commits/'+LAUNCH_HEAD)
  if [x['sha'] for x in trigger['parents']]!=[PREP_HEAD] or set(x['filename'] for x in trigger['files'])!={'.github/workflows/gi-bounded-api-worker.yml'}:raise GitHubError('untrusted launch commit')
+ retry_requested=set();retry_grace=time.monotonic()+120
  while alive():
   p=gh(ROOT+'/pulls/105')
   if p['head']['sha']!=HOTFIX_HEAD or p['base']['ref']!='main' or p['head']['repo']['full_name']!=REPO:raise GitHubError('hotfix head changed')
@@ -685,7 +686,21 @@ def bootstrap_hotfix():
   for wf,rid in HOTFIX_RUNS.items():
    r=max((x for x in all_runs if workflow_path(x)==wf and x['head_sha']==HOTFIX_HEAD and x['head_branch']=='fix/v4.0.1-feedback' and x['head_repository']['full_name']==REPO and x['event']=='pull_request'),key=lambda x:(x['id'],x['run_attempt']),default=None)
    if not r or r['id']!=rid:raise GitHubError('hotfix run identity changed')
-   if r['status']=='completed' and r['conclusion']!='success':raise GitHubError('hotfix CI failed: '+wf+' run '+str(rid))
+   if r['status']=='completed' and r['conclusion']!='success':
+    attempt=r.get('run_attempt',1)
+    if r['conclusion'] in ('cancelled','timed_out','stale') and attempt<3:
+     # Attempt 2 was already initiated by the operator. Allow its state to propagate.
+     if wf=='pilot-acceptance.yml' and attempt==1 and time.monotonic()<retry_grace:
+      selected.append(r);continue
+     key=(rid,attempt)
+     if key not in retry_requested:
+      if ref_sha(V2_CONTROL)!=c or ref_sha(BRANCH)!=LAUNCH_HEAD or ref_sha('main')!=HOTFIX_BASE:raise GitHubError('retry fence changed')
+      retry_requested.add(key)
+      try:gh(ROOT+'/actions/runs/'+str(rid)+'/rerun-failed-jobs','POST')
+      except InfrastructureError:log('CI retry acknowledgement uncertain; poll same run')
+      log('Recoverable hotfix CI interruption: '+wf+' attempt '+str(attempt)+'; retry without AI')
+     selected.append(r);continue
+    raise GitHubError('hotfix CI failed: '+wf+' run '+str(rid)+' conclusion '+str(r['conclusion']))
    selected.append(r)
   if all(r['status']=='completed' and r['conclusion']=='success' for r in selected):break
   if ref_sha(V2_CONTROL)!=c or ref_sha(BRANCH)!=LAUNCH_HEAD:raise GitHubError('bootstrap fence changed')
@@ -718,7 +733,7 @@ def bootstrap_hotfix():
  if ref_sha(V2_CONTROL)!=c or ref_sha(BRANCH)!=LAUNCH_HEAD or ref_sha('main')!=base:raise GitHubError('bootstrap checkpoint fence changed')
  v.update({'base':base,'bootstrap_done':True,'phase':'authorized-activation','head':LAUNCH_HEAD})
  state['phase']='v4.0.1-public-verified-v4.0.2-agent'
- state['checkpoint']['v4_feedback_hotfix'].update({'merged':True,'public_verified':True,'merge_commit':base,'other_checks':'3/3 success'})
+ state['checkpoint']['v4_feedback_hotfix'].update({'merged':True,'public_verified':True,'merge_commit':base,'other_checks':'3/3 success','verified_runs':[{ 'id':r['id'],'attempt':r['run_attempt'],'head':r['head_sha']} for r in selected]})
  old=gh(ROOT+'/git/commits/'+c)
  raw=json.dumps(state,ensure_ascii=False,indent=2)+'\n'
  blob=gh(ROOT+'/git/blobs','POST',{'content':base64.b64encode(raw.encode()).decode(),'encoding':'base64'})
