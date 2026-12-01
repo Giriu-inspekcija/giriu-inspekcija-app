@@ -1046,7 +1046,27 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           if(!active())return;
           if(id!==args.p_id)throw Error('unconfirmed');
           if(!active())return;
-          retry=null;form.reset();status.textContent='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+          retry=null;form.reset();
+          const submitted='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+          status.textContent=submitted;
+          if(request.workspace)void (async()=>{
+            // Intake is committed. A failed or interrupted trigger is handled by server recovery.
+            try{
+              const {data,error}=await client.auth.getSession();
+              if(!active())return;
+              const session=data?.session;
+              if(error||session?.user?.id!==uid||!session.access_token)throw Error('session unavailable');
+              const outcome=await client.functions.invoke('receipt-workspace',{
+                method:'POST',headers:{Authorization:'Bearer '+session.access_token},
+                body:{projectId:args.p_project,receiptId:id}
+              });
+              if(outcome.error||!['drive_stored','sheets_recorded','retry','not_claimed'].includes(outcome.data?.status))
+                throw Error('delivery unconfirmed');
+            }catch{
+              if(active()&&status.textContent===submitted)
+                status.textContent=submitted+' Pristatymas nepatvirtintas. Būseną tikrinkite išlaidų sąraše.';
+            }
+          })();
         }catch{if(active())status.textContent='Nepavyko patvirtinti pateikimo. Neišeikite iš formos: pakartojus bus siunčiama ta pati užklausa.'}
         finally{
           busy=false;

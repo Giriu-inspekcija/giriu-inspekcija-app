@@ -42,7 +42,16 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
       };
       const object='/storage/v1/object/';
       window.receiptGet=path=>liveFetch(object+'authenticated/gi-real-receipts/'+path);
-      const client={rpc:async(name,args)=>{
+      const client={
+        auth:{getSession:async()=>({error:null,data:{session:{access_token:token,user:{id:token===submit
+          ?window.workspaceMobile?.submitter??'submitter':window.workspaceMobile?.reviewer??'reviewer'}}}})},
+        functions:{invoke:async(name,{method,headers,body})=>{
+          if(name!=='receipt-workspace')throw Error('Unexpected Edge function');
+          // No default Authorization here: verify what the production UI passes to invoke.
+          const r=await fetch('/functions/v1/'+name,{method,redirect:'error',cache:'no-store',
+            headers:{apikey:key,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+          return r.ok?{data:await r.json(),error:null}:{data:null,error:{message:'Synthetic delivery failure'}};
+        }},rpc:async(name,args)=>{
         const mobile=window.workspaceMobile;
         if(mobile&&['gi_real_reserve_receipt','gi_real_finalize_receipt','gi_real_submit_expense_receipt',
                     'gi_real_submit_workspace_receipt'].includes(name))mobile.writes.push([name,args]);
@@ -360,7 +369,20 @@ def run_disposable_receipt_browser():
         browser=playwright.chromium.launch()
         try:
             page=browser.new_page(accept_downloads=True)
+            edge_url=api_url.rstrip('/')+'/functions/v1/receipt-workspace'
+            invocations=[]
+
+            def fake_edge(route):
+                req=route.request
+                invocations.append((req.method,req.headers.get('authorization')=='Bearer '+submit_token,
+                                    req.post_data_json))
+                failed=len(invocations)==1
+                route.fulfill(status=503 if failed else 202,
+                              json={'status':'not_configured' if failed else 'retry'})
+
+            page.route(edge_url,fake_edge)
             run_real_receipt_storage(page,api_url,anon_key,submit_token,review_token,project,revoke_review)
+            assert invocations==[], 'Legacy submission must not trigger Workspace delivery'
             # realRpc still points at the loopback disposable stack, as the submitter.
             original=b'%PDF-1.4\nSynthetic Workspace receipt\n%%EOF\n'
             common={'p_project':project,'p_id':str(uuid4()),'p_expected_user':submitter,
@@ -659,6 +681,12 @@ def run_disposable_receipt_browser():
             ordinary_row,=lookup(ordinary_id)['data']
             assert ordinary_row['delivery']['journey_id'] is None
             assert b64decode(ordinary_row['receipt_base64'])==original
+            success.filter(has_text='Pristatymas nepatvirtintas.').wait_for()
+            assert ordinary_id in success.inner_text() and send.is_enabled()
+            assert page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True).count()==0
+            inline_call=('POST',True,{'projectId':project,'receiptId':ordinary_id})
+            assert invocations==[inline_call]
+            assert lookup(ordinary_id)=={'data':[ordinary_row],'error':None}
 
             large=original.removesuffix(b'%%EOF\n')+b'%'+b'x'*65536+b'\n%%EOF\n'
             fill_receipt(large)
@@ -691,7 +719,11 @@ def run_disposable_receipt_browser():
             committed,=lookup(mobile_id)['data']
             assert committed['delivery']['state']=='submitted' and UUID(committed['delivery']['journey_id']).version==4
             assert confirm.is_disabled() and category.is_disabled()
-            retry.click()
+            assert invocations==[inline_call], 'Unconfirmed intake must not trigger delivery, even after SQL commits'
+            with page.expect_response(edge_url) as edge:
+                retry.click()
+            assert edge.value.status==202
+            assert invocations==[inline_call,('POST',True,{'projectId':project,'receiptId':mobile_id})]
             success.wait_for()
             assert mobile_id in success.inner_text() and lookup(mobile_id)=={'data':[committed],'error':None}
             assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
