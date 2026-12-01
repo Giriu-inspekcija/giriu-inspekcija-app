@@ -43,7 +43,15 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
       const object='/storage/v1/object/';
       window.receiptGet=path=>liveFetch(object+'authenticated/gi-real-receipts/'+path);
       const client={rpc:async(name,args)=>{
+        const mobile=window.workspaceMobile;
+        if(mobile&&['gi_real_reserve_receipt','gi_real_finalize_receipt','gi_real_submit_expense_receipt',
+                    'gi_real_submit_workspace_receipt'].includes(name))mobile.writes.push([name,args]);
         const result=await realRpc(name,args);
+        if(mobile?.loseFuel&&name==='gi_real_submit_workspace_receipt'&&args.p_kind==='fuel'&&
+           !result.error&&result.data===args.p_id){
+          mobile.loseFuel=false;
+          return {data:null,error:{message:'Synthetic lost Workspace acknowledgement'}};
+        }
         if(!result.error&&['gi_real_reserve_receipt','gi_real_finalize_receipt'].includes(name))trace.push([name,args,result.data]);
         if(!result.error&&name==='gi_real_finalize_receipt'&&loseFinalize){
           loseFinalize=false;return {data:null,error:{message:'Synthetic lost finalize response'}};
@@ -71,7 +79,8 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
           const r=await receiptGet(path);return r.ok?{data:await r.blob(),error:null}:{error:{message:'Storage download denied'}};
         }
       })}};
-      const ui=giRealCases({client,user:()=>({id:token===submit?'submitter':'reviewer'}),
+      const ui=giRealCases({client,user:()=>({id:token===submit
+        ?window.workspaceMobile?.submitter??'submitter':window.workspaceMobile?.reviewer??'reviewer'}),
         isStaff:()=>token===review,volunteers:()=>[],root:document.querySelector('#root')});
       window.asReceiptReviewer=()=>{token=review;return ui.open();};
       window.asReceiptSubmitter=(reopen=false)=>{token=submit;if(reopen)return ui.open();};
@@ -584,6 +593,83 @@ def run_disposable_receipt_browser():
                               ('GET',drive_path,None),('GET',drive_path,'media'),
                               ('POST',sheets_path,None),('POST',sheets_path,None)]
             print('PASS disposable Receipt Workspace worker: exact Drive bytes, RAW Sheets rows, ambiguous commit recovery')
+
+            # Drive the routed form through real loopback intake, not a direct submit RPC.
+            from hashlib import sha256
+
+            page.evaluate('ids=>{window.workspaceMobile={...ids,writes:[],loseFuel:true};return asReceiptSubmitter(true)}',
+                          {'submitter':submitter,'reviewer':reviewer})
+            page.get_by_text('Pateikti kvitą',exact=True).click()
+            field=lambda title:page.get_by_label(title,exact=True)
+            category=page.get_by_label('Kvito kategorija')
+            send=page.get_by_role('button',name='Pateikti išlaidas',exact=True)
+            success=page.get_by_role('status').filter(has_text='Išlaidos pateiktos serveryje.')
+            writes=lambda:page.evaluate('workspaceMobile.writes')
+            workspace_rpc='gi_real_submit_workspace_receipt'
+
+            def fill_receipt(body):
+                field('Projektas').select_option(project)
+                field('Suma (EUR)').fill('12,30')
+                field('Išlaidų paskirtis').fill('  Synthetic Workspace receipt  ')
+                field('Pasirinkti kvito nuotrauką arba PDF').set_input_files({
+                    'name':'workspace.pdf','mimeType':'application/pdf','buffer':body})
+
+            fill_receipt(original)
+            category.wait_for()
+            assert category.input_value()=='non_fuel' and not field('Kelionės data').is_visible()
+            send.click()
+            success.wait_for()
+            ordinary_id=writes()[0][1]['p_id']
+            assert UUID(ordinary_id).version==4 and ordinary_id in success.inner_text()
+            ordinary_write=[workspace_rpc,{**common,'p_id':ordinary_id}]
+            assert writes()==[ordinary_write]
+            ordinary_row,=lookup(ordinary_id)['data']
+            assert ordinary_row['delivery']['journey_id'] is None
+            assert b64decode(ordinary_row['receipt_base64'])==original
+
+            large=original.removesuffix(b'%%EOF\n')+b'%'+b'x'*65536+b'\n%%EOF\n'
+            fill_receipt(large)
+            category.select_option('fuel')
+            field('Kelionės data').fill(travel['travel_on'])
+            field('Išvykimo vieta').fill('  Synthetic A  ')
+            field('Kelionės tikslas').fill('  Synthetic B  ')
+            distance=field('Atstumas (km)')
+            distance.fill('12,001')
+            confirm=field('Patvirtinu šiuos kelionės duomenis')
+            confirm.check()
+            distance.fill('12,000')
+            assert not confirm.is_checked()
+            trace_start=page.evaluate('trace.length')
+            send.click()
+            page.get_by_role('status').filter(has_text='tada patvirtinkite duomenis').wait_for()
+            assert writes()==[ordinary_write] and page.evaluate('trace.length')==trace_start
+            confirm.check()
+            send.click()
+            retry=page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True)
+            retry.wait_for()
+            _,reserve,fuel_write=writes()
+            mobile_id=fuel_write[1]['p_id']
+            assert UUID(mobile_id).version==4 and mobile_id!=ordinary_id
+            assert reserve==['gi_real_reserve_receipt',{'p_project':project,'p_id':mobile_id,
+                'p_filename':'workspace.pdf','p_mime':'application/pdf','p_size':len(large),
+                'p_sha256':sha256(large).hexdigest()}]
+            assert fuel_write==[workspace_rpc,{**fuel,'p_id':mobile_id,
+                'p_receipt_base64':None,'p_mime':None,'p_filename':None}]
+            committed,=lookup(mobile_id)['data']
+            assert committed['delivery']['state']=='submitted' and UUID(committed['delivery']['journey_id']).version==4
+            assert confirm.is_disabled() and category.is_disabled()
+            retry.click()
+            success.wait_for()
+            assert mobile_id in success.inner_text() and lookup(mobile_id)=={'data':[committed],'error':None}
+            assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
+            path=committed['receipt_storage_path']
+            assert page.evaluate('start=>trace.slice(start).filter(([step])=>step===\'upload\')',trace_start)==[['upload',path]]
+            field('Išlaidų peržiūros projektas').select_option(project)
+            card=page.locator('article').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
+            with page.expect_download() as downloaded:
+                card.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
+            assert downloaded.value.suggested_filename=='workspace.pdf' and downloaded.value.path().read_bytes()==large
+            print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
             page.evaluate('asReceiptReviewer()')
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}
