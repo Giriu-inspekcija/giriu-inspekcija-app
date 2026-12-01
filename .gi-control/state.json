@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-closed-schema-20261201",
-  "mode": "manual",
-  "phase": "production-closed-schema-migration-intent",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "production-closed-schema-installed",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1900,6 +1900,36 @@
       "correction": "open only expenses_enabled, test case gate closed and member gate open, verify review revocation and unchanged owner case flag, disambiguate nested heading locator; test files only",
       "production": "unchanged",
       "next": "verify exact candidate CI, then scoped configuration and live acceptance; #30 stays closed"
+    },
+    "v4_production_schema": {
+      "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
+      "ci": [
+        46701522720,
+        46701522870,
+        46701522520,
+        46701522839
+      ],
+      "migration_file": "20261201123612_gi_scoped_workspace.sql",
+      "source_blob": "84cc0bcae8d0f210f2cbc83452033615e2ebadd1",
+      "remote_history_version": "20261201173236",
+      "backup": 46576017492,
+      "restore_artifact": 15452726493,
+      "verified": {
+        "tables": 27,
+        "functions": 100,
+        "private_buckets": 2,
+        "closed_gate": true,
+        "projects": 0,
+        "members": 0,
+        "routes": 0,
+        "vehicles": 0,
+        "cases": 0,
+        "expenses": 0,
+        "unprotected_tables": 0,
+        "anon_case_rpc": false,
+        "anon_expense_rpc": false
+      },
+      "next": "Never rerun the source migration; remote MCP version differs from repo version, reconcile explicitly later; keep both gates closed. Stage disabled receipt Edge, provision exact restricted worker/recovery secrets and approved project/route mappings, controlled live verification then release. #30 NO-GO."
     }
   },
   "recovery": {
@@ -1915,22 +1945,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
-    "production_mutation": true,
-    "source_migration": "20261201123612_gi_scoped_workspace.sql",
-    "source_blob": "84cc0bcae8d0f210f2cbc83452033615e2ebadd1",
-    "backup": 46576017492,
-    "restore_artifact": 15452726493,
-    "exact_ci": [
-      46701522720,
-      46701522870,
-      46701522520,
-      46701522839
-    ],
-    "expected": "zero gi_real tables/functions/buckets; add closed schema only; no membership, no real data, no opening either gate",
-    "migration_history": "MCP-generated remote version to be recorded separately; never replay existing chain"
-  }
+  "target": null
 }
