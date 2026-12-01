@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "receipt-wif-manual-20261201",
-  "mode": "manual",
-  "phase": "Publish scoped receipt auth fix to PR104 only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1867,7 +1867,12 @@
       "implementation_status": "Operating instruction recorded; current code worker still staging-only; future coordinated deployment automation must be implemented and validated before claiming autonomous end-to-end capability"
     },
     "v4_travel_preflight": "Prepared and verified separate append-only A:D tab in approved personal workbook. Historical range and footer verified unchanged. No grants, live mapping, worker, migration or release. Current real backup artifact 15452726493 confirmed, isolated restore pending. Rollback per docs/GI-PRODUCTION-ACTIVATION.md.",
-    "v4_accounting_preflight": "Created dedicated accounting shared drive with one manager, confirmed non-member file access and content-manager folder sharing disabled. Empty receipts folder prepared. No private IDs committed. Dedicated runtime IAM credential, real isolated archive restore and route provisioning pending. No production migration or release."
+    "v4_accounting_preflight": "Created dedicated accounting shared drive with one manager, confirmed non-member file access and content-manager folder sharing disabled. Empty receipts folder prepared. No private IDs committed. Dedicated runtime IAM credential, real isolated archive restore and route provisioning pending. No production migration or release.",
+    "v4_receipt_auth": {
+      "candidate": "0914b84e55545bbe1b4c78319fd99126bb952366",
+      "local_receipt_tests": "14/14",
+      "status": "Staged only. Accounting WIF provider, dedicated auth identity and scoped live permissions, restore and live acceptance still required."
+    }
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -1881,6 +1886,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T14:23:19.186Z",
+  "started_at": null,
   "target": null
 }
