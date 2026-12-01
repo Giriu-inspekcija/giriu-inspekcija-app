@@ -108,6 +108,9 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert 65536<len(png)<=10485760
     query={'p_project':project_id,'p_id':None,'p_after':None}
     list_rows=lambda:page.evaluate("args=>realRpc('gi_real_project_expenses',args)",query)
+    case_gate=page.evaluate("realRpc('gi_real_workspace_enabled')")
+    assert case_gate['error'] is None and isinstance(case_gate['data'],bool)
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':True,'error':None}
     assert list_rows()=={'data':[],'error':None}
     original={'p_filename':'original.png','p_mime':'image/png','p_size':len(png),'p_sha256':sha256(png).hexdigest()}
     for size in (0,10485761):
@@ -201,9 +204,11 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert lookup.value.ok and lookup.value.json()==[]
     denied.wait_for()
     assert receipt.is_enabled() and not unexpected_downloads
-    assert page.evaluate("realRpc('gi_real_workspace_enabled')")=={'data':True,'error':None}
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':False,'error':None}
     assert list_rows()=={'data':[],'error':None} and get_status() in (400,403,404)
     page.evaluate('asReceiptSubmitter()')
+    assert page.evaluate("realRpc('gi_real_workspace_enabled')")==case_gate
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':True,'error':None}
     assert get_status()==200 and list_rows()['data']==[committed]
     print('PASS real private receipt Storage: invalid size, same-id retry, original bytes, revoked object GET')
 
@@ -1759,7 +1764,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert expenses.count()==0
         page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
         page.get_by_role('heading',name='Čekiai ir išlaidos',exact=True).wait_for()
-        expenses.wait_for()
+        page.get_by_role('heading',name='Išlaidos',exact=True).wait_for()
         assert page.get_by_role('heading',name='Atvejai ir įvykiai',exact=True).count()==0
         assert page.evaluate("!calls.some(([name])=>['gi_real_scope_list','gi_real_my_work','gi_real_create_case'].includes(name))")
         page.evaluate("window.expenseOnly=false; ui.clear()")
