@@ -58,20 +58,20 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
     "api_max_usd": 50.5,
-    "api_reserved_usd": 39.0,
+    "api_reserved_usd": 39.65,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 17,
+    "remaining_api_calls": 16,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v30-20261201-07",
       "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
-      "used_calls": 60,
+      "phase": "api-reserved",
+      "used_calls": 61,
       "limit_calls": 77,
-      "reserved_cents": 3900,
+      "reserved_cents": 3965,
       "limit_cents": 5050,
       "input_tokens": 3430947,
       "output_tokens": 122773,
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": "unsafe change",
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:17:29.269323+00:00",
+      "heartbeat": "2026-12-01T01:17:39.267735+00:00",
       "launch_ci": [
         46550577230,
         46550577352,
@@ -244,7 +244,7 @@
       "v3_metrics": {
         "blocks": {
           "Receipt originals backup and restore": {
-            "review_requests": 1,
+            "review_requests": 2,
             "review_returns": 1,
             "developer_requests": 2
           }
