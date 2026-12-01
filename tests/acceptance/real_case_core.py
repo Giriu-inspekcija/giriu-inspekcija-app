@@ -834,6 +834,67 @@ def exercise_real_case_core(chief):
         f"OR job->>'journey_id' IS DISTINCT FROM '{saved_fuel[0]['delivery']['journey_id']}' "
         "THEN RAISE EXCEPTION 'Claim must retain the verified fuel intake snapshot'; END IF; END $$;")
     print('PASS routed receipt date confirmation, verified fuel vehicle, litres and immutable replay snapshot',flush=True)
+    # Exercise recovery through its private entry point, not the lower-level claim helper.
+    scope=f"'{project}','{author}','synthetic-registry-route','{key_a}'"
+    due=f'private.gi_real_claim_due_original({scope})'
+    run_original=f"private.gi_real_run_original('{project}','{fuel_id}','{author}'"
+    sql(f"""DO $$
+    DECLARE old_lease uuid; l uuid; j jsonb; marker jsonb; binding text:=repeat('a',64);
+      sheet jsonb:=jsonb_build_object('spreadsheetId','SyntheticRecoveryBook');
+      receipt_key text:='["receipt-workspace:v1","expense","{project}_{fuel_id}"]';
+      drive_id text:='Recovery_'||gen_random_uuid()::text;
+    BEGIN
+      IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) AS roles(role_name)
+        WHERE has_function_privilege(role_name::name,'private.gi_real_claim_due_original(uuid,uuid,text,text)','EXECUTE')) THEN
+        RAISE EXCEPTION 'Recovery claim exposed to an API role';
+      END IF;
+      INSERT INTO private.gi_real_receipt_fuel_sheets VALUES
+        ('{project}','{author}','synthetic-registry-route',true,sheet);
+      SELECT lease_id INTO STRICT old_lease FROM private.gi_real_receipt_delivery
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      IF old_lease IS NULL OR {due} IS NOT NULL THEN RAISE EXCEPTION 'Live lease recovered early'; END IF;
+      UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second'
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      IF private.gi_real_claim_due_original('{project}','{author}','synthetic-registry-route','wrong-registry') IS NOT NULL
+         OR private.gi_real_claim_due_original('{project}','{reviewer}','synthetic-registry-route','{key_a}') IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovery accepted a foreign scope';
+      END IF;
+      UPDATE private.gi_real_receipt_vehicles SET active=false WHERE project_id='{project}' AND vehicle_id='{author_vehicle}';
+      IF {due} IS NOT NULL THEN RAISE EXCEPTION 'Recovery accepted revoked vehicle'; END IF;
+      UPDATE private.gi_real_receipt_vehicles SET active=true WHERE project_id='{project}' AND vehicle_id='{author_vehicle}';
+      j:={due}; l:=(j->>'lease_id')::uuid;
+      IF j->>'receipt_id' IS DISTINCT FROM '{fuel_id}' OR l IS NULL OR l=old_lease
+         OR {run_original},old_lease,'pin','["SyntheticDrive","SyntheticRoot"]') IS NOT NULL
+         OR {run_original},l,'pin','["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb
+         OR {run_original},l,'fuel_target',NULL) IS DISTINCT FROM sheet THEN
+        RAISE EXCEPTION 'Expired lease was not safely replaced and pinned';
+      END IF;
+      IF {run_original},l,'retry',NULL) IS DISTINCT FROM 'true'::jsonb OR {due} IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovery ignored retry backoff';
+      END IF;
+      UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second'
+        WHERE (project_id,receipt_id)=('{project}'::uuid,'{fuel_id}'::uuid);
+      UPDATE private.gi_real_receipt_fuel_sheets SET active=false WHERE project_id='{project}' AND owner_id='{author}';
+      IF {due} IS NOT NULL THEN RAISE EXCEPTION 'Recovery accepted revoked sheet'; END IF;
+      UPDATE private.gi_real_receipt_fuel_sheets SET active=true WHERE project_id='{project}' AND owner_id='{author}';
+      j:={due}; old_lease:=l; l:=(j->>'lease_id')::uuid;
+      IF l IS NULL OR l=old_lease THEN RAISE EXCEPTION 'Due retry was not reclaimed'; END IF;
+      marker:={run_original},l,'reserve_sheet',jsonb_build_object('book','SyntheticRecoveryBook','binding',binding));
+      IF marker->>'id' IS NULL OR {run_original},l,'reserve',jsonb_build_object('key',receipt_key,'id',drive_id,
+          'binding',jsonb_build_array('SyntheticDrive','SyntheticRoot','SyntheticMonth',j->>'receipt_on',
+                                      j->>'mime',j->'size',j->>'sha256')::text))->>'id' IS DISTINCT FROM drive_id
+         OR {run_original},l,'checkpoint_drive',jsonb_build_object('id',drive_id)) IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Recovered fuel job failed to reserve and checkpoint';
+      END IF;
+      IF {run_original},l,'finish_sheets',jsonb_build_object('id',0,'binding',binding)) IS NOT NULL THEN
+        RAISE EXCEPTION 'Recovered fuel job accepted wrong marker';
+      END IF;
+      IF {run_original},l,'finish_sheets',marker) IS DISTINCT FROM 'true'::jsonb OR {due} IS NOT NULL THEN
+        RAISE EXCEPTION 'Verified fuel completion was not terminal';
+      END IF;
+    END $$;""")
+    assert expenses(other,expense_id=fuel_id)[0]['delivery']['state']=='sheets_recorded'
+    print('PASS private receipt recovery: exact scope, due retry, expired lease, mapping revocation and terminal marker',flush=True)
     blocked=dict(routed,p_id=str(uuid.uuid4()))
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']

@@ -1228,6 +1228,40 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 
+-- One recovery claim per call, under the same owner and lease boundary as direct delivery.
+CREATE INDEX gi_real_receipt_recovery_due ON private.gi_real_receipt_delivery
+ (project_id,route_key,registry_external_id,(coalesce(retry_after,lease_until,submitted_at)),receipt_id)
+ WHERE state='submitted' OR state='retry' OR lease_id IS NOT NULL;
+CREATE FUNCTION private.gi_real_claim_due_original(p_project uuid,p_owner uuid,p_route text,p_registry text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_receipt uuid; v_now timestamptz:=clock_timestamp();
+BEGIN
+ SELECT d.receipt_id INTO v_receipt FROM private.gi_real_receipt_delivery d
+ JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+ JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(d.project_id,e.author_id,d.route_key)
+ JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+ JOIN private.gi_real_expense_members s ON (s.project_id,s.user_id)=(d.project_id,e.author_id) AND s.permission='submit'
+ JOIN public.gi_profiles u ON u.id=e.author_id
+ WHERE d.project_id=p_project AND e.author_id=p_owner AND d.route_key=p_route AND d.registry_external_id=p_registry
+   AND m.state='active' AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
+   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+   AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=u.id AND a.suspended)
+   AND (d.state='submitted' OR d.state='retry' OR d.lease_id IS NOT NULL)
+   AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=v_now)
+     OR (d.state IN ('processing','drive_stored') AND d.lease_until<=v_now))
+   AND (d.kind='non_fuel' OR (
+     EXISTS(SELECT 1 FROM private.gi_real_receipt_vehicles v
+       WHERE (v.project_id,v.vehicle_id,v.owner_id)=(p_project,d.vehicle_id,p_owner) AND v.active)
+     AND EXISTS(SELECT 1 FROM private.gi_real_receipt_fuel_sheets f
+       WHERE (f.project_id,f.owner_id,f.route_key)=(p_project,p_owner,p_route) AND f.active
+         AND (d.workspace_sheet_target IS NULL OR d.workspace_sheet_target=f.target))))
+ ORDER BY coalesce(d.retry_after,d.lease_until,d.submitted_at),d.receipt_id
+ LIMIT 1 FOR UPDATE OF d SKIP LOCKED;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ RETURN private.gi_real_run_original(p_project,v_receipt,p_owner,NULL,'claim',NULL);
+END $$;
+REVOKE ALL ON FUNCTION private.gi_real_claim_due_original(uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
 
 -- Lists never include bytes or hashes. A match never crosses projects or authors.
