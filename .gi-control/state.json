@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
+      "phase": "partial-continue",
       "used_calls": 63,
       "limit_calls": 77,
       "reserved_cents": 4103,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:33:51.957542+00:00",
+      "heartbeat": "2026-12-01T01:34:03.122762+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -262,7 +262,8 @@
           "Authorized official letters and related work": {
             "review_requests": 1,
             "review_returns": 1,
-            "developer_requests": 1
+            "developer_requests": 1,
+            "deferred_reviews": 1
           }
         }
       },
