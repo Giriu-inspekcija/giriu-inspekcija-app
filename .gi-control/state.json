@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "receipt-only-browser-fixture-corrected-ci-pending",
+  "status": "held",
+  "owner": "manual-v4-closed-schema-20261201",
+  "mode": "manual",
+  "phase": "production-closed-schema-migration-intent",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1915,5 +1915,22 @@
     "force": false
   },
   "started_at": null,
-  "target": null
+  "target": {
+    "issue": 102,
+    "pr": 104,
+    "head": "84c8545f540bfd6eee18ea37800201c7806fafa1",
+    "production_mutation": true,
+    "source_migration": "20261201123612_gi_scoped_workspace.sql",
+    "source_blob": "84cc0bcae8d0f210f2cbc83452033615e2ebadd1",
+    "backup": 46576017492,
+    "restore_artifact": 15452726493,
+    "exact_ci": [
+      46701522720,
+      46701522870,
+      46701522520,
+      46701522839
+    ],
+    "expected": "zero gi_real tables/functions/buckets; add closed schema only; no membership, no real data, no opening either gate",
+    "migration_history": "MCP-generated remote version to be recorded separately; never replay existing chain"
+  }
 }
