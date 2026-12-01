@@ -58,7 +58,7 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "935fce9d33bba75128579c184d81cac71bc040ad",
     "api_max_usd": 71.84,
-    "api_reserved_usd": 66.94,
+    "api_reserved_usd": 67.95,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -68,10 +68,10 @@
       "session": "gi-production-activation-20261201-10",
       "head": "935fce9d33bba75128579c184d81cac71bc040ad",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "partial-continue",
-      "used_calls": 95,
+      "phase": "api-reserved",
+      "used_calls": 96,
       "limit_calls": null,
-      "reserved_cents": 6694,
+      "reserved_cents": 6795,
       "limit_cents": 7184,
       "input_tokens": 6816821,
       "output_tokens": 223351,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:21:10.649636+00:00",
+      "heartbeat": "2026-12-01T11:21:26.244736+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -162,7 +162,7 @@
             "review_accepts": 1
           },
           "Production receipt worker and final activation integration": {
-            "developer_requests": 8,
+            "developer_requests": 9,
             "deferred_reviews": 6,
             "review_requests": 2,
             "review_returns": 2,
@@ -171,7 +171,7 @@
         }
       },
       "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
-      "last_request_context_bytes": 536809,
+      "last_request_context_bytes": 542427,
       "last_request_effort": "medium",
       "prior_partial": {
         "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
