@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-wif-pass-checkpoint-20261201",
-  "mode": "manual",
-  "phase": "record-live-wif-evidence",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "live-wif-pass-activation-blocked",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1872,6 +1872,20 @@
       "candidate": "0914b84e55545bbe1b4c78319fd99126bb952366",
       "local_receipt_tests": "14/14",
       "status": "Staged only. Accounting WIF provider, dedicated auth identity and scoped live permissions, restore and live acceptance still required."
+    },
+    "v4_live_wif": {
+      "candidate": "0914b84e55545bbe1b4c78319fd99126bb952366",
+      "restore": "owner-confirmed PASS 15452726493",
+      "diagnostic": "owner-reported WIF PASS, drive canAddChildren, sheet canEdit, header PASS, writes 0",
+      "diagnostic_closed": "verified inert v3 HTTP 410",
+      "production_schema": "absent",
+      "actual_blockers": [
+        "shared case/expense activation gate conflicts with #30 NO-GO",
+        "actual project/registry/user/route mapping",
+        "restricted worker/recovery configuration and live idempotent receipt test"
+      ],
+      "next": "Resolve gate separation and confirmed mapping; provision worker/recovery safely; exact changed boundary CI only; then closed migration and controlled activation",
+      "issue_comment": 7318511460
     }
   },
   "recovery": {
@@ -1887,8 +1901,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104
-  }
+  "target": null
 }
