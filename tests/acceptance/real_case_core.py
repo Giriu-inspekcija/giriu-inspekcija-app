@@ -1017,6 +1017,47 @@ def exercise_real_case_core(chief):
     END $$;""")
     terminal=expenses(fresh,expense_id=terminal_id)[0]['delivery']
     assert terminal['state']=='drive_stored' and terminal['drive_stored_at'] and not terminal['sheets_recorded_at']
+    # Exercise the recovery identity through actual disposable Storage HTTP, not just SQL.
+    recovery_uid,_,recovery_token=fixture('case-recovery-storage')
+    recovery_id=str(uuid.uuid4())
+    recovery_path=rpc(reserve,dict(reservation,p_id=recovery_id),fresh)
+    assert http.post(storage_base+bucket+recovery_path,headers=headers(fresh),data=original,timeout=10).ok
+    stored_job=dict(routed,p_id=recovery_id,p_receipt_base64=None,p_mime=None,p_filename=None)
+    assert rpc(workspace_submit,stored_job,fresh)==recovery_id
+    scope_row=f"'{recovery_uid}','{project}','{author}','synthetic-registry-route'"
+    sql(f"INSERT INTO private.gi_real_receipt_recovery_readers VALUES ({scope_row})")
+    run_recovery=f"private.gi_real_run_original('{project}','{recovery_id}','{author}'"
+    recovery_lease=str(uuid.UUID(sql(f"SELECT {run_recovery},NULL,'claim',NULL)->>'lease_id';").strip()))
+    assert sql(f"SELECT {run_recovery},'{recovery_lease}','pin','[\"SyntheticDrive\",\"SyntheticRoot\"]');").strip()=='true'
+    recovery_url=storage_base+'authenticated/'+bucket+recovery_path
+    def recovery_headers(lease):
+        return {**headers(recovery_token),'x-gi-receipt-lease':lease}
+    def recovery_denied(url,request_headers):
+        assert http.get(url,headers=request_headers,timeout=10).status_code in deny | {404}
+    recovery_denied(recovery_url,headers(recovery_token))
+    recovery_denied(recovery_url,recovery_headers(str(uuid.uuid4())))
+    recovery_denied(recovery_url,{**headers(outsider),'x-gi-receipt-lease':recovery_lease})
+    lease_headers=recovery_headers(recovery_lease)
+    got=http.get(recovery_url,headers=lease_headers,timeout=10)
+    assert got.status_code==200 and got.content==original
+    recovery_denied(storage_base+'authenticated/'+bucket+boundary_url.rsplit('/',1)[-1],lease_headers)
+    listed=http.post(storage_base+'list/'+bucket.rstrip('/'),headers={**lease_headers,'Content-Type':'application/json'},
+                     json={'prefix':'','limit':10,'offset':0},timeout=10)
+    assert listed.status_code in deny | {404} or (listed.ok and listed.json()==[])
+    signed=http.post(storage_base+'sign/'+bucket+recovery_path,headers={**lease_headers,'Content-Type':'application/json'},
+                     json={'expiresIn':60},timeout=10)
+    assert signed.status_code in deny | {404}
+    sql(f"UPDATE private.gi_real_project_registry SET state='inactive' WHERE external_id='{key_a}'")
+    try:
+        recovery_denied(recovery_url,lease_headers)
+    finally:
+        sql(f"UPDATE private.gi_real_project_registry SET state='active' WHERE external_id='{key_a}'")
+    assert http.get(recovery_url,headers=lease_headers,timeout=10).content==original
+    sql(f"UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second' "
+        f"WHERE project_id='{project}' AND receipt_id='{recovery_id}'")
+    recovery_denied(recovery_url,lease_headers)
+    check_original(recovery_url,fresh,original)
+    print('PASS recovery Storage: exact leased bytes, wrong identity/object/lease, revocation, expiry, list and sign isolation',flush=True)
     leased_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
     claim='private.gi_real_claim_receipt_delivery'
