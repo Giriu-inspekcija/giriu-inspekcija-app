@@ -840,6 +840,45 @@ def exercise_real_case_core(chief):
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     queued,=expenses(other,expense_id=routed['p_id'])
     assert queued['delivery']['state']=='submitted'
+    trigger={'p_project':project,'p_receipt':routed['p_id']}
+    assert rpc('gi_real_can_trigger_receipt',trigger,fresh) is True
+    for token in (other,outsider,vol):
+        assert rpc('gi_real_can_trigger_receipt',trigger,token) is False
+    assert rpc('gi_real_can_trigger_receipt',dict(trigger,p_project=unrelated),fresh) is False
+    terminal_id=str(uuid.uuid4())
+    assert rpc(workspace_submit,dict(routed,p_id=terminal_id),fresh)==terminal_id
+    sql(f"""DO $$
+    DECLARE j jsonb; l uuid; reserved jsonb;
+    BEGIN
+      IF has_function_privilege('authenticated','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE')
+         OR has_function_privilege('service_role','private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') THEN
+        RAISE EXCEPTION 'Worker function exposed';
+      END IF;
+      j:=private.gi_real_run_original('{project}','{terminal_id}','{author}',NULL,'claim',NULL);
+      l:=(j->>'lease_id')::uuid;
+      IF l IS NULL OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'pin',
+          '["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Expected a pinned live claim';
+      END IF;
+      reserved:=private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+        jsonb_build_object('key','synthetic-terminal-'||l::text,'binding','OriginalBinding','id','Terminal_'||l::text));
+      IF reserved->>'id' IS DISTINCT FROM 'Terminal_'||l::text OR reserved->>'binding' IS DISTINCT FROM 'OriginalBinding' THEN
+        RAISE EXCEPTION 'Allocation not recorded';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'reserve',
+          jsonb_build_object('key','synthetic-terminal-'||l::text,'binding','Changed','id','Unused_'||l::text))
+          IS DISTINCT FROM reserved THEN RAISE EXCEPTION 'Allocation was overwritten'; END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'finish',
+          jsonb_build_object('id',reserved->>'id')) IS DISTINCT FROM 'true'::jsonb THEN
+        RAISE EXCEPTION 'Verified original did not become terminal';
+      END IF;
+      IF private.gi_real_run_original('{project}','{terminal_id}','{author}',NULL,'claim',NULL) IS NOT NULL
+         OR private.gi_real_run_original('{project}','{terminal_id}','{author}',l,'retry',NULL) IS NOT NULL THEN
+        RAISE EXCEPTION 'Terminal original was reopened';
+      END IF;
+    END $$;""")
+    terminal=expenses(fresh,expense_id=terminal_id)[0]['delivery']
+    assert terminal['state']=='drive_stored' and terminal['drive_stored_at'] and not terminal['sheets_recorded_at']
     leased_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
     claim='private.gi_real_claim_receipt_delivery'

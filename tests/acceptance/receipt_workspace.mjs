@@ -4,7 +4,7 @@ import {createHash, webcrypto} from "node:crypto";
 
 function fixture() {
   const folderMime = "application/vnd.google-apps.folder";
-  const original = Buffer.from([37, 80, 68, 70, 0, 255, 13, 10]);
+  const original = Buffer.concat([Buffer.from('%PDF-1.4\n'),Buffer.from([0,255]),Buffer.from('\n%%EOF\n')]);
   const state = {drive:"fake-drive", loseUpload:false, reads:0, calls:0, uploads:0, folderWrites:0};
   const folder = (id,name,parent,driveId="fake-drive") => ({id,name,parents:parent ? [parent] : [],driveId,mimeType:folderMime,trashed:false});
   const files = new Map([["fake-root",folder("fake-root","Root")],["fake-year",folder("fake-year"," 2025\u00a0  m. ","fake-root")]]);
@@ -302,6 +302,63 @@ test("fuel rejects unconfirmed values and mismatched owner mappings before readi
     assert.deepEqual(f.rows,[f.history]);
   }
 });
+import {createOriginalReceiptRuntime} from '../../supabase/functions/receipt-workspace/runtime.mjs';
+
+test('runtime scopes a private original to its owner and resumes a lost Drive acknowledgment',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [project,owner,id,object,lease] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const job = {project_id:project,owner_id:owner,receipt_id:id,route_key:'fake-route',registry_external_id:'fake-registry',
+    kind:'non_fuel',lease_id:lease,lease_until:new Date(Date.now()+60000).toISOString(),drive_ref:null,
+    receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,size:receipt.size,sha256:receipt.sha256,
+    storage_bucket:'gi-real-receipts',storage_object:object,original_base64:null};
+  const routes = new Map([['fake-route',{projectId:project,ownerId:owner,registryId:'fake-registry',
+    driveId:deps.driveId,rootId:deps.rootId}]]);
+  const allocations = new Map(), ops = [];
+  let terminal = false, corrupt = true;
+  const create = ()=>createOriginalReceiptRuntime({routes,crypto:webcrypto,transport:deps.transport,
+    authorize:async (token,p,r)=>token==='fake-owner-token' && p===project && r===id ? owner : null,
+    storageRead:async (bucket,path,signal)=>{
+      assert.deepEqual([bucket,path],['gi-real-receipts',object]);
+      assert.ok(signal instanceof AbortSignal && !signal.aborted);
+      const bytes = Buffer.from(await receipt.readOriginal());
+      if (corrupt) bytes[10] ^= 1;
+      return bytes;
+    },
+    worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data})=>{
+      assert.deepEqual([p_project,p_receipt,p_owner],[project,id,owner]);
+      ops.push(p_op);
+      if (p_op==='claim') {assert.equal(p_lease,null);return terminal ? null : job;}
+      assert.equal(p_lease,lease);
+      if (p_op==='pin') {assert.deepEqual(p_data,[deps.driveId,deps.rootId]);return true;}
+      if (p_op==='check' || p_op==='retry') return true;
+      if (p_op==='reserve') {
+        if (p_data.id && !allocations.has(p_data.key)) allocations.set(p_data.key,{id:p_data.id,binding:p_data.binding});
+        return allocations.get(p_data.key) ?? null;
+      }
+      assert.equal(p_op,'finish');
+      assert.ok([...allocations.values()].some(entry=>entry.id===p_data.id));
+      terminal = true;
+      return true;
+    }});
+  const args = {token:'fake-owner-token',projectId:project,receiptId:id};
+  assert.equal(await createOriginalReceiptRuntime()(args),'not_configured');
+  assert.equal(await create()({...args,token:'fake-foreign-token'}),'unauthorized');
+  assert.deepEqual(ops,[]);
+  assert.equal(state.reads + state.calls,0);
+  assert.equal(await create()(args),'retry');
+  assert.equal(state.calls,0);
+  corrupt = false;
+  state.loseUpload = true;
+  assert.equal(await create()(args),'retry');
+  assert.equal(state.uploads,1);
+  assert.equal(await create()(args),'drive_stored');
+  const before = {...state};
+  assert.equal(await create()(args),'not_claimed');
+  assert.deepEqual(state,before);
+  assert.equal(state.uploads,1);
+  assert.equal(ops.filter(op=>op==='finish').length,1);
+});
+
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
 });

@@ -1037,6 +1037,82 @@ END $$;
 REVOKE ALL ON FUNCTION private.gi_real_claim_receipt_delivery(uuid,uuid),
  private.gi_real_advance_receipt_delivery(uuid,uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 
+-- Exact owner check under the caller's verified JWT; no worker data or mutation.
+CREATE FUNCTION public.gi_real_can_trigger_receipt(p_project uuid,p_receipt uuid) RETURNS boolean
+LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce(CASE WHEN jsonb_typeof(auth.jwt()->'exp')='number'
+   THEN (auth.jwt()->>'exp')::numeric>extract(epoch FROM clock_timestamp()) END,false)
+ AND private.gi_real_expense_access(p_project,'submit') IS TRUE
+ AND EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
+   JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+   JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(d.project_id,e.author_id,d.route_key)
+   JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+   WHERE (d.project_id,d.receipt_id,e.author_id)=(p_project,p_receipt,auth.uid()) AND m.state='active')
+$$;
+REVOKE ALL ON FUNCTION public.gi_real_can_trigger_receipt(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.gi_real_can_trigger_receipt(uuid,uuid) TO authenticated;
+
+CREATE TABLE private.gi_real_receipt_drive_allocations(
+ allocation_key text PRIMARY KEY CHECK(octet_length(allocation_key) BETWEEN 1 AND 1024),
+ binding text NOT NULL CHECK(octet_length(binding) BETWEEN 1 AND 2048),
+ drive_id text NOT NULL UNIQUE CHECK(drive_id COLLATE "C" ~ '^[A-Za-z0-9_-]{1,128}$')
+);
+ALTER TABLE private.gi_real_receipt_drive_allocations ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_receipt_drive_allocations FROM PUBLIC,anon,authenticated,service_role;
+ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN workspace_drive_target jsonb;
+
+-- Server-only non-fuel boundary. The release operator grants EXECUTE only on
+-- this function to a dedicated database login; the login needs no table grants.
+CREATE FUNCTION private.gi_real_run_original(p_project uuid,p_receipt uuid,p_owner uuid,p_lease uuid,
+ p_op text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE v_target jsonb; v_result jsonb;
+BEGIN
+ SELECT d.workspace_drive_target INTO v_target FROM private.gi_real_receipt_delivery d
+ JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+ JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(d.project_id,e.author_id,d.route_key)
+ JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+ JOIN private.gi_real_expense_members s ON (s.project_id,s.user_id)=(d.project_id,e.author_id) AND s.permission='submit'
+ JOIN public.gi_profiles u ON u.id=e.author_id
+ JOIN private.gi_real_case_gate g ON g.singleton AND g.enabled
+ WHERE (d.project_id,d.receipt_id,e.author_id)=(p_project,p_receipt,p_owner)
+   AND m.state='active' AND d.kind='non_fuel'
+   AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
+   AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=u.id AND a.suspended)
+   AND (p_op='claim' OR (d.lease_id=p_lease AND d.lease_until>clock_timestamp()))
+ FOR UPDATE OF d SKIP LOCKED FOR SHARE OF r,m,s,u,g;
+ IF NOT FOUND THEN RETURN NULL; END IF;
+ CASE p_op
+ WHEN 'claim' THEN RETURN private.gi_real_claim_receipt_delivery(p_project,p_receipt);
+ WHEN 'pin' THEN
+   IF jsonb_typeof(p_data) IS DISTINCT FROM 'array' OR jsonb_array_length(p_data)<>2
+      OR EXISTS(SELECT 1 FROM jsonb_array_elements_text(p_data) v(id)
+                WHERE id IS NULL OR id COLLATE "C" !~ '^[A-Za-z0-9_-]{1,128}$') THEN RETURN NULL; END IF;
+   IF v_target IS NOT NULL AND v_target IS DISTINCT FROM p_data THEN RETURN NULL; END IF;
+   UPDATE private.gi_real_receipt_delivery SET workspace_drive_target=p_data
+     WHERE (project_id,receipt_id)=(p_project,p_receipt) AND workspace_drive_target IS NULL;
+   RETURN 'true'::jsonb;
+ WHEN 'check' THEN RETURN to_jsonb(v_target IS NOT NULL);
+ WHEN 'reserve' THEN
+   IF v_target IS NULL THEN RETURN NULL; END IF;
+   IF p_data->>'id' IS NOT NULL THEN
+     INSERT INTO private.gi_real_receipt_drive_allocations(allocation_key,binding,drive_id)
+     VALUES(p_data->>'key',p_data->>'binding',p_data->>'id') ON CONFLICT(allocation_key) DO NOTHING;
+   END IF;
+   SELECT jsonb_build_object('id',a.drive_id,'binding',a.binding) INTO v_result
+   FROM private.gi_real_receipt_drive_allocations a WHERE a.allocation_key=p_data->>'key';
+   RETURN v_result;
+ WHEN 'finish' THEN
+   IF v_target IS NULL OR private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,
+      'drive_stored',p_data->>'id') IS NOT TRUE THEN RETURN NULL; END IF;
+   UPDATE private.gi_real_receipt_delivery SET lease_id=NULL,lease_until=NULL
+     WHERE (project_id,receipt_id)=(p_project,p_receipt);
+   RETURN 'true'::jsonb;
+ WHEN 'retry' THEN RETURN to_jsonb(private.gi_real_advance_receipt_delivery(p_project,p_receipt,p_lease,'retry',NULL));
+ ELSE RETURN NULL;
+ END CASE;
+END $$;
+REVOKE ALL ON FUNCTION private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
 
 -- Lists never include bytes or hashes. A match never crosses projects or authors.
