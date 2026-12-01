@@ -58,7 +58,7 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "642e25ea1ce8a9228358be4983f80281ac8e6705",
     "api_max_usd": 71.84,
-    "api_reserved_usd": 63.98,
+    "api_reserved_usd": 65.94,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -68,10 +68,10 @@
       "session": "gi-production-activation-20261201-10",
       "head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "reviewed",
-      "used_calls": 93,
+      "phase": "api-reserved",
+      "used_calls": 94,
       "limit_calls": null,
-      "reserved_cents": 6398,
+      "reserved_cents": 6594,
       "limit_cents": 7184,
       "input_tokens": 6546159,
       "output_tokens": 211328,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:13:39.771077+00:00",
+      "heartbeat": "2026-12-01T11:13:56.624994+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -176,16 +176,17 @@
             "review_accepts": 1
           },
           "Production receipt worker and final activation integration": {
-            "developer_requests": 6,
+            "developer_requests": 7,
             "deferred_reviews": 4,
             "review_requests": 2,
-            "review_returns": 2
+            "review_returns": 2,
+            "high_requests": 1
           }
         }
       },
       "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
-      "last_request_context_bytes": 525606,
-      "last_request_effort": "medium",
+      "last_request_context_bytes": 526134,
+      "last_request_effort": "high",
       "prior_partial": {
         "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
         "block": "Project registry integration and migration readiness",
