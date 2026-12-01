@@ -58,20 +58,20 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "fd3f473217ef720d9b26d3565d004c165a878cf4",
     "api_max_usd": 50.5,
-    "api_reserved_usd": 41.74,
+    "api_reserved_usd": 42.47,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 13,
+    "remaining_api_calls": 12,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
       "head": "fd3f473217ef720d9b26d3565d004c165a878cf4",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "partial-continue",
-      "used_calls": 64,
+      "phase": "api-reserved",
+      "used_calls": 65,
       "limit_calls": 77,
-      "reserved_cents": 4174,
+      "reserved_cents": 4247,
       "limit_cents": 5050,
       "input_tokens": 3770958,
       "output_tokens": 129045,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:36:36.392249+00:00",
+      "heartbeat": "2026-12-01T01:36:52.968083+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -262,13 +262,13 @@
           "Authorized official letters and related work": {
             "review_requests": 1,
             "review_returns": 1,
-            "developer_requests": 2,
+            "developer_requests": 3,
             "deferred_reviews": 2
           }
         }
       },
       "prior_failure": "Local request byte cap 350000 before API reservation on letters block; six accepted blocks retained",
-      "last_request_context_bytes": 378765,
+      "last_request_context_bytes": 388579,
       "last_request_effort": "medium"
     },
     "release_ci": [
