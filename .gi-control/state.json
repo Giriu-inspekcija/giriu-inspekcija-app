@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-completed",
+      "phase": "publish-pending",
       "used_calls": 84,
       "limit_calls": null,
       "reserved_cents": 5573,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:36:11.126610+00:00",
+      "heartbeat": "2026-12-01T10:36:25.752956+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -111,8 +111,8 @@
       "ci_seconds": 8659.799999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
-      "pending_parent": null,
-      "pending_commit": null,
+      "pending_parent": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
+      "pending_commit": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "final_ci": null,
       "last_review": {
         "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
