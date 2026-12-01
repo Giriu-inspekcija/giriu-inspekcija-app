@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "reviewed",
+      "phase": "block-accepted",
       "used_calls": 55,
       "limit_calls": 77,
       "reserved_cents": 3575,
@@ -140,6 +140,19 @@
             "D2",
             "D3"
           ]
+        },
+        {
+          "block": "Receipt Workspace mobile submission and durable delivery status",
+          "status": "accepted-synthetic",
+          "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
+          "ci": [
+            46546661213,
+            46546735269
+          ],
+          "criteria": [
+            "D4",
+            "D5"
+          ]
         }
       ],
       "complete": false,
@@ -150,7 +163,7 @@
       "block_index": 4,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:42:24.342685+00:00",
+      "heartbeat": "2026-12-01T00:42:30.738189+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
