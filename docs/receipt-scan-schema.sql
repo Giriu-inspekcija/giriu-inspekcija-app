@@ -1,0 +1,2 @@
+-- Staging schema candidate only. Do not apply to production.
+-- Implement authorization, durable deduplication and bounded quota reservation.
