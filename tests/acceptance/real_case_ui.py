@@ -42,7 +42,16 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
       };
       const object='/storage/v1/object/';
       window.receiptGet=path=>liveFetch(object+'authenticated/gi-real-receipts/'+path);
-      const client={rpc:async(name,args)=>{
+      const client={
+        auth:{getSession:async()=>({error:null,data:{session:{access_token:token,user:{id:token===submit
+          ?window.workspaceMobile?.submitter??'submitter':window.workspaceMobile?.reviewer??'reviewer'}}}})},
+        functions:{invoke:async(name,{method,headers,body})=>{
+          if(name!=='receipt-workspace')throw Error('Unexpected Edge function');
+          // No default Authorization here: verify what the production UI passes to invoke.
+          const r=await fetch('/functions/v1/'+name,{method,redirect:'error',cache:'no-store',
+            headers:{apikey:key,'Content-Type':'application/json',...headers},body:JSON.stringify(body)});
+          return r.ok?{data:await r.json(),error:null}:{data:null,error:{message:'Synthetic delivery failure'}};
+        }},rpc:async(name,args)=>{
         const mobile=window.workspaceMobile;
         if(mobile&&['gi_real_reserve_receipt','gi_real_finalize_receipt','gi_real_submit_expense_receipt',
                     'gi_real_submit_workspace_receipt'].includes(name))mobile.writes.push([name,args]);
@@ -99,6 +108,9 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert 65536<len(png)<=10485760
     query={'p_project':project_id,'p_id':None,'p_after':None}
     list_rows=lambda:page.evaluate("args=>realRpc('gi_real_project_expenses',args)",query)
+    case_gate=page.evaluate("realRpc('gi_real_workspace_enabled')")
+    assert case_gate['error'] is None and isinstance(case_gate['data'],bool)
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':True,'error':None}
     assert list_rows()=={'data':[],'error':None}
     original={'p_filename':'original.png','p_mime':'image/png','p_size':len(png),'p_sha256':sha256(png).hexdigest()}
     for size in (0,10485761):
@@ -192,9 +204,11 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert lookup.value.ok and lookup.value.json()==[]
     denied.wait_for()
     assert receipt.is_enabled() and not unexpected_downloads
-    assert page.evaluate("realRpc('gi_real_workspace_enabled')")=={'data':True,'error':None}
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':False,'error':None}
     assert list_rows()=={'data':[],'error':None} and get_status() in (400,403,404)
     page.evaluate('asReceiptSubmitter()')
+    assert page.evaluate("realRpc('gi_real_workspace_enabled')")==case_gate
+    assert page.evaluate("realRpc('gi_real_expense_workspace_enabled')")=={'data':True,'error':None}
     assert get_status()==200 and list_rows()['data']==[committed]
     print('PASS real private receipt Storage: invalid size, same-id retry, original bytes, revoked object GET')
 
@@ -360,12 +374,26 @@ def run_disposable_receipt_browser():
         browser=playwright.chromium.launch()
         try:
             page=browser.new_page(accept_downloads=True)
+            edge_url=api_url.rstrip('/')+'/functions/v1/receipt-workspace'
+            invocations=[]
+
+            def fake_edge(route):
+                req=route.request
+                invocations.append((req.method,req.headers.get('authorization')=='Bearer '+submit_token,
+                                    req.post_data_json))
+                failed=len(invocations)==1
+                route.fulfill(status=503 if failed else 202,
+                              json={'status':'not_configured' if failed else 'retry'})
+
+            page.route(edge_url,fake_edge)
             run_real_receipt_storage(page,api_url,anon_key,submit_token,review_token,project,revoke_review)
+            assert invocations==[], 'Legacy submission must not trigger Workspace delivery'
             # realRpc still points at the loopback disposable stack, as the submitter.
             original=b'%PDF-1.4\nSynthetic Workspace receipt\n%%EOF\n'
             common={'p_project':project,'p_id':str(uuid4()),'p_expected_user':submitter,
                     'p_amount_eur_cents':1230,'p_purpose':'Synthetic Workspace receipt',
-                    'p_request_compensation':False,'p_kind':'non_fuel','p_travel':None,
+                    'p_request_compensation':False,'p_kind':'non_fuel',
+                    'p_travel':{'receipt_confirmed':True,'receipt_on':'2026-01-03'},
                     'p_receipt_base64':b64encode(original).decode(),'p_mime':'application/pdf',
                     'p_filename':'workspace.pdf'}
             submit=lambda args:page.evaluate("args=>realRpc('gi_real_submit_workspace_receipt',args)",args)
@@ -421,10 +449,15 @@ def run_disposable_receipt_browser():
             print('PASS disposable Receipt Workspace stale session: intake denied, no expense or delivery row')
             travel={'confirmed':True,'travel_on':'2026-01-02','origin':'Synthetic A',
                     'destination':'Synthetic B','distance_m':12000}
-            fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':travel}
-            for invalid in ({**common,'p_travel':travel}, {**fuel,'p_travel':None},
-                            {**fuel,'p_travel':{**travel,'confirmed':False}},
-                            {**fuel,'p_travel':{**travel,'distance_m':'12000'}}):
+            vehicle_id=str(uuid4())
+            sql(f"INSERT INTO private.gi_real_receipt_vehicles VALUES "
+                f"('{project}','{vehicle_id}','{submitter}','Synthetic browser vehicle',true);")
+            intake={**common['p_travel'],**travel,'fuel_litres':12.345,'vehicle_id':vehicle_id}
+            fuel={**common,'p_id':str(uuid4()),'p_kind':'fuel','p_travel':intake}
+            for invalid in ({**common,'p_travel':{**common['p_travel'],**travel}},
+                            {**fuel,'p_travel':None},
+                            {**fuel,'p_travel':{**intake,'confirmed':False}},
+                            {**fuel,'p_travel':{**intake,'distance_m':'12000'}}):
                 assert submit(invalid)['error']['code']=='22023'
                 assert lookup(invalid['p_id'])=={'data':[],'error':None}
             for args in (common,fuel):
@@ -444,8 +477,9 @@ def run_disposable_receipt_browser():
                 assert submit(args)=={'data':rid,'error':None}
                 assert lookup(rid)=={'data':[row],'error':None}
             before=lookup(fuel['p_id'])
-            assert submit({**fuel,'p_travel':{**travel,'distance_m':13000}})['error']['code']=='22023'
-            assert lookup(fuel['p_id'])==before
+            for changed in ({'distance_m':13000},{'receipt_on':'2026-01-04'},{'fuel_litres':12.346}):
+                assert submit({**fuel,'p_travel':{**intake,**changed}})['error']['code']=='22023'
+                assert lookup(fuel['p_id'])==before
 
             # Exercise the private state machine, not a Google adapter. Only the local DB fixture calls it.
             from json import loads
@@ -509,6 +543,18 @@ def run_disposable_receipt_browser():
             page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
             ordinary.get_by_text('Kvito pristatymas: Apdorojama',exact=True).wait_for()
             assert ordinary.get_by_text('Pateikta',exact=True).is_visible()
+            ordinary_target=f"WHERE project_id='{project}' AND receipt_id='{common_id}'"
+            expire_ordinary=lambda:sql("UPDATE private.gi_real_receipt_delivery "
+                                       f"SET lease_until=clock_timestamp()-interval '1 second' {ordinary_target};")
+            for _ in range(4):
+                expire_ordinary()
+                assert loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))['state']=='processing'
+            assert lookup(common_id)['data'][0]['delivery']['state']=='processing'
+            expire_ordinary()
+            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            ordinary.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
+            assert ordinary.get_by_text('Pateikta',exact=True).is_visible() and ordinary.locator('time').count()==0
+            assert fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).is_visible()
             print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs, original bytes and scoped browser refresh')
 
             # Exercise provider calls through the worker, not fixture-supplied success transitions.
@@ -621,6 +667,24 @@ def run_disposable_receipt_browser():
                 field('Išlaidų paskirtis').fill('  Synthetic Workspace receipt  ')
                 field('Pasirinkti kvito nuotrauką arba PDF').set_input_files({
                     'name':'workspace.pdf','mimeType':'application/pdf','buffer':body})
+                date=field('Kvito data')
+                receipt_confirmation=field('Patvirtinu kvito datą')
+                date.fill('2026-01-04')
+                receipt_confirmation.check()
+                date.fill(common['p_travel']['receipt_on'])
+                assert not receipt_confirmation.is_checked()
+                before_writes=writes()
+                send.click()
+                page.get_by_role('status').filter(has_text='Įveskite ir patvirtinkite kvito datą.').wait_for()
+                assert writes()==before_writes
+                receipt_confirmation.check()
+                if len(body)>65536:
+                    category.select_option('fuel')
+                    select=field('Transporto priemonė')
+                    select.select_option(vehicle_id)
+                    assert select.locator('option').all_text_contents()==[
+                        'Pasirinkite transporto priemonę','Synthetic browser vehicle']
+                    field('Kuro kiekis (l)').fill('12,345')
 
             fill_receipt(original)
             category.wait_for()
@@ -634,6 +698,12 @@ def run_disposable_receipt_browser():
             ordinary_row,=lookup(ordinary_id)['data']
             assert ordinary_row['delivery']['journey_id'] is None
             assert b64decode(ordinary_row['receipt_base64'])==original
+            success.filter(has_text='Pristatymas nepatvirtintas.').wait_for()
+            assert ordinary_id in success.inner_text() and send.is_enabled()
+            assert page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True).count()==0
+            inline_call=('POST',True,{'projectId':project,'receiptId':ordinary_id})
+            assert invocations==[inline_call]
+            assert lookup(ordinary_id)=={'data':[ordinary_row],'error':None}
 
             large=original.removesuffix(b'%%EOF\n')+b'%'+b'x'*65536+b'\n%%EOF\n'
             fill_receipt(large)
@@ -666,7 +736,11 @@ def run_disposable_receipt_browser():
             committed,=lookup(mobile_id)['data']
             assert committed['delivery']['state']=='submitted' and UUID(committed['delivery']['journey_id']).version==4
             assert confirm.is_disabled() and category.is_disabled()
-            retry.click()
+            assert invocations==[inline_call], 'Unconfirmed intake must not trigger delivery, even after SQL commits'
+            with page.expect_response(edge_url) as edge:
+                retry.click()
+            assert edge.value.status==202
+            assert invocations==[inline_call,('POST',True,{'projectId':project,'receiptId':mobile_id})]
             success.wait_for()
             assert mobile_id in success.inner_text() and lookup(mobile_id)=={'data':[committed],'error':None}
             assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
@@ -677,8 +751,76 @@ def run_disposable_receipt_browser():
             with page.expect_download() as downloaded:
                 card.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
             assert downloaded.value.suggested_filename=='workspace.pdf' and downloaded.value.path().read_bytes()==large
+            # The final failed attempt must retain its Drive checkpoint, not advertise a sixth attempt.
+            sql(f"UPDATE private.gi_real_receipt_delivery SET attempt_count=4 "
+                f"WHERE project_id='{project}' AND receipt_id='{mobile_id}';")
+            mobile_key=f"'{project}','{mobile_id}'"
+            last=UUID(loads(sql(f'SELECT private.gi_real_claim_receipt_delivery({mobile_key});'))['lease_id'])
+            assert sql(f"SELECT private.gi_real_advance_receipt_delivery({mobile_key},'{last}',"
+                       "'drive_stored','SyntheticMobileDriveRef');")=='t'
+            checkpoint=lookup(mobile_id)['data'][0]['delivery']['drive_stored_at']
+            assert checkpoint
+            worker_call=f"private.gi_real_run_original({mobile_key},'{submitter}'"
+            assert loads(sql(f"SELECT {worker_call},'{last}','retry',NULL);"))=='operator_attention'
+            # Even when the backoff is due, the worker cannot grant another lease.
+            sql(f"UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second' "
+                f"WHERE project_id='{project}' AND receipt_id='{mobile_id}';")
+            assert sql(f"SELECT {worker_call},NULL,'claim',NULL);")==''
+            exhausted=lookup(mobile_id)['data'][0]['delivery']
+            assert exhausted['state']=='operator_attention' and exhausted['retry_after'] is None
+            assert exhausted['drive_stored_at']==checkpoint and exhausted['sheets_recorded_at'] is None
+            assert not {'lease_id','drive_ref','attempt_count'}.intersection(exhausted)
+            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            card.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
+            assert card.get_by_text('Originalas jau išsaugotas Drive.',exact=True).is_visible()
+            assert card.get_by_text('Pateikta',exact=True).is_visible() and card.locator('time').count()==0
+            assert card.get_by_text('Kvito pristatymas: Laukiama pakartotinio bandymo',exact=True).count()==0
+            journey=committed['delivery']['journey_id']
+            second_original=b'%PDF-1.4\nDistinct synthetic fuel receipt\n%%EOF\n'
+            fill_receipt(second_original)
+            category.select_option('fuel')
+            field('Išlaidų paskirtis').fill('Replace with saved journey purpose')
+            field('Patvirtinta kelionė').select_option(journey)
+            assert field('Išlaidų paskirtis').input_value()==common['p_purpose']
+            for label,value in [('Kelionės data',travel['travel_on']),('Išvykimo vieta',travel['origin']),
+                                ('Kelionės tikslas',travel['destination']),('Atstumas (km)','12')]:
+                assert field(label).input_value()==value and not field(label).is_editable()
+            assert field('Transporto priemonė').input_value()==vehicle_id
+            assert field('Transporto priemonė').is_disabled() and not confirm.is_checked()
+            field('Kvito data').fill('2026-02-01')
+            field('Patvirtinu kvito datą').check()
+            field('Kuro kiekis (l)').fill('8,25')
+            confirm.check()
+            page.route(edge_url,lambda route:route.fulfill(status=200,json={'status':'operator_attention'}),times=1)
+            with page.expect_response(edge_url) as linked_edge:
+                send.click()
+            attention=success.filter(has_text='Pristatymui reikia administratoriaus pagalbos.')
+            attention.wait_for()
+            name,args=writes()[-1]
+            linked_id=args['p_id']
+            assert UUID(linked_id).version==4 and linked_id!=mobile_id
+            assert name==workspace_rpc and args=={**fuel,'p_id':linked_id,
+                'p_travel':{**intake,'journey_id':journey,'receipt_on':'2026-02-01','fuel_litres':8.25},
+                'p_receipt_base64':b64encode(second_original).decode()}
+            request=linked_edge.value.request
+            assert request.method=='POST' and request.headers.get('authorization')=='Bearer '+submit_token
+            assert request.post_data_json=={'projectId':project,'receiptId':linked_id}
+            assert linked_id in attention.inner_text() and 'Pristatymas nepatvirtintas.' not in attention.inner_text()
+            assert 'Laukiama pakartotinio' not in attention.inner_text()
+            linked_row,=lookup(linked_id)['data']
+            assert linked_row['delivery']['journey_id']==journey and b64decode(linked_row['receipt_base64'])==second_original
+            assert lookup(mobile_id)['data'][0]['receipt_storage_path']==path
+            list_journeys=lambda project_id:page.evaluate(
+                "args=>realRpc('gi_real_workspace_receipt_journeys',args)",{'p_project':project_id})
+            choices=list_journeys(project)
+            assert choices['error'] is None
+            assert [j for j in choices['data'] if j['journey_id']==journey]==[
+                {'journey_id':journey,'vehicle_id':vehicle_id,'purpose':common['p_purpose'],'travel':travel}]
+            assert list_journeys(str(uuid4()))=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
+            print('PASS disposable receipt journey picker: distinct originals share one confirmed journey; immediate operator attention')
             page.evaluate('asReceiptReviewer()')
+            assert list_journeys(project)=={'data':[],'error':None}
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace intake: mapping, fuel validation, stable IDs and original bytes')
@@ -724,7 +866,8 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                 }
                 data=on;
               }
-              if(name==='gi_real_my_expense_projects'&&on){
+              if(name==='gi_real_expense_workspace_enabled')data=(on||window.expenseOnly===true)&&['expense-reviewer','expense-volunteer'].includes(uid);
+              if(name==='gi_real_my_expense_projects'&&(on||window.expenseOnly===true)){
                 if(uid==='expense-reviewer'&&staff)data=[
                   {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:false,can_review:true},
                   {project_id:'00000000-0000-4000-8000-000000000002',label:'Synthetic review only',can_submit:false,can_review:true}];
@@ -1619,7 +1762,12 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
         assert expenses.count()==0
-        page.evaluate("ui.clear()")
+        page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
+        page.get_by_role('heading',name='Čekiai ir išlaidos',exact=True).wait_for()
+        page.get_by_role('heading',name='Išlaidos',exact=True).wait_for()
+        assert page.get_by_role('heading',name='Atvejai ir įvykiai',exact=True).count()==0
+        assert page.evaluate("!calls.some(([name])=>['gi_real_scope_list','gi_real_my_work','gi_real_create_case'].includes(name))")
+        page.evaluate("window.expenseOnly=false; ui.clear()")
         assert page.locator('#root').inner_text()==''
         # Test the existing review and work contracts together on a narrow viewport.
         mobile=browser.new_page(viewport={'width':375,'height':667},timezone_id='Europe/Vilnius')

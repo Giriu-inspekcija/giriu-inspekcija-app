@@ -1,7 +1,7 @@
 {
   "name": "giriu-inspekcija-app",
   "private": true,
-  "version": "3.9.0",
+  "version": "4.0.0",
   "description": "Girių inspekcija – synthetic PWA pilot (no real GI cases)",
   "scripts": {
     "test": "node --test",

@@ -4,7 +4,7 @@ import {createHash, webcrypto} from "node:crypto";
 
 function fixture() {
   const folderMime = "application/vnd.google-apps.folder";
-  const original = Buffer.from([37, 80, 68, 70, 0, 255, 13, 10]);
+  const original = Buffer.concat([Buffer.from('%PDF-1.4\n'),Buffer.from([0,255]),Buffer.from('\n%%EOF\n')]);
   const state = {drive:"fake-drive", loseUpload:false, reads:0, calls:0, uploads:0, folderWrites:0};
   const folder = (id,name,parent,driveId="fake-drive") => ({id,name,parents:parent ? [parent] : [],driveId,mimeType:folderMime,trashed:false});
   const files = new Map([["fake-root",folder("fake-root","Root")],["fake-year",folder("fake-year"," 2025\u00a0  m. ","fake-root")]]);
@@ -213,8 +213,12 @@ function fuelFixture() {
   const journey = {id:receipt.journeyId,ownerId:receipt.ownerId,actualDate:"2025-02-28",
     purpose:"=not a formula",route:"Synthetic A → B",actualKm:42.75,vehicleId:"fake-vehicle"};
   const vehicle = {id:journey.vehicleId,ownerId:receipt.ownerId,verified:true};
-  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1"};
-  const history = ["2025-02-01","Historical purpose","Historical route",12,{formulaValue:"=SUM(D1:D1)"}];
+  const headers = ["Synthetic date","Synthetic purpose and route","Synthetic km","Synthetic litres"];
+  const tabTitle = "Synthetic fuel log";
+  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1",
+    headerRow:2,headers,templateFingerprint:createHash("sha256").update(JSON.stringify(
+      ["fuel-a-d-v1","fake-sheet",0,tabTitle,2,headers])).digest("hex")};
+  const history = ["2025-02-01","Historical purpose · Historical route",12,3.5,{formulaValue:"=SUM(D1:D1)"}];
   const rows = [structuredClone(history)];
   const reservations = new Map(), metadata = new Map();
   const sheets = {failure:null,writes:0};
@@ -233,6 +237,17 @@ function fuelFixture() {
       const url = new URL(raw);
       if (url.origin !== "https://sheets.googleapis.com") return driveTransport(raw,init);
       assert.equal(init.redirect,"error");
+      if (url.pathname === "/v4/spreadsheets/fake-sheet:getByDataFilter") {
+        assert.equal(init.method,"POST");
+        assert.deepEqual(JSON.parse(init.body),{includeGridData:true,dataFilters:[{gridRange:{sheetId:0,
+          startRowIndex:1,endRowIndex:2,startColumnIndex:0,endColumnIndex:4}}]});
+        const values = headers.map(stringValue=>({userEnteredValue:{stringValue}}));
+        if (sheets.drift === "headers") [values[2],values[3]] = [values[3],values[2]];
+        if (sheets.drift === "formula") values[0] = {userEnteredValue:{formulaValue:'="Synthetic date"'}};
+        return Response.json({spreadsheetId:"fake-sheet",sheets:[{properties:{sheetId:0,sheetType:"GRID",
+          title:sheets.drift === "title" ? "Different synthetic tab" : tabTitle},
+          data:[{startRow:1,rowData:[{values}]}]}]});
+      }
       if (url.pathname === "/v4/spreadsheets/fake-sheet:batchUpdate") {
         assert.equal(init.method,"POST");
         const {requests} = JSON.parse(init.body);
@@ -282,8 +297,21 @@ test("fuel retries after Drive succeeds and appends kilometres once across two r
   assert.equal(files.get(files.get(result.driveFileId).parents[0]).name,"04. balandis");
   assert.equal(state.uploads,2);
   assert.equal(sheets.writes,1);
-  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula"},
-    {stringValue:"Synthetic A → B"},{numberValue:42.75}]]);
+  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula · Synthetic A → B"},
+    {numberValue:42.75},{numberValue:16.5}]]);
+});
+
+test("fuel fails closed on unapproved or drifted live template before original reads or mutations",async()=>{
+  for (const drift of ["headers","formula","title","fingerprint","missing"]) {
+    const {deps,receipt,state,sheets,rows,history,target} = fuelFixture();
+    sheets.drift = drift;
+    if (drift === "fingerprint") target.templateFingerprint = "0".repeat(64);
+    if (drift === "missing") delete target.templateFingerprint;
+    deps.reserveSheetMarker = async()=>assert.fail("Unverified template must not reserve a row");
+    await assert.rejects(deliverFuelReceipt(deps,receipt.expenseId),/fuel template fingerprint|Fuel template fingerprint/);
+    assert.equal(state.reads + state.calls + sheets.writes,0);
+    assert.deepEqual(rows,[history]);
+  }
 });
 
 test("fuel rejects unconfirmed values and mismatched owner mappings before reading the original",async()=>{
@@ -302,6 +330,393 @@ test("fuel rejects unconfirmed values and mismatched owner mappings before readi
     assert.deepEqual(f.rows,[f.history]);
   }
 });
+import {createOriginalReceiptRuntime, createReceiptEdgeHandler} from '../../supabase/functions/receipt-workspace/runtime.mjs';
+
+test('Edge verifies exact ownership before DB or provider and fetches only the leased original',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [projectId,ownerId,receiptId,object,lease] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const {publicKey,privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',
+    hash:'SHA-256',modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test', origin = 'https://pilot.example.test';
+  const googleEmail = 'synthetic@fixture.iam.gserviceaccount.com';
+  const route = {routeKey:'fake-route',registryId:'fake-registry',projectId,ownerId,driveId:deps.driveId,rootId:deps.rootId};
+  const paths = [], ops = [], allocations = new Map();
+  let permitted = false, terminal = false, delayCheck = false;
+  const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:origin,
+    routesJson:JSON.stringify([route]),googleEmail,googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,
+    crypto:webcrypto,
+    worker:async args => {
+      assert.deepEqual([args.p_project,args.p_receipt,args.p_owner],[projectId,receiptId,ownerId]);
+      ops.push(args.p_op);
+      if (args.p_op === 'claim') return terminal ? null : {project_id:projectId,receipt_id:receiptId,owner_id:ownerId,
+        lease_id:lease,lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId,storage_bucket:'gi-real-receipts',storage_object:object,original_base64:null,
+        receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,size:receipt.size,sha256:receipt.sha256,drive_ref:null};
+      assert.equal(args.p_lease,lease);
+      if (args.p_op === 'pin') { assert.deepEqual(args.p_data,[route.driveId,route.rootId]); return true; }
+      if (args.p_op === 'check') return !delayCheck;
+      if (args.p_op === 'retry') return true;
+      if (args.p_op === 'reserve') {
+        const {key,binding,id} = args.p_data;
+        if (id && !allocations.has(key)) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      assert.equal(args.p_op,'finish');
+      terminal = true;
+      return true;
+    },
+    fetcher:async (raw,init) => {
+      const url = new URL(raw);
+      paths.push(url.pathname);
+      assert.equal(init.redirect,'error');
+      if (url.origin === api) {
+        assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
+        assert.equal(init.headers.apikey,'fake-anon');
+        if (url.pathname === '/auth/v1/user') return Response.json({id:ownerId});
+        if (url.pathname === '/rest/v1/rpc/gi_real_can_trigger_receipt') {
+          assert.deepEqual(JSON.parse(init.body),{p_project:projectId,p_receipt:receiptId});
+          return Response.json(permitted);
+        }
+        assert.equal(url.pathname,`/storage/v1/object/authenticated/gi-real-receipts/${object}`);
+        assert.equal(init.method ?? 'GET','GET');
+        return new Response(await receipt.readOriginal());
+      }
+      if (url.origin === 'https://oauth2.googleapis.com') {
+        assert.equal(raw,'https://oauth2.googleapis.com/token');
+        assert.equal(init.method,'POST');
+        const [head,claim,sig] = init.body.get('assertion').split('.');
+        const {iss,aud,iat,exp,scope,sub} = JSON.parse(Buffer.from(claim,'base64url'));
+        assert.deepEqual([iss,aud,exp-iat,scope,sub],[googleEmail,raw,300,'https://www.googleapis.com/auth/drive',undefined]);
+        assert.ok(await webcrypto.subtle.verify('RSASSA-PKCS1-v1_5',publicKey,Buffer.from(sig,'base64url'),Buffer.from(`${head}.${claim}`)));
+        return Response.json({token_type:'Bearer',access_token:'fake-google-access',expires_in:3600});
+      }
+      assert.equal(init.headers.authorization,'Bearer fake-google-access');
+      return deps.transport(raw,init);
+    }});
+  const request = (body = {projectId,receiptId}) => new Request(`${api}/functions/v1/receipt-workspace`,{
+    method:'POST',headers:{origin,authorization:'Bearer fake.owner.jwt'},body:JSON.stringify(body)});
+  const disabled = await createReceiptEdgeHandler({appOrigin:origin});
+  assert.equal((await disabled(request())).status,503);
+  assert.equal((await handler(request({projectId,receiptId,ownerId}))).status,400);
+  assert.deepEqual(paths,[]);
+  assert.equal((await handler(request())).status,403);
+  assert.deepEqual(ops,[]);
+  assert.deepEqual(paths,['/auth/v1/user','/rest/v1/rpc/gi_real_can_trigger_receipt']);
+  permitted = true;
+  delayCheck = true;
+  assert.equal((await (await handler(request())).json()).status,'retry');
+  assert.equal(state.reads + state.calls,0);
+  delayCheck = false;
+  const delivered = await handler(request());
+  assert.equal(delivered.status,200);
+  assert.equal(delivered.headers.get('access-control-allow-origin'),origin);
+  assert.deepEqual(await delivered.json(),{status:'drive_stored'});
+  assert.equal((await (await handler(request())).json()).status,'not_claimed');
+  assert.equal(paths.filter(p=>p==='/token').length,1);
+  assert.equal(state.reads,1);
+  assert.equal(state.uploads,1);
+});
+
+test('scheduled Edge delivery authenticates before claiming and reads only the scoped leased original',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [projectId,ownerId,receiptId,object,leaseId] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
+    modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test';
+  const route = {projectId,ownerId,routeKey:'fake-recovery-route',registryId:'fake-recovery-registry',
+    driveId:deps.driveId,rootId:deps.rootId};
+  const paths = [], claims = [], ops = [], allocations = new Map();
+  const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+    claimDue:async scope => {
+      claims.push(scope);
+      return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:leaseId,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId,storage_bucket:'gi-real-receipts',storage_object:object,
+        original_base64:null,receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
+        size:receipt.size,sha256:receipt.sha256,drive_ref:null};
+    },worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data}) => {
+      assert.deepEqual([p_project,p_receipt,p_owner,p_lease],[projectId,receiptId,ownerId,leaseId]);
+      ops.push(p_op);
+      if (p_op==='pin') { assert.deepEqual(p_data,[route.driveId,route.rootId]); return true; }
+      if (p_op==='check') return true;
+      if (p_op==='reserve') {
+        const {key,binding,id}=p_data;
+        if (id) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      assert.equal(p_op,'finish');
+      assert.equal(p_data.id,allocations.get(JSON.stringify(['receipt-workspace:v1','expense',`${projectId}_${receiptId}`])).id);
+      return true;
+    }};
+  const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
+    routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+    googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
+    worker:async()=>assert.fail('Scheduled request must not use the direct worker'),
+    fetcher:async (raw,init) => {
+      const url=new URL(raw);
+      paths.push(url.pathname);
+      if (url.origin===api) {
+        assert.equal(init.headers.apikey,'fake-anon');
+        if (url.pathname==='/auth/v1/token') {
+          assert.equal(url.search,'?grant_type=password');
+          assert.equal(init.method,'POST');
+          assert.equal(init.headers.authorization,undefined);
+          assert.deepEqual(JSON.parse(init.body),{email:recovery.storageEmail,password:recovery.storagePassword});
+          return Response.json({access_token:'fake.recovery.jwt'});
+        }
+        assert.equal(url.pathname,`/storage/v1/object/authenticated/gi-real-receipts/${object}`);
+        assert.equal(init.method ?? 'GET','GET');
+        assert.equal(init.headers.authorization,'Bearer fake.recovery.jwt');
+        assert.equal(init.headers['x-gi-receipt-lease'],leaseId);
+        return new Response(await receipt.readOriginal());
+      }
+      if (raw==='https://oauth2.googleapis.com/token') {
+        return Response.json({token_type:'Bearer',access_token:'fake-google-access',expires_in:3600});
+      }
+      assert.equal(init.headers.authorization,'Bearer fake-google-access');
+      return deps.transport(raw,init);
+    }});
+  const request = proof => new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
+    headers:{'x-gi-receipt-recovery':proof},body:JSON.stringify({routeKey:route.routeKey})});
+  const denied = await handler(request('cd'.repeat(32)),recovery);
+  assert.equal(denied.status,403);
+  assert.deepEqual(await denied.json(),{status:'unauthorized'});
+  assert.deepEqual([claims,ops,paths],[[],[],[]]);
+  const result = await handler(request(recovery.secret),recovery);
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{status:'drive_stored'});
+  assert.deepEqual(claims,[route]);
+  assert.equal(ops[0],'pin');
+  assert.equal(ops.at(-1),'finish');
+  assert.deepEqual(paths.slice(0,3),['/auth/v1/token',`/storage/v1/object/authenticated/gi-real-receipts/${object}`,'/token']);
+  assert.equal(paths.filter(p=>p.startsWith('/storage/')).length,1);
+  assert.equal(state.reads,1);
+  assert.equal(state.uploads,1);
+});
+
+test('runtime scopes a private original to its owner and resumes a lost Drive acknowledgment',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [project,owner,id,object,lease] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const job = {project_id:project,owner_id:owner,receipt_id:id,route_key:'fake-route',registry_external_id:'fake-registry',
+    kind:'non_fuel',lease_id:lease,lease_until:new Date(Date.now()+60000).toISOString(),drive_ref:null,
+    receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,size:receipt.size,sha256:receipt.sha256,
+    storage_bucket:'gi-real-receipts',storage_object:object,original_base64:null};
+  const routes = new Map([['fake-route',{projectId:project,ownerId:owner,registryId:'fake-registry',
+    driveId:deps.driveId,rootId:deps.rootId}]]);
+  const allocations = new Map(), ops = [];
+  let terminal = false, corrupt = true;
+  const create = ()=>createOriginalReceiptRuntime({routes,crypto:webcrypto,transport:deps.transport,
+    authorize:async (token,p,r)=>token==='fake-owner-token' && p===project && r===id ? owner : null,
+    storageRead:async (bucket,path,signal)=>{
+      assert.deepEqual([bucket,path],['gi-real-receipts',object]);
+      assert.ok(signal instanceof AbortSignal && !signal.aborted);
+      const bytes = Buffer.from(await receipt.readOriginal());
+      if (corrupt) bytes[10] ^= 1;
+      return bytes;
+    },
+    worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data})=>{
+      assert.deepEqual([p_project,p_receipt,p_owner],[project,id,owner]);
+      ops.push(p_op);
+      if (p_op==='claim') {assert.equal(p_lease,null);return terminal ? null : job;}
+      assert.equal(p_lease,lease);
+      if (p_op==='pin') {assert.deepEqual(p_data,[deps.driveId,deps.rootId]);return true;}
+      if (p_op==='check' || p_op==='retry') return true;
+      if (p_op==='reserve') {
+        if (p_data.id && !allocations.has(p_data.key)) allocations.set(p_data.key,{id:p_data.id,binding:p_data.binding});
+        return allocations.get(p_data.key) ?? null;
+      }
+      assert.equal(p_op,'finish');
+      assert.ok([...allocations.values()].some(entry=>entry.id===p_data.id));
+      terminal = true;
+      return true;
+    }});
+  const args = {token:'fake-owner-token',projectId:project,receiptId:id};
+  assert.equal(await createOriginalReceiptRuntime()(args),'not_configured');
+  assert.equal(await create()({...args,token:'fake-foreign-token'}),'unauthorized');
+  assert.deepEqual(ops,[]);
+  assert.equal(state.reads + state.calls,0);
+  assert.equal(await create()(args),'retry');
+  assert.equal(state.calls,0);
+  corrupt = false;
+  state.loseUpload = true;
+  assert.equal(await create()(args),'retry');
+  assert.equal(state.uploads,1);
+  assert.equal(await create()(args),'drive_stored');
+  const before = {...state};
+  assert.equal(await create()(args),'not_claimed');
+  assert.deepEqual(state,before);
+  assert.equal(state.uploads,1);
+  assert.equal(ops.filter(op=>op==='finish').length,1);
+});
+
+test('production fuel runtime checkpoints Drive and reconciles a lost Sheets acknowledgment',async()=>{
+  const {deps,receipt,target,state,sheets,rows,history} = fuelFixture();
+  const [projectId,ownerId,receiptId,journeyId,vehicleId,leaseId] = [1,2,3,4,5,6]
+    .map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const route = {projectId,ownerId,registryId:'fake-registry',driveId:deps.driveId,rootId:deps.rootId};
+  const job = {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,kind:'fuel',
+    journey_id:journeyId,vehicle_id:vehicleId,fuel_litres:16.5,drive_ref:null,lease_id:leaseId,
+    route_key:'fake-route',registry_external_id:route.registryId,
+    travel:{confirmed:true,travel_on:'2025-02-28',origin:'Synthetic A',destination:'B',distance_m:42750},
+    purpose:'=not a formula',receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
+    size:receipt.size,sha256:receipt.sha256,storage_bucket:null,storage_object:null,
+    original_base64:Buffer.from(await receipt.readOriginal()).toString('base64')};
+  const allocations = new Map(), ops = [];
+  let marker, terminal = false, approved = false;
+  const runtime = ()=>createOriginalReceiptRuntime({crypto:webcrypto,routes:new Map([['fake-route',route]]),
+    authorize:async token=>token==='synthetic-owner' ? ownerId : null,
+    storageRead:async()=>assert.fail('Inline original must not read Storage'),
+    transport:async (url,init)=>{
+      if (url.endsWith(':batchUpdate')) assert.ok(job.drive_ref,'Sheets write must follow durable Drive checkpoint');
+      return deps.transport(url,init);
+    },
+    worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data})=>{
+      assert.deepEqual([p_project,p_receipt,p_owner],[projectId,receiptId,ownerId]);
+      ops.push(p_op);
+      if (p_op==='claim') return terminal ? null : {...job,lease_until:new Date(Date.now()+60000).toISOString()};
+      assert.equal(p_lease,leaseId);
+      if (p_op==='pin') {assert.deepEqual(p_data,[route.driveId,route.rootId]);return true;}
+      if (p_op==='fuel_target') return approved ? target : null;
+      if (p_op==='check' || p_op==='retry') return true;
+      if (p_op==='reserve_sheet') {
+        assert.equal(p_data.book,target.spreadsheetId);
+        assert.match(p_data.binding,/^[a-f0-9]{64}$/);
+        marker ??= {id:381,binding:p_data.binding};
+        assert.equal(p_data.binding,marker.binding);
+        return marker;
+      }
+      if (p_op==='reserve') {
+        const {id,key,binding}=p_data;
+        if (id && !allocations.has(key)) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      if (p_op==='checkpoint_drive') {
+        assert.equal(p_data.id,allocations.get(JSON.stringify(['receipt-workspace:v1','expense',`${projectId}_${receiptId}`])).id);
+        if (job.drive_ref) assert.equal(p_data.id,job.drive_ref);
+        job.drive_ref=p_data.id;
+        return true;
+      }
+      assert.equal(p_op,'finish_sheets');
+      assert.deepEqual(p_data,marker);
+      assert.equal(sheets.writes,1);
+      terminal=true;
+      return true;
+    }});
+  const args = {projectId,receiptId,token:'synthetic-owner'};
+  assert.equal(await runtime()({...args,token:'foreign'}),'unauthorized');
+  assert.deepEqual(ops,[]);
+  assert.equal(await runtime()(args),'retry');
+  assert.equal(state.calls + sheets.writes,0);
+  approved=true;
+  sheets.failure='before';
+  assert.equal(await runtime()(args),'retry');
+  const checkpoint=job.drive_ref;
+  assert.ok(checkpoint);
+  assert.deepEqual(rows,[history]);
+  sheets.failure='after';
+  assert.equal(await runtime()(args),'retry');
+  assert.equal(sheets.writes,1);
+  assert.equal(await runtime()(args),'sheets_recorded');
+  assert.equal(job.drive_ref,checkpoint);
+  const before={...state};
+  assert.equal(await runtime()(args),'not_claimed');
+  assert.deepEqual(state,before);
+  assert.equal(state.uploads,1);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows,[history,[{stringValue:'2025-02-28'},{stringValue:'=not a formula · Synthetic A → B'},
+    {numberValue:42.75},{numberValue:16.5}]]);
+});
+
+test('direct and scheduled Edge callers get operator attention, not a retry, on the fifth acknowledged failure',async()=>{
+  const [projectId,ownerId,receiptId] = [1,2,3].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const route = {projectId,ownerId,routeKey:'fake-route',registryId:'fake-registry',driveId:'fake-drive',rootId:'fake-root'};
+  const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
+    modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test';
+  for (const scheduled of [false,true]) {
+    let attempts = 0, lease;
+    const ops = [];
+    const claim = () => {
+      if (attempts === 5) return null;
+      attempts++;
+      lease = webcrypto.randomUUID();
+      return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:lease,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId};
+    };
+    const work = async ({p_project,p_owner,p_receipt,p_lease,p_op}) => {
+      assert.deepEqual([p_project,p_owner,p_receipt],[projectId,ownerId,receiptId]);
+      if (p_op === 'claim') { assert.equal(p_lease,null); return claim(); }
+      assert.equal(p_lease,lease);
+      ops.push(p_op);
+      if (p_op === 'pin') return false; // Inject a delivery failure before any original or provider access.
+      assert.equal(p_op,'retry');
+      return attempts === 5 ? 'operator_attention' : true;
+    };
+    const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+      worker:work,claimDue:async scope=>{assert.deepEqual(scope,route);return claim();}};
+    const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
+      routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+      googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
+      worker:scheduled ? async()=>assert.fail('Recovery must not use the direct worker') : work,
+      fetcher:async (url,init)=>{
+        assert.equal(scheduled,false);
+        assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
+        if (url === `${api}/auth/v1/user`) return Response.json({id:ownerId});
+        assert.equal(url,`${api}/rest/v1/rpc/gi_real_can_trigger_receipt`);
+        assert.deepEqual(JSON.parse(init.body),{p_project:projectId,p_receipt:receiptId});
+        return Response.json(true);
+      }});
+    const invoke = () => handler(new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
+      headers:scheduled ? {'x-gi-receipt-recovery':recovery.secret} : {authorization:'Bearer fake.owner.jwt'},
+      body:JSON.stringify(scheduled ? {routeKey:route.routeKey} : {projectId,receiptId})}),recovery);
+    for (let i=1;i<=5;i++) {
+      const response = await invoke();
+      assert.equal(response.status,i===5 ? 200 : 202);
+      assert.deepEqual(await response.json(),{status:i===5 ? 'operator_attention' : 'retry'});
+    }
+    assert.deepEqual(await (await invoke()).json(),{status:'not_claimed'});
+    assert.equal(attempts,5);
+    assert.deepEqual(ops,Array.from({length:5},()=>['pin','retry']).flat());
+  }
+});
+
 test("unconfigured receipt delivery fails closed; not functional acceptance",async()=>{
   await assert.rejects(deliverReceipt({}, "synthetic-expense"), /not implemented|not configured|invalid|required/i);
+});
+
+test('Receipt federation exchanges only the dedicated subject and scopes the final token to Drive', async () => {
+  const {configureFederation} = await import('../../supabase/functions/receipt-workspace/runtime.mjs');
+  const subject = '00000000-0000-4000-8000-000000000001';
+  const audience = '//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/receipts/providers/supabase';
+  const api = 'https://auth.example.test', googleEmail = 'worker@fixture.iam.gserviceaccount.com';
+  let returnedSubject = subject;
+  const calls = [];
+  const token = configureFederation({api,googleEmail,anonKey:'example',federation:{
+    subject,audience,email:'worker@example.test',password:'fixture'},fetcher:async (url, init) => {
+    calls.push(url);
+    const body = JSON.parse(init.body);
+    assert.equal(init.redirect,'error');
+    if (url === api+'/auth/v1/token?grant_type=password') {
+      assert.deepEqual(body,{email:'worker@example.test',password:'fixture'});
+      return Response.json({user:{id:returnedSubject},access_token:'worker.jwt.fixture'});
+    }
+    if (url === 'https://sts.googleapis.com/v1/token') {
+      assert.equal(body.subjectToken,'worker.jwt.fixture');
+      assert.equal(body.audience,audience);
+      return Response.json({access_token:'federated',token_type:'Bearer'});
+    }
+    assert.equal(url,'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/'+googleEmail+':generateAccessToken');
+    assert.equal(init.headers.authorization,'Bearer federated');
+    assert.deepEqual(body,{scope:['https://www.googleapis.com/auth/drive'],lifetime:'600s'});
+    return Response.json({accessToken:'receipt-token'});
+  }});
+  assert.equal(await token(),'receipt-token');
+  calls.length = 0;
+  returnedSubject = 'another-user';
+  await assert.rejects(token(),/Wrong receipt identity/);
+  assert.equal(calls.length,1);
 });

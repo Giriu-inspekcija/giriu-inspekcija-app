@@ -11,6 +11,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   const live=(stamp,uid)=>enabled&&stamp===epoch&&user()?.id===uid;
   const clear=()=>{closeMap();epoch++;selected=null;cursor=null;query='';enabled=false;writing=false;root.replaceChildren()};
   async function gate(){try{return await rpc('gi_real_workspace_enabled')===true}catch{return false}}
+  async function expenseGate(){try{return await rpc('gi_real_expense_workspace_enabled')===true}catch{return false}}
+  async function available(){return await gate()||await expenseGate()}
   const sourceURL=x=>{
     const id=encodeURIComponent(x.external_id);
     if(!/^[A-Za-z0-9_-]{5,180}$/.test(x.external_id))return null;
@@ -832,15 +834,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             const labels=new Map([
               ['submitted','Pateikta pristatyti'],['processing','Apdorojama'],
               ['drive_stored','Originalas išsaugotas Drive'],['sheets_recorded','Įrašyta Sheets'],
-              ['retry','Laukiama pakartotinio bandymo']
+              ['retry','Laukiama pakartotinio bandymo'],['operator_attention','Reikia administratoriaus pagalbos']
             ]);
             const delivery=node('div');delivery.style.overflowWrap='anywhere';card.append(delivery);
             message(delivery,'Kvito pristatymas: '+(labels.get(d.state)||'Nežinoma būsena'));
             message(delivery,'Kvito ID: '+x.id);
             if(d.kind==='fuel'&&d.journey_id)message(delivery,'Kelionės ID: '+d.journey_id);
-            if(d.state==='retry'){
+            if(d.state==='retry'||d.state==='operator_attention'){
               if(d.drive_stored_at)message(delivery,'Originalas jau išsaugotas Drive.');
-              if(d.retry_after){
+              if(d.state==='retry'&&d.retry_after){
                 const line=node('p','Kitas bandymas ne anksčiau kaip: ',{className:'small'});
                 line.append(node('time',new Date(d.retry_after).toLocaleString('lt-LT'),{dateTime:d.retry_after}));
                 delivery.append(line);
@@ -943,19 +945,104 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const destination=deliveryField(travel,'Kelionės tikslas',node('input',null,{maxLength:160}));
       const distance=deliveryField(travel,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
       const confirm=deliveryField(travel,'Patvirtinu šiuos kelionės duomenis',node('input',null,{type:'checkbox'}));
-      let routed=null;
+      const receiptDay=deliveryField(delivery,'Kvito data',node('input',null,{type:'date'}));
+      const receiptConfirm=deliveryField(delivery,'Patvirtinu kvito datą',node('input',null,{type:'checkbox'}));
+      delivery.insertBefore(receiptDay.parentElement,travel);
+      delivery.insertBefore(receiptConfirm.parentElement,travel);
+      const litres=deliveryField(travel,'Kuro kiekis (l)',node('input',null,{inputMode:'decimal'}));
+      const vehicle=deliveryField(travel,'Transporto priemonė',node('select'));
+      const vehicleStatus=node('p','',{role:'status'});
+      travel.append(vehicleStatus);
+      let routed=null,vehicleLoad=0;
+      const vehicleIds=new Set();
       const syncCategory=()=>{
         delivery.hidden=!routed?.has(project.value);
         travel.disabled=travel.hidden=delivery.hidden||kind.value!=='fuel';
       };
-      for(const input of [project,kind])input.addEventListener('change',()=>{confirm.checked=false;syncCategory();});
-      for(const input of [day,origin,destination,distance])input.addEventListener('input',()=>{confirm.checked=false;});
-      form.addEventListener('reset',()=>queueMicrotask(syncCategory));
+      async function loadVehicles(){
+        const seq=++vehicleLoad,target=project.value;
+        vehicleIds.clear();vehicle.disabled=true;vehicleStatus.textContent='';
+        vehicle.replaceChildren(node('option','Pasirinkite transporto priemonę',{value:''}));
+        if(travel.hidden)return;
+        const current=()=>active()&&seq===vehicleLoad&&project.value===target&&!travel.hidden;
+        vehicleStatus.textContent='Įkeliamos transporto priemonės…';
+        try{
+          const rows=await rpc('gi_real_workspace_receipt_vehicles',{p_project:target});
+          if(!current())return;
+          if(!Array.isArray(rows))throw Error('Invalid vehicle list');
+          for(const row of rows){
+            if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(row?.vehicle_id)
+              ||typeof row.label!=='string'||!row.label.trim()||vehicleIds.has(row.vehicle_id))continue;
+            vehicleIds.add(row.vehicle_id);vehicle.append(node('option',row.label,{value:row.vehicle_id}));
+          }
+          vehicle.disabled=!vehicleIds.size;
+          vehicleStatus.textContent=vehicleIds.size?'':'Šiam projektui nėra patvirtintų transporto priemonių.';
+        }catch{if(current())vehicleStatus.textContent='Nepavyko įkelti transporto priemonių. Pasirinkite kvito kategoriją iš naujo.';}
+      }
+      const journey=deliveryField(travel,'Patvirtinta kelionė',node('select'));
+      travel.insertBefore(journey.parentElement,day.parentElement);
+      const journeyStatus=node('p','',{role:'status'}),journeys=new Map();
+      const moreJourneys=button('Rodyti daugiau kelionių',()=>void loadJourneys(vehicleLoad,project.value));
+      journey.parentElement.after(moreJourneys,journeyStatus);
+      let linked=null,journeyCursor=null;
+      function applyJourney(saved){
+        if(saved||linked){
+          const t=saved?.travel;
+          purpose.value=saved?.purpose??'';
+          day.value=t?.travel_on??'';origin.value=t?.origin??'';destination.value=t?.destination??'';
+          distance.value=t?String(t.distance_m/1000):'';vehicle.value=saved?.vehicle_id??'';
+        }
+        linked=saved;
+        for(const input of [purpose,day,origin,destination,distance])input.readOnly=!!saved;
+        vehicle.disabled=!!saved||!vehicleIds.size;
+        confirm.checked=false;
+      }
+      journey.addEventListener('change',()=>applyJourney(journeys.get(journey.value)??null));
+      async function loadJourneys(seq,target){
+        const current=()=>active()&&seq===vehicleLoad&&project.value===target&&!travel.hidden;
+        if(!current()||moreJourneys.disabled)return;
+        moreJourneys.disabled=true;journeyStatus.textContent='Įkeliamos patvirtintos kelionės…';
+        try{
+          const page=await rpc('gi_real_workspace_receipt_journeys',{p_project:target,
+            p_before_day:journeyCursor?.travel.travel_on??null,p_before_id:journeyCursor?.journey_id??null});
+          if(!current())return;
+          if(!Array.isArray(page))throw Error('Invalid journey list');
+          for(const row of page){
+            if(!vehicleIds.has(row.vehicle_id)||journeys.has(row.journey_id))continue;
+            const t=row.travel;
+            journeys.set(row.journey_id,row);
+            const vehicleLabel=Array.from(vehicle.options).find(option=>option.value===row.vehicle_id)?.textContent;
+            journey.append(node('option',`${t.travel_on} · ${t.origin} → ${t.destination} · ${row.purpose} · ${vehicleLabel}`,
+              {value:row.journey_id}));
+          }
+          journeyCursor=page.at(-1)??journeyCursor;
+          moreJourneys.hidden=page.length<25;
+          journeyStatus.textContent=journeys.size?'':'Šiam projektui nėra patvirtintų kelionių.';
+        }catch{
+          if(current()){
+            journeyStatus.textContent='Nepavyko įkelti kelionių. Bandykite dar kartą.';
+            moreJourneys.hidden=false;
+          }
+        }finally{if(current())moreJourneys.disabled=false;}
+      }
+      const syncVehicles=()=>{
+        applyJourney(null);syncCategory();journeys.clear();journeyCursor=null;
+        journey.replaceChildren(node('option','Nauja kelionė',{value:''}));
+        moreJourneys.hidden=true;moreJourneys.disabled=false;journeyStatus.textContent='';
+        const target=project.value,pending=loadVehicles(),seq=vehicleLoad;
+        void pending.then(()=>loadJourneys(seq,target));
+      };
+      project.addEventListener('change',()=>{receiptConfirm.checked=false;syncVehicles();});
+      kind.addEventListener('change',syncVehicles);
+      receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;});
+      for(const input of [day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
+      vehicle.addEventListener('change',()=>{confirm.checked=false;});
+      form.addEventListener('reset',()=>queueMicrotask(syncVehicles));
       submit.disabled=true;
       void rpc('gi_real_workspace_receipt_projects').then(ids=>{
         if(!active())return;
         if(!Array.isArray(ids))throw Error('Invalid receipt project list');
-        routed=new Set(ids);syncCategory();submit.disabled=false;
+        routed=new Set(ids);syncVehicles();submit.disabled=false;
       }).catch(()=>{if(active())status.textContent='Nepavyko patikrinti kvito pristatymo. Atnaujinkite darbo vietą.';});
       const inputs=[project,amount,purpose,camera,picker,compensate,delivery];
       let busy=false,retry=null;
@@ -969,18 +1056,29 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         const fields={p_project:project.value,p_amount_eur_cents:cents,p_purpose:description,p_request_compensation:compensate.checked};
         let workspace=null;
         if(!retry&&routed.has(fields.p_project)){
-          workspace={p_expected_user:uid,p_kind:kind.value,p_travel:null};
+          const isoDay=/^(?!0000)\d{4}-\d{2}-\d{2}$/;
+          if(!receiptConfirm.checked||!isoDay.test(receiptDay.value)){
+            status.textContent='Įveskite ir patvirtinkite kvito datą.';return;
+          }
+          const intake={receipt_confirmed:true,receipt_on:receiptDay.value};
           if(kind.value==='fuel'){
+            const rawLitres=litres.value.trim();
+            const fuelLitres=/^\d{1,4}(?:[.,]\d{1,3})?$/.test(rawLitres)?Number(rawLitres.replace(',','.')):0;
+            if(fuelLitres<=0||!vehicleIds.has(vehicle.value)){
+              status.textContent='Įveskite teigiamą kuro kiekį (iki trijų skaitmenų po kablelio) ir pasirinkite transporto priemonę.';return;
+            }
             const km=distance.value.trim().match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
             const meters=km?Number(km[1])*1000+Number((km[2]||'').padEnd(3,'0')):0;
             const start=origin.value.trim(),end=destination.value.trim();
-            if(!confirm.checked||!metrosValid()||!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(day.value)||!start||!end
+            if(!confirm.checked||meters<=0||!isoDay.test(day.value)||!start||!end
               ||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
               status.textContent='Įveskite kelionės datą, vietas ir teigiamą atstumą iki 9 999,999 km, tada patvirtinkite duomenis.';return;
             }
-            workspace.p_travel={confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters};
-            function metrosValid(){return meters>0;}
+            Object.assign(intake,{fuel_litres:fuelLitres,vehicle_id:vehicle.value,
+              confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters});
+            if(linked)intake.journey_id=linked.journey_id;
           }
+          workspace={p_expected_user:uid,p_kind:kind.value,p_travel:intake};
         }
         busy=true;submit.disabled=true;for(const input of inputs)input.disabled=true;
         status.textContent='Pateikiama…';
@@ -993,7 +1091,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             request={args:{...fields,p_id:uuid()},receipt,workspace};
           }
           if(!active())return;
-          const allowed=await gate();if(!active())return;
+          const allowed=await expenseGate();if(!active())return;
           if(!allowed){status.textContent='Darbo vieta šiuo metu neaktyvi. Užklausa nesiųsta.';return}
           retry=request;
           const {args,receipt}=request;
@@ -1003,7 +1101,32 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           if(!active())return;
           if(id!==args.p_id)throw Error('unconfirmed');
           if(!active())return;
-          retry=null;form.reset();status.textContent='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+          retry=null;form.reset();
+          const submitted='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+          status.textContent=submitted;
+          if(request.workspace)void (async()=>{
+            // Intake is committed. A failed or interrupted trigger is handled by server recovery.
+            try{
+              const {data,error}=await client.auth.getSession();
+              if(!active())return;
+              const session=data?.session;
+              if(error||session?.user?.id!==uid||!session.access_token)throw Error('session unavailable');
+              const outcome=await client.functions.invoke('receipt-workspace',{
+                method:'POST',headers:{Authorization:'Bearer '+session.access_token},
+                body:{projectId:args.p_project,receiptId:id}
+              });
+              const messages={drive_stored:'Originalas išsaugotas Drive.',sheets_recorded:'Įrašyta Sheets.',
+                retry:'Laukiama pakartotinio pristatymo bandymo.',
+                operator_attention:'Pristatymui reikia administratoriaus pagalbos. Nepateikite kvito iš naujo.',
+                not_claimed:'Pristatymo būseną tikrinkite išlaidų sąraše.'};
+              const result=outcome.data?.status;
+              if(outcome.error||!Object.hasOwn(messages,result))throw Error('delivery unconfirmed');
+              if(active()&&status.textContent===submitted)status.textContent=submitted+' '+messages[result];
+            }catch{
+              if(active()&&status.textContent===submitted)
+                status.textContent=submitted+' Pristatymas nepatvirtintas. Būseną tikrinkite išlaidų sąraše.';
+            }
+          })();
         }catch{if(active())status.textContent='Nepavyko patvirtinti pateikimo. Neišeikite iš formos: pakartojus bus siunčiama ta pati užklausa.'}
         finally{
           busy=false;
@@ -1018,8 +1141,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   }
   async function open(){
     closeMap();const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
-    if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
-    enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
+    const cases=await gate(), expenses=cases||await expenseGate();
+    if(!expenses||stamp!==epoch||user()?.id!==uid){if(stamp===epoch&&user()?.id===uid)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
+    enabled=true;
+    if(!cases){
+      const expenseBox=section('Čekiai ir išlaidos');root.append(expenseBox);
+      expenseBox.append(button('Atnaujinti darbo vietą',()=>{if(live(stamp,uid))void open();}));
+      expenseSection(stamp,uid);return;
+    }
+    const box=section('Atvejai ir įvykiai');root.append(box);
     box.append(button('Atnaujinti darbo vietą',()=>{if(live(stamp,uid))void open();}));
     if(!isStaff())void personalWork(stamp,uid);
     expenseSection(stamp,uid);
@@ -1047,5 +1177,5 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     form.addEventListener('submit',e=>{e.preventDefault();load(true)});
     await load(true);
   }
-  return {clear,gate,open,refresh:()=>selected?detail(selected):open()};
+  return {clear,gate:available,open,refresh:()=>selected?detail(selected):open()};
 };
