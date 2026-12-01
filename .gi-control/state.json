@@ -58,7 +58,7 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
     "api_max_usd": null,
-    "api_reserved_usd": 51.12,
+    "api_reserved_usd": 51.84,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
@@ -68,10 +68,10 @@
       "session": "gi-v32-20261201-09",
       "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
-      "used_calls": 78,
+      "phase": "api-reserved",
+      "used_calls": 79,
       "limit_calls": null,
-      "reserved_cents": 5112,
+      "reserved_cents": 5184,
       "limit_cents": null,
       "input_tokens": 4797589,
       "output_tokens": 160786,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:37:02.671381+00:00",
+      "heartbeat": "2026-12-01T02:37:17.143425+00:00",
       "launch_ci": [
         46561056491,
         46561056376,
@@ -296,12 +296,13 @@
           },
           "Project registry integration and migration readiness": {
             "developer_requests": 11,
-            "deferred_reviews": 10
+            "deferred_reviews": 10,
+            "review_requests": 1
           }
         }
       },
       "prior_failure": "77/77 prior call cap; registry ten partial additions without full CI/review",
-      "last_request_context_bytes": 373051,
+      "last_request_context_bytes": 382462,
       "last_request_effort": "medium",
       "prior_partial": {
         "head": "1d765797ce68665b01722ea77aaa5ae73aa6f47f",
