@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "business-girius-16b7de38-46759927413-1",
-  "mode": "auto",
-  "phase": "girius-v2-claimed",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "girius-v2-blocked",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2223,13 +2223,43 @@
       "relay_pr": 109,
       "main": "023c63c7831a8e26d4943a129a9d0c7050308722",
       "latest_verified_worker": 46737539128,
-      "pending": {
+      "business": {
+        "id": "Automation_16b7de38b03c81919987183635c3e2fe",
+        "active": true,
+        "previous_disabled_at": "2026-12-01T22:50:41.555870Z",
+        "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
+        "previous_completed_at": "2026-12-01T22:43:51.847942Z",
+        "source": "owner-confirmed personal control center",
+        "next": "repair caller authorization and quota RPC on PR107; isolate release and verify restore before migration"
+      },
+      "last": {
         "owner": "business-girius-16b7de38-46759927413-1",
         "source": "event",
         "key": "46759927413:1",
         "effect": "staging",
         "commit": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
-        "result": "worker_failure"
+        "result": "worker_failure",
+        "outcome": "blocked",
+        "evidence": {
+          "comment": 7328250815,
+          "snapshot": "1ee9dbee51f32a730e0a3df1a31310a64a87f850",
+          "reason": "Worker terminal, two reviewer gaps",
+          "checked_at": "2026-12-01T22:54:50.982Z",
+          "ci": [
+            46760238935,
+            46760789592,
+            46762315268
+          ]
+        }
+      },
+      "handled": {
+        "46759927413:1": "blocked",
+        "46759715138:1": "verified"
+      },
+      "production_signal": {
+        "comment": 7327891112,
+        "snapshot": "6db6e6958e1dbf8368c5a56b027d021c54138931",
+        "main": "023c63c7831a8e26d4943a129a9d0c7050308722"
       }
     }
   },
@@ -2245,9 +2275,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T22:54:18.393Z",
-  "target": {
-    "pr": 107,
-    "commit": "d6241d05538dd98f3ea0dd476d1d89423f34890a"
-  }
+  "started_at": null,
+  "target": null
 }
