@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-girius-v2-activation-20261202",
-  "mode": "manual",
-  "phase": "girius-v2-activation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "girius-public-verification",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2189,7 +2189,8 @@
     },
     "girius_v2": {
       "write_enabled": false,
-      "candidate": "92e06ea84dca6cef2e7e4f308e981e30a316bd0e"
+      "candidate": "92e06ea84dca6cef2e7e4f308e981e30a316bd0e",
+      "pr": 108
     }
   },
   "recovery": {
@@ -2204,6 +2205,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T22:26:12.665Z",
-  "target": "Merge verified relay PR109"
+  "started_at": null,
+  "target": null
 }
