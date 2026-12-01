@@ -40,6 +40,7 @@ window.giIncidentLocation=function(){
   const standQuery=archiveRoot+'vmt_mkd/MapServer/1/query';
   const permitQuery='https://services6.arcgis.com/9d0vtWtIrdsf4pvs/arcgis/rest/services/lkmp_data/FeatureServer/0/query';
   const regionQuery=archiveRoot+'vtpsi_vmt_valst_reiksmes_miskai/MapServer/1/query';
+  const districtQuery=archiveRoot+'vtpsi_vmt_valst_reiksmes_miskai/MapServer/2/query';
   const groupQuery=archiveRoot+'vmt_miskai/MapServer/7/query';
   const stateQuery=archiveRoot+'vmt_miskai/MapServer/8/query';
   const kmbQuery=archiveRoot+'vmt_miskai/MapServer/3/query';
@@ -71,6 +72,13 @@ window.giIncidentLocation=function(){
     if(labels.length)return labels.join(' / ');
     const codes=[...new Set(rows.map(r=>attribute(r,'murp_kod')).filter(Boolean))];
     return codes.length?'RP kodas: '+codes.join(' / '):'Pavadinimas nepateiktas';
+  }
+  function describeDistrict(rows){
+    if(!rows.length)return 'Nenustatyta';
+    const labels=[...new Set(rows.map(r=>attribute(r,'gir_pav','gir_pavadinimas','girininkija','girininkijos_pavadinimas','pavadinimas')).filter(Boolean))];
+    if(labels.length)return labels.join(' / ');
+    const codes=[...new Set(rows.map(r=>attribute(r,'gir_kod')).filter(Boolean))];
+    return codes.length?'Girininkijos kodas: '+codes.join(' / '):'Pavadinimas nepateiktas';
   }
   function protectionText(kind,row){
     const name=attribute(row,'pavadinimas','sitename','name','st_pav');
@@ -326,7 +334,7 @@ window.giIncidentLocation=function(){
     el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=true;
     el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinamos teritorijos ir buveinės…');
     setInfo('forestInfoTitle',title);setInfo('forestInfoCoords',format(p));
-    for(const id of ['forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion'])setInfo(id,'Tikrinama…');
+    for(const id of ['forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict'])setInfo(id,'Tikrinama…');
     permitRows=[];permitFailed=false;
     el('forestPermitDetails').open=false;el('forestPermitDetails').hidden=true;el('forestPermitList').replaceChildren();
     infoTimer=setTimeout(async()=>{
@@ -335,6 +343,7 @@ window.giIncidentLocation=function(){
       void loadProtection(p,controller,key);
       // Regional boundaries describe geography, not legal ownership.
       queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoRegion',describeRegion(rows));},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
+      queryAt(districtQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoDistrict',describeDistrict(rows));},()=>{if(current())setInfo('forestInfoDistrict','Nepavyko patikrinti');});
       const permits=queryPointPermits(p,controller.signal);
       permits.then(rows=>{if(current())paintPermits(rows);},()=>{if(current())paintPermits([],true);});
       const ownership=lookupOwnership(p,controller.signal,permits).then(v=>{if(current())setInfo('forestInfoState',v);}).catch(()=>{if(current())setInfo('forestInfoState','Nepavyko patikrinti');});
@@ -981,7 +990,7 @@ window.giIncidentLocation=function(){
     if(!viewer)return;
     const saved=viewer;viewer=null;cancelInfo();inspected=null;inspectMode=false;
     closeMap();cancelInfo();infoCard.hidden=true;
-    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
+    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
     el('forestProtectionList').replaceChildren();el('forestPermitList').replaceChildren();permitRows=[];
     mapHome.insertBefore(panel,el('forestInfoOutside'));
     for(const id of ['mapPointMode','mapMyLocation','mapInspect'])el(id).hidden=false;
