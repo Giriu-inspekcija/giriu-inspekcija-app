@@ -213,8 +213,12 @@ function fuelFixture() {
   const journey = {id:receipt.journeyId,ownerId:receipt.ownerId,actualDate:"2025-02-28",
     purpose:"=not a formula",route:"Synthetic A → B",actualKm:42.75,vehicleId:"fake-vehicle"};
   const vehicle = {id:journey.vehicleId,ownerId:receipt.ownerId,verified:true};
-  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1"};
-  const history = ["2025-02-01","Historical purpose","Historical route",12,{formulaValue:"=SUM(D1:D1)"}];
+  const headers = ["Synthetic date","Synthetic purpose and route","Synthetic km","Synthetic litres"];
+  const tabTitle = "Synthetic fuel log";
+  const target = {ownerId:receipt.ownerId,spreadsheetId:"fake-sheet",sheetId:0,template:"fuel-a-d-v1",
+    headerRow:2,headers,templateFingerprint:createHash("sha256").update(JSON.stringify(
+      ["fuel-a-d-v1","fake-sheet",0,tabTitle,2,headers])).digest("hex")};
+  const history = ["2025-02-01","Historical purpose · Historical route",12,3.5,{formulaValue:"=SUM(D1:D1)"}];
   const rows = [structuredClone(history)];
   const reservations = new Map(), metadata = new Map();
   const sheets = {failure:null,writes:0};
@@ -233,6 +237,17 @@ function fuelFixture() {
       const url = new URL(raw);
       if (url.origin !== "https://sheets.googleapis.com") return driveTransport(raw,init);
       assert.equal(init.redirect,"error");
+      if (url.pathname === "/v4/spreadsheets/fake-sheet:getByDataFilter") {
+        assert.equal(init.method,"POST");
+        assert.deepEqual(JSON.parse(init.body),{includeGridData:true,dataFilters:[{gridRange:{sheetId:0,
+          startRowIndex:1,endRowIndex:2,startColumnIndex:0,endColumnIndex:4}}]});
+        const values = headers.map(stringValue=>({userEnteredValue:{stringValue}}));
+        if (sheets.drift === "headers") [values[2],values[3]] = [values[3],values[2]];
+        if (sheets.drift === "formula") values[0] = {userEnteredValue:{formulaValue:'="Synthetic date"'}};
+        return Response.json({spreadsheetId:"fake-sheet",sheets:[{properties:{sheetId:0,sheetType:"GRID",
+          title:sheets.drift === "title" ? "Different synthetic tab" : tabTitle},
+          data:[{startRow:1,rowData:[{values}]}]}]});
+      }
       if (url.pathname === "/v4/spreadsheets/fake-sheet:batchUpdate") {
         assert.equal(init.method,"POST");
         const {requests} = JSON.parse(init.body);
@@ -282,8 +297,21 @@ test("fuel retries after Drive succeeds and appends kilometres once across two r
   assert.equal(files.get(files.get(result.driveFileId).parents[0]).name,"04. balandis");
   assert.equal(state.uploads,2);
   assert.equal(sheets.writes,1);
-  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula"},
-    {stringValue:"Synthetic A → B"},{numberValue:42.75}]]);
+  assert.deepEqual(rows,[history,[{stringValue:"2025-02-28"},{stringValue:"=not a formula · Synthetic A → B"},
+    {numberValue:42.75},{numberValue:16.5}]]);
+});
+
+test("fuel fails closed on unapproved or drifted live template before original reads or mutations",async()=>{
+  for (const drift of ["headers","formula","title","fingerprint","missing"]) {
+    const {deps,receipt,state,sheets,rows,history,target} = fuelFixture();
+    sheets.drift = drift;
+    if (drift === "fingerprint") target.templateFingerprint = "0".repeat(64);
+    if (drift === "missing") delete target.templateFingerprint;
+    deps.reserveSheetMarker = async()=>assert.fail("Unverified template must not reserve a row");
+    await assert.rejects(deliverFuelReceipt(deps,receipt.expenseId),/fuel template fingerprint|Fuel template fingerprint/);
+    assert.equal(state.reads + state.calls + sheets.writes,0);
+    assert.deepEqual(rows,[history]);
+  }
 });
 
 test("fuel rejects unconfirmed values and mismatched owner mappings before reading the original",async()=>{
