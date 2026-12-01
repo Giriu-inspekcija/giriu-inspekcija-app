@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-release-v4-7b625c8",
-  "mode": "manual",
-  "phase": "stage rehearsed v4 migration and final draft PR",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Verify one-time migration rehearsal and artifact; continue admin prerequisites and final release; no paid worker restart",
+    "next": "Check exact PR104 CI and prepare actual admin prerequisites; no repeat of prior agent session, no premature production activation",
     "primary_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
     "stacked_head": null,
     "runs": [
@@ -1805,13 +1805,22 @@
         "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
         "branch": "release/v4.0-final-20261201",
         "candidate": "7b625c8aa557f67b5b5cace1107a35618aaa01ef",
-        "phase": "intended-migration-publication",
+        "phase": "final-release-ci-pending",
         "no_production_changes": true,
-        "observed": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
+        "observed": "7b625c8aa557f67b5b5cace1107a35618aaa01ef",
         "migration": "20261201123612_gi_scoped_workspace.sql",
         "rehearsal_run": 46647535006,
         "rehearsal_result": "success",
-        "previous_candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c"
+        "previous_candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
+        "pr": 104,
+        "migration_blob": "686525450915fee21a4fee7367f2edc13e31e2cf",
+        "backup_verified_run": 46576017492,
+        "actual_blockers": [
+          "Newest real isolated archive restore with approved private age identity pending",
+          "Restricted accounting Shared Drive and separate Google runtime identity not configured; verify organization key policy",
+          "Existing personal travel sheet found; static footer Iš viso makes blind append unsuitable; approve append-only target or footer-aware write",
+          "Live registry/vehicle/route mapping, Edge configuration and controlled acceptance pending"
+        ]
       }
     },
     "activation_prep": "118a8fb6d09276d1a7a1f50ca5e4f61948925cfd",
