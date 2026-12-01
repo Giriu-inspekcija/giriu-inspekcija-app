@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
       "head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
-      "phase": "api-completed",
+      "phase": "publish-pending",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -87,7 +87,7 @@
       },
       "run_id": 46737539128,
       "reason": null,
-      "heartbeat": "2026-12-01T20:52:01.166735+00:00",
+      "heartbeat": "2026-12-01T20:52:14.353267+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -102,7 +102,9 @@
       "last_request_effort": "medium",
       "input_tokens": 2463,
       "output_tokens": 7022,
-      "model_seconds": 91.7
+      "model_seconds": 91.7,
+      "pending_parent": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+      "pending_commit": "252bf984e08146e8e554e93032f79a34345009de"
     },
     "release_ci": [
       46457009362,
