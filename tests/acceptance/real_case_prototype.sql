@@ -482,6 +482,32 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.gi_real_expense_access(uuid,text) FROM PUBLIC,anon,authenticated;
 
+-- Synthetic registry authority. Only the fixture owner provisions bindings;
+-- ambiguous keys are recorded without a project, never resolved by label.
+CREATE TABLE private.gi_real_project_registry(
+  external_id text COLLATE "C" PRIMARY KEY CHECK(external_id ~ '^synthetic-[a-z0-9][a-z0-9-]{0,79}$'),
+  project_id uuid UNIQUE REFERENCES private.gi_real_expense_projects(id),
+  state text NOT NULL DEFAULT 'inactive' CHECK(state IN ('active','inactive','ambiguous')),
+  CHECK((state='ambiguous')=(project_id IS NULL))
+);
+ALTER TABLE private.gi_real_project_registry ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.gi_real_project_registry FROM PUBLIC,anon,authenticated;
+
+CREATE FUNCTION private.gi_real_resolve_expense_project(p_external_id text,p_permission text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+  SELECT r.project_id FROM private.gi_real_project_registry r
+  WHERE r.external_id=p_external_id AND r.state='active'
+    AND private.gi_real_expense_access(r.project_id,p_permission) IS TRUE
+$$;
+CREATE FUNCTION public.gi_real_resolve_expense_project(p_external_id text,p_permission text) RETURNS uuid
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+  SELECT private.gi_real_resolve_expense_project(p_external_id,p_permission)
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_resolve_expense_project(text,text),
+  public.gi_real_resolve_expense_project(text,text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_resolve_expense_project(text,text),
+  public.gi_real_resolve_expense_project(text,text) TO authenticated;
+
 CREATE FUNCTION private.gi_real_my_expense_projects()
 RETURNS TABLE(project_id uuid,label text,can_submit boolean,can_review boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$

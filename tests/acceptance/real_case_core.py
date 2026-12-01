@@ -456,6 +456,45 @@ def exercise_real_case_core(chief):
         f"('{project}','{author}','submit'),('{project}','{reviewer}','review'),"
         f"('{project}','{reviewer}','submit'),('{unrelated}','{nonmember}','submit'),"
         f"('{unrelated}','{author}','review'),('{project}','{candidate_member}','submit')")
+    # Registry fixtures are separate from schema installation and contain no provider IDs.
+    key_a, key_b = 'synthetic-registry-a', 'synthetic-registry-b'
+    sql(f"INSERT INTO private.gi_real_project_registry(external_id,project_id,state) VALUES "
+        f"('{key_a}','{project}','active'),('{key_b}','{unrelated}','active')")
+    for duplicate in (
+        f"('{key_a}',NULL,'ambiguous')",
+        f"('synthetic-registry-alias','{project}','active')",
+    ):
+        sql(f"DO $$ BEGIN INSERT INTO private.gi_real_project_registry VALUES {duplicate}; "
+            "RAISE EXCEPTION 'Expected duplicate registry binding to fail'; "
+            "EXCEPTION WHEN unique_violation THEN NULL; END $$;")
+
+    def resolve(key, permission, token, expected=None):
+        return rpc('gi_real_resolve_expense_project',
+                   {'p_external_id':key,'p_permission':permission},token,expected)
+
+    assert resolve(key_a,'submit',fresh)==project
+    assert resolve(key_a,'review',other)==project
+    assert resolve(key_b,'submit',outsider)==unrelated
+    assert resolve(key_a,'submit',outsider) is None and resolve(key_b,'submit',fresh) is None
+    for token in (fresh,chief,candidate,pending,vol):
+        assert resolve(key_a,'review',token) is None
+    assert resolve(key_a,'submit',vol) is None  # Pre-suspension session, same member.
+    for key in (None,'synthetic-registry-missing',key_a.upper(),'Synthetic Project A'):
+        assert resolve(key,'submit',fresh) is None
+    assert resolve(key_a,'admin',other) is None
+    resolve(key_a,'submit',None,{401,403,404})
+
+    sql(f"UPDATE private.gi_real_project_registry SET state='inactive' WHERE external_id='{key_b}'")
+    assert resolve(key_b,'submit',outsider) is None
+    sql(f"UPDATE private.gi_real_project_registry SET state='ambiguous',project_id=NULL WHERE external_id='{key_b}'")
+    assert resolve(key_b,'submit',outsider) is None
+    assert resolve(key_a,'submit',fresh)==project
+    sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    assert resolve(key_a,'submit',fresh) is None and resolve(key_a,'review',other) is None
+    sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
+    assert resolve(key_a,'submit',fresh)==project
+    print('PASS synthetic registry exact lookup, unique bindings, membership isolation and fail-closed states',flush=True)
+
     def expense_projects(token):
         return rpc('gi_real_my_expense_projects',{},token)
     project_a={'project_id':project,'label':'Synthetic Project A','can_submit':True,'can_review':False}
