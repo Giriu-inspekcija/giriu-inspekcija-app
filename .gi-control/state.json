@@ -68,13 +68,13 @@
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 67,
       "limit_calls": 77,
       "reserved_cents": 4392,
       "limit_cents": 5050,
-      "input_tokens": 3969995,
-      "output_tokens": 135951,
+      "input_tokens": 4068249,
+      "output_tokens": 137181,
       "blocks": [
         {
           "block": "Pilot map point clearing and compact permit information",
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:46:04.435604+00:00",
+      "heartbeat": "2026-12-01T01:46:41.470939+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -185,7 +185,7 @@
         46551581239
       ],
       "block_name": "Authorized official letters and related work",
-      "model_seconds": 2317.0,
+      "model_seconds": 2344.4,
       "candidate_head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "last_ci": [
         {
