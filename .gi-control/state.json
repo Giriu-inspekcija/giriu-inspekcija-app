@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "614fb750c9844d6da4880f1d9019bffda5253565",
+    "agent_target": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
     "api_max_usd": null,
     "api_reserved_usd": 51.12,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v32-20261201-09",
-      "head": "614fb750c9844d6da4880f1d9019bffda5253565",
+      "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 78,
       "limit_calls": null,
       "reserved_cents": 5112,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:32:15.750938+00:00",
+      "heartbeat": "2026-12-01T02:32:29.370045+00:00",
       "launch_ci": [
         46561056491,
         46561056376,
@@ -200,7 +200,7 @@
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2783.5,
-      "candidate_head": "614fb750c9844d6da4880f1d9019bffda5253565",
+      "candidate_head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "last_ci": [
         {
           "id": 46559384020,
@@ -212,8 +212,8 @@
       "ci_seconds": 8063.299999999998,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
-      "pending_parent": "614fb750c9844d6da4880f1d9019bffda5253565",
-      "pending_commit": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
