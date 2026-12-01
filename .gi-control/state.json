@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-independent-expense-gate-20261201",
-  "mode": "manual",
-  "phase": "stage-independent-expense-gate",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "independent-expense-gate-ci-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1886,6 +1886,12 @@
       ],
       "next": "Resolve gate separation and confirmed mapping; provision worker/recovery safely; exact changed boundary CI only; then closed migration and controlled activation",
       "issue_comment": 7318511460
+    },
+    "v4_independent_gate": {
+      "candidate": "395033b7612d06466748da868431fd1f318be472",
+      "previous": "0914b84e55545bbe1b4c78319fd99126bb952366",
+      "production": "unchanged",
+      "next": "verify exact candidate CI, then scoped configuration and live acceptance; #30 stays closed"
     }
   },
   "recovery": {
@@ -1901,9 +1907,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "head": "0914b84e55545bbe1b4c78319fd99126bb952366"
-  }
+  "target": null
 }
