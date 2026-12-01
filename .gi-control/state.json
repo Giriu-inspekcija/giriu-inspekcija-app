@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-release-v4-ccb9aa1",
-  "mode": "manual",
-  "phase": "prepare clean v4 release branch",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Run existing V3.2 worker on two new production-only blocks; reuse prior exact app CI; release after independent verification and actual admin prerequisites",
+    "next": "Verify one-time migration rehearsal and artifact; continue admin prerequisites and final release; no paid worker restart",
     "primary_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
     "stacked_head": null,
     "runs": [
@@ -1805,8 +1805,9 @@
         "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
         "branch": "release/v4.0-final-20261201",
         "candidate": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c",
-        "phase": "intended-staging-publication",
-        "no_production_changes": true
+        "phase": "isolated-rehearsal-triggered",
+        "no_production_changes": true,
+        "observed": "ccb9aa1ed0f4f43b0796df255297f74d88587e4c"
       }
     },
     "activation_prep": "118a8fb6d09276d1a7a1f50ca5e4f61948925cfd",
