@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-versme-recovery-20261201",
-  "mode": "manual",
-  "phase": "recover-cancelled-hotfix-ci-and-relaunch",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v4.0.2-versme-relaunch-hotfix-retry",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -56,19 +56,19 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+    "agent_target": "2bba49531400641feef360d9b31fff7e75ae1ddf",
     "api_max_usd": 8,
     "api_reserved_usd": 0,
     "agent_deadline": null,
     "agent_paused": false,
     "remaining_api_calls": null,
     "watch_pr": 107,
-    "watch_head": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+    "watch_head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
     "agent_v2": {
       "session": "gi-receipt-ocr-20261201-01",
       "base": "cf086c76ff0faab4a63f61358b34f6c176fcbc5d",
-      "head": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
-      "phase": "blocked",
+      "head": "2bba49531400641feef360d9b31fff7e75ae1ddf",
+      "phase": "awaiting-hotfix",
       "bootstrap_done": false,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -79,9 +79,11 @@
       "complete": false,
       "blocks": [],
       "v3_metrics": {},
-      "run_id": 46734133388,
-      "reason": "hotfix CI failed: pilot-acceptance.yml run 46732510278",
-      "heartbeat": "2026-12-01T20:20:15.163446+00:00"
+      "run_id": null,
+      "reason": null,
+      "heartbeat": "2026-12-01T20:20:15.163446+00:00",
+      "previous_run_id": 46734133388,
+      "previous_stop": "cancelled browser setup; no API spend"
     },
     "release_ci": [
       46457009362,
@@ -1756,14 +1758,15 @@
       "ocr_issue": 106,
       "next": "verify exact head CI then merge and public assets; real nonfuel receipt; no new paid agent",
       "attribution": "success",
-      "browser": "failure: test locator matched intake and review status elements",
+      "browser": "cancelled during setup; attempt 2 requested; staging browser success on 731e642c",
       "prior_head": "6b9ce28ae0bd58d04155da8c2935225f078770e3",
       "prior_checks": {
         "static": "success",
         "attribution": "success",
         "browser": "failure: ambiguous role=status locator after review auto-load"
       },
-      "correction": "test-only: scope locator to receipt intake; no application or security change"
+      "correction": "test-only: scope locator to receipt intake; no application or security change",
+      "exact_browser_run": 46732510278
     },
     "v4_next_plan": {
       "sequence": [
@@ -2081,13 +2084,20 @@
     "v4_ocr_agent": {
       "pr": 107,
       "branch": "release/v4.0.2-ocr-20261201",
-      "prep": "15916c5e5d4d91b4e3032da67bb64014074057d8",
-      "launch": "731e642c5d9d11fa4fcb8e47d904c1e92f38576e",
+      "prep": "f4b4fd0513b2a8ed9efd4f96b4c8ce1981f30ecd",
+      "launch": "2bba49531400641feef360d9b31fff7e75ae1ddf",
       "session": "gi-receipt-ocr-20261201-01",
       "budget_estimate_usd": 8,
       "hotfix_pr": 105,
       "mode": "fixed bootstrap then existing V3.2 staging publisher",
-      "next": "verify worker run and checkpoint; after accepted OCR code, clean application PR without runner infrastructure, separately review quota migration and configure scan Edge; real fuel mapping remains separate"
+      "next": "verify worker run and checkpoint; after accepted OCR code, clean application PR without runner infrastructure, separately review quota migration and configure scan Edge; real fuel mapping remains separate",
+      "previous_run": 46734133388,
+      "recovery": "manual exact hotfix browser attempt 2; bounded auto retry on cancellation; unchanged staging tests reused",
+      "verified_staging_runs": [
+        46734133368,
+        46734133425,
+        46734133325
+      ]
     }
   },
   "recovery": {
@@ -2103,10 +2113,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "pr": 105,
-    "head": "2940095cbe580176bdb0e6331cacafaf189a2f57",
-    "agent_pr": 107,
-    "expected": "retry cancelled hotfix browser only; fresh trusted launch with same budget; recover one transient CI cancellation without API spend"
-  }
+  "target": null
 }
