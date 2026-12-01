@@ -456,8 +456,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           writing=true;select.disabled=true;for(const btn of controls.querySelectorAll('button'))btn.disabled=true;
           status.textContent='Išsaugoma…';
           try{
-            await rpc(method,{...args,...payload});
+            const result=await rpc(method,{...args,...payload});
             if(!live(stamp,uid)||!isStaff())return;
+            if(method==='gi_real_set_letter_enabled'&&result!==payload.p_enabled)throw Error('unconfirmed');
             await refresh();
             const updated=controls.querySelector('details');
             if(live(stamp,uid)&&updated){updated.open=choicesOpen;message(controls,'Prieiga atnaujinta serverio pusėje.');}
@@ -468,6 +469,18 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         message(controls,'Visa konkretaus objekto informacija, įskaitant konfidencialius duomenis. Tik skaitymas.');
         details.append(button('Išsaugoti pasirinktinę prieigą',()=>change('gi_real_set_partial_access',{p_categories:inputs.filter(x=>x.checked).map(x=>x.value)})),button('Atšaukti pasirinktinę prieigą',()=>change('gi_real_set_partial_access',{p_categories:[]})));
         controls.append(details,status);
+        const letterControls=node('div');controls.insertBefore(letterControls,status);
+        const current=()=>live(stamp,uid)&&isStaff()&&n===seq&&select.value===target;
+        try{
+          const saved=await rpc('gi_real_letter_access_state',args);
+          if(!current())return;
+          if(typeof saved!=='boolean')throw Error('unconfirmed');
+          const toggle=button(saved?'Atšaukti raštų rengimo leidimą':'Leisti rengti raštus',
+            ()=>{if(current())void change('gi_real_set_letter_enabled',{p_enabled:!saved});});
+          toggle.disabled=writing;
+          letterControls.append(toggle);
+          message(letterControls,'Leidimas galioja tik šiame objekte. Dar reikia dokumentų prieigos arba aktyvios užduoties šiame objekte. Leidimas nesuteikia teisės tvirtinti raštų.');
+        }catch{if(current())message(letterControls,'Nepavyko patikrinti raštų rengimo leidimo. Atnaujinkite kortelę.');}
       }catch{if(live(stamp,uid)&&n===seq)message(controls,'Nepavyko patikrinti prieigos. Pakeitimai negalimi.')}
     }
     select.addEventListener('change',refresh);

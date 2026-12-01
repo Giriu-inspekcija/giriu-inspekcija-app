@@ -1075,6 +1075,40 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert page.evaluate("cats.includes('contacts')")
         page.get_by_label('Kontaktai',exact=True).wait_for()
         assert page.get_by_label('Kontaktai',exact=True).is_checked()
+        # Staff controls read and change the exact flag, independently of other sharing.
+        page.evaluate("""() => {
+          const client=receiptFixtureClient,original=client.rpc;
+          let enabled=false;
+          window.letterGrantWrites=[];
+          client.rpc=async(name,args)=>{
+            if(!['gi_real_letter_access_state','gi_real_set_letter_enabled'].includes(name))return original(name,args);
+            if(!args.p_user&&name==='gi_real_letter_access_state')return {data:false,error:null};
+            if(!staff||!on||args.p_user!=='vol'||args.p_scope!=='incident'||args.p_target!=='event-id')throw Error('Unexpected letter grant scope');
+            if(name==='gi_real_letter_access_state')return {data:enabled,error:null};
+            letterGrantWrites.push(args);
+            if(letterGrantWrites.length===1)return {data:null,error:null};
+            enabled=args.p_enabled;
+            return {data:enabled,error:null};
+          };
+          window.restoreLetterGrantRpc=()=>{client.rpc=original;};
+        }""")
+        member=page.get_by_label('Pasirinkti savanorį')
+        member.select_option('')
+        member.select_option('vol')
+        grant_letters=page.get_by_role('button',name='Leisti rengti raštus',exact=True)
+        revoke_letters=page.get_by_role('button',name='Atšaukti raštų rengimo leidimą',exact=True)
+        grant_letters.click()
+        page.get_by_text('Nepavyko patvirtinti pakeitimo. Atnaujinkite ir bandykite dar kartą.',exact=True).wait_for()
+        assert revoke_letters.count()==0 and grant_letters.is_enabled()
+        grant_letters.click()
+        revoke_letters.click()
+        grant_letters.wait_for()
+        scope_args={'p_user':'vol','p_scope':'incident','p_target':'event-id'}
+        assert page.evaluate('letterGrantWrites')==[
+            {**scope_args,'p_enabled':True},{**scope_args,'p_enabled':True},{**scope_args,'p_enabled':False}]
+        assert page.evaluate("!full && cats.includes('contacts')")
+        page.evaluate('restoreLetterGrantRpc()')
+        print('PASS scoped letter enablement '+engine.name+' grant, revoke and unconfirmed write')
         revoke_work=page.get_by_role('button',name='Atšaukti užduotį',exact=True)
         page.evaluate('on=false')
         revoke_work.click()
