@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "42e5d2b539b6d56eea0ea755e5ae80aa6360cae4",
+    "agent_target": "d90995021288a10cc14df47171c11827fedd48cd",
     "api_max_usd": 50.5,
     "api_reserved_usd": 46.52,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
-      "head": "42e5d2b539b6d56eea0ea755e5ae80aa6360cae4",
+      "head": "d90995021288a10cc14df47171c11827fedd48cd",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 71,
       "limit_calls": 77,
       "reserved_cents": 4652,
@@ -191,7 +191,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:56:53.107893+00:00",
+      "heartbeat": "2026-12-01T01:57:10.162714+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -200,7 +200,7 @@
       ],
       "block_name": "Project registry integration and migration readiness",
       "model_seconds": 2516.8,
-      "candidate_head": "42e5d2b539b6d56eea0ea755e5ae80aa6360cae4",
+      "candidate_head": "d90995021288a10cc14df47171c11827fedd48cd",
       "last_ci": [
         {
           "id": 46557037632,
@@ -212,8 +212,8 @@
       "ci_seconds": 7797.199999999999,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "bba3f1fe236a6704207375897125e097cc82b5a5",
-      "pending_parent": "42e5d2b539b6d56eea0ea755e5ae80aa6360cae4",
-      "pending_commit": "d90995021288a10cc14df47171c11827fedd48cd",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
@@ -261,9 +261,9 @@
       },
       "retry_count": 1,
       "partial_next": {
-        "head": "42e5d2b539b6d56eea0ea755e5ae80aa6360cae4",
+        "head": "d90995021288a10cc14df47171c11827fedd48cd",
         "block": "Project registry integration and migration readiness",
-        "feedback": "\nAuthor incomplete: Adds a private synthetic project registry and an exact-ID lookup scoped to the caller’s existing submit or review permission. Missing, inactive, and disputed mappings return no project, and database constraints reject duplicate external IDs and duplicate project bindings. The slice adds isolation assertions and documents the migration review and restore plan. Existing UUID-based receipt intake and delivery are unchanged; this is not a production migration or live Drive integration.\nContinue: Bind Workspace receipt intake and delivery claim/advance to the authoritative mapping and seed the affected disposable fixtures. Add assertions that a previously valid receipt cannot be replayed, claimed, or advanced after its mapping becomes inactive or disputed. Then run the exact-head synthetic journeys and isolated restore, verifying the restored mapping constraints, grants, and closed-gate behavior.\nAuthor incomplete: The synthetic registry lookup failed closed, but Workspace intake and project discovery still trusted a UUID route without checking the registry. This slice requires an active mapping for both operations, including receipt replay, while preserving the existing UUID API and legacy expense flows. It adds a disposable regression for inactive and disputed mappings. Worker enforcement and restore verification remain unfinished.\nContinue: Pin each delivery to the external registry ID accepted at intake and require that same active binding in both claim and advance. Seed the other disposable Workspace route fixtures and test that an inactive or disputed mapping blocks a previously claimable receipt and prevents an already leased receipt from advancing. Extend isolated restore assertions for mapping constraints, grants, and closed-gate behavior, update the candidate documentation, and have the orchestrator run the exact-head synthetic journeys and restore.\nAuthor incomplete: Workspace intake already checks the registry, but worker claim and advance still trusted the receipt route alone. This slice makes both worker operations require and lock an active project mapping. The synthetic regression checks that disabling or disputing only the mapping blocks a queued claim and an existing lease, without changing either delivery.\nContinue: Pin the external registry ID on each delivery at intake and require that exact binding on replay, claim, and advance. Add a regression showing that a different active key for the same project cannot resume an older delivery. Seed the remaining disposable Workspace route fixtures, update the candidate documentation, and add isolated restore assertions for registry constraints, grants, and closed-gate behavior. Then have the orchestrator run the exact-head synthetic journeys and restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified."
+        "feedback": "ants, and closed-gate behavior.\nAuthor incomplete: The synthetic registry lookup failed closed, but Workspace intake and project discovery still trusted a UUID route without checking the registry. This slice requires an active mapping for both operations, including receipt replay, while preserving the existing UUID API and legacy expense flows. It adds a disposable regression for inactive and disputed mappings. Worker enforcement and restore verification remain unfinished.\nContinue: Pin each delivery to the external registry ID accepted at intake and require that same active binding in both claim and advance. Seed the other disposable Workspace route fixtures and test that an inactive or disputed mapping blocks a previously claimable receipt and prevents an already leased receipt from advancing. Extend isolated restore assertions for mapping constraints, grants, and closed-gate behavior, update the candidate documentation, and have the orchestrator run the exact-head synthetic journeys and restore.\nAuthor incomplete: Workspace intake already checks the registry, but worker claim and advance still trusted the receipt route alone. This slice makes both worker operations require and lock an active project mapping. The synthetic regression checks that disabling or disputing only the mapping blocks a queued claim and an existing lease, without changing either delivery.\nContinue: Pin the external registry ID on each delivery at intake and require that exact binding on replay, claim, and advance. Add a regression showing that a different active key for the same project cannot resume an older delivery. Seed the remaining disposable Workspace route fixtures, update the candidate documentation, and add isolated restore assertions for registry constraints, grants, and closed-gate behavior. Then have the orchestrator run the exact-head synthetic journeys and restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified.\nAuthor incomplete: This slice records the authoritative external registry ID on each new Workspace delivery and requires the same ID on replay. The regression replaces the registry key while keeping the project UUID, route, membership, and gate unchanged: the old receipt must be rejected, a new receipt must succeed, and restoring the original key must make the original replay valid again. Legacy expense APIs are unchanged. Worker enforcement is still incomplete.\nContinue: Require the pinned external ID in both worker claim and advance, and extend the replacement-key regression to cover a queued receipt and an existing lease. Check and seed the remaining disposable Workspace route fixtures, add isolated restore assertions for registry constraints, grants, and closed-gate behavior, and update the migration notes. Have the orchestrator run the exact-head synthetic journeys and isolated restore. Live registry and Drive mapping, physical-device checks, and real-archive validation remain unverified."
       },
       "v3_metrics": {
         "blocks": {
