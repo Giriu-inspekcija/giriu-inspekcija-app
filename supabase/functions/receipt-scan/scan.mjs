@@ -122,6 +122,25 @@ export function createReceiptScanHandler({enabled = false, authenticate, authori
   };
 }
 
+// The caller must supply the reviewed scope check; there is no permissive default.
+export function createReceiptScanRuntime({enabled, url, publicKey, apiKey, model, authorize, fetchImpl, cryptoImpl} = {}) {
+  const disabled = () => createReceiptScanHandler();
+  const token = value => typeof value === 'string' && value.length > 0 && !/[^\x21-\x7e]/.test(value);
+  if (enabled !== true || typeof authorize !== 'function' || typeof fetchImpl !== 'function' ||
+      typeof url !== 'string' || typeof publicKey !== 'string' || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(publicKey) ||
+      !token(apiKey) || !token(model)) return disabled();
+  let origin;
+  try { origin = new URL(url); } catch { return disabled(); }
+  if (origin.protocol !== 'https:' || origin.username || origin.password ||
+      origin.pathname !== '/' || origin.search || origin.hash) return disabled();
+  const supabase = {url: origin.origin, publicKey, fetchImpl};
+  return createReceiptScanHandler({enabled: true, authorize, cryptoImpl,
+    authenticate: createSupabaseAuthenticator(supabase),
+    reserve: createSupabaseReceiptReservation(supabase),
+    scan: createOpenAIReceiptScanner({apiKey, model, fetchImpl}),
+  });
+}
+
 export function createSupabaseAuthenticator({url, publicKey, fetchImpl}) {
   const endpoint = new URL('/auth/v1/user', url);
   return async jwt => {
