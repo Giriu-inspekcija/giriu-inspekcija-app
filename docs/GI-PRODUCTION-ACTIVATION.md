@@ -67,3 +67,7 @@ the exact subject principal in this pool. Enable STS, IAM Credentials, Sheets an
 Grant that service account Contributor on the accounting drive and edit on the approved
 personal travel workbook only. Do not assign project-wide roles or domain-wide delegation.
 Verify token exchange, destination permissions and duplicate-free replay before activation.
+
+
+### Independent activation (receipt-only release)
+The existing singleton now has two default-false flags: `enabled` (resident cases, letters and evidence) and `expenses_enabled` (expense membership, receipt intake, original storage and delivery/recovery). Keep `enabled=false` for #30 NO-GO. Open `expenses_enabled` only after private project/member/route configuration and verified worker/recovery preconditions. For rollback set both false, pause recovery and disable the worker. Receipt-only members get the expense workspace without case discovery or case controls. Verify both directions of isolation, including server-side denial of case creation, evidence reads and discovery while expenses are enabled. The changed schema must pass an exact-head migration rehearsal/acceptance before any production apply.

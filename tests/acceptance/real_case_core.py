@@ -13,7 +13,7 @@ def exercise_real_case_core(chief):
         # Test that exact migration, not a second CREATE TABLE transaction.
         assert migration.read_bytes()==source.read_bytes()
         assert sql("SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261201123612'")=='1'
-        assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled")=='1'
+        assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled AND NOT expenses_enabled")=='1'
         assert sql("SELECT count(*) FROM storage.buckets WHERE id IN ('gi-real-receipts','gi-real-evidence') AND NOT public")=='2'
     else:
         subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',str(source)],check=True)
@@ -38,7 +38,7 @@ def exercise_real_case_core(chief):
         rpc('gi_real_create_case',params,t,deny)
         assert rows('gi_real_cases',t,'select=id')==[]
     # The production default is closed. Only local SQL opens this fixture.
-    sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
+    sql("UPDATE private.gi_real_case_gate SET enabled=true,expenses_enabled=true WHERE singleton")
     case=rpc('gi_real_create_case',params,coord)
     assert rpc('gi_real_create_case',params,chief)==case
     rpc('gi_real_create_case',dict(params,p_title='Conflicting title'),other,deny)
@@ -498,10 +498,24 @@ def exercise_real_case_core(chief):
     sql(f"UPDATE private.gi_real_project_registry SET state='ambiguous',project_id=NULL WHERE external_id='{key_b}'")
     assert resolve(key_b,'submit',outsider) is None
     assert resolve(key_a,'submit',fresh)==project
-    sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    sql("UPDATE private.gi_real_case_gate SET expenses_enabled=false WHERE singleton")
     assert resolve(key_a,'submit',fresh) is None and resolve(key_a,'review',other) is None
-    sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
+    assert rpc('gi_real_workspace_enabled',{},chief) is True
+    assert rpc('gi_real_expense_workspace_enabled',{},fresh) is False
+    sql("UPDATE private.gi_real_case_gate SET expenses_enabled=true,enabled=false WHERE singleton")
+    try:
+        assert resolve(key_a,'submit',fresh)==project and resolve(key_a,'review',other)==project
+        assert rpc('gi_real_expense_workspace_enabled',{},fresh) is True
+        assert rpc('gi_real_expense_workspace_enabled',{},chief) is False
+        assert rpc('gi_real_workspace_enabled',{},chief) is False
+        assert rows('gi_real_cases',chief,'select=id')==[]
+        assert rpc('gi_real_my_work',{},outsider)==[]
+        rpc('gi_real_create_case',params,chief,deny)
+        assert not http.get(paths['event'],headers=headers(fresh),timeout=10).ok
+    finally:
+        sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
     assert resolve(key_a,'submit',fresh)==project
+    print('PASS independent expense gate: receipt members remain scoped and sensitive case access remains closed',flush=True)
     # Use an invented opaque ID at the upper bound; keep the restore fixtures unchanged.
     mixed_key='QA_Registry:Fixture.v1'.ljust(180,'x')
     sql(f"UPDATE private.gi_real_project_registry SET external_id='{mixed_key}' WHERE external_id='{key_a}'")
@@ -806,10 +820,10 @@ def exercise_real_case_core(chief):
     try:
         assert vehicles(other)==[{'vehicle_id':reviewer_vehicle,'label':'Synthetic reviewer vehicle'}]
         assert vehicles(fresh)==author_choices
-        sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+        sql("UPDATE private.gi_real_case_gate SET enabled=false,expenses_enabled=false WHERE singleton")
         assert vehicles(fresh)==[] and vehicles(other)==[]
     finally:
-        sql(f"UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton; "
+        sql(f"UPDATE private.gi_real_case_gate SET enabled=true,expenses_enabled=true WHERE singleton; "
             f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
     assert vehicles(fresh)==author_choices
     print('PASS Workspace vehicle choices isolate owners and require active vehicles, routes and an open gate',flush=True)
@@ -1203,13 +1217,13 @@ def exercise_real_case_core(chief):
         finally:
             sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{unrelated}','{nonmember}','synthetic-registry-route-b')")
         assert rpc(workspace_projects,{},outsider)==[unrelated]
-        sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+        sql("UPDATE private.gi_real_case_gate SET enabled=false,expenses_enabled=false WHERE singleton")
         try:
             assert resolve(key_b,'submit',outsider) is None
             assert rpc(workspace_projects,{},outsider)==[]
             rpc(workspace_submit,second_route,outsider,{403})
         finally:
-            sql("UPDATE private.gi_real_case_gate SET enabled=true WHERE singleton")
+            sql("UPDATE private.gi_real_case_gate SET enabled=true,expenses_enabled=true WHERE singleton")
         # Read after reopening: the closed gate would hide an unintended expense.
         assert expenses(outsider,unrelated,second_route['p_id'])==[]
         assert rpc(workspace_projects,{},outsider)==[unrelated]
@@ -1465,7 +1479,7 @@ def exercise_real_case_core(chief):
         download=http.get(url,headers=headers(fresh),timeout=10)
         assert download.ok and download.content==original
 
-    sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
+    sql("UPDATE private.gi_real_case_gate SET enabled=false,expenses_enabled=false WHERE singleton")
     assert reviews(chief)==[]
     rpc(review_rpc,dict(review,p_request=str(uuid.uuid4())),chief,{403})
     rpc(review_rpc,followup,chief,{403})

@@ -861,7 +861,8 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                 }
                 data=on;
               }
-              if(name==='gi_real_my_expense_projects'&&on){
+              if(name==='gi_real_expense_workspace_enabled')data=(on||window.expenseOnly===true)&&['expense-reviewer','expense-volunteer'].includes(uid);
+              if(name==='gi_real_my_expense_projects'&&(on||window.expenseOnly===true)){
                 if(uid==='expense-reviewer'&&staff)data=[
                   {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:false,can_review:true},
                   {project_id:'00000000-0000-4000-8000-000000000002',label:'Synthetic review only',can_submit:false,can_review:true}];
@@ -1756,7 +1757,12 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         page.evaluate("on=false; ui.open()")
         page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
         assert expenses.count()==0
-        page.evaluate("ui.clear()")
+        page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
+        page.get_by_role('heading',name='Čekiai ir išlaidos',exact=True).wait_for()
+        expenses.wait_for()
+        assert page.get_by_role('heading',name='Atvejai ir įvykiai',exact=True).count()==0
+        assert page.evaluate("!calls.some(([name])=>['gi_real_scope_list','gi_real_my_work','gi_real_create_case'].includes(name))")
+        page.evaluate("window.expenseOnly=false; ui.clear()")
         assert page.locator('#root').inner_text()==''
         # Test the existing review and work contracts together on a narrow viewport.
         mobile=browser.new_page(viewport={'width':375,'height':667},timezone_id='Europe/Vilnius')

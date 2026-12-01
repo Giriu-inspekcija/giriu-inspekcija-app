@@ -11,6 +11,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   const live=(stamp,uid)=>enabled&&stamp===epoch&&user()?.id===uid;
   const clear=()=>{closeMap();epoch++;selected=null;cursor=null;query='';enabled=false;writing=false;root.replaceChildren()};
   async function gate(){try{return await rpc('gi_real_workspace_enabled')===true}catch{return false}}
+  async function expenseGate(){try{return await rpc('gi_real_expense_workspace_enabled')===true}catch{return false}}
+  async function available(){return await gate()||await expenseGate()}
   const sourceURL=x=>{
     const id=encodeURIComponent(x.external_id);
     if(!/^[A-Za-z0-9_-]{5,180}$/.test(x.external_id))return null;
@@ -1089,7 +1091,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             request={args:{...fields,p_id:uuid()},receipt,workspace};
           }
           if(!active())return;
-          const allowed=await gate();if(!active())return;
+          const allowed=await expenseGate();if(!active())return;
           if(!allowed){status.textContent='Darbo vieta šiuo metu neaktyvi. Užklausa nesiųsta.';return}
           retry=request;
           const {args,receipt}=request;
@@ -1139,8 +1141,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
   }
   async function open(){
     closeMap();const stamp=++epoch,uid=user()?.id;selected=null;cursor=null;enabled=false;root.replaceChildren();
-    if(!await gate()||stamp!==epoch||user()?.id!==uid){if(stamp===epoch)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
-    enabled=true;const box=section('Atvejai ir įvykiai');root.append(box);
+    const cases=await gate(), expenses=cases||await expenseGate();
+    if(!expenses||stamp!==epoch||user()?.id!==uid){if(stamp===epoch&&user()?.id===uid)message(root,'Atvejų darbo vieta šiuo metu neaktyvi.');return}
+    enabled=true;
+    if(!cases){
+      const expenseBox=section('Čekiai ir išlaidos');root.append(expenseBox);
+      expenseBox.append(button('Atnaujinti darbo vietą',()=>{if(live(stamp,uid))void open();}));
+      expenseSection(stamp,uid);return;
+    }
+    const box=section('Atvejai ir įvykiai');root.append(box);
     box.append(button('Atnaujinti darbo vietą',()=>{if(live(stamp,uid))void open();}));
     if(!isStaff())void personalWork(stamp,uid);
     expenseSection(stamp,uid);
@@ -1168,5 +1177,5 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     form.addEventListener('submit',e=>{e.preventDefault();load(true)});
     await load(true);
   }
-  return {clear,gate,open,refresh:()=>selected?detail(selected):open()};
+  return {clear,gate:available,open,refresh:()=>selected?detail(selected):open()};
 };

@@ -5,7 +5,8 @@
 BEGIN;
 CREATE TABLE private.gi_real_case_gate (
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
-  enabled boolean NOT NULL DEFAULT false
+  enabled boolean NOT NULL DEFAULT false,
+  expenses_enabled boolean NOT NULL DEFAULT false
 );
 INSERT INTO private.gi_real_case_gate(singleton) VALUES(true);
 ALTER TABLE private.gi_real_case_gate ENABLE ROW LEVEL SECURITY;
@@ -472,12 +473,20 @@ ALTER TABLE private.gi_real_expense_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE private.gi_real_expenses ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.gi_real_expense_projects,private.gi_real_expense_members,private.gi_real_expenses FROM PUBLIC,anon,authenticated;
 
+-- Separate financial activation from the resident-case gate.
+CREATE FUNCTION private.gi_real_expenses_enabled() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $
+ SELECT auth.uid() IS NOT NULL AND (SELECT private.gi_access_session_ok())
+   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND expenses_enabled)
+$;
+REVOKE ALL ON FUNCTION private.gi_real_expenses_enabled() FROM PUBLIC,anon,authenticated,service_role;
+
 CREATE FUNCTION private.gi_real_expense_access(p_project uuid,p_permission text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
-  SELECT private.gi_real_cases_enabled() IS TRUE
+  SELECT private.gi_real_expenses_enabled() IS TRUE
     AND CASE p_permission
       WHEN 'submit' THEN private.gi_role() IN ('volunteer','admin','coordinator')
-      WHEN 'review' THEN private.gi_real_staff() IS TRUE
+      WHEN 'review' THEN private.gi_role() IN ('admin','coordinator')
       ELSE false END
     AND EXISTS(SELECT 1 FROM private.gi_real_expense_members m
       WHERE m.project_id=p_project AND m.user_id=auth.uid() AND m.permission=p_permission)
@@ -520,7 +529,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
       private.gi_real_expense_access(p.id,'submit') IS TRUE AS can_submit,
       private.gi_real_expense_access(p.id,'review') IS TRUE AS can_review
     FROM private.gi_real_expense_projects p
-    WHERE (SELECT private.gi_real_cases_enabled()) IS TRUE
+    WHERE (SELECT private.gi_real_expenses_enabled()) IS TRUE
       AND EXISTS(SELECT 1 FROM private.gi_real_expense_members m
         WHERE m.project_id=p.id AND m.user_id=(SELECT auth.uid()))
   )
@@ -534,6 +543,12 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
 $$;
 REVOKE ALL ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_my_expense_projects(),public.gi_real_my_expense_projects() TO authenticated;
+CREATE FUNCTION public.gi_real_expense_workspace_enabled() RETURNS boolean
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $
+ SELECT EXISTS(SELECT 1 FROM private.gi_real_my_expense_projects())
+$;
+REVOKE ALL ON FUNCTION public.gi_real_expense_workspace_enabled() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.gi_real_expense_workspace_enabled() TO authenticated;
 
 CREATE FUNCTION private.gi_real_submit_expense_receipt(p_project uuid,p_id uuid,p_amount_eur_cents integer,
   p_purpose text,p_receipt_base64 text,p_mime text,p_filename text,p_request_compensation boolean) RETURNS uuid
@@ -1031,7 +1046,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
    JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
      AND m.state='active'
    WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
-     AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+     AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND expenses_enabled)
      AND d.attempt_count<5
      AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=clock_timestamp())
        OR (d.state IN ('processing','drive_stored') AND d.lease_until<=clock_timestamp()))
@@ -1072,7 +1087,7 @@ BEGIN
    lease_until=CASE WHEN p_next='drive_stored' THEN d.lease_until END
  WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
    AND d.lease_id=p_lease AND d.lease_until>clock_timestamp()
-   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND expenses_enabled)
    AND EXISTS(SELECT 1 FROM private.gi_real_project_registry m
      WHERE (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
        AND m.state='active' FOR SHARE OF m)
@@ -1157,7 +1172,7 @@ BEGIN
  JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
  JOIN private.gi_real_expense_members s ON (s.project_id,s.user_id)=(d.project_id,e.author_id) AND s.permission='submit'
  JOIN public.gi_profiles u ON u.id=e.author_id
- JOIN private.gi_real_case_gate g ON g.singleton AND g.enabled
+ JOIN private.gi_real_case_gate g ON g.singleton AND g.expenses_enabled
  WHERE (d.project_id,d.receipt_id,e.author_id)=(p_project,p_receipt,p_owner)
    AND m.state='active'
    AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
@@ -1302,7 +1317,7 @@ BEGIN
  JOIN public.gi_profiles u ON u.id=e.author_id
  WHERE d.project_id=p_project AND e.author_id=p_owner AND d.route_key=p_route AND d.registry_external_id=p_registry
    AND m.state='active' AND u.registration_state='active' AND u.role IN ('volunteer','admin','coordinator')
-   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND expenses_enabled)
    AND NOT EXISTS(SELECT 1 FROM private.gi_access_controls a WHERE a.user_id=u.id AND a.suspended)
    AND d.attempt_count<5
    AND (d.state='submitted' OR d.state='retry' OR d.lease_id IS NOT NULL)
@@ -1350,7 +1365,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
      JOIN private.gi_real_expense_members s
        ON (s.project_id,s.user_id)=(d.project_id,e.author_id) AND s.permission='submit'
      JOIN public.gi_profiles u ON u.id=e.author_id
-     JOIN private.gi_real_case_gate g ON g.singleton AND g.enabled
+     JOIN private.gi_real_case_gate g ON g.singleton AND g.expenses_enabled
      WHERE e.receipt_object=p_name AND a.auth_user_id=auth.uid() AND m.state='active'
        AND d.state IN ('processing','drive_stored') AND d.lease_until>clock_timestamp()
        AND d.workspace_drive_target IS NOT NULL
