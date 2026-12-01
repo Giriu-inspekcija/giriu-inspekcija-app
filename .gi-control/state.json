@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v31-20261201-08",
-  "mode": "manual",
-  "phase": "authorize-v31-staging-only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": null,
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -11,8 +11,8 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "V3.0 launch: verify isolated restore, finish letters and registry; separate verified release",
-    "primary_head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
+    "next": "V3.1: complete letters and registry with bounded context recovery; separate verified release",
+    "primary_head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
     "stacked_head": null,
     "runs": [
       {
@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+    "agent_target": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
     "api_max_usd": 50.5,
     "api_reserved_usd": 39.65,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -65,10 +65,10 @@
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
-      "session": "gi-v30-20261201-07",
-      "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+      "session": "gi-v31-20261201-08",
+      "head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "blocked",
+      "phase": "authorized-v31",
       "used_calls": 61,
       "limit_calls": 77,
       "reserved_cents": 3965,
@@ -172,12 +172,12 @@
       "complete": false,
       "prior_calls": 29,
       "prior_estimated_reserved_cents": 2521,
-      "authorization": "2026-12-01 owner explicitly requested V3 resume; 57/77 reserved, 20 remaining; same $50.50 ceiling and 04:30 Vilnius deadline",
-      "previous_run": 46536943030,
+      "authorization": "2026-12-01 owner explicitly requested V3.1 resume and adaptive reasoning; 61/77 reserved, 16 maximum remaining; same $50.50 estimated ceiling and 04:30 Vilnius deadline",
+      "previous_run": 46550577545,
       "block_index": 6,
-      "reason": "request byte cap; narrow functional context",
-      "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:18:28.051629+00:00",
+      "reason": null,
+      "run_id": null,
+      "heartbeat": "2026-12-01T01:25:00Z",
       "launch_ci": [
         46550577230,
         46550577352,
@@ -186,7 +186,7 @@
       ],
       "block_name": "Authorized official letters and related work",
       "model_seconds": 2111.4,
-      "candidate_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+      "candidate_head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
       "last_ci": [
         {
           "id": 46551567746,
@@ -265,7 +265,7 @@
           }
         }
       },
-      "prior_failure": "Exact run 46548476434 restored 27 objects then snapshot mismatch; diagnostic missed Restore mismatch marker"
+      "prior_failure": "Local request byte cap 350000 before API reservation on letters block; six accepted blocks retained"
     },
     "release_ci": [
       46457009362,
@@ -936,6 +936,209 @@
           "release_limitations": "No physical phone, live Google Workspace, or production deployment was tested. Production still requires a separately reviewed migration, provisioned worker identity and destination mappings, durable file and row allocations, and deployment preflight. Do not apply the disposable SQL fixture to production."
         },
         "retry_count": 1
+      },
+      {
+        "session": "gi-v30-20261201-07",
+        "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+        "base": "bce56ba54aae4476bdc508b034110637459d9056",
+        "phase": "blocked",
+        "used_calls": 61,
+        "limit_calls": 77,
+        "reserved_cents": 3965,
+        "limit_cents": 5050,
+        "input_tokens": 3485908,
+        "output_tokens": 123393,
+        "blocks": [
+          {
+            "block": "Pilot map point clearing and compact permit information",
+            "status": "accepted-synthetic",
+            "head": "32e175b38cf5e054bec18d9d2180012e7dae06c1",
+            "ci": [
+              46511864202,
+              46511872316,
+              46511879095,
+              46511885724
+            ],
+            "criteria": [
+              "P0a",
+              "P0b",
+              "P0c"
+            ]
+          },
+          {
+            "block": "Private receipt storage backend",
+            "status": "accepted-synthetic",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+            "ci": [
+              46516523052,
+              46516424269,
+              46517498075,
+              46517505275
+            ],
+            "criteria": [
+              "F1",
+              "F2",
+              "F4a"
+            ],
+            "reconciled_review": true,
+            "review_note": "Prior independent review explicitly found all three criteria met; inspected exact SQL/REST test diff and confirmed final CI. SHA-256 duplicate flag is a client claim, not server-verified. No production authorization."
+          },
+          {
+            "block": "Private receipt storage mobile workflow",
+            "status": "accepted-synthetic",
+            "head": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
+            "ci": [
+              46536942993,
+              46536943292,
+              46536943063,
+              46536943001
+            ],
+            "criteria": [
+              "F3",
+              "F4b"
+            ]
+          },
+          {
+            "block": "Receipt Workspace accounting delivery",
+            "status": "accepted-synthetic",
+            "head": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
+            "ci": [
+              46540087724,
+              46540093446,
+              46540098763,
+              46540103815
+            ],
+            "criteria": [
+              "D1",
+              "D2",
+              "D3"
+            ]
+          },
+          {
+            "block": "Receipt Workspace mobile submission and durable delivery status",
+            "status": "accepted-synthetic",
+            "head": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
+            "ci": [
+              46546661213,
+              46546735269
+            ],
+            "criteria": [
+              "D4",
+              "D5"
+            ]
+          },
+          {
+            "block": "Receipt originals backup and restore",
+            "status": "accepted-synthetic",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+            "ci": [
+              46551567746,
+              46551572131,
+              46551576714,
+              46551581239
+            ],
+            "criteria": [
+              "F4c"
+            ]
+          }
+        ],
+        "complete": false,
+        "prior_calls": 29,
+        "prior_estimated_reserved_cents": 2521,
+        "authorization": "2026-12-01 owner explicitly requested V3 resume; 57/77 reserved, 20 remaining; same $50.50 ceiling and 04:30 Vilnius deadline",
+        "previous_run": 46536943030,
+        "block_index": 6,
+        "reason": "request byte cap; narrow functional context",
+        "run_id": 46550577545,
+        "heartbeat": "2026-12-01T01:18:28.051629+00:00",
+        "launch_ci": [
+          46550577230,
+          46550577352,
+          46550577271,
+          46550577191
+        ],
+        "block_name": "Authorized official letters and related work",
+        "model_seconds": 2111.4,
+        "candidate_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+        "last_ci": [
+          {
+            "id": 46551567746,
+            "name": "Synthetic pilot static contract checks",
+            "result": "success",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec"
+          },
+          {
+            "id": 46551572131,
+            "name": "Pilot user journeys",
+            "result": "success",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec"
+          },
+          {
+            "id": 46551576714,
+            "name": "GI automatic project attribution acceptance",
+            "result": "success",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec"
+          },
+          {
+            "id": 46551581239,
+            "name": "GI isolated encrypted backup and restore acceptance",
+            "result": "success",
+            "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec"
+          }
+        ],
+        "ci_seconds": 7308,
+        "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
+        "block_base": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+        "pending_parent": null,
+        "pending_commit": null,
+        "final_ci": [
+          {
+            "id": 46516523052,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46516424269,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517498075,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          },
+          {
+            "id": 46517505275,
+            "result": "success",
+            "head": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05"
+          }
+        ],
+        "last_review": {
+          "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+          "block": "Receipt originals backup and restore",
+          "criteria": {
+            "F4c": {
+              "verdict": "met",
+              "reference": "Exact-head CI run 46551581239 passed the encrypted restore into a second disposable Supabase. In tests/acceptance/isolated_restore_smoke.sh, real_case_snapshot checks the private bucket, finalized JPEG/PNG/PDF metadata, Storage RLS and policy definitions, and legacy inline receipt hashes on both stacks. The manifest check requires every finalized receipt to have a nonzero size and matching SHA-256, then hashes the bytes downloaded from the restored stack. The test also verifies anonymous download denial and reviewer denial with the full gate closed, without opening it.",
+              "gap": ""
+            }
+          },
+          "summary": "The isolated restore preserved new private Storage originals and legacy inline receipts. The full real-case gate remained closed.",
+          "release_limitations": "Evidence is limited to synthetic tests on disposable Supabase. Production backup and restore, live Workspace integration, and physical devices were not tested."
+        },
+        "retry_count": 1,
+        "partial_next": null,
+        "v3_metrics": {
+          "blocks": {
+            "Receipt originals backup and restore": {
+              "review_requests": 2,
+              "review_returns": 1,
+              "developer_requests": 2,
+              "review_accepts": 1
+            }
+          }
+        },
+        "prior_failure": "Exact run 46548476434 restored 27 objects then snapshot mismatch; diagnostic missed Restore mismatch marker"
       }
     ],
     "v22_prep": "9510dcb7b990929ef8dd8b96a1712ca64d241618",
@@ -951,15 +1154,17 @@
     "v25_prep": "ac7180ec002976d3895df2b0f4cd4008e845b7b3",
     "v25_launch": "02bfda26d3a9252555fc5b677228c7b7c129ab01",
     "handover": {
-      "from": 46536943030,
-      "session": "gi-v30-20261201-07",
+      "from": 46550577545,
+      "session": "gi-v31-20261201-08",
       "phase": "authorized",
-      "old_head": "9ee717ae4146a6b0e52ad98790781896ae0f6ace",
-      "launch": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
-      "reason": "Owner authorized V3.0 diagnostic recovery and deferred incomplete reviews"
+      "old_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
+      "launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+      "reason": "Owner authorized V3.1 context and reasoning recovery"
     },
     "v30_prep": "18938bc8c9e4c4554288db0507faca3ff7c0bf3b",
-    "v30_launch": "d740cd3bbf964626cccfef87e1fba5c09c2934ed"
+    "v30_launch": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
+    "v31_prep": "e9e14c4c770fdc1a5fab23975c0c6c1e3b618fbe",
+    "v31_launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8"
   },
   "recovery": {
     "previous_owner": "auto-20261130-035747-ccdf29ff5f81",
@@ -973,11 +1178,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T01:25:00Z",
-  "target": {
-    "pr": 94,
-    "old_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-    "launch": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
-    "production": false
-  }
+  "started_at": null,
+  "target": null
 }
