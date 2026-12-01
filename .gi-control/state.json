@@ -58,20 +58,20 @@
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
     "api_max_usd": 50.5,
-    "api_reserved_usd": 37.05,
+    "api_reserved_usd": 37.7,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
     "agent_paused": false,
-    "remaining_api_calls": 20,
+    "remaining_api_calls": 19,
     "watch_pr": 97,
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v30-20261201-07",
       "head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-start",
-      "used_calls": 57,
+      "phase": "api-reserved",
+      "used_calls": 58,
       "limit_calls": 77,
-      "reserved_cents": 3705,
+      "reserved_cents": 3770,
       "limit_cents": 5050,
       "input_tokens": 3257815,
       "output_tokens": 118420,
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": null,
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:09:56.480397+00:00",
+      "heartbeat": "2026-12-01T01:10:10.285857+00:00",
       "launch_ci": [
         46550577230,
         46550577352,
@@ -247,7 +247,11 @@
       "retry_count": 1,
       "partial_next": null,
       "v3_metrics": {
-        "blocks": {}
+        "blocks": {
+          "Receipt originals backup and restore": {
+            "review_requests": 1
+          }
+        }
       },
       "prior_failure": "Exact run 46548476434 restored 27 objects then snapshot mismatch; diagnostic missed Restore mismatch marker"
     },
