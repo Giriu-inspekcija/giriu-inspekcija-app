@@ -933,7 +933,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       project.setAttribute('aria-label','Projektas');
       project.append(node('option','Pasirinkite projektą',{value:''}));
       for(const p of projects)project.append(node('option',p.label,{value:p.project_id}));
-      if(projects.length===1){project.value=projects[0].project_id;project.querySelector(`option[value="${projects[0].project_id}"]`).defaultSelected=true;}
+      if(projects.length===1){project.value=projects[0].project_id;project.options[1].defaultSelected=true;}
       const picker=field('Čekio nuotrauka arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
       message(form,'Pasirinkite nuotrauką, fotografuokite, jei įrenginys siūlo kamerą, arba pasirinkite PDF. Iki 10 MiB. Originalas nekeičiamas.');
       const amount=field('Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));
