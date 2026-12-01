@@ -1,0 +1,45 @@
+name: GI bounded API development session
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: gi-api-development-20261130
+  cancel-in-progress: false
+jobs:
+  develop:
+    # Owner explicitly authorized staging-only resume; independent email delivery still pending.
+    # Owner-authorized V2 staging only; exact trigger and preflight before API calls.
+    # Owner-authorized bounded recovery after verified v3.8.2 release.
+    if: github.event.pull_request.number == 103 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v4.0-activation-20261201' && github.event.before == '0000000000000000000000000000000000000000' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run fixed bounded publisher (never execute proposed code)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GI_ACTIVATION_PREP_HEAD: '0000000000000000000000000000000000000000'
+          GI_ACTIVATION_LAUNCH_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m py_compile scripts/gi-bounded-api-worker.py
+          python3 scripts/gi-bounded-api-worker.py --self-test
+          python3 scripts/gi-ci-diagnostics.py --self-test
+          bash -n tests/acceptance/isolated_restore_smoke.sh
+          for attempt in 1 2 3; do
+            rc=0
+            python3 scripts/gi-bounded-api-worker.py || rc=$?
+            if [ "$rc" -eq 0 ]; then exit 0; fi
+            if [ "$rc" -ne 75 ] || [ "$attempt" -eq 3 ]; then exit "$rc"; fi
+            echo "Recoverable infrastructure interruption; resuming durable checkpoint (attempt $((attempt+1)))"
+            sleep 30
+          done
