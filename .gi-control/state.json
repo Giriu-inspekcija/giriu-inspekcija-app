@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v4.0.1-public-verified-v4.0.2-agent",
+  "status": "held",
+  "owner": "work-girius-v2-activation-20261202",
+  "mode": "manual",
+  "phase": "girius-relay-preparation",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -57,7 +57,7 @@
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "7a973eb7480f62b67daec57f7e68a0790266b155",
-    "api_max_usd": 8.0,
+    "api_max_usd": 8,
     "api_reserved_usd": 7.8,
     "agent_deadline": null,
     "agent_paused": false,
@@ -2200,6 +2200,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T22:25:24.619Z",
+  "target": "Girius relay PRs staging only"
 }
