@@ -771,15 +771,35 @@ def exercise_real_case_core(chief):
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     queued,=expenses(other,expense_id=routed['p_id'])
     assert queued['delivery']['state']=='submitted'
+    leased_id=str(uuid.uuid4())
+    assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
+    claim='private.gi_real_claim_receipt_delivery'
+    advance='private.gi_real_advance_receipt_delivery'
+    sql(f"DO $$ BEGIN IF {claim}('{project}','{leased_id}')->>'state' IS DISTINCT FROM 'processing' "
+        "THEN RAISE EXCEPTION 'Active registry binding must allow claim'; END IF; END $$;")
+    leased,=expenses(other,expense_id=leased_id)
+    assert leased['delivery']['state']=='processing'
+    advance_call=(f"{advance}('{project}','{leased_id}',(SELECT lease_id "
+                  f"FROM private.gi_real_receipt_delivery WHERE project_id='{project}' AND receipt_id='{leased_id}' "
+                  "AND lease_until>clock_timestamp()),'drive_stored','synthetic_registry_file')")
     for changes in ("state='inactive'", "state='ambiguous',project_id=NULL"):
         sql(f"UPDATE private.gi_real_project_registry SET {changes} WHERE external_id='{key_a}'")
         assert rpc(workspace_projects,{},fresh)==[]
         rpc(workspace_submit,routed,fresh,{403})
         rpc(workspace_submit,blocked,fresh,{403})
+        sql(f"DO $$ BEGIN IF {claim}('{project}','{routed['p_id']}') IS NOT NULL "
+            "THEN RAISE EXCEPTION 'Revoked registry binding allowed claim'; END IF; "
+            f"IF {advance_call} IS DISTINCT FROM false "
+            "THEN RAISE EXCEPTION 'Revoked registry binding allowed advance'; END IF; END $$;")
         assert expenses(other,expense_id=blocked['p_id'])==[]
         assert expenses(other,expense_id=routed['p_id'])==[queued]
+        assert expenses(other,expense_id=leased_id)==[leased]
     sql(f"UPDATE private.gi_real_project_registry SET state='active',project_id='{project}' "
         f"WHERE external_id='{key_a}'")
+    sql(f"DO $$ BEGIN IF {advance_call} IS DISTINCT FROM true "
+        "THEN RAISE EXCEPTION 'Reactivated registry binding must allow the live lease'; END IF; END $$;")
+    assert expenses(other,expense_id=leased_id)[0]['delivery']['state']=='drive_stored'
+    print('PASS Workspace registry blocks worker claim and leased advance for inactive and ambiguous bindings',flush=True)
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     assert expenses(other,expense_id=routed['p_id'])==[queued]
