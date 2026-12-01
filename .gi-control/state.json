@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "642e25ea1ce8a9228358be4983f80281ac8e6705",
+    "agent_target": "abc602ffb7379750d4767dd270745bdfb2b34d74",
     "api_max_usd": 71.84,
     "api_reserved_usd": 65.94,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
+      "head": "abc602ffb7379750d4767dd270745bdfb2b34d74",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 94,
       "limit_calls": null,
       "reserved_cents": 6594,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:16:36.349160+00:00",
+      "heartbeat": "2026-12-01T11:16:49.356049+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 3882.9999999999995,
-      "candidate_head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
+      "candidate_head": "abc602ffb7379750d4767dd270745bdfb2b34d74",
       "last_ci": [
         {
           "id": 46633397299,
@@ -138,8 +138,8 @@
       "ci_seconds": 9659.299999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "642e25ea1ce8a9228358be4983f80281ac8e6705",
-      "pending_commit": "abc602ffb7379750d4767dd270745bdfb2b34d74",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
@@ -165,7 +165,11 @@
         "release_limitations": "No physical phone, live Workspace, or production deployment was verified. The trusted release operator must generate and rehearse the recorded migration, verify the approved backup and restore, configure the restricted Google identity, Drive/root and actual Sheet template, then perform controlled live and device checks before opening the gate."
       },
       "retry_count": 1,
-      "partial_next": null,
+      "partial_next": {
+        "head": "abc602ffb7379750d4767dd270745bdfb2b34d74",
+        "block": "Production receipt worker and final activation integration",
+        "feedback": "Concrete independent reviewer gaps:\nB1 missing: The SQL function `gi_real_claim_due_original` can lease due work, but no separate trusted recovery runtime consumes that lease and completes delivery. The only executable path requires the submitter's JWT for authorization and private Storage reads and always starts by claiming the receipt itself.\nB2 missing: Production intake cannot create that shared journey linkage: `gi_real_submit_workspace_receipt` generates a fresh journey UUID for every distinct fuel receipt, and `gi_real_receipt_delivery.journey_id` is unique. Two receipts for the same confirmed journey therefore get different Sheets markers and append separate rows. The adapter fixture bypasses this constraint by supplying the same journey ID to both receipts.\nB3 missing: After confirming the submission ID, the routed mobile form resets and reports intake success without invoking `receipt-workspace`; the browser test does not assert an authenticated call for that exact receipt. SQL persists retry timing and supports bounded claims, but no executable poller processes due receipts independently of the browser. `GI-PRODUCTION-ACTIVATION.md` documents the direct Edge settings and migration handoff, but leaves recovery setup unfinished and does not specify the fuel target configuration, including the tab, header row, approved headers, and fingerprint.\nAuthor incomplete: Implemented the B2 intake linkage for multiple fuel receipts on one confirmed journey. Intake can now link a distinct receipt to an existing journey only when the owner, project, pinned registry and route, vehicle, purpose, and confirmed travel all match. Receipt dates, litres, and originals remain receipt-specific; matching travel details alone never merge journeys.\nContinue: Implement the scheduler-only recovery handler that consumes a due SQL lease and reads the exact private Storage object without the submitter’s JWT. Then wire mobile journey reuse and the authenticated Edge call after confirmed intake, add browser assertions for both, and complete the activation handoff."
+      },
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
