@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "3c4d4ccfe4638b2ed35aa7ac8f7e3c68ad98277d",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "tested",
+      "phase": "partial-continue",
       "used_calls": 80,
       "limit_calls": null,
       "reserved_cents": 5260,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:24:14.180600+00:00",
+      "heartbeat": "2026-12-01T10:24:24.042932+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -118,7 +118,8 @@
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
-            "developer_requests": 1
+            "developer_requests": 1,
+            "deferred_reviews": 1
           }
         }
       },
