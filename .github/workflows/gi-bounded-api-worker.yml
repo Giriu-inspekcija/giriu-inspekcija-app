@@ -12,7 +12,7 @@ jobs:
     # Owner explicitly authorized staging-only resume; independent email delivery still pending.
     # Owner-authorized V2 staging only; exact trigger and preflight before API calls.
     # Owner-authorized bounded recovery after verified v3.8.2 release.
-    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '0000000000000000000000000000000000000000' && github.run_attempt == 1
+    if: github.event.pull_request.number == 94 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feat/stage2c-case-management-20261129' && github.event.before == '1d765797ce68665b01722ea77aaa5ae73aa6f47f' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 180
     permissions:
@@ -28,7 +28,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-          GI_V32_PREP_HEAD: '0000000000000000000000000000000000000000'
+          GI_V32_PREP_HEAD: 'f1f6505d0dbb429cfbde8a22a57d147047c74ae6'
           GI_V32_LAUNCH_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           python3 -m py_compile scripts/gi-bounded-api-worker.py
