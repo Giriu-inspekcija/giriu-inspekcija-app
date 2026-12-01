@@ -96,6 +96,47 @@ WHERE n.nspname IN ('public', 'private') AND left(c.relname, 8) = 'gi_real_'
   AND c.relkind IN ('r', 'p')
 ORDER BY n.nspname COLLATE "C", c.relname COLLATE "C"
 \gexec
+DO $receipts$
+BEGIN
+  IF NOT EXISTS (SELECT FROM storage.buckets WHERE id = 'gi-real-receipts'
+      AND public IS FALSE AND file_size_limit = 10485760
+      AND allowed_mime_types @> ARRAY['image/jpeg','image/png','application/pdf']
+      AND allowed_mime_types <@ ARRAY['image/jpeg','image/png','application/pdf']) THEN
+    RAISE EXCEPTION 'Expected private receipt Storage bucket and upload limits';
+  END IF;
+  IF (SELECT count(DISTINCT receipt_mime) FROM private.gi_real_expenses
+      WHERE receipt_object IS NOT NULL AND receipt_size > 0) <> 3 THEN
+    RAISE EXCEPTION 'Expected finalized JPEG, PNG and PDF Storage originals from the synthetic journey';
+  END IF;
+  IF EXISTS (
+    SELECT FROM private.gi_real_expenses e
+    LEFT JOIN private.gi_real_receipt_reservations r ON r.object_name = e.receipt_object
+    LEFT JOIN storage.objects o ON o.bucket_id = 'gi-real-receipts' AND o.name = e.receipt_object
+    WHERE e.receipt_object IS NOT NULL AND (
+      (r.project_id,r.id,r.author_id,r.filename,r.mime_type,r.byte_count,r.claimed_sha256)
+        IS DISTINCT FROM (e.project_id,e.id,e.author_id,e.receipt_filename,e.receipt_mime,e.receipt_size,e.receipt_claimed_sha256)
+      OR o.metadata->>'size' IS DISTINCT FROM e.receipt_size::text
+      OR o.metadata->>'mimetype' IS DISTINCT FROM e.receipt_mime)
+  ) THEN
+    RAISE EXCEPTION 'Finalized receipt reservation or Storage metadata mismatch';
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid = 'storage.objects'::regclass)
+     OR (SELECT count(*) FROM pg_policies WHERE schemaname = 'storage' AND tablename = 'objects'
+         AND policyname IN ('gi_real_receipt_insert','gi_real_receipt_insert_guard',
+           'gi_real_receipt_download','gi_real_receipt_read_guard','gi_real_receipt_update_guard',
+           'gi_real_receipt_delete_guard','gi_real_receipt_anon_guard')) <> 7 THEN
+    RAISE EXCEPTION 'Receipt Storage RLS or scoped policies are missing';
+  END IF;
+END;
+$receipts$;
+SELECT 'storage-policy', to_jsonb(p) FROM pg_policies p
+WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
+ORDER BY p.policyname COLLATE "C";
+SELECT 'receipt-access-function', p.oid::regprocedure, md5(pg_get_functiondef(p.oid)), p.proacl
+FROM pg_proc p WHERE p.pronamespace = 'private'::regnamespace AND p.proname IN (
+  'gi_real_receipt_upload_allowed','gi_real_receipt_download_allowed','gi_real_expense_access',
+  'gi_real_cases_enabled','gi_real_staff')
+ORDER BY p.proname COLLATE "C";
 -- Hash the stored originals themselves, independently of the generated digest column.
 SELECT 'receipt-original', project_id, id, octet_length(receipt_bytes),
        encode(pg_catalog.sha256(receipt_bytes), 'hex')
@@ -117,6 +158,13 @@ psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
   SELECT jsonb_object_agg(object_name, uploaded_bytes)
   FROM public.gi_real_evidence WHERE uploaded_at IS NOT NULL AND uploaded_bytes > 0
 " > "$tmp/real-case-evidence.json"
+
+# Bind the archive inventory to finalized receipt records, not to draft uploads.
+psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
+  SELECT jsonb_object_agg(receipt_object, jsonb_build_object(
+    'size', receipt_size, 'sha256', encode(receipt_claimed_sha256, 'hex')))
+  FROM private.gi_real_expenses WHERE receipt_object IS NOT NULL
+" > "$tmp/real-case-receipts.json"
 
 # Export precisely the five database components used by the live backup.
 supabase db dump --db-url "$source_db" --role-only -f "$tmp/snapshot/roles.sql"
@@ -186,11 +234,27 @@ for table in gi_access_controls gi_access_events; do
 done
 test "$(psql "$target_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('private.gi_access_controls'::regclass,'private.gi_access_events'::regclass)")" = "t"
 GI_SUPABASE_URL="$target_api" GI_SUPABASE_SERVICE_ROLE_KEY="$target_key" \
- python3 - "$tmp/snapshot/storage-export/storage-manifest.json" "$tmp/real-case-evidence.json" <<'PY'
+ python3 - "$tmp/snapshot/storage-export/storage-manifest.json" "$tmp/real-case-evidence.json" "$tmp/real-case-receipts.json" <<'PY'
 import hashlib,json,os,sys
 from urllib.parse import quote
 import requests
 manifest=json.load(open(sys.argv[1],encoding='utf-8'))
+with open(sys.argv[3],encoding='utf-8') as f:
+    receipts=json.load(f)
+if not isinstance(receipts,dict) or not receipts:
+    raise SystemExit('Expected finalized synthetic receipt Storage originals')
+receipt_keys=set()
+for item in manifest['objects']:
+    if item['bucket']!='gi-real-receipts' or item['key'] not in receipts:
+        continue
+    original=receipts[item['key']]
+    if (item['key'] in receipt_keys or item['size']<=0 or item['size']!=original['size']
+            or item['sha256']!=original['sha256']):
+        raise SystemExit('Duplicate receipt original or manifest size/SHA-256 mismatch')
+    receipt_keys.add(item['key'])
+if receipt_keys!=set(receipts):
+    raise SystemExit('Storage backup is missing finalized receipt originals')
+# The existing restored-object GET loop checks actual bytes against these manifest hashes.
 with open(sys.argv[2],encoding='utf-8') as f:
     expected=json.load(f)
 if not isinstance(expected,dict) or len(expected)<5:
