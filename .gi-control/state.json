@@ -68,7 +68,7 @@
       "session": "gi-v30-20261201-07",
       "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-accepted",
+      "phase": "block-start",
       "used_calls": 61,
       "limit_calls": 77,
       "reserved_cents": 3965,
@@ -174,17 +174,17 @@
       "prior_estimated_reserved_cents": 2521,
       "authorization": "2026-12-01 owner explicitly requested V3 resume; 57/77 reserved, 20 remaining; same $50.50 ceiling and 04:30 Vilnius deadline",
       "previous_run": 46536943030,
-      "block_index": 5,
+      "block_index": 6,
       "reason": null,
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:18:11.610414+00:00",
+      "heartbeat": "2026-12-01T01:18:19.185563+00:00",
       "launch_ci": [
         46550577230,
         46550577352,
         46550577271,
         46550577191
       ],
-      "block_name": "Receipt originals backup and restore",
+      "block_name": "Authorized official letters and related work",
       "model_seconds": 2111.4,
       "candidate_head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
       "last_ci": [
@@ -215,7 +215,7 @@
       ],
       "ci_seconds": 7308.0,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
-      "block_base": "7f10e733dc5d1cea5755f0ddaae037ed89428c02",
+      "block_base": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
       "pending_parent": null,
       "pending_commit": null,
       "final_ci": [
