@@ -1263,6 +1263,88 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         first_task.wait_for()
         assert letters.count()==0
 
+        # Keep the case visible while toggling only the volunteer's effective letter permission.
+        page.evaluate("""() => {
+          const client=receiptFixtureClient,original=client.rpc;
+          let own=null;
+          window.volunteerLetterAccess=true;window.volunteerLetterWrites=[];
+          const foreign={...letter,incident_id:'event-id'};
+          client.rpc=async(name,a)=>{
+            if(!['gi_real_letter_access_state','gi_real_scope_letters','gi_real_letter_change'].includes(name))return original(name,a);
+            if(name==='gi_real_letter_change')volunteerLetterWrites.push(a);
+            if(staff||uid!=='letter-volunteer'||a.p_scope!=='incident'||a.p_target!=='event-id'||Object.hasOwn(a,'p_user'))throw Error('Wrong volunteer or scope');
+            if(name==='gi_real_letter_access_state')return {data:volunteerLetterAccess,error:null};
+            if(!volunteerLetterAccess)throw Error('Revoked letter access');
+            if(name==='gi_real_scope_letters'){
+              // Deliberately inject foreign rows to test the UI filter independently of REST RLS.
+              return {data:[{...foreign,letter_id:'staff-draft',action:'save',subject:'Hidden staff draft'},
+                {...foreign,letter_id:'staff-submitted',action:'submit',subject:'Hidden staff submission'},...(own?[own]:[])],error:null};
+            }
+            if(!own&&a.p_action==='save'&&a.p_revision===0){
+              own={letter_id:a.p_letter,incident_id:'event-id',author_id:uid,action:'save',revision:1,
+                recipient:a.p_recipient,subject:a.p_subject,body:a.p_body};
+              return {data:1,error:null};
+            }
+            if(!own||a.p_action!=='submit'||a.p_letter!==own.letter_id||a.p_revision!==1||
+               [a.p_recipient,a.p_subject,a.p_body,a.p_note].some(v=>v!==null))throw Error('Unexpected volunteer transition');
+            if(own.action==='save'){
+              own={...own,action:'submit',revision:2,request:JSON.stringify(a)};
+              return {data:null,error:{message:'Synthetic acknowledgement lost after submit'}};
+            }
+            if(own.request!==JSON.stringify(a))throw Error('Volunteer retry changed');
+            return {data:2,error:null};
+          };
+          window.restoreVolunteerLetterRpc=()=>{client.rpc=original;};
+        }""")
+        page.evaluate('ui.refresh()')
+        draft_title='Kurti rašto juodraštį'
+        letters.locator('summary').and_(letters.get_by_text(draft_title,exact=True)).click()
+        assert letters.get_by_text('Hidden staff',exact=False).count()==0
+        assert letters.get_by_text('Grąžinti taisyti',exact=True).count()==0
+        assert letters.get_by_text('Patvirtinti v',exact=False).count()==0
+        letters.get_by_label('Adresatas',exact=True).fill('Fictional municipality')
+        letters.get_by_label('Tema',exact=True).fill('Synthetic volunteer letter')
+        letters.get_by_label('Rašto tekstas',exact=True).fill('Synthetic volunteer draft body')
+        letters.get_by_role('button',name=draft_title,exact=True).click()
+        letters.get_by_text('Synthetic volunteer letter · Juodraštis',exact=True).click()
+        assert letters.get_by_text('Synthetic volunteer draft body',exact=True).is_visible()
+        saved,=page.evaluate('volunteerLetterWrites')
+        assert UUID(saved['p_letter']).version==4 and UUID(saved['p_request']).version==4
+        assert saved=={'p_scope':'incident','p_target':'event-id','p_letter':saved['p_letter'],
+                       'p_request':saved['p_request'],'p_revision':0,'p_action':'save',
+                       'p_recipient':'Fictional municipality','p_subject':'Synthetic volunteer letter',
+                       'p_body':'Synthetic volunteer draft body','p_note':None}
+        letters.locator('summary').and_(letters.get_by_text(submit_letter,exact=True)).click()
+        submit_own=letters.get_by_role('button',name=submit_letter,exact=True)
+        denied=letters.get_by_text('Raštų rengimo leidimas nepatvirtintas. Pakeitimai neišsaugoti.',exact=True)
+        page.evaluate('volunteerLetterAccess=false')
+        submit_own.click()
+        denied.wait_for()
+        assert page.evaluate('volunteerLetterWrites')==[saved]
+        page.evaluate('volunteerLetterAccess=true')
+        submit_own.click()
+        retry.wait_for()
+        first_submit=page.evaluate('volunteerLetterWrites')[-1]
+        assert UUID(first_submit['p_request']).version==4 and first_submit['p_request']!=saved['p_request']
+        assert first_submit=={**saved,'p_request':first_submit['p_request'],'p_revision':1,'p_action':'submit',
+                              'p_recipient':None,'p_subject':None,'p_body':None}
+        page.evaluate('volunteerLetterAccess=false')
+        retry.click()
+        denied.wait_for()
+        assert page.evaluate('volunteerLetterWrites')==[saved,first_submit]
+        page.evaluate('volunteerLetterAccess=true')
+        retry.click()
+        letters.get_by_text('Synthetic volunteer letter · Pateikta peržiūrai',exact=True).click()
+        assert page.evaluate('volunteerLetterWrites')==[saved,first_submit,first_submit]
+        assert letters.get_by_text('Hidden staff',exact=False).count()==0
+        assert letters.get_by_text('Patvirtinti v',exact=False).count()==0
+        assert letters.get_by_text('Grąžinti taisyti',exact=True).count()==0
+        assert letters.get_by_text(submit_letter,exact=True).count()==0
+        page.evaluate('volunteerLetterAccess=false; ui.refresh()')
+        assert letters.count()==0 and first_task.is_visible()
+        page.evaluate('restoreVolunteerLetterRpc()')
+        print('PASS scoped volunteer letters '+engine.name+' own draft and submit, hidden staff controls, no revoked writes or retry')
+
         # The narrow viewport stays in effect. Staff alone do not get the expense UI.
         page.evaluate("staff=true; uid='staff-without-expense-membership'; ui.open()")
         assert page.get_by_role('heading',name='Išlaidos',exact=True).count()==0

@@ -438,6 +438,58 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     box.append(items,more,status);await load();
   }
 
+  async function volunteerLetters(scope,stamp,uid){
+    const scoped={p_scope:scope.scope_kind,p_target:scope.id};
+    const active=()=>live(stamp,uid)&&!isStaff();
+    const permitted=()=>rpc('gi_real_letter_access_state',scoped).catch(()=>false);
+    if(!active()||await permitted()!==true||!active())return;
+    const box=section('Oficialūs raštai'),items=node('div'),status=node('p','',{role:'status'});
+    const labels={save:'Juodraštis',submit:'Pateikta peržiūrai',return:'Grąžinta taisyti',approve:'Patvirtinta (nepasirašyta)'};
+    const fields=(x={})=>[
+      {key:'recipient',label:'Adresatas',max:240,value:x.recipient},
+      {key:'subject',label:'Tema',max:180,value:x.subject},
+      {key:'body',label:'Rašto tekstas',max:12000,multiline:true,value:x.body}
+    ];
+    const form=(parent,label,action,id,revision,inputs=[])=>mutationForm(parent,label,inputs,
+      'gi_real_letter_change',(v,request)=>({...scoped,p_letter:id,p_request:request,p_revision:revision,
+        p_action:action,p_recipient:v.recipient??null,p_subject:v.subject??null,p_body:v.body??null,p_note:null}),
+      ()=>detail(scope),stamp,uid,scoped);
+    let cursor=null,loaded=false;
+    const more=button('Rodyti daugiau raštų',()=>load());more.hidden=true;
+    message(box,'Čia galite rengti ir pateikti tik savo raštus. Pateikimas peržiūrai rašto neišsiunčia.');
+    box.append(items,more,status);root.append(box);
+    async function load(initial=false){
+      if(!active()||more.disabled)return;
+      more.disabled=true;status.textContent='Įkeliama…';
+      try{
+        if(!initial){
+          const allowed=await permitted();
+          if(!active())return;
+          if(allowed!==true){box.remove();return;}
+        }
+        const page=await rpc('gi_real_scope_letters',{...scoped,p_after:cursor});
+        if(!active())return;
+        if(!Array.isArray(page))throw Error('Invalid letter list');
+        if(!loaded){form(box,'Kurti rašto juodraštį','save',uuid(),0,fields());loaded=true;}
+        for(const x of page){
+          const inScope=scoped.p_scope==='incident'?x.incident_id===scope.id:x.case_id===scope.id&&x.incident_id===null;
+          if(x.author_id!==uid||!inScope||!Object.hasOwn(labels,x.action))continue;
+          const card=node('details',null,{className:'card'});items.append(card);
+          card.append(node('summary',x.subject+' · '+labels[x.action]));
+          message(card,'Adresatas: '+x.recipient);
+          const body=node('p',x.body);body.style.whiteSpace='pre-wrap';body.style.overflowWrap='anywhere';card.append(body);
+          if(x.note)message(card,'Peržiūros pastaba: '+x.note);
+          if(x.action==='save'||x.action==='return')form(card,'Išsaugoti naują versiją','save',x.letter_id,x.revision,fields(x));
+          if(x.action==='save')form(card,'Pateikti šią išsaugotą versiją peržiūrai','submit',x.letter_id,x.revision);
+        }
+        cursor=page.at(-1)?.letter_id??cursor;more.hidden=page.length<12;
+        status.textContent=items.childElementCount?'':'Savo raštų šiame objekte nėra.';
+      }catch{if(active()){status.textContent='Nepavyko įkelti oficialių raštų.';more.hidden=false;}}
+      finally{if(active())more.disabled=false;}
+    }
+    await load(true);
+  }
+
   async function sharing(box,scope,stamp,uid){
     if(!isStaff())return;
     const people=volunteers();if(!people.length){message(box,'Nėra tinkamų aktyvių savanorių.');return}
