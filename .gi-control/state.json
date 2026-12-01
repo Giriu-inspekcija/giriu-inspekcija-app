@@ -68,7 +68,7 @@
       "session": "gi-v32-20261201-09",
       "head": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "block-accepted",
+      "phase": "final-ci",
       "used_calls": 79,
       "limit_calls": null,
       "reserved_cents": 5184,
@@ -207,7 +207,7 @@
       "block_index": 7,
       "reason": null,
       "run_id": 46561056530,
-      "heartbeat": "2026-12-01T02:38:04.355893+00:00",
+      "heartbeat": "2026-12-01T02:38:13.141108+00:00",
       "launch_ci": [
         46561056491,
         46561056376,
