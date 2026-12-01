@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "reviewed",
+      "phase": "block-accepted",
       "used_calls": 67,
       "limit_calls": 77,
       "reserved_cents": 4392,
@@ -167,6 +167,20 @@
           "criteria": [
             "F4c"
           ]
+        },
+        {
+          "block": "Authorized official letters and related work",
+          "status": "accepted-synthetic",
+          "head": "bba3f1fe236a6704207375897125e097cc82b5a5",
+          "ci": [
+            46555346598,
+            46555351838
+          ],
+          "criteria": [
+            "L1",
+            "L2",
+            "L3"
+          ]
         }
       ],
       "complete": false,
@@ -177,7 +191,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:46:52.407513+00:00",
+      "heartbeat": "2026-12-01T01:47:03.445900+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
