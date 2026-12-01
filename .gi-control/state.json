@@ -68,7 +68,7 @@
       "session": "gi-v25-20261201-06",
       "head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "testing",
+      "phase": "tested",
       "used_calls": 44,
       "limit_calls": 77,
       "reserved_cents": 2860,
@@ -150,7 +150,7 @@
       "block_index": 4,
       "reason": null,
       "run_id": 46536943030,
-      "heartbeat": "2026-12-01T00:03:34.491907+00:00",
+      "heartbeat": "2026-12-01T00:07:55.847679+00:00",
       "launch_ci": [
         46536942993,
         46536943292,
@@ -162,19 +162,19 @@
       "candidate_head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c",
       "last_ci": [
         {
-          "id": 46541090372,
+          "id": 46542003493,
           "name": "Synthetic pilot static contract checks",
           "result": "success",
-          "head": "9f0f2bb369f4966a6ce23fcf5139b52b52b05183"
+          "head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c"
         },
         {
-          "id": 46541095279,
+          "id": 46542008751,
           "name": "Pilot user journeys",
           "result": "success",
-          "head": "9f0f2bb369f4966a6ce23fcf5139b52b52b05183"
+          "head": "c6bc12ef4a4d57219ecd45d32da07f95b1a0a17c"
         }
       ],
-      "ci_seconds": 5000.700000000001,
+      "ci_seconds": 5255.6,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "6193e731653bfbf6a4891e8d6b7a9fba2be25720",
       "pending_parent": null,
