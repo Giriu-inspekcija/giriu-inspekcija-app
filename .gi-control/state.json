@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "versme-resumed-girius-event-control",
+  "status": "held",
+  "owner": "business-girius-16b7de38-46759927413-1",
+  "mode": "auto",
+  "phase": "girius-v2-claimed",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -57,7 +57,7 @@
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
-    "api_max_usd": 16.0,
+    "api_max_usd": 16,
     "api_reserved_usd": 10.4,
     "agent_deadline": null,
     "agent_paused": false,
@@ -2222,7 +2222,15 @@
       "signal_pr": 108,
       "relay_pr": 109,
       "main": "023c63c7831a8e26d4943a129a9d0c7050308722",
-      "latest_verified_worker": 46737539128
+      "latest_verified_worker": 46737539128,
+      "pending": {
+        "owner": "business-girius-16b7de38-46759927413-1",
+        "source": "event",
+        "key": "46759927413:1",
+        "effect": "staging",
+        "commit": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
+        "result": "worker_failure"
+      }
     }
   },
   "recovery": {
@@ -2237,6 +2245,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T22:54:18.393Z",
+  "target": {
+    "pr": 107,
+    "commit": "d6241d05538dd98f3ea0dd476d1d89423f34890a"
+  }
 }
