@@ -6,7 +6,7 @@ const js=readFileSync(new URL('../pilot/incident-location.js',import.meta.url),'
 const start=js.indexOf('  function attribute('),end=js.indexOf('  function protectionText(');
 assert.ok(start>=0&&end>start);
 const ctx={};
-vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;',ctx);
+vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;this.district=describeDistrict;',ctx);
 test('VMU regional division uses the official murp_pav field case-insensitively',()=>{
  assert.equal(ctx.region([{murp_kod:14,murp_pav:'Panevėžio RP'}]),'Panevėžio RP');
  assert.equal(ctx.region([{MURP_KOD:'14',MURP_PAV:'Panevėžio RP'},{murp_pav:'Panevėžio RP'}]),'Panevėžio RP');
@@ -35,4 +35,16 @@ test('live public VMT regional boundary response contains a division name', {ski
   console.log('VMU public fields:',Object.keys(rows[0]),'region:',result);
   assert.ok(!/^(Nenustatyta|Pavadinimas nepateiktas|RP kodas:)/.test(result),'Expected an actual division name');
  }
+});
+
+test('forestry district resolves names and codes separately from regional division',()=>{
+ assert.equal(ctx.district([{gir_pav:'Synthetic girininkija'}]),'Synthetic girininkija');
+ assert.equal(ctx.district([{GIR_PAV:'Synthetic A'},{girininkija:'Synthetic B'}]),'Synthetic A / Synthetic B');
+ assert.equal(ctx.district([{gir_kod:'14'}]),'Girininkijos kodas: 14');
+ assert.equal(ctx.district([{murp_pav:'Not a district'}]),'Pavadinimas nepateiktas');
+ assert.equal(ctx.district([]),'Nenustatyta');
+ assert.match(js,/MapServer\/2\/query/);
+ assert.match(js,/setInfo\('forestInfoDistrict',describeDistrict\(rows\)\)/);
+ const html=readFileSync(new URL('../pilot/index.html',import.meta.url),'utf8');
+ assert.match(html,/Girininkijos teritorija<\/dt><dd id="forestInfoDistrict"/);
 });

@@ -178,10 +178,16 @@
   }
   function notice(msg, error = false) {
     const el = $('notice');
+    $('workspaceRetry').hidden=true;
     if(!msg) {el.hidden = true; return;}
     el.textContent = msg;
     el.classList.toggle('error', !!error);
     el.hidden = false;
+  }
+  function recoverWorkspace(error){
+    const network=/load failed|failed to fetch|networkerror|timeout|fetch failed/i.test(error?.message||String(error));
+    notice(network?'Nutrūko ryšys. Pabandykite prisijungti prie interneto ir paspauskite „Bandyti dar kartą“.':'Nepavyko atnaujinti duomenų. Pabandykite dar kartą.',true);
+    $('workspaceRetry').hidden=false;
   }
   function toast(msg,error=false){
     const el=$('actionToast');
@@ -215,7 +221,7 @@
     :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
   let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
   function showLoggedOut() {
-    $('authLoading').hidden=true;feedbackRetry=null;
+    $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
     thread.clear();if($('decision').open)$('decision').close('cancel');
@@ -250,7 +256,7 @@
   // Account access checks fail closed, including in acceptance tests.
   async function checkAccessState(){
     const actor=currentUser?.id;
-    const state=await client.rpc('gi_my_access_state');
+    let state;try{state=await client.rpc('gi_my_access_state');}catch(error){state={error};}
     if(currentUser?.id!==actor)return false;
     if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
       $('workspace').hidden=true;
@@ -384,6 +390,8 @@
       $('documentsNav').hidden=!canWriteDocuments();
       $('realCasesNav').hidden=!(await realCases.gate());
       if(currentUser?.id!==actor)return false;
+      const moduleLabel=realCases.navigationLabel?.()||'Išlaidos';
+      $('realCasesNav').textContent=moduleLabel;$('realCasesSection').setAttribute('aria-label',moduleLabel);panelTitles.realCases=moduleLabel;
       if($('realCasesNav').hidden)realCases.clear();
       openPanel(activePanel);
       $('activateMaster').hidden = true;
@@ -526,17 +534,18 @@
       $('workspace').hidden=false;
       restoreWorkspaceUi(uiState);thread.restore();
       if(activePanel==='realCases')await realCases.refresh();
+      if(!$('workspaceRetry').hidden)notice('');
       return true;
     } catch(error) {
       if(currentUser?.id!==actor)return false;
       if(expiredSession(error)){endExpiredSession();return false;}
       incidentLocation.closeView();
-      notice('Nepavyko atnaujinti: ' + (error?.message || String(error)), true);
+      recoverWorkspace(error);
       return false;
     } finally {loading=false;finish();}
   }
 
-  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',realCases:'Atvejai',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
+  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',realCases:'Išlaidos',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
   let feedbackOrigin='feedback', feedbackVisibleCount=4, feedbackShowResolved=false, feedbackQuickOrigin='tasks';
   function openPanel(name) {
     if(!['tasks','time','incidents','realCases','documents','team','feedback'].includes(name))name='tasks';
@@ -1243,7 +1252,7 @@
     if(check.error){
       $('appView').hidden=true;
       $('authView').hidden=true;
-      notice('Nepavyko patikrinti paskyros: '+check.error.message,true);
+      recoverWorkspace(check.error);
       return;
     }
     if(check.data===true && !googleLogin){
@@ -1606,6 +1615,13 @@
   }
   $('switchAccount').addEventListener('click',switchAccount);
   $('logout').addEventListener('click',switchAccount);
+  $('workspaceRetry').addEventListener('click',async()=>{
+    if(!currentUser||loading||signInFlight)return;
+    const retry=$('workspaceRetry');retry.disabled=true;
+    try{if($('appView').hidden)await onSignIn();else await refreshWorkspace();}
+    catch(error){if(currentUser)recoverWorkspace(error);}
+    finally{retry.disabled=false;}
+  });
   $('refresh').addEventListener('click',async()=>{
     if(loading)return;
     const done=busy($('refresh'),'…');
@@ -2557,7 +2573,7 @@
     // Focus and visibility events often fire together; don't repeat full data loads.
     if(Date.now()-lastAutoRefreshAt<60000 || loading)return;
     // A native date picker can blur the window; replacing its card discards the edit.
-    if(mutationInFlight || feedbackSending || document.querySelector('#taskList details[open]') ||
+    if(mutationInFlight || feedbackSending || (activePanel==='realCases'&&realCases.hasDraft?.()) || document.querySelector('#taskList details[open]') ||
        document.activeElement?.closest('#workspace form,#documentList [data-body]') || document.querySelector('#documentList textarea[data-dirty]'))return;
     lastAutoRefreshAt=Date.now();
     refreshWorkspace();
@@ -2568,7 +2584,7 @@
       if(event==='SIGNED_OUT'&&!passwordRecovery)setTimeout(showLoggedOut,0);
       if(event==='SIGNED_IN'&&session?.user&&!currentUser&&!passwordRecovery)setTimeout(onSignIn,0);
     });
-    onSignIn().catch(e=>{if(!passwordRecovery)showLoggedOut();notice('Prisijungimo klaida: '+e.message,true);});
+    onSignIn().catch(e=>{if(passwordRecovery)return;if(currentUser&&!expiredSession(e)){recoverWorkspace(e);return;}showLoggedOut();notice('Prisijungimo klaida. Bandykite dar kartą.',true);});
     // Avoid expensive all-table polling at larger volunteer counts.
     // Refresh on return to the app, plus a conservative 3-minute visible-session fallback.
     document.addEventListener('visibilitychange',()=>{

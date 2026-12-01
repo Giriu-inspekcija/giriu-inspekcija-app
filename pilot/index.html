@@ -412,10 +412,10 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.1</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
-<div id="notice" class="notice" role="status" aria-live="polite" hidden></div><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
+<div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
 <section id="authLoading" class="card" role="status" aria-live="polite"><b>Atidaroma darbo vieta…</b><p class="small">Tikrinamas prisijungimas.</p></section>
 <section id="authView" hidden>
  <h1 id="authTitle">Prisijungimas</h1>
@@ -509,7 +509,7 @@ body.map-lock{overflow:hidden}
     <button type="button" data-nav="tasks" aria-current="page">Darbai</button>
     <button type="button" data-nav="time">Valandos</button>
     <button type="button" data-nav="incidents">Įvykiai</button>
-    <button type="button" data-nav="realCases" id="realCasesNav" hidden>Atvejai</button>
+    <button type="button" data-nav="realCases" id="realCasesNav" hidden>Išlaidos</button>
     <button type="button" data-nav="documents" id="documentsNav" hidden>Dokumentai</button>
     <button type="button" data-nav="team" id="teamNav" hidden>Komanda</button>
     <button type="button" data-nav="feedback">Pastabos</button>
@@ -689,7 +689,7 @@ body.map-lock{overflow:hidden}
           <section id="forestInfoCard" hidden aria-label="Miško informacija">
             <details id="forestMainDetails" class="forest-block forest-main">
               <summary><span id="forestInfoTitle"></span><strong id="forestInfoGroup" aria-live="polite"></strong><span id="forestCompactFacts"></span></summary>
-              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd><dt>VMU padalinio teritorija</dt><dd id="forestInfoRegion"></dd></dl>
+              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd><dt>VMU padalinio teritorija</dt><dd id="forestInfoRegion"></dd><dt>Girininkijos teritorija</dt><dd id="forestInfoDistrict"></dd></dl>
             </details>
             <p id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></p>
             <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary id="forestProtectionSummary">Teritorijos ir buveinės</summary>
@@ -699,7 +699,7 @@ body.map-lock{overflow:hidden}
             <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary><span id="forestPermitSummary">Kirtimų leidimai</span><span id="forestPermitPreview" class="permit-compact-preview"></span></summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
-              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys pagal teritorijos ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
+              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys ir girininkija pagal teritorijų ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
               <button type="button" id="forestInfoRetry" class="outline">Patikrinti iš naujo</button>
             </details>
           </section>
@@ -729,7 +729,7 @@ body.map-lock{overflow:hidden}
     </form>
     </details><h3>Pranešimų sąrašas</h3><div id="incidentsList"></div>
   </section>
-  <section id="realCasesSection" class="workspace-section" hidden aria-label="Atvejai"></section>
+  <section id="realCasesSection" class="workspace-section" hidden aria-label="Išlaidos"></section>
   <section id="documentsSection" class="workspace-section" hidden>
     <h2>Dokumentai</h2>
     <div class="doc-help"><b>GI dokumentų šablonai</b>

@@ -121,7 +121,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     page.get_by_label('Projektas',exact=True).select_option(project_id)
     page.get_by_label('Suma (EUR)',exact=True).fill('12,30')
     page.get_by_label('Išlaidų paskirtis',exact=True).fill('Synthetic private receipt')
-    camera=page.get_by_label('Fotografuoti kvitą',exact=True)
+    camera=page.get_by_label('Čekio nuotrauka arba PDF',exact=True)
     submit=page.get_by_role('button',name='Pateikti išlaidas',exact=True)
     writes=[]
 
@@ -147,6 +147,8 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
       const transfer=new DataTransfer();transfer.items.add(file);input.files=transfer.files;
       input.dispatchEvent(new Event('change',{bubbles:true}));
     }''',b64encode(png).decode())
+    # Simulate the mobile native file provider's arrayBuffer rejection; FileReader must preserve the bytes.
+    camera.evaluate("input=>Object.defineProperty(input.files[0],'arrayBuffer',{value:async()=>{throw new TypeError('Load failed')}})")
     page.get_by_role('button',name='Pateikti išlaidas',exact=True).click()
     retry=page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True)
     retry.wait_for()
@@ -174,7 +176,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert detail['id']==receipt_id and detail['receipt_storage_path']==path
     assert detail['receipt_filename']==original['p_filename'] and detail['receipt_mime']==original['p_mime']
     assert not {'receipt_base64','png_base64'}.intersection(detail)
-    page.get_by_label('Išlaidų peržiūros projektas',exact=True).select_option(project_id)
+    page.get_by_label('Rodyti išlaidas',exact=True).select_option(project_id)
     with page.expect_download() as downloaded:
         page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
     assert downloaded.value.suggested_filename=='original.png' and downloaded.value.path().read_bytes()==png
@@ -525,7 +527,7 @@ def run_disposable_receipt_browser():
             # Reopen as the owner: the list must recover server delivery state,
             # not infer it from the expense decision or a prior submit response.
             page.evaluate('asReceiptSubmitter(true)')
-            page.get_by_label('Išlaidų peržiūros projektas',exact=True).select_option(project)
+            page.get_by_label('Rodyti išlaidas',exact=True).select_option(project)
             cards=page.locator('article')
             fuel_card=cards.filter(has=page.get_by_text('Kvito ID: '+rid,exact=True))
             fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).wait_for()
@@ -540,7 +542,7 @@ def run_disposable_receipt_browser():
             assert legacy.get_by_text('Kvito pristatymas:',exact=False).count()==0
             claimed=loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))
             assert claimed['state']=='processing'
-            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            page.get_by_role('button',name='Atnaujinti sąrašą',exact=True).click()
             ordinary.get_by_text('Kvito pristatymas: Apdorojama',exact=True).wait_for()
             assert ordinary.get_by_text('Pateikta',exact=True).is_visible()
             ordinary_target=f"WHERE project_id='{project}' AND receipt_id='{common_id}'"
@@ -551,7 +553,7 @@ def run_disposable_receipt_browser():
                 assert loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))['state']=='processing'
             assert lookup(common_id)['data'][0]['delivery']['state']=='processing'
             expire_ordinary()
-            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            page.get_by_role('button',name='Atnaujinti sąrašą',exact=True).click()
             ordinary.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
             assert ordinary.get_by_text('Pateikta',exact=True).is_visible() and ordinary.locator('time').count()==0
             assert fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).is_visible()
@@ -665,7 +667,7 @@ def run_disposable_receipt_browser():
                 field('Projektas').select_option(project)
                 field('Suma (EUR)').fill('12,30')
                 field('Išlaidų paskirtis').fill('  Synthetic Workspace receipt  ')
-                field('Pasirinkti kvito nuotrauką arba PDF').set_input_files({
+                field('Čekio nuotrauka arba PDF').set_input_files({
                     'name':'workspace.pdf','mimeType':'application/pdf','buffer':body})
                 date=field('Kvito data')
                 receipt_confirmation=field('Patvirtinu kvito datą')
@@ -746,7 +748,7 @@ def run_disposable_receipt_browser():
             assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
             path=committed['receipt_storage_path']
             assert page.evaluate('start=>trace.slice(start).filter(([step])=>step===\'upload\')',trace_start)==[['upload',path]]
-            field('Išlaidų peržiūros projektas').select_option(project)
+            field('Rodyti išlaidas').select_option(project)
             card=page.locator('article').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
             with page.expect_download() as downloaded:
                 card.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
@@ -770,7 +772,7 @@ def run_disposable_receipt_browser():
             assert exhausted['state']=='operator_attention' and exhausted['retry_after'] is None
             assert exhausted['drive_stored_at']==checkpoint and exhausted['sheets_recorded_at'] is None
             assert not {'lease_id','drive_ref','attempt_count'}.intersection(exhausted)
-            page.get_by_role('button',name='Atnaujinti išlaidų sąrašą',exact=True).click()
+            page.get_by_role('button',name='Atnaujinti sąrašą',exact=True).click()
             card.get_by_text('Kvito pristatymas: Reikia administratoriaus pagalbos',exact=True).wait_for()
             assert card.get_by_text('Originalas jau išsaugotas Drive.',exact=True).is_visible()
             assert card.get_by_text('Pateikta',exact=True).is_visible() and card.locator('time').count()==0
@@ -1500,7 +1502,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         page.evaluate("staff=true; uid='staff-without-expense-membership'; ui.open()")
         assert page.get_by_role('heading',name='Išlaidos',exact=True).count()==0
         page.evaluate("uid='expense-reviewer'; ui.open()")
-        reviewer_projects=page.get_by_label('Išlaidų peržiūros projektas',exact=True)
+        reviewer_projects=page.get_by_label('Rodyti išlaidas',exact=True)
         reviewer_projects.wait_for()
         assert reviewer_projects.locator('option').all_text_contents()==[
             'Pasirinkite projektą','Synthetic transit','Synthetic review only']
@@ -1518,13 +1520,14 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         purpose.fill('Synthetic transit receipt')
         compensation=expenses.get_by_label('Prašau kompensacijos',exact=True)
         compensation.check()
-        camera=expenses.get_by_label('Fotografuoti kvitą',exact=True)
-        assert camera.get_attribute('capture')=='environment'
-        picker=expenses.get_by_label('Pasirinkti kvito nuotrauką arba PDF',exact=True)
+        camera=expenses.get_by_label('Čekio nuotrauka arba PDF',exact=True)
+        assert camera.get_attribute('capture') is None
+        assert expenses.locator('input[type=file]').count()==1
+        picker=camera
         pdf=b'%PDF-1.4\nsynthetic\n%%EOF\n'
         picker.set_input_files({'name':'receipt.pdf','mimeType':'application/pdf','buffer':pdf})
         send=expenses.get_by_role('button',name='Pateikti išlaidas',exact=True)
-        status=expenses.get_by_role('status')
+        status=expenses.locator('[data-receipt-intake]').get_by_role('status')
         expense_calls="calls.filter(([name])=>name==='gi_real_submit_expense_receipt').map(([,args])=>args)"
         amount.fill('12,345')
         send.click()
@@ -1653,7 +1656,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                             'p_receipt_base64':b64encode(small_png).decode()}
 
         # Owners see their submission state but cannot review; lists never request bytes.
-        list_project=expenses.get_by_label('Išlaidų peržiūros projektas',exact=True)
+        list_project=expenses.get_by_label('Rodyti išlaidas',exact=True)
         pending=expenses.get_by_text('Pateikta',exact=True)
         assert list_project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
         list_project.select_option(project_id)
@@ -1760,11 +1763,13 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
             {'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}]*3
 
         page.evaluate("on=false; ui.open()")
-        page.get_by_text('Atvejų darbo vieta šiuo metu neaktyvi.').wait_for()
+        page.get_by_text('Šiuo metu išlaidų ar atvejų modulis nepasiekiamas.').wait_for()
         assert expenses.count()==0
         page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
-        page.get_by_role('heading',name='Čekiai ir išlaidos',exact=True).wait_for()
         page.get_by_role('heading',name='Išlaidos',exact=True).wait_for()
+        page.get_by_role('heading',name='Išlaidų peržiūra',exact=True).wait_for()
+        assert page.get_by_label('Projektas',exact=True).input_value()==project_id
+        assert page.get_by_label('Rodyti išlaidas',exact=True).input_value()==project_id
         assert page.get_by_role('heading',name='Atvejai ir įvykiai',exact=True).count()==0
         assert page.evaluate("!calls.some(([name])=>['gi_real_scope_list','gi_real_my_work','gi_real_create_case'].includes(name))")
         page.evaluate("window.expenseOnly=false; ui.clear()")
@@ -1862,7 +1867,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert saved_note.count()==0 and save_review.count()==0
         assert mobile.get_by_role('heading',name='Saugojimo peržiūra',exact=True).count()==0
         mobile.evaluate('fixture.work=null')
-        mobile.get_by_role('button',name='Atnaujinti darbo vietą',exact=True).click()
+        mobile.get_by_role('button',name='Atnaujinti',exact=True).click()
         mine.get_by_text('Priskirtų užduočių nėra.',exact=True).wait_for()
         assert deadline.count()==0
         mobile.close()

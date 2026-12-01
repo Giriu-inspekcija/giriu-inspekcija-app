@@ -21,3 +21,18 @@ test('prototype SQL has intact dollar-quoted function bodies',()=>{
  assert.doesNotMatch(sql,/^\s*\$;\s*$/m);
  assert.equal((sql.match(/\$\$/g)||[]).length%2,0);
 });
+
+test('receipt screen recovery preserves file input while editing and fails closed on access errors',()=>{
+ const ui=readFileSync(new URL('../pilot/scoped-cases.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../pilot/app.js',import.meta.url),'utf8');
+ const html=readFileSync(new URL('../pilot/index.html',import.meta.url),'utf8');
+ assert.match(html,/id="workspaceRetry"[^>]*hidden/);
+ assert.match(app,/catch\(error\)\{state=\{error\};\}/);
+ assert.match(app,/\$\('workspace'\)\.hidden=true;\n      savedMapSeq/);
+ assert.match(app,/activePanel==='realCases'&&realCases.hasDraft\?\.\(\)/);
+ assert.match(ui,/reader\.readAsArrayBuffer\(file\)/);
+ assert.match(ui,/details\[data-receipt-intake\]\[open\]/);
+ assert.match(ui,/retryRoute\.hidden=false/);
+ assert.match(ui,/className:'card expense-review'/);
+ assert.match(ui,/navigationLabel:\(\)=>navLabel/);
+});
