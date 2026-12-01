@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-release-v390-version-fix",
+  "mode": "manual",
+  "phase": "release-candidate-version-fix",
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -1479,6 +1479,12 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T02:56:09.421Z",
+  "target": {
+    "pr": 101,
+    "old": "0c65b90e8e844ebc73352229f60f842b2e11a282",
+    "next": "cc52c79de12516e130b6a4b6345fe9c5cacd47bf",
+    "base": "bce56ba54aae4476bdc508b034110637459d9056",
+    "production": false
+  }
 }
