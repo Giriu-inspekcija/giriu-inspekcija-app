@@ -672,7 +672,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     if(!active())return;
     if(typeof path!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(path))throw Error('Invalid reservation');
     const finalize=async()=>{
-      const result=await rpc('gi_real_finalize_receipt',args);
+      const result=request.workspace
+        ?await rpc('gi_real_submit_workspace_receipt',{...args,...request.workspace,p_receipt_base64:null,p_mime:null,p_filename:null})
+        :await rpc('gi_real_finalize_receipt',args);
       if(result!==p_id)throw Error('unconfirmed');
       return result;
     };
@@ -852,16 +854,60 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
       const title='Pateikti išlaidas',submit=node('button',title,{type:'submit'}),status=node('p','',{role:'status'});
       form.append(submit,status);details.append(node('summary','Pateikti kvitą'),form);box.append(details);
-      const inputs=[project,amount,purpose,camera,picker,compensate];
+      const delivery=node('fieldset',null,{hidden:true}),travel=node('fieldset',null,{hidden:true,disabled:true});
+      delivery.append(node('legend','Kvito pristatymas į Drive ir Sheets'));
+      travel.append(node('legend','Kelionės duomenys'));
+      form.insertBefore(delivery,submit);
+      const deliveryField=(parent,title,input)=>{
+        const label=node('label',title,{className:'field'});label.append(input);parent.append(label);return input;
+      };
+      const kind=deliveryField(delivery,'Kvito kategorija',node('select'));
+      kind.append(node('option','Ne kuro išlaidos',{value:'non_fuel'}),node('option','Kuro išlaidos',{value:'fuel'}));
+      delivery.append(travel);
+      const day=deliveryField(travel,'Kelionės data',node('input',null,{type:'date'}));
+      const origin=deliveryField(travel,'Išvykimo vieta',node('input',null,{maxLength:160}));
+      const destination=deliveryField(travel,'Kelionės tikslas',node('input',null,{maxLength:160}));
+      const distance=deliveryField(travel,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
+      const confirm=deliveryField(travel,'Patvirtinu šiuos kelionės duomenis',node('input',null,{type:'checkbox'}));
+      let routed=null;
+      const syncCategory=()=>{
+        delivery.hidden=!routed?.has(project.value);
+        travel.disabled=travel.hidden=delivery.hidden||kind.value!=='fuel';
+      };
+      for(const input of [project,kind])input.addEventListener('change',()=>{confirm.checked=false;syncCategory();});
+      for(const input of [day,origin,destination,distance])input.addEventListener('input',()=>{confirm.checked=false;});
+      form.addEventListener('reset',()=>queueMicrotask(syncCategory));
+      submit.disabled=true;
+      void rpc('gi_real_workspace_receipt_projects').then(ids=>{
+        if(!active())return;
+        if(!Array.isArray(ids))throw Error('Invalid receipt project list');
+        routed=new Set(ids);syncCategory();submit.disabled=false;
+      }).catch(()=>{if(active())status.textContent='Nepavyko patikrinti kvito pristatymo. Atnaujinkite darbo vietą.';});
+      const inputs=[project,amount,purpose,camera,picker,compensate,delivery];
       let busy=false,retry=null;
       form.addEventListener('submit',async e=>{
-        e.preventDefault();if(!active()||busy)return;
+        e.preventDefault();if(!active()||busy||!routed)return;
         const match=amount.value.trim().match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
         const cents=match?Number(match[1])*100+Number((match[2]||'').padEnd(2,'0')):0;
         const description=purpose.value.trim(),file=camera.files[0]||picker.files[0];
         if(!retry&&(cents<1||cents>10000000)){status.textContent='Įveskite nuo 0,01 iki 100 000,00 EUR, ne daugiau kaip du skaitmenis po kablelio.';return}
         if(!retry&&(!description||!projects.some(p=>p.project_id===project.value))){status.textContent='Pasirinkite projektą ir įrašykite išlaidų paskirtį.';return}
         const fields={p_project:project.value,p_amount_eur_cents:cents,p_purpose:description,p_request_compensation:compensate.checked};
+        let workspace=null;
+        if(!retry&&routed.has(fields.p_project)){
+          workspace={p_expected_user:uid,p_kind:kind.value,p_travel:null};
+          if(kind.value==='fuel'){
+            const km=distance.value.trim().match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
+            const meters=km?Number(km[1])*1000+Number((km[2]||'').padEnd(3,'0')):0;
+            const start=origin.value.trim(),end=destination.value.trim();
+            if(!confirm.checked||!metrosValid()||!/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(day.value)||!start||!end
+              ||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
+              status.textContent='Įveskite kelionės datą, vietas ir teigiamą atstumą iki 9 999,999 km, tada patvirtinkite duomenis.';return;
+            }
+            workspace.p_travel={confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters};
+            function metrosValid(){return meters>0;}
+          }
+        }
         busy=true;submit.disabled=true;for(const input of inputs)input.disabled=true;
         status.textContent='Pateikiama…';
         try{
@@ -870,7 +916,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             let receipt;
             try{receipt=await expenseReceipt(file)}
             catch(error){if(active())status.textContent=error instanceof DOMException?'Nepavyko paruošti kvito. Pasirinkite kitą failą.':error.message;return}
-            request={args:{...fields,p_id:uuid()},receipt};
+            request={args:{...fields,p_id:uuid()},receipt,workspace};
           }
           if(!active())return;
           const allowed=await gate();if(!active())return;
@@ -878,7 +924,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           retry=request;
           const {args,receipt}=request;
           const id=receipt.file?await storeExpenseReceipt(request,active)
-            :await rpc('gi_real_submit_expense_receipt',{...args,...receipt.metadata});
+            :await rpc(request.workspace?'gi_real_submit_workspace_receipt':'gi_real_submit_expense_receipt',
+              {...args,...receipt.metadata,...request.workspace});
           if(!active())return;
           if(id!==args.p_id)throw Error('unconfirmed');
           if(!active())return;

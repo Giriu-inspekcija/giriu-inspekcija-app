@@ -834,6 +834,22 @@ REVOKE ALL ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,i
 GRANT EXECUTE ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text),
  public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text) TO authenticated;
 
+-- Only disclose which submit-capable projects are routed for the current user.
+CREATE FUNCTION private.gi_real_workspace_receipt_projects() RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $$
+ SELECT coalesce(array_agg(r.project_id ORDER BY r.project_id),'{}'::uuid[])
+ FROM private.gi_real_receipt_routes r
+ WHERE r.user_id=auth.uid() AND private.gi_real_expense_access(r.project_id,'submit') IS TRUE
+$$;
+CREATE FUNCTION public.gi_real_workspace_receipt_projects() RETURNS uuid[]
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $$
+ SELECT private.gi_real_workspace_receipt_projects()
+$$;
+REVOKE ALL ON FUNCTION private.gi_real_workspace_receipt_projects(),public.gi_real_workspace_receipt_projects()
+ FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.gi_real_workspace_receipt_projects(),public.gi_real_workspace_receipt_projects()
+ TO authenticated;
+
 -- Disposable worker boundary. No public RPC or browser grants.
 ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN lease_id uuid,
  ADD COLUMN lease_until timestamptz, ADD COLUMN drive_ref text,
