@@ -260,6 +260,39 @@ BEGIN
   END IF;
 END;
 $closed_registry$;
+RESET ROLE;
+-- Use the project B submitter who successfully queued a receipt before closure.
+-- Require all non-gate prerequisites to exist in both the source and restore.
+SELECT set_config('request.jwt.claims', jsonb_build_object('sub',e.author_id,'role','authenticated',
+  'iat',floor(extract(epoch FROM now())), 'exp',floor(extract(epoch FROM now()))+300)::text,true) AS workspace_claims,
+  set_config('gi_test.workspace_project',d.project_id::text,true) AS workspace_project
+FROM private.gi_real_receipt_delivery d
+JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
+JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(e.project_id,e.author_id,d.route_key)
+JOIN private.gi_real_expense_members a ON (a.project_id,a.user_id)=(e.project_id,e.author_id)
+WHERE m.external_id='synthetic-registry-b' AND m.state='active' AND a.permission='submit' AND d.state='submitted'
+ORDER BY d.receipt_id LIMIT 1
+\gset
+SET LOCAL ROLE authenticated;
+DO $closed_workspace$
+DECLARE project uuid := current_setting('gi_test.workspace_project')::uuid;
+BEGIN
+  IF auth.uid() IS NULL
+     OR public.gi_real_resolve_expense_project('synthetic-registry-b','submit') IS NOT NULL
+     OR public.gi_real_workspace_receipt_projects() IS DISTINCT FROM '{}'::uuid[] THEN
+    RAISE EXCEPTION 'Closed gate exposed an eligible Workspace project';
+  END IF;
+  BEGIN
+    PERFORM public.gi_real_submit_workspace_receipt(project,gen_random_uuid(),auth.uid(),
+      100,'Synthetic restore gate probe',false,'non_fuel',NULL,
+      encode(convert_to('%PDF-1.4','UTF8'),'base64'),'application/pdf','synthetic.pdf');
+    RAISE EXCEPTION 'Closed gate allowed Workspace intake';
+  EXCEPTION WHEN insufficient_privilege THEN
+    IF SQLERRM IS DISTINCT FROM 'Receipt Workspace submission unavailable' THEN RAISE; END IF;
+  END;
+END;
+$closed_workspace$;
 ROLLBACK;
 SQL
 }

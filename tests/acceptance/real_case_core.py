@@ -867,9 +867,11 @@ def exercise_real_case_core(chief):
         assert expenses(outsider,unrelated,second_route['p_id'])[0]['delivery']['state']=='submitted'
         for token in (fresh,other):
             assert expenses(token,unrelated,second_route['p_id'])==[]
-    finally:
+    except Exception:
         sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}',NULL,'ambiguous') "
             "ON CONFLICT (external_id) DO UPDATE SET project_id=NULL,state='ambiguous'")
+        raise
+    # Keep the proven active project B binding and route for the closed-gate restore probe.
     print('PASS second Workspace project requires its own active registry binding and isolates receipt reads',flush=True)
 
     # An unused reservation must not retain upload rights after its submit grant is revoked.
