@@ -68,7 +68,7 @@
       "session": "gi-v30-20261201-07",
       "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 61,
       "limit_calls": 77,
       "reserved_cents": 3965,
@@ -163,7 +163,7 @@
       "block_index": 5,
       "reason": "unsafe change",
       "run_id": 46550577545,
-      "heartbeat": "2026-12-01T01:17:58.494307+00:00",
+      "heartbeat": "2026-12-01T01:18:05.599570+00:00",
       "launch_ci": [
         46550577230,
         46550577352,
@@ -227,17 +227,17 @@
         }
       ],
       "last_review": {
-        "head": "d740cd3bbf964626cccfef87e1fba5c09c2934ed",
+        "head": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
         "block": "Receipt originals backup and restore",
         "criteria": {
           "F4c": {
-            "verdict": "missing",
-            "reference": "Exact-head CI run 46550577191 passed the encrypted restore into a second disposable Supabase. In tests/acceptance/isolated_restore_smoke.sh, real_case_snapshot checks receipt and reservation metadata, compares the Storage policies and receipt helper definitions and ACLs, hashes legacy inline originals, and requires the gate to remain closed. The manifest and restored-object GET checks verify nonempty finalized originals by byte count and SHA-256. verify_private_receipt_routes checks anonymous denial. Run 46550577352 also passed the separate private Storage browser journey.",
-            "gap": "The restore test does not verify effective authenticated receipt access on the restored target: successful reads use the service role, and denial probes are anonymous only. Add a target-side assertion that a valid synthetic reviewer who retains the receipt's project grant cannot fetch the known-existing original while the restored gate remains closed."
+            "verdict": "met",
+            "reference": "Exact-head CI run 46551581239 passed the encrypted restore into a second disposable Supabase. In tests/acceptance/isolated_restore_smoke.sh, real_case_snapshot checks the private bucket, finalized JPEG/PNG/PDF metadata, Storage RLS and policy definitions, and legacy inline receipt hashes on both stacks. The manifest check requires every finalized receipt to have a nonzero size and matching SHA-256, then hashes the bytes downloaded from the restored stack. The test also verifies anonymous download denial and reviewer denial with the full gate closed, without opening it.",
+            "gap": ""
           }
         },
-        "summary": "The Storage backend exists, and the isolated restore verifies new originals, metadata, hashes, legacy receipts, and the closed gate state. The remaining gap is authenticated enforcement of that gate after restore.",
-        "release_limitations": "Synthetic disposable Supabase only. No production backup or deployment, live Workspace integration, or physical-device testing was verified."
+        "summary": "The isolated restore preserved new private Storage originals and legacy inline receipts. The full real-case gate remained closed.",
+        "release_limitations": "Evidence is limited to synthetic tests on disposable Supabase. Production backup and restore, live Workspace integration, and physical devices were not tested."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -246,7 +246,8 @@
           "Receipt originals backup and restore": {
             "review_requests": 2,
             "review_returns": 1,
-            "developer_requests": 2
+            "developer_requests": 2,
+            "review_accepts": 1
           }
         }
       },
