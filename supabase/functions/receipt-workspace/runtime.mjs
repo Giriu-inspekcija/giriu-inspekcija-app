@@ -57,7 +57,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       {name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
   } catch { key = null; }
 
-  return async request => {
+  return async (request, recovery) => {
     const headers = {'cache-control':'no-store','vary':'Origin'};
     const reply = (status, code) => Response.json({status:code},{status,headers});
     const callerOrigin = request.headers.get('origin');
@@ -68,15 +68,50 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       'access-control-allow-headers':'authorization, apikey, content-type, x-client-info'}});
     if (request.method !== 'POST') return reply(405,'invalid_request');
     if (!key) return reply(503,'not_configured');
-    const token = request.headers.get('authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
-    if (!token || token.length > 8192) return reply(401,'unauthorized');
-    let input;
+    const schedulerProof = request.headers.get('x-gi-receipt-recovery');
+    const scheduled = schedulerProof !== null;
+    let token, job, input;
+    if (scheduled) {
+      if (callerOrigin !== null || request.headers.has('authorization')) return reply(403,'unauthorized');
+      if (!recovery || !/^[a-f0-9]{64}$/.test(recovery.secret ?? '') ||
+          ![recovery.claimDue,recovery.worker].every(fn=>typeof fn==='function') ||
+          !recovery.storageEmail || !recovery.storagePassword) return reply(503,'not_configured');
+      if (!/^[a-f0-9]{64}$/.test(schedulerProof)) return reply(403,'unauthorized');
+      let mismatch = 0;
+      for (let i=0;i<64;i++) mismatch |= schedulerProof.charCodeAt(i) ^ recovery.secret.charCodeAt(i);
+      if (mismatch) return reply(403,'unauthorized');
+      token = 'internal-recovery';
+    } else {
+      token = request.headers.get('authorization')?.match(/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i)?.[1];
+      if (!token || token.length > 8192) return reply(401,'unauthorized');
+    }
     try { input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,512))); }
     catch { return reply(400,'invalid_request'); }
-    if (!uuid(input?.projectId) || !uuid(input?.receiptId) || Object.keys(input).length !== 2) return reply(400,'invalid_request');
-    const sbHeaders = {apikey:anonKey,authorization:`Bearer ${token}`};
+    if (scheduled) {
+      const route = routes.get(input?.routeKey);
+      if (!route || Object.keys(input).length !== 1) return reply(400,'invalid_request');
+      try { job = await recovery.claimDue(route); } catch { return reply(502,'unconfirmed'); }
+      if (job == null) return reply(202,'not_claimed');
+      if (job.project_id !== route.projectId || job.owner_id !== route.ownerId ||
+          job.route_key !== route.routeKey || job.registry_external_id !== route.registryId ||
+          !uuid(job.receipt_id) || !uuid(job.lease_id)) return reply(502,'unconfirmed');
+      input = {projectId:job.project_id,receiptId:job.receipt_id};
+    } else if (!uuid(input?.projectId) || !uuid(input?.receiptId) || Object.keys(input).length !== 2) {
+      return reply(400,'invalid_request');
+    }
+    const sbHeaders = scheduled ? {apikey:anonKey} : {apikey:anonKey,authorization:`Bearer ${token}`};
     const supabase = (path,init = {}) => fetcher(`${api}${path}`,{signal:AbortSignal.timeout(8000),
       ...init,headers:{...sbHeaders,...init.headers},redirect:'error'});
+    let storageToken;
+    if (scheduled) storageToken = async signal => {
+      const response = await supabase('/auth/v1/token?grant_type=password',{method:'POST',signal,
+        headers:{'content-type':'application/json'},body:JSON.stringify({email:recovery.storageEmail,password:recovery.storagePassword})});
+      if (!response.ok) throw new Error('Recovery Storage authorization unavailable');
+      const value = await response.json();
+      if (typeof value.access_token !== 'string' || value.access_token.length > 8192 ||
+          !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value.access_token)) throw new Error('Invalid Storage credential');
+      return value.access_token;
+    };
     let tokenPromise;
     async function googleAccessToken(signal) {
       const iat = Math.floor(Date.now()/1000);
@@ -92,8 +127,16 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
           !Number.isFinite(value.expires_in) || value.expires_in < 300) throw new Error('Invalid Google token response');
       return value.access_token;
     }
-    const run = createOriginalReceiptRuntime({worker,routes,crypto,
+    // The scheduler already holds a lease. Its claim shim is local to this
+    // request; all subsequent operations still go through scoped SQL checks.
+    const run = createOriginalReceiptRuntime({routes,crypto,
+      worker:scheduled ? async args => {
+        if (args.p_project !== job.project_id || args.p_receipt !== job.receipt_id || args.p_owner !== job.owner_id) return null;
+        if (args.p_op === 'claim') return args.p_lease === null ? job : null;
+        return args.p_lease === job.lease_id ? recovery.worker(args) : null;
+      } : worker,
       authorize:async (_token,projectId,receiptId) => {
+        if (scheduled) return projectId === job.project_id && receiptId === job.receipt_id ? job.owner_id : null;
         const identity = await supabase('/auth/v1/user');
         if ([400,401,403].includes(identity.status)) return null;
         if (!identity.ok) throw new Error('Auth unavailable');
@@ -107,7 +150,9 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       },
       storageRead:async (bucket,path,signal) => {
         if (bucket !== 'gi-real-receipts' || !uuid(path)) throw new Error('Invalid private original reference');
-        const response = await supabase(`/storage/v1/object/authenticated/gi-real-receipts/${path}`,{signal});
+        const headers = scheduled ? {authorization:`Bearer ${await storageToken(signal)}`,
+          'x-gi-receipt-lease':job.lease_id} : {};
+        const response = await supabase(`/storage/v1/object/authenticated/gi-real-receipts/${path}`,{signal,headers});
         if (!response.ok) throw new Error('Private original unavailable');
         return readBounded(response.body,10485760);
       },
