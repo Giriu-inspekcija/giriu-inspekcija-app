@@ -6,8 +6,17 @@ from pathlib import Path
 from pilot import DB, REST, BASE, KEY, http, fixture, login, request, rows, rpc, sql
 
 def exercise_real_case_core(chief):
-    subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',
-                    str(Path(__file__).with_name('real_case_prototype.sql'))],check=True)
+    source=Path(__file__).with_name('real_case_prototype.sql')
+    migration=source.resolve().parents[2]/'supabase'/'migrations'/'20261201123612_gi_scoped_workspace.sql'
+    if migration.exists():
+        # The release migration has already been installed by local Supabase.
+        # Test that exact migration, not a second CREATE TABLE transaction.
+        assert migration.read_bytes()==source.read_bytes()
+        assert sql("SELECT count(*) FROM supabase_migrations.schema_migrations WHERE version='20261201123612'")=='1'
+        assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled")=='1'
+        assert sql("SELECT count(*) FROM storage.buckets WHERE id IN ('gi-real-receipts','gi-real-evidence') AND NOT public")=='2'
+    else:
+        subprocess.run(['psql',DB,'-Xq','-v','ON_ERROR_STOP=1','-f',str(source)],check=True)
     sql("NOTIFY pgrst, 'reload schema'")
     coord_id,coord_email,coord=fixture('case-coordinator')
     other_id,_,other=fixture('case-other-coordinator')
