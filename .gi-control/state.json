@@ -57,7 +57,7 @@
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
     "agent_target": "36e42017d6c84b97244abf66149c8ac68f94e562",
-    "api_max_usd": 8.0,
+    "api_max_usd": 8,
     "api_reserved_usd": 2.6,
     "agent_deadline": null,
     "agent_paused": false,
@@ -2150,6 +2150,16 @@
         46734133425,
         46734133325
       ]
+    },
+    "versme_budget_extension": {
+      "session": "gi-receipt-ocr-20261201-01",
+      "authorized_total_cents": 1600,
+      "previous_limit_cents": 800,
+      "additional_cents": 800,
+      "authorized_by": "owner explicit instruction in development control chat 2026-12-01",
+      "status": "authorized_pending_safe_activation",
+      "activation_rule": "Girius: preserve used_calls and reserved_cents; current runner has hardcoded MAX_CENTS=800 and exact startup authorization checks. Do not edit the live runner, stop the active run, or launch a parallel worker. On terminal run or a safe reviewed handoff, reconcile exact head and ledger, update trusted runner's launch guard and registry cap to 1600 cents, then resume only if needed. No reset of usage, no extra beyond total 1600 cents. Preserve scope and all production safety gates.",
+      "active_run_id": 46737539128
     }
   },
   "recovery": {
