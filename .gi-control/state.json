@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
+    "agent_target": "ccf015323d371b3a5640640156dd2ef1102d8efc",
     "api_max_usd": 71.84,
     "api_reserved_usd": 55.73,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
+      "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 84,
       "limit_calls": null,
       "reserved_cents": 5573,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:36:25.752956+00:00",
+      "heartbeat": "2026-12-01T10:36:38.497278+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -93,7 +93,7 @@
       ],
       "block_name": "Production schema and routed receipt intake",
       "model_seconds": 3075.3999999999996,
-      "candidate_head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
+      "candidate_head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
       "last_ci": [
         {
           "id": 46627026816,
@@ -111,8 +111,8 @@
       "ci_seconds": 8659.799999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
-      "pending_parent": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
-      "pending_commit": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "17e28705faa6a28c0181a712e9ee0cfd00b30541",
