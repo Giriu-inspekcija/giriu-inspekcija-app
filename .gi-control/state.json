@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "girius-v2-blocked",
+  "status": "held",
+  "owner": "business-girius-ocr-repair-13805d47",
+  "mode": "manual",
+  "phase": "publish-ocr-scope-repair",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2275,6 +2275,11 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T22:56:34.767Z",
+  "target": {
+    "pr": 107,
+    "expected_head": "e2bbce3b9ef60ae058c4976a54c862b77eb2ac26",
+    "commit": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
+    "effect": "staging"
+  }
 }
