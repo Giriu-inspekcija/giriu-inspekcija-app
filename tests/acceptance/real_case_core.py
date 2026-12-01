@@ -852,6 +852,27 @@ def exercise_real_case_core(chief):
         sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}','{unrelated}','active')")
         assert rpc(workspace_projects,{},outsider)==[unrelated]
         assert resolve(key_b,'submit',outsider)==unrelated
+        # Leave the active binding and route in place; remove only submit membership.
+        sql(f"DELETE FROM private.gi_real_expense_members WHERE project_id='{unrelated}' "
+            f"AND user_id='{nonmember}' AND permission='submit'")
+        try:
+            assert resolve(key_b,'submit',outsider) is None
+            assert rpc(workspace_projects,{},outsider)==[]
+            rpc(workspace_submit,second_route,outsider,{403})
+        finally:
+            sql(f"INSERT INTO private.gi_real_expense_members VALUES ('{unrelated}','{nonmember}','submit')")
+        # Membership is restored, so an unintended expense would now be visible.
+        assert expenses(outsider,unrelated,second_route['p_id'])==[]
+        # Leave the binding and membership in place; remove only the route.
+        sql(f"DELETE FROM private.gi_real_receipt_routes WHERE project_id='{unrelated}' AND user_id='{nonmember}'")
+        try:
+            assert resolve(key_b,'submit',outsider)==unrelated
+            assert rpc(workspace_projects,{},outsider)==[]
+            rpc(workspace_submit,second_route,outsider,{403})
+            assert expenses(outsider,unrelated,second_route['p_id'])==[]
+        finally:
+            sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{unrelated}','{nonmember}','synthetic-registry-route-b')")
+        assert rpc(workspace_projects,{},outsider)==[unrelated]
         sql("UPDATE private.gi_real_case_gate SET enabled=false WHERE singleton")
         try:
             assert resolve(key_b,'submit',outsider) is None
@@ -871,6 +892,7 @@ def exercise_real_case_core(chief):
         sql(f"INSERT INTO private.gi_real_project_registry VALUES ('{key_b}',NULL,'ambiguous') "
             "ON CONFLICT (external_id) DO UPDATE SET project_id=NULL,state='ambiguous'")
         raise
+    print('PASS Workspace requires independent submit membership and route for an active registry binding',flush=True)
     # Keep the proven active project B binding and route for the closed-gate restore probe.
     print('PASS second Workspace project requires its own active registry binding and isolates receipt reads',flush=True)
 
