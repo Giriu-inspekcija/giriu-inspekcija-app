@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-v40-launch-20261201",
+  "mode": "manual",
+  "phase": "create-production-activation-draft",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1513,6 +1513,12 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T10:17:20.192Z",
+  "target": {
+    "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
+    "branch": "release/v4.0-activation-20261201",
+    "issue": 102,
+    "production": false,
+    "additional_api_reservation_cents": 2000
+  }
 }
