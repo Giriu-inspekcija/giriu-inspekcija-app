@@ -774,7 +774,8 @@ CREATE TABLE private.gi_real_receipt_delivery(
  registry_external_id private.gi_real_registry_id COLLATE "C" NOT NULL,
  route_key text NOT NULL,
  kind text NOT NULL CHECK(kind IN ('non_fuel','fuel')),
- journey_id uuid UNIQUE,
+ journey_id uuid,
+ journey_linked boolean NOT NULL DEFAULT false CHECK(NOT journey_linked OR kind='fuel'),
  travel jsonb,
  receipt_on date NOT NULL CHECK(receipt_on BETWEEN DATE '0001-01-01' AND DATE '9999-12-31'),
  fuel_litres numeric CHECK(fuel_litres>0 AND fuel_litres<10000 AND scale(fuel_litres)<=3),
@@ -833,11 +834,16 @@ REVOKE ALL ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.g
 GRANT EXECUTE ON FUNCTION private.gi_real_workspace_receipt_vehicles(uuid),public.gi_real_workspace_receipt_vehicles(uuid)
  TO authenticated;
 
+-- Only the original receipt creates the journey; linked receipts never create another root.
+CREATE UNIQUE INDEX gi_real_receipt_journey_root ON private.gi_real_receipt_delivery(project_id,journey_id)
+ WHERE NOT journey_linked AND journey_id IS NOT NULL;
+
 CREATE FUNCTION private.gi_real_submit_workspace_receipt(p_project uuid,p_id uuid,p_expected_user uuid,
  p_amount_eur_cents integer,p_purpose text,p_request_compensation boolean,p_kind text,p_travel jsonb,
  p_receipt_base64 text,p_mime text,p_filename text) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE v_route text; v_travel jsonb; v_day date; v_exp numeric;
+ v_registry private.gi_real_registry_id; v_journey uuid;
 BEGIN
  -- An authenticated request may outlive the token accepted at the HTTP boundary.
  v_exp:=CASE WHEN jsonb_typeof(auth.jwt()->'exp')='number' THEN (auth.jwt()->>'exp')::numeric END;
@@ -884,7 +890,14 @@ BEGIN
    IF NOT FOUND THEN
      RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Vehicle unavailable for this receipt';
    END IF;
-   p_travel:=p_travel-ARRAY['fuel_litres','vehicle_id'];
+   IF p_travel ? 'journey_id' THEN
+     IF jsonb_typeof(p_travel->'journey_id') IS DISTINCT FROM 'string'
+        OR (p_travel->>'journey_id') COLLATE "C" !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' THEN
+       RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Invalid confirmed journey reference';
+     END IF;
+     v_journey:=(p_travel->>'journey_id')::uuid;
+   END IF;
+   p_travel:=p_travel-ARRAY['fuel_litres','vehicle_id','journey_id'];
  END IF;
  p_travel:=nullif(p_travel-ARRAY['receipt_confirmed','receipt_on'],'{}'::jsonb);
  IF p_kind='fuel' THEN
@@ -921,16 +934,29 @@ BEGIN
      p_receipt_base64,p_mime,p_filename,p_request_compensation);
  END IF;
  -- The active registry row is already locked FOR SHARE by route lookup.
+ SELECT m.external_id INTO STRICT v_registry FROM private.gi_real_project_registry m
+   WHERE m.project_id=p_project AND m.state='active';
+ -- A caller may select an existing journey, but cannot supply its identity or
+ -- alter the snapshot that determines the shared Sheets row.
+ IF v_journey IS NOT NULL AND NOT EXISTS(
+   SELECT 1 FROM private.gi_real_receipt_delivery d
+   JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+   WHERE (d.project_id,d.journey_id,e.author_id)=(p_project,v_journey,auth.uid())
+     AND NOT d.journey_linked AND d.route_key=v_route AND d.registry_external_id=v_registry
+     AND d.vehicle_id=v_vehicle AND d.travel=v_travel AND e.description=btrim(p_purpose)) THEN
+   RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Confirmed journey unavailable for this receipt';
+ END IF;
  INSERT INTO private.gi_real_receipt_delivery(project_id,receipt_id,registry_external_id,route_key,kind,
-   journey_id,travel,receipt_on,fuel_litres,vehicle_id)
- VALUES(p_project,p_id,(SELECT m.external_id FROM private.gi_real_project_registry m
-   WHERE m.project_id=p_project AND m.state='active'),v_route,p_kind,
-   CASE WHEN p_kind='fuel' THEN gen_random_uuid() END,v_travel,v_receipt_on,v_litres,v_vehicle)
+   journey_id,journey_linked,travel,receipt_on,fuel_litres,vehicle_id)
+ VALUES(p_project,p_id,v_registry,v_route,p_kind,
+   CASE WHEN p_kind='fuel' THEN coalesce(v_journey,gen_random_uuid()) END,
+   v_journey IS NOT NULL,v_travel,v_receipt_on,v_litres,v_vehicle)
  ON CONFLICT(project_id,receipt_id) DO NOTHING;
  IF NOT FOUND AND NOT EXISTS(SELECT 1 FROM private.gi_real_receipt_delivery d
-     JOIN private.gi_real_project_registry m ON (m.project_id,m.external_id)=(d.project_id,d.registry_external_id)
-       AND m.state='active'
      WHERE d.project_id=p_project AND d.receipt_id=p_id AND d.route_key=v_route AND d.kind=p_kind
+       AND d.registry_external_id=v_registry
+       AND CASE WHEN v_journey IS NULL THEN NOT d.journey_linked
+                ELSE d.journey_linked AND d.journey_id=v_journey END
        AND (d.travel,d.receipt_on,d.fuel_litres,d.vehicle_id)
            IS NOT DISTINCT FROM (v_travel,v_receipt_on,v_litres,v_vehicle)) THEN
    RAISE EXCEPTION USING ERRCODE='22023', MESSAGE='Receipt delivery request conflicts';

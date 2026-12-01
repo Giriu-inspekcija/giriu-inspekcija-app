@@ -895,6 +895,59 @@ def exercise_real_case_core(chief):
     END $$;""")
     assert expenses(other,expense_id=fuel_id)[0]['delivery']['state']=='sheets_recorded'
     print('PASS private receipt recovery: exact scope, due retry, expired lease, mapping revocation and terminal marker',flush=True)
+
+    journey=saved_fuel[0]['delivery']['journey_id']
+    linked_id=str(uuid.uuid4())
+    linked=dict(fuel,p_id=linked_id,p_receipt_base64=receipt_base64(pdf_bytes+b'\n'),
+                p_travel=dict(fuel_fields,journey_id=journey,receipt_on='2026-02-01',fuel_litres=8.25))
+    assert rpc(workspace_submit,linked,fresh)==linked_id
+    assert rpc(workspace_submit,linked,fresh)==linked_id
+    linked_row,=expenses(fresh,expense_id=linked_id)
+    assert linked_row['delivery']['journey_id']==journey
+    assert base64.b64decode(linked_row['receipt_base64'])==pdf_bytes+b'\n'
+    rpc(workspace_submit,dict(linked,p_travel=fuel_fields | {'receipt_on':'2026-02-01','fuel_litres':8.25}),fresh,{400})
+    rejected_id=str(uuid.uuid4())
+    for changes in ({'distance_m':13000},{'vehicle_id':alternate_vehicle},{'journey_id':str(uuid.uuid4())}):
+        rpc(workspace_submit,dict(linked,p_id=rejected_id,p_travel=dict(linked['p_travel'],**changes)),fresh,{400})
+        assert expenses(fresh,expense_id=rejected_id)==[]
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{project}','{reviewer}','synthetic-registry-route')")
+    try:
+        foreign=dict(linked,p_id=rejected_id,p_expected_user=reviewer,
+                     p_travel=dict(linked['p_travel'],vehicle_id=reviewer_vehicle))
+        rpc(workspace_submit,foreign,other,{400})
+        assert expenses(other,expense_id=rejected_id)==[]
+    finally:
+        sql(f"DELETE FROM private.gi_real_receipt_routes WHERE {reviewer_route}")
+    standalone=dict(fuel,p_id=str(uuid.uuid4()))
+    assert rpc(workspace_submit,standalone,fresh)==standalone['p_id']
+    standalone_journey=expenses(fresh,expense_id=standalone['p_id'])[0]['delivery']['journey_id']
+    assert standalone_journey and standalone_journey!=journey
+    rpc(workspace_submit,dict(linked,p_travel=dict(linked['p_travel'],journey_id=standalone_journey)),fresh,{400})
+    assert expenses(fresh,expense_id=linked_id)==[linked_row]
+
+    linked_worker=f"private.gi_real_run_original('{project}','{linked_id}','{author}'"
+    sql(f"""BEGIN;
+    DO $$
+    DECLARE j jsonb:={linked_worker},NULL,'claim',NULL); l uuid:=(j->>'lease_id')::uuid;
+      existing jsonb;
+    BEGIN
+      IF l IS NULL OR j->>'journey_id' IS DISTINCT FROM '{journey}'
+         OR j->>'receipt_on' IS DISTINCT FROM '2026-02-01'
+         OR j->'fuel_litres' IS DISTINCT FROM '8.25'::jsonb
+         OR {linked_worker},l,'pin','["SyntheticDrive","SyntheticRoot"]') IS DISTINCT FROM 'true'::jsonb
+         OR {linked_worker},l,'fuel_target',NULL) IS NULL THEN
+        RAISE EXCEPTION 'Linked claim lost its distinct receipt snapshot or shared journey';
+      END IF;
+      SELECT jsonb_build_object('id',marker_id,'binding',binding) INTO STRICT existing
+        FROM private.gi_real_receipt_sheet_markers
+        WHERE (project_id,owner_id,journey_id)=('{project}'::uuid,'{author}'::uuid,'{journey}'::uuid);
+      IF {linked_worker},l,'reserve_sheet',jsonb_build_object('book','SyntheticRecoveryBook',
+           'binding',existing->>'binding')) IS DISTINCT FROM existing THEN
+        RAISE EXCEPTION 'Linked receipt did not reuse the existing journey marker';
+      END IF;
+    END $$;
+    ROLLBACK;""")
+    print('PASS Workspace intake: distinct originals share only an explicitly selected scoped journey and its durable marker',flush=True)
     blocked=dict(routed,p_id=str(uuid.uuid4()))
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
