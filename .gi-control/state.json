@@ -68,13 +68,13 @@
       "session": "gi-production-activation-20261201-10",
       "head": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-reserved",
+      "phase": "api-completed",
       "used_calls": 82,
       "limit_calls": null,
       "reserved_cents": 5417,
       "limit_cents": 7184,
-      "input_tokens": 5101387,
-      "output_tokens": 167841,
+      "input_tokens": 5209957,
+      "output_tokens": 171759,
       "blocks": [],
       "complete": false,
       "prior_calls": 29,
@@ -84,7 +84,7 @@
       "block_index": 0,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:27:22.070277+00:00",
+      "heartbeat": "2026-12-01T10:28:27.498553+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -92,7 +92,7 @@
         46564846117
       ],
       "block_name": "Production schema and routed receipt intake",
-      "model_seconds": 2903.9999999999995,
+      "model_seconds": 2961.2999999999997,
       "candidate_head": "019572ad3d0ace6d4b04f6a2313a6ce180bfd16e",
       "last_ci": [
         {
