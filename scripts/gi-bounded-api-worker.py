@@ -7,8 +7,8 @@ ROOT='repos/'+REPO
 END=dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=175)
 # New work only; cumulative estimated reservations +$20 over prior $51.84.
 MAX_CALLS=None
-MAX_CENTS=800
-RESUME_USED=0
+MAX_CENTS=1600
+RESUME_USED=11
 SESSION='gi-receipt-ocr-20261201-01'
 PREP_HEAD=os.environ.get('GI_ACTIVATION_PREP_HEAD','')
 LAUNCH_HEAD=os.environ.get('GI_ACTIVATION_LAUNCH_HEAD','')
@@ -538,7 +538,7 @@ def self_test():
  assert not evidence_ready({'criteria':{'A':{'verdict':'met','reference':'','gap':''}}},[['A','a']])
  assert not evidence_ready({'criteria':{'A':{'verdict':'met','reference':'test A','gap':'missing actual check'}}},[['A','a']])
  assert review_gap_text({'A':met,'B':missing})=='B missing: assertion B absent'
- assert MAX_CALLS is None and MAX_CENTS==800
+ assert MAX_CALLS is None and MAX_CENTS==1600
  assert request_reservation('medium',350000)==65
  assert request_reservation('high',350000)==130
  assert request_reservation('medium',600000)>65
@@ -745,7 +745,7 @@ def bootstrap_hotfix():
 
 def main():
  global calls
- log('V3.2 resumed for GI receipt OCR #106; 800-cent estimated reservation cap; staging only.')
+ log('V3.2 resumed for GI receipt OCR #106; 1600-cent estimated reservation cap; staging only.')
  if not os.getenv('OPENAI_API_KEY'):raise RuntimeError('API key unavailable')
  bootstrap_hotfix()
  head,base,control=current()
@@ -810,6 +810,10 @@ def main():
   required=block_checks(index,task)
   deferred=v.get('partial_next') or {}
   resume_review=(block_base!=head) and not err
+  if (persisted.get('head')=='7a973eb7480f62b67daec57f7e68a0790266b155' and head==LAUNCH_HEAD
+      and persisted.get('block')==task and persisted.get('criteria')):
+   feedback=review_gap_text(persisted['criteria'])
+   resume_review=False
   if deferred.get('head')==head and deferred.get('block')==task:
    resume_review=not err;feedback=str(deferred.get('feedback',''))[:3000]
    rr=wait_checks(head,required)
