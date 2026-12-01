@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+    "agent_target": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
     "api_max_usd": 50.5,
     "api_reserved_usd": 41.03,
     "agent_deadline": "2026-12-01T04:30:00+02:00",
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-v31-20261201-08",
-      "head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+      "head": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 63,
       "limit_calls": 77,
       "reserved_cents": 4103,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:32:49.893782+00:00",
+      "heartbeat": "2026-12-01T01:33:04.098964+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -186,7 +186,7 @@
       ],
       "block_name": "Authorized official letters and related work",
       "model_seconds": 2170.0,
-      "candidate_head": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
+      "candidate_head": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
       "last_ci": [
         {
           "id": 46551567746,
@@ -216,8 +216,8 @@
       "ci_seconds": 7308,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "d9ceb4c1ffc263029e0ceb2ccbaaaf3be4d097ec",
-      "pending_parent": "1ce782dd662d25b3b14261818c7b18f13ed3c9e8",
-      "pending_commit": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": [
         {
           "id": 46516523052,
@@ -264,7 +264,11 @@
         "release_limitations": "Synthetic acceptance only. No physical-device or printer testing, production deployment, or live Workspace integration was verified."
       },
       "retry_count": 1,
-      "partial_next": null,
+      "partial_next": {
+        "head": "6520ff9f8039fbeb6cd1837c49bbfce886f197bb",
+        "block": "Authorized official letters and related work",
+        "feedback": "Concrete independent reviewer gaps:\nL1 missing: `pilot/scoped-cases.js` mounts `officialLetters` only for staff, and `mutationForm` also rejects non-staff. An authorized volunteer cannot draft or submit in the PWA. The staff sharing UI cannot grant or revoke letter enablement, and `gi_real_scope_list` does not surface scopes that qualify solely through an active assignment and letter enablement.\nL3 missing: Add browser assertions for authorized volunteer draft/submit, hidden staff drafts and review controls, and denial from an already-open form after revocation. Add letter-specific REST assertions that a stale session and the loss of a previously qualifying assignment deny own reads, writes, and replay. Keep the existing staff review, retry, and export assertions.\nAuthor incomplete: Added the backend slice for assignment-only letter discovery and scoped permission checks. The REST regression covers a stale session, loss of a previously qualifying assignment, and denial of replay after access is lost. Existing staff review, immutable history, response association, and export paths are unchanged. The volunteer PWA flow and its browser coverage remain incomplete.\nContinue: Wire the scoped permission RPC into the PWA: let staff grant or revoke letter enablement and let authorized volunteers save and submit only their own letters. Recheck permission from an already-open form before writing. Extend the Chromium and WebKit fixtures to verify draft and submit, hidden staff drafts and review controls, and denial after revocation, while retaining existing staff retry and export assertions. Run synthetic CI on the resulting head."
+      },
       "v3_metrics": {
         "blocks": {
           "Receipt originals backup and restore": {
