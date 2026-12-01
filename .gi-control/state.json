@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 93,
       "limit_calls": null,
       "reserved_cents": 6398,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T11:13:29.032188+00:00",
+      "heartbeat": "2026-12-01T11:13:39.771077+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -142,27 +142,27 @@
       "pending_commit": null,
       "final_ci": null,
       "last_review": {
-        "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+        "head": "642e25ea1ce8a9228358be4983f80281ac8e6705",
         "block": "Production receipt worker and final activation integration",
         "criteria": {
           "B1": {
             "verdict": "missing",
-            "reference": "`receipt-workspace/index.ts` replaces the stub with an executable Edge entry point. `runtime.mjs` verifies identity with Supabase Auth and checks exact receipt ownership under the same JWT. `real_case_prototype.sql` implements private non-fuel claim, destination pinning, lease checks, durable Drive allocation, and terminal `drive_stored`. `receipt_workspace.mjs` and `real_case_core.py` cover denial, lost Drive acknowledgment, and terminal replay.",
-            "gap": "There is no independent recovery principal or worker entry point; all executable delivery requires the submitter’s JWT. The private SQL worker rejects fuel and has no DB-backed Sheets metadata reservation or fuel checkpoint path. The Drive SQL boundary also accepts caller-provided allocation keys and lets `finish` record a Drive ID without checking that it is the reservation for that receipt."
+            "reference": "`receipt-workspace/index.ts` and `runtime.mjs` replace the 503 stub with an authenticated owner-triggered handler. `real_case_prototype.sql` provides private, lease-scoped claims and advances, durable Drive and Sheets reservations, and terminal non-fuel completion. `receipt_workspace.mjs` covers owner denial, lost Drive acknowledgment, and terminal replay; `real_case_core.py` exercises the private due-claim boundary.",
+            "gap": "The SQL function `gi_real_claim_due_original` can lease due work, but no separate trusted recovery runtime consumes that lease and completes delivery. The only executable path requires the submitter's JWT for authorization and private Storage reads and always starts by claiming the receipt itself."
           },
           "B2": {
             "verdict": "missing",
-            "reference": "`runtime.mjs` reads the exact private Storage object server-side for the owner-triggered non-fuel path and exchanges a signed Google assertion for a bearer token. `workspace.mjs` checks source size and SHA-256, verifies the Shared Drive and year/month hierarchy, and checks downloaded Drive bytes. Its standalone fuel tests cover A:D values, template drift, preserved history and formulas, and two originals sharing one journey marker.",
-            "gap": "The production runtime never calls `deliverFuelReceipt` and rejects the Sheets API origin. It does not map the confirmed DB travel and receipt snapshot to an active vehicle and approved personal sheet, so the template fingerprint/header check and A:D write never run in production code. Routed intake also generates a fresh journey ID for each fuel receipt and enforces uniqueness, so distinct receipts cannot share one confirmed journey as they do in the adapter fixture."
+            "reference": "`runtime.mjs` and `workspace.mjs` implement exact private original reads, size and SHA-256 checks, restricted Drive/root and year/month verification, and fingerprint-checked A:D writes. `receipt_workspace.mjs` verifies exact cell values, preserved history and formulas, and two originals sharing one row when the fixture supplies a shared journey ID.",
+            "gap": "Production intake cannot create that shared journey linkage: `gi_real_submit_workspace_receipt` generates a fresh journey UUID for every distinct fuel receipt, and `gi_real_receipt_delivery.journey_id` is unique. Two receipts for the same confirmed journey therefore get different Sheets markers and append separate rows. The adapter fixture bypasses this constraint by supplying the same journey ID to both receipts."
           },
           "B3": {
             "verdict": "missing",
-            "reference": "`pilot/scoped-cases.js` renders delivery status separately from expense review. The exact-head CI reports successful receipt and browser suites. The supplied tests cover routed mobile intake, legacy receipts, cases and letters, and the non-fuel Edge path with injected transport. `docs/GI-PRODUCTION-ACTIVATION.md` documents non-fuel settings and migration rehearsal.",
-            "gap": "The mobile success branch resets the form after the matching receipt ID is returned but never invokes the Edge function. SQL records a retry time and lease expiry, but no independent bounded worker picks up due jobs or recovers expired leases. There is no browser assertion for authenticated invocation after routed submission, nor a production-runtime test for Drive-to-Sheets partial success, replay, and exact A:D mapping; the existing tests exercise those pieces separately. The activation document explicitly leaves fuel configuration, recovery, and mobile wiring unfinished."
+            "reference": "`pilot/scoped-cases.js` renders persisted delivery states separately from expense decisions. The mobile browser test in `real_case_ui.py` verifies routed intake, same-ID replay, and original bytes. Exact-head CI runs 46633397299 and 46633404800 passed the synthetic runtime and browser checks, including existing case and letter flows.",
+            "gap": "After confirming the submission ID, the routed mobile form resets and reports intake success without invoking `receipt-workspace`; the browser test does not assert an authenticated call for that exact receipt. SQL persists retry timing and supports bounded claims, but no executable poller processes due receipts independently of the browser. `GI-PRODUCTION-ACTIVATION.md` documents the direct Edge settings and migration handoff, but leaves recovery setup unfinished and does not specify the fuel target configuration, including the tab, header row, approved headers, and fingerprint."
           }
         },
-        "summary": "At exact SHA `be5b5a14d7467088ef913bed096e8a906e3b7615`, the owner-triggered non-fuel delivery path is implemented and has synthetic evidence. Fuel delivery, mobile invocation, and independent recovery are not integrated. Green CI does not establish those missing behaviors.",
-        "release_limitations": "Synthetic review only. The trusted release operator must record and rehearse the candidate migration, provision scoped credentials and approved registry, Shared Drive, and Sheet mappings, and configure and deploy separately. Live Workspace delivery, production compatibility and restore, public-build verification, and physical-phone behavior were not verified."
+        "summary": "The orchestrator verified successful synthetic CI at SHA 642e25ea1ce8a9228358be4983f80281ac8e6705. The direct owner-triggered runtime and provider retry logic are implemented, but the tests do not establish mobile invocation, unattended recovery, or shared-journey linkage through production intake.",
+        "release_limitations": "No physical phone, live Workspace, or production deployment was verified. The trusted release operator must generate and rehearse the recorded migration, verify the approved backup and restore, configure the restricted Google identity, Drive/root and actual Sheet template, then perform controlled live and device checks before opening the gate."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -179,7 +179,7 @@
             "developer_requests": 6,
             "deferred_reviews": 4,
             "review_requests": 2,
-            "review_returns": 1
+            "review_returns": 2
           }
         }
       },
