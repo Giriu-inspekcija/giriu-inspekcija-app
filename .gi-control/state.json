@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v4-restricted-db-roles-20261201",
-  "mode": "manual",
-  "phase": "prepare-restricted-no-login-receipt-db-roles",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "production-closed-schema-edge-db-roles-prepared",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1940,6 +1940,16 @@
       "gateway": "handler checks Supabase Auth and recovery proof; verify_jwt=false for this endpoint only",
       "status": "deployed but not activated; DB gates closed; no secret changes, no live invocation yet",
       "next": "verify restricted worker/recovery configuration and approved registry/project/member/route mappings, configure recovery, test live controlled receipt, then v4.0 public release. Keep #30 closed."
+    },
+    "v4_receipt_db_roles": {
+      "roles": [
+        "gi_receipt_worker",
+        "gi_receipt_recovery"
+      ],
+      "login": false,
+      "inherit": false,
+      "scope": "only private.gi_real_run_original and recovery-only private.gi_real_claim_due_original; no application table access; checked transactionally",
+      "next": "securely set unique passwords and login using operator-local secrets setup; both production gates closed"
     }
   },
   "recovery": {
@@ -1955,10 +1965,5 @@
     "force": false
   },
   "started_at": null,
-  "target": {
-    "issue": 102,
-    "pr": 104,
-    "production_mutation": true,
-    "expected": "two NOLOGIN non-inheriting roles, exact private functions, no actual credentials or receipt routes, both gates closed"
-  }
+  "target": null
 }
