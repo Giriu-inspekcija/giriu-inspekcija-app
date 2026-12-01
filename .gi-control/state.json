@@ -68,7 +68,7 @@
       "session": "gi-v31-20261201-08",
       "head": "fd3f473217ef720d9b26d3565d004c165a878cf4",
       "base": "bce56ba54aae4476bdc508b034110637459d9056",
-      "phase": "tested",
+      "phase": "partial-continue",
       "used_calls": 64,
       "limit_calls": 77,
       "reserved_cents": 4174,
@@ -177,7 +177,7 @@
       "block_index": 6,
       "reason": null,
       "run_id": 46553780561,
-      "heartbeat": "2026-12-01T01:36:24.848782+00:00",
+      "heartbeat": "2026-12-01T01:36:36.392249+00:00",
       "launch_ci": [
         46551567746,
         46551572131,
@@ -263,7 +263,7 @@
             "review_requests": 1,
             "review_returns": 1,
             "developer_requests": 2,
-            "deferred_reviews": 1
+            "deferred_reviews": 2
           }
         }
       },
