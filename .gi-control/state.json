@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "locked",
+  "owner": "manual-104-workspace-797dbd",
+  "mode": "manual",
+  "phase": "Create empty private accounting shared drive and inspect scoped IAM. No production activation.",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -1880,6 +1880,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
+  "started_at": "2026-12-01T13:08:16.175Z",
   "target": null
 }
