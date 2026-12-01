@@ -68,7 +68,7 @@
       "session": "gi-production-activation-20261201-10",
       "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "api-completed",
+      "phase": "reviewed",
       "used_calls": 89,
       "limit_calls": null,
       "reserved_cents": 6013,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:57:42.438453+00:00",
+      "heartbeat": "2026-12-01T10:57:52.418866+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -142,27 +142,27 @@
       "pending_commit": null,
       "final_ci": null,
       "last_review": {
-        "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-        "block": "Production schema and routed receipt intake",
+        "head": "be5b5a14d7467088ef913bed096e8a906e3b7615",
+        "block": "Production receipt worker and final activation integration",
         "criteria": {
-          "A1": {
-            "verdict": "met",
-            "reference": "`tests/acceptance/real_case_prototype.sql` is the single canonical schema source. It bootstraps a closed gate and private buckets without seeding registry, route, or vehicle mappings, and retains scoped access, Storage, and letter controls. `gi_real_registry_id` bounds opaque IDs to 180 characters under `C` collation; `gi_real_project_registry` preserves unique IDs and project bindings. `real_case_core.py` checks exact lookup, duplicate rejection, and replay, claim, and advance denial after a binding is replaced. `docs/GI-PRODUCTION-ACTIVATION.md` records exact-copy migration generation, local no-seed rehearsal, and non-destructive rollback.",
-            "gap": ""
+          "B1": {
+            "verdict": "missing",
+            "reference": "`receipt-workspace/index.ts` replaces the stub with an executable Edge entry point. `runtime.mjs` verifies identity with Supabase Auth and checks exact receipt ownership under the same JWT. `real_case_prototype.sql` implements private non-fuel claim, destination pinning, lease checks, durable Drive allocation, and terminal `drive_stored`. `receipt_workspace.mjs` and `real_case_core.py` cover denial, lost Drive acknowledgment, and terminal replay.",
+            "gap": "There is no independent recovery principal or worker entry point; all executable delivery requires the submitter’s JWT. The private SQL worker rejects fuel and has no DB-backed Sheets metadata reservation or fuel checkpoint path. The Drive SQL boundary also accepts caller-provided allocation keys and lets `finish` record a Drive ID without checking that it is the reservation for that receipt."
           },
-          "A2": {
-            "verdict": "met",
-            "reference": "`pilot/scoped-cases.js` collects and confirms the receipt date separately from the journey date, takes fuel litres and a vehicle from the scoped vehicle RPC, and reuses the original request and file on retry. `gi_real_submit_workspace_receipt` validates explicit inputs and checks the active vehicle against the authenticated owner and project before saving. `real_case_ui.py` exercises the narrow-viewport routed form, identical retry after a lost acknowledgement, one private upload, and byte-identical download. Its legacy paths still submit without a receipt date.",
-            "gap": ""
+          "B2": {
+            "verdict": "missing",
+            "reference": "`runtime.mjs` reads the exact private Storage object server-side for the owner-triggered non-fuel path and exchanges a signed Google assertion for a bearer token. `workspace.mjs` checks source size and SHA-256, verifies the Shared Drive and year/month hierarchy, and checks downloaded Drive bytes. Its standalone fuel tests cover A:D values, template drift, preserved history and formulas, and two originals sharing one journey marker.",
+            "gap": "The production runtime never calls `deliverFuelReceipt` and rejects the Sheets API origin. It does not map the confirmed DB travel and receipt snapshot to an active vehicle and approved personal sheet, so the template fingerprint/header check and A:D write never run in production code. Routed intake also generates a fresh journey ID for each fuel receipt and enforces uniqueness, so distinct receipts cannot share one confirmed journey as they do in the adapter fixture."
           },
-          "A3": {
-            "verdict": "met",
-            "reference": "`real_case_core.py` asserts registry bounds and case sensitivity, date confirmation and calendar validity, litres validation, vehicle owner and project isolation, and same-ID denial when the date, litres, or vehicle changes. Its claim assertions verify the saved owner, vehicle, distinct dates, litres, stable journey ID, exact registry ID, and inline original bytes. `gi_real_claim_receipt_delivery` also projects immutable receipt metadata and the exact private bucket/object reference for Storage-backed originals; the browser test separately verifies the stored original's bytes.",
-            "gap": ""
+          "B3": {
+            "verdict": "missing",
+            "reference": "`pilot/scoped-cases.js` renders delivery status separately from expense review. The exact-head CI reports successful receipt and browser suites. The supplied tests cover routed mobile intake, legacy receipts, cases and letters, and the non-fuel Edge path with injected transport. `docs/GI-PRODUCTION-ACTIVATION.md` documents non-fuel settings and migration rehearsal.",
+            "gap": "The mobile success branch resets the form after the matching receipt ID is returned but never invokes the Edge function. SQL records a retry time and lease expiry, but no independent bounded worker picks up due jobs or recovers expired leases. There is no browser assertion for authenticated invocation after routed submission, nor a production-runtime test for Drive-to-Sheets partial success, replay, and exact A:D mapping; the existing tests exercise those pieces separately. The activation document explicitly leaves fuel configuration, recovery, and mobile wiring unfinished."
           }
         },
-        "summary": "All three criteria are met for synthetic acceptance at ccf015323d371b3a5640640156dd2ef1102d8efc. Orchestrator-verified runs 46628331028 and 46628337902 passed at that exact head.",
-        "release_limitations": "This review does not verify a generated versioned migration or its rehearsal, production deployment or restore, real registry and Workspace configuration, production-worker reads of claimed Storage objects, live Drive or Sheets delivery, or physical-phone behavior."
+        "summary": "At exact SHA `be5b5a14d7467088ef913bed096e8a906e3b7615`, the owner-triggered non-fuel delivery path is implemented and has synthetic evidence. Fuel delivery, mobile invocation, and independent recovery are not integrated. Green CI does not establish those missing behaviors.",
+        "release_limitations": "Synthetic review only. The trusted release operator must record and rehearse the candidate migration, provision scoped credentials and approved registry, Shared Drive, and Sheet mappings, and configure and deploy separately. Live Workspace delivery, production compatibility and restore, public-build verification, and physical-phone behavior were not verified."
       },
       "retry_count": 1,
       "partial_next": null,
@@ -178,7 +178,8 @@
           "Production receipt worker and final activation integration": {
             "developer_requests": 3,
             "deferred_reviews": 2,
-            "review_requests": 1
+            "review_requests": 1,
+            "review_returns": 1
           }
         }
       },
