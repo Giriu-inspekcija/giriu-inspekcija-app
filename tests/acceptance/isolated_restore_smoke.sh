@@ -17,6 +17,8 @@ cleanup() {
   rm -rf "$tmp"
 }
 trap cleanup EXIT
+# Only a stage and line number: never print commands or local credentials.
+trap 'rc=$?; echo "GI_RESTORE_DIAGNOSTIC: shell line $LINENO exit=$rc" >&2' ERR
 mkdir -p "$tmp/snapshot/storage-export" "$tmp/restore"
 for needed in supabase age psql python3 sha256sum; do command -v "$needed" >/dev/null || { echo "Missing $needed" >&2; exit 2; }; done
 # The source must already contain the completed synthetic real-case fixture.
@@ -177,8 +179,9 @@ psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "
 # Export precisely the five database components used by the live backup.
 supabase db dump --db-url "$source_db" --role-only -f "$tmp/snapshot/roles.sql"
 supabase db dump --db-url "$source_db" -f "$tmp/snapshot/schema.sql"
-# Managed schemas can be omitted by the default dump. Archive this prototype's
-# actual Storage policy DDL, not the prototype SQL (which would reseed tables).
+# Managed schemas can be omitted by the default dump. Archive ALL source storage.objects
+# policy DDL in this disposable fixture, not the prototype SQL (which would reseed tables).
+# The snapshot compares ALL storage.objects policies, including older app policies.
 # Leave already-dumped policies intact; source/target fingerprints check their definitions.
 psql "$source_db" -XAtq -v ON_ERROR_STOP=1 >> "$tmp/snapshot/schema.sql" <<'SQL'
 SET search_path = pg_catalog;
@@ -193,7 +196,6 @@ SELECT format('DO %L;', format(
     CASE WHEN p.with_check IS NOT NULL THEN ' WITH CHECK (' || p.with_check || ')' ELSE '' END)))
 FROM pg_policies p
 WHERE p.schemaname = 'storage' AND p.tablename = 'objects'
-  AND p.policyname::text ~ '^gi_real_(receipt|evidence)_'
 ORDER BY p.policyname COLLATE "C";
 SQL
 # Probe the restored public route after the privileged byte checks below.
@@ -266,6 +268,23 @@ GI_RESTORE_SERVICE_ROLE_KEY="$target_key" \
 real_case_snapshot "$target_db" > "$tmp/real-case-target.txt"
 [[ "$(<"$tmp/real-case-source.txt")" == "$(<"$tmp/real-case-target.txt")" ]] || {
   echo 'Restore mismatch: real-case table inventory, row fingerprints, or RLS state/policies' >&2
+  # Preserve the exact comparison. Report only counts by safe section, never raw rows/ACLs.
+  python3 - "$tmp/real-case-source.txt" "$tmp/real-case-target.txt" <<'PY'
+from collections import Counter
+from pathlib import Path
+import sys
+left, right = (Counter(Path(p).read_text().splitlines()) for p in sys.argv[1:])
+def section(line):
+    prefix = line.split('|', 1)[0]
+    if prefix in {'storage-policy','receipt-access-function','receipt-original','rls','policy'}: return prefix
+    if prefix.startswith(('private.gi_real_', 'public.gi_real_')): return 'table-fingerprint'
+    return 'other'
+a = Counter(); b = Counter()
+for row, count in (left-right).items(): a[section(row)] += count
+for row, count in (right-left).items(): b[section(row)] += count
+for name in sorted(a.keys() | b.keys()):
+    print(f'GI_RESTORE_DIAGNOSTIC: snapshot section {name} source_only={a[name]} target_only={b[name]}', file=sys.stderr)
+PY
   exit 1
 }
 
@@ -333,5 +352,6 @@ for item in manifest['objects']:
     assert len(resp.content)==item['size']
     assert hashlib.sha256(resp.content).hexdigest()==item['sha256']
 assert len(manifest['objects'])>0, 'Acceptance fixture must contain a real private Storage object'
-print('PASS isolated FULL SQL/roles/migration/Storage restore: rows, RLS, object bytes and hashes',flush=True)
 PY
+verify_private_receipt_routes
+echo 'PASS isolated FULL SQL/roles/migration/Storage restore: rows, RLS, object bytes and hashes'

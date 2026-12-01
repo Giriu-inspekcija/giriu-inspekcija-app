@@ -1,6 +1,6 @@
 """Synthetic CI only: bounded diagnostic, never raw log or production data."""
 import collections, json, os, pathlib, re, subprocess, sys, tempfile
-PATTERN=re.compile(r'Traceback|File ".*(?:tests/|scripts/)|AssertionError|TimeoutError|SyntaxError|waiting for (?:locator|get_by)|locator resolved|strict mode violation|not ok |ERROR:|Error:|FAIL |Expected:|Received:',re.I)
+PATTERN=re.compile(r'Traceback|File ".*(?:tests/|scripts/)|AssertionError|TimeoutError|SyntaxError|waiting for (?:locator|get_by)|locator resolved|strict mode violation|not ok |ERROR:|Error:|FAIL |Restore mismatch:|GI_RESTORE_DIAGNOSTIC:|Expected:|Received:',re.I)
 def clean(line):
     fixture=re.search(r'^\s*Missing disposable receipt fixture setting: (GI_RECEIPT_[A-Z_]+)\s*$',line)
     if fixture:return 'Missing disposable receipt fixture setting: '+fixture.group(1)
@@ -12,6 +12,8 @@ def clean(line):
 def self_test():
     assert 'TimeoutError' in clean('playwright.TimeoutError: waiting for locator("summary")')
     assert clean('ordinary output')==''
+    assert clean('Restore mismatch: real-case table inventory, row fingerprints, or RLS state/policies').startswith('Restore mismatch:')
+    assert clean('GI_RESTORE_DIAGNOSTIC: snapshot section storage-policy source_only=1 target_only=0').startswith('GI_RESTORE_DIAGNOSTIC:')
     assert clean('Missing disposable receipt fixture setting: GI_RECEIPT_SUBMIT_TOKEN')=='Missing disposable receipt fixture setting: GI_RECEIPT_SUBMIT_TOKEN'
     assert clean('Missing disposable receipt fixture setting: GI_RECEIPT_SUBMIT_TOKEN secretvalue')==''
     assert clean('ERROR: Authorization: Bearer xxx')=='[sensitive diagnostic omitted]'
