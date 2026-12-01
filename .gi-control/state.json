@@ -68,7 +68,7 @@
       "session": "gi-receipt-ocr-20261201-01",
       "base": "1bf90a1169850d2b210872c01a886a74573dfac4",
       "head": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d",
-      "phase": "testing",
+      "phase": "tested",
       "bootstrap_done": true,
       "activation_authorized": true,
       "authorization": "Owner asked to start existing API agent for v4.0.1–4.0.3. Conservative new estimated reservation cap $8, within previous remaining estimate; fixed exact #105 release verification, then staging #107 only. No live receipt data, production secrets, financial writes, unapproved mappings or case activation.",
@@ -91,7 +91,7 @@
       },
       "run_id": 46737539128,
       "reason": "unsafe change",
-      "heartbeat": "2026-12-01T21:37:36.683006+00:00",
+      "heartbeat": "2026-12-01T21:38:50.685151+00:00",
       "previous_run_id": 46734133388,
       "previous_stop": "cancelled browser setup; no API spend",
       "block_index": 0,
@@ -117,13 +117,13 @@
       },
       "last_ci": [
         {
-          "id": 46743015869,
+          "id": 46751055355,
           "name": "Synthetic pilot static contract checks",
           "result": "success",
-          "head": "f0b40a9ac6f33b184af10d9d4db1d1f505c5e4f2"
+          "head": "53efbdf6bb7b6be0925501b6e5696e6cb6b3112d"
         }
       ],
-      "ci_seconds": 71.4,
+      "ci_seconds": 138.10000000000002,
       "retry_count": 2,
       "last_review": {
         "head": "36e42017d6c84b97244abf66149c8ac68f94e562",
