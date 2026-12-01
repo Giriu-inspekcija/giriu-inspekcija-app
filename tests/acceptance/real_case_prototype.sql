@@ -704,6 +704,26 @@ GRANT EXECUTE ON FUNCTION private.gi_real_receipt_upload_allowed(text),
  private.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean),public.gi_real_finalize_receipt(uuid,uuid,integer,text,boolean)
  TO authenticated;
 
+-- Receipt Workspace deployment preflight (design only; never apply this fixture to production).
+-- 1. Review a separate additive migration: auth/session gate and project membership first;
+--    private receipt Storage/reservation policies second; route and delivery tables, scoped
+--    intake/status RPCs and private worker functions last. Install with the receipt rollout off.
+--    Preserve existing receipt IDs and objects; do not enqueue historical receipts as a backfill.
+-- 2. Provision (project_id,user_id)->route_key only for approved submitters. In worker-only
+--    config resolve each route_key to an allowlisted Drive folder, spreadsheet, receipt tab
+--    and fuel-journey tab. Pin route keys to destinations; use a new key for reroutes.
+--    Keep Google identity credentials server-side; require explicit destination and access review.
+-- 3. Before enabling intake, deploy a bounded queue poller with a dedicated database identity
+--    and reviewed access only to queue-candidate keys and claim/advance functions. Require
+--    exact private object reads with size, signature and SHA-256 verification before transfer.
+--    Bound provider calls to finish before the lease expires. Reconcile ambiguous provider
+--    writes using (project_id,receipt_id) and journey_id before retrying; write Sheets values
+--    as RAW and acknowledge only after all rows required by the category are confirmed.
+-- 4. On the intended stack verify stale sessions, mapping, private bucket GET/list/sign
+--    isolation, byte equality, duplicate replay, lease expiry, and Drive/Sheets ambiguity using
+--    synthetic fixtures and injected transport. Verify retry/backlog monitoring without payload logs.
+--    Roll back by disabling this intake and pausing the worker; retain queued rows and originals.
+--    Do not open production until worker integration, preflight and operator review are complete.
 -- Disposable Receipt Workspace intake. Routes are provisioned server-side only.
 CREATE TABLE private.gi_real_receipt_routes(
  project_id uuid NOT NULL REFERENCES private.gi_real_expense_projects(id),
@@ -807,6 +827,68 @@ REVOKE ALL ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,i
  public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text),
  public.gi_real_submit_workspace_receipt(uuid,uuid,uuid,integer,text,boolean,text,jsonb,text,text,text) TO authenticated;
+
+-- Disposable worker boundary. No public RPC or browser grants.
+ALTER TABLE private.gi_real_receipt_delivery ADD COLUMN lease_id uuid,
+ ADD COLUMN lease_until timestamptz, ADD COLUMN drive_ref text,
+ ADD CHECK((lease_id IS NULL)=(lease_until IS NULL)),
+ ADD CHECK((state='processing' AND lease_id IS NOT NULL) OR state='drive_stored'
+   OR (state<>'processing' AND lease_id IS NULL)),
+ ADD CHECK((drive_stored_at IS NULL)=(drive_ref IS NULL));
+
+CREATE FUNCTION private.gi_real_claim_receipt_delivery(p_project uuid,p_receipt uuid) RETURNS jsonb
+LANGUAGE sql SECURITY DEFINER SET search_path='' AS $$
+ WITH candidate AS (
+   SELECT d.project_id,d.receipt_id FROM private.gi_real_receipt_delivery d
+   JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+   JOIN private.gi_real_receipt_routes r ON (r.project_id,r.user_id,r.route_key)=(e.project_id,e.author_id,d.route_key)
+   WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
+     AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+     AND (d.state='submitted' OR (d.state='retry' AND d.retry_after<=clock_timestamp())
+       OR (d.state IN ('processing','drive_stored') AND d.lease_until<=clock_timestamp()))
+   FOR UPDATE OF d SKIP LOCKED
+ ), claimed AS (
+   UPDATE private.gi_real_receipt_delivery d
+   SET state=CASE WHEN d.drive_ref IS NULL THEN 'processing' ELSE 'drive_stored' END,
+       processing_at=coalesce(d.processing_at,clock_timestamp()),retry_after=NULL,
+       lease_id=gen_random_uuid(),lease_until=clock_timestamp()+interval '5 minutes'
+   FROM candidate c WHERE (d.project_id,d.receipt_id)=(c.project_id,c.receipt_id)
+   RETURNING d.*
+ )
+ SELECT jsonb_build_object('project_id',d.project_id,'receipt_id',d.receipt_id,'journey_id',d.journey_id,
+   'kind',d.kind,'travel',d.travel,'route_key',d.route_key,'state',d.state,'lease_id',d.lease_id,
+   'lease_until',d.lease_until,'drive_ref',d.drive_ref,'mime',e.receipt_mime,'filename',e.receipt_filename,
+   'amount_eur_cents',e.amount_eur_cents,'purpose',e.description,'request_compensation',e.request_compensation,
+   'original_base64',encode(e.receipt_bytes,'base64'),'storage_object',e.receipt_object,
+   'size',coalesce(e.receipt_size,octet_length(e.receipt_bytes)),
+   'sha256',encode(coalesce(e.receipt_sha256,e.receipt_claimed_sha256),'hex'))
+ FROM claimed d JOIN private.gi_real_expenses e ON (e.project_id,e.id)=(d.project_id,d.receipt_id)
+$$;
+
+CREATE FUNCTION private.gi_real_advance_receipt_delivery(p_project uuid,p_receipt uuid,p_lease uuid,
+ p_next text,p_drive_ref text DEFAULT NULL) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN
+ UPDATE private.gi_real_receipt_delivery d SET state=p_next,
+   drive_ref=coalesce(p_drive_ref,d.drive_ref),
+   drive_stored_at=CASE WHEN p_next='drive_stored' THEN clock_timestamp() ELSE d.drive_stored_at END,
+   sheets_recorded_at=CASE WHEN p_next='sheets_recorded' THEN clock_timestamp() END,
+   retry_after=CASE WHEN p_next='retry' THEN clock_timestamp()+interval '1 minute' END,
+   lease_id=CASE WHEN p_next='drive_stored' THEN d.lease_id END,
+   lease_until=CASE WHEN p_next='drive_stored' THEN d.lease_until END
+ WHERE (d.project_id,d.receipt_id)=(p_project,p_receipt)
+   AND d.lease_id=p_lease AND d.lease_until>clock_timestamp()
+   AND EXISTS(SELECT 1 FROM private.gi_real_case_gate WHERE singleton AND enabled)
+   AND EXISTS(SELECT 1 FROM private.gi_real_expenses e JOIN private.gi_real_receipt_routes r
+     ON (r.project_id,r.user_id)=(e.project_id,e.author_id)
+     WHERE (e.project_id,e.id)=(d.project_id,d.receipt_id) AND r.route_key=d.route_key)
+   AND ((p_next='drive_stored' AND d.state='processing' AND p_drive_ref COLLATE "C" ~ '^[A-Za-z0-9_-]{1,180}$')
+     OR (p_next='sheets_recorded' AND d.state='drive_stored' AND p_drive_ref IS NULL)
+     OR (p_next='retry' AND d.state IN ('processing','drive_stored') AND p_drive_ref IS NULL));
+ RETURN FOUND;
+END $$;
+REVOKE ALL ON FUNCTION private.gi_real_claim_receipt_delivery(uuid,uuid),
+ private.gi_real_advance_receipt_delivery(uuid,uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE INDEX gi_real_expense_original_scope ON private.gi_real_expenses(project_id,author_id,receipt_sha256);
 

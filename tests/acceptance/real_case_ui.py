@@ -296,6 +296,49 @@ def run_disposable_receipt_browser():
             before=lookup(fuel['p_id'])
             assert submit({**fuel,'p_travel':{**travel,'distance_m':13000}})['error']['code']=='22023'
             assert lookup(fuel['p_id'])==before
+
+            # Exercise the private state machine, not a Google adapter. Only the local DB fixture calls it.
+            from json import loads
+            rid=fuel['p_id']
+            key=f"'{project}','{rid}'"
+            target=f"WHERE project_id='{project}' AND receipt_id='{rid}'"
+            claim=lambda:sql(f'SELECT private.gi_real_claim_receipt_delivery({key});')
+            for role in ('anon','authenticated','service_role'):
+                assert sql(f"SELECT has_function_privilege('{role}', 'private.gi_real_claim_receipt_delivery(uuid,uuid)', 'EXECUTE'), has_function_privilege('{role}', 'private.gi_real_advance_receipt_delivery(uuid,uuid,uuid,text,text)', 'EXECUTE');")=='f|f'
+
+            def advance(lease,state,drive=None):
+                lease=str(UUID(lease))
+                ref="'SyntheticDriveRef'" if drive else 'NULL'
+                return sql(f"SELECT private.gi_real_advance_receipt_delivery({key},'{lease}','{state}',{ref});")
+
+            job=loads(claim())
+            first=job['lease_id']
+            assert job['state']=='processing' and job['travel']==travel and job['route_key']=='synthetic_owner'
+            assert b64decode(job['original_base64'])==original and claim()==''
+            assert lookup(rid)['data'][0]['delivery']['state']=='processing'
+            assert advance(first,'sheets_recorded')=='f'
+            sql(f"UPDATE private.gi_real_receipt_delivery SET lease_until=clock_timestamp()-interval '1 second' {target};")
+            second=loads(claim())['lease_id']
+            assert second!=first and advance(first,'drive_stored',True)=='f'
+            assert advance(second,'drive_stored',True)=='t'
+            stored=lookup(rid)['data'][0]['delivery']
+            assert stored['state']=='drive_stored' and stored['drive_stored_at'] and not stored['sheets_recorded_at']
+            assert advance(second,'retry')=='t' and claim()==''
+            waiting=lookup(rid)['data'][0]['delivery']
+            assert waiting['state']=='retry' and waiting['retry_after'] and waiting['drive_stored_at']==stored['drive_stored_at']
+            sql(f"UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second' {target};")
+            resumed=loads(claim())
+            assert resumed['state']=='drive_stored' and resumed['drive_ref']=='SyntheticDriveRef'
+            assert advance(second,'sheets_recorded')=='f' and advance(resumed['lease_id'],'sheets_recorded')=='t'
+            assert claim()=='' and advance(resumed['lease_id'],'retry')=='f'
+            completed,=lookup(rid)['data']
+            delivered=completed['delivery']
+            assert delivered['state']=='sheets_recorded' and delivered['sheets_recorded_at'] and delivered['retry_after'] is None
+            assert delivered['journey_id']==job['journey_id'] and delivered['drive_stored_at']==stored['drive_stored_at']
+            assert not {'lease_id','drive_ref','route_key'}.intersection(delivered)
+            assert b64decode(completed['receipt_base64'])==original
+            assert submit(fuel)=={'data':rid,'error':None} and lookup(rid)=={'data':[completed],'error':None}
+            print('PASS disposable Receipt Workspace delivery: private leases, retry, stable IDs and original bytes')
             page.evaluate('asReceiptReviewer()')
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'
             assert lookup(fuel['p_id'])=={'data':[],'error':None}
