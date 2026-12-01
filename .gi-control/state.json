@@ -56,7 +56,7 @@
       }
     ],
     "release_merge": "5029812efc41707e5271ccf77a033ed766548691",
-    "agent_target": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+    "agent_target": "e10d1fe0a42a253fce08e1e29034cf52f296c111",
     "api_max_usd": 71.84,
     "api_reserved_usd": 57.38,
     "agent_deadline": null,
@@ -66,9 +66,9 @@
     "watch_head": "0ffe516a6a9d43ec9b5373347269c746735d07d2",
     "agent_v2": {
       "session": "gi-production-activation-20261201-10",
-      "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+      "head": "e10d1fe0a42a253fce08e1e29034cf52f296c111",
       "base": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-      "phase": "publish-pending",
+      "phase": "testing",
       "used_calls": 86,
       "limit_calls": null,
       "reserved_cents": 5738,
@@ -99,7 +99,7 @@
       "block_index": 1,
       "reason": null,
       "run_id": 46625722641,
-      "heartbeat": "2026-12-01T10:45:10.654290+00:00",
+      "heartbeat": "2026-12-01T10:45:24.282425+00:00",
       "launch_ci": [
         46564846123,
         46564846098,
@@ -108,7 +108,7 @@
       ],
       "block_name": "Production receipt worker and final activation integration",
       "model_seconds": 3231.7,
-      "candidate_head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
+      "candidate_head": "e10d1fe0a42a253fce08e1e29034cf52f296c111",
       "last_ci": [
         {
           "id": 46628331028,
@@ -126,8 +126,8 @@
       "ci_seconds": 8917.099999999997,
       "verified_ci_source": "4000a523bb0cc5c263a1f7e199f2fbc622da7a05",
       "block_base": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_parent": "ccf015323d371b3a5640640156dd2ef1102d8efc",
-      "pending_commit": "e10d1fe0a42a253fce08e1e29034cf52f296c111",
+      "pending_parent": null,
+      "pending_commit": null,
       "final_ci": null,
       "last_review": {
         "head": "ccf015323d371b3a5640640156dd2ef1102d8efc",
@@ -153,7 +153,11 @@
         "release_limitations": "This review does not verify a generated versioned migration or its rehearsal, production deployment or restore, real registry and Workspace configuration, production-worker reads of claimed Storage objects, live Drive or Sheets delivery, or physical-phone behavior."
       },
       "retry_count": 1,
-      "partial_next": null,
+      "partial_next": {
+        "head": "e10d1fe0a42a253fce08e1e29034cf52f296c111",
+        "block": "Production receipt worker and final activation integration",
+        "feedback": "\nAuthor incomplete: Added the non-fuel receipt worker core: exact-owner authorization, lease and route rechecks, durable Drive ID reservations, private-original verification through the existing adapter, and a terminal Drive checkpoint. The Edge entry point is still disabled. Fuel delivery, scheduled recovery, and mobile invocation are not yet wired.\nContinue: Wire the Edge entry point to Supabase Auth and the owner-check RPC, a dedicated database role with access only to the worker function, an exact private Storage GET, and a server-issued Google token. Then add bounded queue recovery and fuel Sheets delivery with the approved template fingerprint and A:D mapping. Verify those boundaries with injected transport before enabling the mobile invocation."
+      },
       "v3_metrics": {
         "blocks": {
           "Production schema and routed receipt intake": {
