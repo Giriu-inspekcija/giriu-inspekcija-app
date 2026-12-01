@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": null,
+  "status": "held",
+  "owner": "manual-release-v390-20261201",
+  "mode": "manual",
+  "phase": "prepare-release-pr",
   "checkpoint": {
     "main": "bce56ba54aae4476bdc508b034110637459d9056",
     "active_issue": 93,
@@ -1467,6 +1467,12 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-01T02:44:48.515Z",
+  "target": {
+    "base": "bce56ba54aae4476bdc508b034110637459d9056",
+    "source": "e9e57e18f8bd56e7f7e13d68aacf89008a2fa9ce",
+    "candidate": "0c65b90e8e844ebc73352229f60f842b2e11a282",
+    "branch": "release/v3.9.0-gated-cases-20261201",
+    "production": false
+  }
 }
