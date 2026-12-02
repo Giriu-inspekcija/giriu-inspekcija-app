@@ -6,12 +6,13 @@ const js=readFileSync(new URL('../pilot/incident-location.js',import.meta.url),'
 const start=js.indexOf('  function attribute('),end=js.indexOf('  function protectionText(');
 assert.ok(start>=0&&end>start);
 const ctx={};
-vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;this.district=describeDistrict;',ctx);
+vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;this.district=describeDistrict;this.compact=compactAdmin;this.contact=regionContact;this.contacts=vmuRegionalContacts;',ctx);
 test('VMU regional division uses the official murp_pav field case-insensitively',()=>{
- assert.equal(ctx.region([{murp_kod:14,murp_pav:'Panevėžio RP'}]),'Panevėžio RP');
- assert.equal(ctx.region([{MURP_KOD:'14',MURP_PAV:'Panevėžio RP'},{murp_pav:'Panevėžio RP'}]),'Panevėžio RP');
- assert.equal(ctx.region([{murp_pav:'Biržų RP'},{MURP_PAV:'Rokiškio RP'}]),'Biržų RP / Rokiškio RP');
- assert.equal(ctx.region([{pavadinimas:'Dubravos RP'}]),'Dubravos RP');
+ assert.equal(ctx.region([{murp_kod:'58',murp_pav:'Ukmergės'}]),'Ukmergės regioninis padalinys');
+ assert.equal(ctx.region([{murp_kod:14,murp_pav:'Panevėžio RP'}]),'Panevėžio regioninis padalinys');
+ assert.equal(ctx.region([{MURP_KOD:'14',MURP_PAV:'Panevėžio RP'},{murp_pav:'Panevėžio RP'}]),'Panevėžio regioninis padalinys');
+ assert.equal(ctx.region([{murp_pav:'Biržų RP'},{MURP_PAV:'Rokiškio RP'}]),'Biržų regioninis padalinys / Rokiškio regioninis padalinys');
+ assert.equal(ctx.region([{pavadinimas:'Dubravos RP'}]),'Dubravos regioninis padalinys');
  assert.equal(ctx.region([{murp_kod:14,murp_pav:null}]),'RP kodas: 14');
  assert.equal(ctx.region([{OBJECTID:7}]),'Pavadinimas nepateiktas');
  assert.equal(ctx.region([]),'Nenustatyta');
@@ -38,8 +39,9 @@ test('live public VMT regional boundary response contains a division name', {ski
 });
 
 test('forestry district resolves names and codes separately from regional division',()=>{
+ assert.equal(ctx.district([{pavadinimas:'Pašilės',gir_kod:'3',murp_kod:'58'}]),'Pašilės girininkija');
  assert.equal(ctx.district([{gir_pav:'Synthetic girininkija'}]),'Synthetic girininkija');
- assert.equal(ctx.district([{GIR_PAV:'Synthetic A'},{girininkija:'Synthetic B'}]),'Synthetic A / Synthetic B');
+ assert.equal(ctx.district([{GIR_PAV:'Synthetic A'},{girininkija:'Synthetic B'}]),'Synthetic A girininkija / Synthetic B girininkija');
  assert.equal(ctx.district([{gir_kod:'14'}]),'Girininkijos kodas: 14');
  assert.equal(ctx.district([{murp_pav:'Not a district'}]),'Pavadinimas nepateiktas');
  assert.equal(ctx.district([]),'Nenustatyta');
@@ -48,3 +50,29 @@ test('forestry district resolves names and codes separately from regional divisi
  const html=readFileSync(new URL('../pilot/index.html',import.meta.url),'utf8');
  assert.match(html,/Girininkijos teritorija<\/dt><dd id="forestInfoDistrict"/);
 });
+
+test('compact and full administration labels remain unambiguous',()=>{
+ const region=ctx.region([{murp_pav:'Ukmergės'}]);
+ const district=ctx.district([{pavadinimas:'Pašilės'}]);
+ assert.equal(ctx.compact(region,'region')+' · '+ctx.compact(district,'district'),'Ukmergės RP · Pašilės g-ja');
+ assert.equal(ctx.region([{murp_pav:'Ukmergės RP'},{murp_pav:'Ukmergės regioninis padalinys'}]),region);
+ assert.equal(ctx.district([{pavadinimas:'Pašilės g-ja'}]),district);
+ assert.equal(ctx.compact(ctx.region([]),'region'),'RP: nenustatyta');
+ assert.equal(ctx.compact('Nepavyko patikrinti','district'),'G-ja: nepavyko patikrinti');
+ assert.equal(ctx.compact('Girininkijos kodas: 3','district'),'Girininkijos kodas: 3');
+ assert.equal(ctx.compact(ctx.region([{murp_pav:'Biržų'},{murp_pav:'Rokiškio'}]),'region'),'Biržų RP / Rokiškio RP');
+});
+
+test('public regional heads require an exact verified region, including acting roles',()=>{
+ assert.equal(ctx.contact('Ukmergės RP').head,'Virginijus Šalčiūnas');
+ assert.equal(ctx.contact(' UKMERGĖS regioninis padalinys ').phone,'+370 686 81083');
+ assert.equal(ctx.contact('Druskininkų').acting,true);
+ assert.equal(ctx.contact('Joniškio RP'),null);
+ assert.equal(ctx.contact('Ukmergės rajono'),null);
+ assert.equal(ctx.contact('constructor'),null);
+ for(const contact of Object.values(ctx.contacts)){
+  assert.ok(contact.head.trim());
+  assert.match(contact.phone.replace(/\s/g,''),/^\+370\d{8}$/);
+ }
+});
+

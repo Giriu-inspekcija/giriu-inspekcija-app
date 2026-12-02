@@ -66,19 +66,92 @@ window.giIncidentLocation=function(){
     return '';
   }
   // VMT forest cadastre: murp_pav is the regional division name, murp_kod is its code.
+  function regionLabels(rows){
+    return [...new Set(rows.map(r=>attribute(r,'murp_pav','rp_pav','pavadinimas','rp_pavadinimas')).filter(Boolean))];
+  }
+  function adminBase(label,kind){
+    const suffix=kind==='region'?/\s+(?:RP\.?|regioninis\s+padalinys)$/iu:/\s+(?:girininkija|g-ja\.?)$/iu;
+    return label.trim().replace(suffix,'').trim();
+  }
+  function adminName(label,kind,compact=false){
+    return adminBase(label,kind)+' '+(kind==='region'?(compact?'RP':'regioninis padalinys'):(compact?'g-ja':'girininkija'));
+  }
   function describeRegion(rows){
     if(!rows.length)return 'Nenustatyta';
-    const labels=[...new Set(rows.map(r=>attribute(r,'murp_pav','rp_pav','pavadinimas','rp_pavadinimas')).filter(Boolean))];
-    if(labels.length)return labels.join(' / ');
+    const labels=regionLabels(rows);
+    if(labels.length)return [...new Set(labels.map(label=>adminName(label,'region')))].join(' / ');
     const codes=[...new Set(rows.map(r=>attribute(r,'murp_kod')).filter(Boolean))];
     return codes.length?'RP kodas: '+codes.join(' / '):'Pavadinimas nepateiktas';
   }
   function describeDistrict(rows){
     if(!rows.length)return 'Nenustatyta';
-    const labels=[...new Set(rows.map(r=>attribute(r,'gir_pav','gir_pavadinimas','girininkija','girininkijos_pavadinimas','pavadinimas')).filter(Boolean))];
-    if(labels.length)return labels.join(' / ');
+    // The live Girininkijų ribos layer uses pavadinimas (without a suffix).
+    const labels=[...new Set(rows.map(r=>attribute(r,'pavadinimas','gir_pav','gir_pavadinimas','girininkija','girininkijos_pavadinimas')).filter(Boolean))];
+    if(labels.length)return [...new Set(labels.map(label=>adminName(label,'district')))].join(' / ');
     const codes=[...new Set(rows.map(r=>attribute(r,'gir_kod')).filter(Boolean))];
     return codes.length?'Girininkijos kodas: '+codes.join(' / '):'Pavadinimas nepateiktas';
+  }
+  function compactAdmin(value,kind){
+    if(!value)return '';
+    if(/^(Tikrinama…|Nenustatyta|Pavadinimas nepateiktas|Nepavyko patikrinti)$/.test(value))
+      return (kind==='region'?'RP':'G-ja')+': '+value.toLocaleLowerCase('lt');
+    if(/^(RP kodas:|Girininkijos kodas:)/.test(value))return value;
+    return value.split(' / ').map(label=>adminName(label,kind,true)).join(' / ');
+  }
+  // Public VMU directory snapshot, checked 2026-12-02: https://vmu.lt/kontaktai/
+  // Exact name matches only: old or unknown GIS divisions must not inherit another head.
+  const vmuRegionalContacts={
+    "anykščių":{"head":"Monika Sirgėdienė","phone":"+370 611 55613","acting":false},
+    "biržų":{"head":"Alvidas Kurklietis","phone":"+370 686 56729","acting":false},
+    "druskininkų":{"head":"Tomas Bazevičius","phone":"+370 620 80045","acting":true},
+    "dubravos":{"head":"Darius Jankauskas","phone":"+370 627 96455","acting":false},
+    "ignalinos":{"head":"Aurelija Kaupienė","phone":"+370 686 12797","acting":false},
+    "jurbarko":{"head":"Darius Baziliauskas","phone":"+370 616 71329","acting":false},
+    "kazlų rūdos":{"head":"Rūta Varnagirienė","phone":"+370 687 85950","acting":false},
+    "kretingos":{"head":"Tomas Zaleckis","phone":"+370 695 73593","acting":false},
+    "kuršėnų":{"head":"Nerijus Lemežis","phone":"+370 682 27697","acting":true},
+    "mažeikių":{"head":"Nerijus Lemežis","phone":"+370 682 27697","acting":false},
+    "nemenčinės":{"head":"Giedrius Grincevičius","phone":"+370 620 73917","acting":false},
+    "panevėžio":{"head":"Giedrius Bronušas","phone":"+370 687 48320","acting":false},
+    "prienų":{"head":"Tomas Barkauskas","phone":"+370 694 48946","acting":false},
+    "radviliškio":{"head":"Gintaras Nemunis","phone":"+370 612 78343","acting":false},
+    "raseinių":{"head":"Gintaras Červokas","phone":"+370 655 53104","acting":false},
+    "rokiškio":{"head":"Kęstutis Skvarnavičius","phone":"+370 686 20420","acting":false},
+    "tauragės":{"head":"Bronislovas Ambrozas","phone":"+370 698 18715","acting":false},
+    "telšių":{"head":"Romualdas Zebčiukas","phone":"+370 687 92417","acting":false},
+    "trakų":{"head":"Vaidotas Pauželis","phone":"+370 698 40282","acting":false},
+    "ukmergės":{"head":"Virginijus Šalčiūnas","phone":"+370 686 81083","acting":false},
+    "varėnos":{"head":"Tomas Bazevičius","phone":"+370 620 80045","acting":false},
+    "šakių":{"head":"Povilas Steponavičius","phone":"+370 683 63760","acting":false},
+    "šalčininkų":{"head":"Alvidas Kurklietis","phone":"+370 686 56729","acting":true},
+    "šilutės":{"head":"Romas Gečas","phone":"+370 616 87512","acting":false},
+    "švenčionėlių":{"head":"Giedrius Grincevičius","phone":"+370 620 73917","acting":true}
+  };
+  function regionContact(label){
+    const key=adminBase(label,'region').normalize('NFC').toLocaleLowerCase('lt');
+    return Object.hasOwn(vmuRegionalContacts,key)?vmuRegionalContacts[key]:null;
+  }
+  function clearRegionContacts(){
+    el('forestRegionContacts').hidden=true;el('forestRegionContactList').replaceChildren();
+  }
+  function paintRegionContacts(rows){
+    const labels=[...new Set(regionLabels(rows).map(label=>adminName(label,'region')))];
+    clearRegionContacts();
+    if(!labels.length)return;
+    el('forestRegionContactHeading').textContent=labels.length===1?'Padalinio vadovas':'Padalinių vadovai';
+    for(const label of labels){
+      const line=document.createElement('div');line.className='forest-region-contact';
+      if(labels.length>1){const region=document.createElement('strong');region.textContent=label;line.append(region);}
+      const contact=regionContact(label),name=document.createElement('p');
+      name.textContent=contact?contact.head:'Vadovo kontaktai nepatvirtinti.';line.append(name);
+      if(contact){
+        if(contact.acting){const role=document.createElement('p');role.className='forest-contact-role';role.textContent='Vykdo padalinio vadovo funkcijas';line.append(role);}
+        const phone=document.createElement('a');phone.href='tel:'+contact.phone.replace(/\s/g,'');
+        phone.textContent=contact.phone;phone.setAttribute('aria-label','Skambinti: '+contact.head);line.append(phone);
+      }
+      el('forestRegionContactList').append(line);
+    }
+    el('forestRegionContacts').hidden=false;
   }
   function protectionText(kind,row){
     const name=attribute(row,'pavadinimas','sitename','name','st_pav');
@@ -173,6 +246,9 @@ window.giIncidentLocation=function(){
   }
   function setInfo(id,value){
     el(id).textContent=value;
+    if(['forestInfoRegion','forestInfoDistrict'].includes(id)){
+      el('forestCompactAdmin').textContent=[compactAdmin(el('forestInfoRegion').textContent,'region'),compactAdmin(el('forestInfoDistrict').textContent,'district')].filter(Boolean).join(' · ');
+    }
     if(['forestInfoState','forestInfoSpecies','forestInfoAge'].includes(id)){
       const parts=['forestInfoState','forestInfoSpecies','forestInfoAge'].map(k=>el(k).textContent).filter(v=>v&&v!=='Tikrinama…');
       el('forestCompactFacts').textContent=parts.join(' · ')||'Tikrinama…';
@@ -326,10 +402,11 @@ window.giIncidentLocation=function(){
     return {age:age.length?age.map(n=>n+' m.').join(' / '):'Amžius nenurodytas',species:species.length?species.map(speciesLabel).join(' / '):'Rūšis nenurodyta',parcel:parcel.join('; ')};
   }
   function showPointInfo(p,title='Įvykio vieta'){
-    if(!p){cancelInfo();infoCard.hidden=true;return;}
+    if(!p){cancelInfo();clearRegionContacts();infoCard.hidden=true;return;}
     const key=title+'|'+format(p);
     if(key===infoKey)return;
     cancelInfo();infoKey=key;infoPoint=[...p];infoCard.hidden=false;
+    clearRegionContacts();
     infoDetails.open=false;el('forestMainDetails').open=false;el('forestCopyStatus').textContent='';el('forestProtectionDetails').open=false;el('forestProtectionDetails').hidden=true;
     el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=true;
     el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinamos teritorijos ir buveinės…');
@@ -342,7 +419,7 @@ window.giIncidentLocation=function(){
       const current=()=>infoKey===key&&!controller.signal.aborted;
       void loadProtection(p,controller,key);
       // Regional boundaries describe geography, not legal ownership.
-      queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoRegion',describeRegion(rows));},()=>{if(current())setInfo('forestInfoRegion','Nepavyko patikrinti');});
+      queryAt(regionQuery,p,'*',controller.signal).then(rows=>{if(current()){setInfo('forestInfoRegion',describeRegion(rows));paintRegionContacts(rows);}},()=>{if(current()){setInfo('forestInfoRegion','Nepavyko patikrinti');clearRegionContacts();}});
       queryAt(districtQuery,p,'*',controller.signal).then(rows=>{if(current())setInfo('forestInfoDistrict',describeDistrict(rows));},()=>{if(current())setInfo('forestInfoDistrict','Nepavyko patikrinti');});
       const permits=queryPointPermits(p,controller.signal);
       permits.then(rows=>{if(current())paintPermits(rows);},()=>{if(current())paintPermits([],true);});
@@ -990,7 +1067,8 @@ window.giIncidentLocation=function(){
     if(!viewer)return;
     const saved=viewer;viewer=null;cancelInfo();inspected=null;inspectMode=false;
     closeMap();cancelInfo();infoCard.hidden=true;
-    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
+    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestCompactAdmin','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
+    clearRegionContacts();
     el('forestProtectionList').replaceChildren();el('forestPermitList').replaceChildren();permitRows=[];
     mapHome.insertBefore(panel,el('forestInfoOutside'));
     for(const id of ['mapPointMode','mapMyLocation','mapInspect'])el(id).hidden=false;
@@ -1021,3 +1099,4 @@ window.giIncidentLocation=function(){
   return {reset,sync,stop,openView,openThreadView,openPicker,closeView,
     isThreadView:()=>viewer?.threadOwned===true&&viewDialog.open,getExtra:()=>extras.map(p=>[...p])};
 };
+
