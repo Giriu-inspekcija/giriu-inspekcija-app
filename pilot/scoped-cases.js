@@ -979,7 +979,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         scanRevision++;consent.checked=false;scanResult.textContent='';scan.disabled=false;
         receiptConfirm.checked=false;
       };
-      const scan=button('Nuskaityti čekį',async()=>{
+      async function runScan(attempt){
         const file=picker.files[0],target=project.value,revision=scanRevision;
         if(!active()||!routed?.has(target)||!consent.checked||!file||file.size>5*1024*1024){
           scanResult.textContent='Pasirinkite iki 5 MiB čekį ir pažymėkite sutikimą arba įveskite duomenis ranka.';return;
@@ -991,11 +991,21 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           if(!current())return;
           if(authError||auth?.session?.user?.id!==uid||!auth.session.access_token)throw Error();
           const response=await client.functions.invoke('receipt-scan',{body:file,headers:{
-            Authorization:'Bearer '+auth.session.access_token,'Content-Type':file.type,'x-receipt-project':target
+            Authorization:'Bearer '+auth.session.access_token,'Content-Type':file.type,'x-receipt-project':target,'x-receipt-attempt':String(attempt)
           }});
           if(!current())return;
           const values=response.data?.suggestions;
-          if(response.error||!values)throw Error();
+          if(response.error||!values){
+            const code=response.error?.context?.status;
+            if(attempt===0&&[409,422,503].includes(code)){
+              scanResult.textContent='Nuskaitymo pasiūlymų negauta. Galite įvesti duomenis ranka arba panaudoti vieną papildomą piloto bandymą. ';
+              const retryScan=button('Pakartoti nuskaitymą vieną kartą',()=>{
+                if(current()&&!scan.disabled){retryScan.remove();void runScan(1);}
+              });
+              scanResult.append(retryScan);return;
+            }
+            throw Error();
+          }
           const summary=[['Pardavėjas',values.merchant],['Valiuta',values.currency],['Kvito numeris',values.receipt_number],
             ['Data',values.receipt_on],['Suma (EUR)',Number.isSafeInteger(values.amount_eur_cents)?(values.amount_eur_cents/100).toFixed(2):null],
             ['Kategorija',({fuel:'Kuras',non_fuel:'Ne kuras'})[values.category]],['Kuro litrai',values.fuel_litres]]
@@ -1012,7 +1022,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           scanResult.append(apply);
         }catch{if(current())scanResult.textContent='Čekio nuskaityti nepavyko. Duomenis galite įvesti ranka.';}
         finally{if(scanRevision===revision)scan.disabled=false;}
-      });
+      }
+      const scan=button('Nuskaityti čekį',()=>runScan(0));
       delivery.append(scan,scanResult);
       picker.addEventListener('change',resetScan);project.addEventListener('change',resetScan);
       consent.addEventListener('change',()=>{scanRevision++;scan.disabled=false;scanResult.textContent='';});
