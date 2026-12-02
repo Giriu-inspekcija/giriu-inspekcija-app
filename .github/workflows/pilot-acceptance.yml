@@ -1,7 +1,7 @@
 name: Pilot user journeys
 on:
   pull_request:
-    paths: ['pilot/**', 'supabase/migrations/**', 'tests/acceptance/**', '.github/workflows/pilot-acceptance.yml']
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
   schedule:
     # Isolated database + real browser interactions three times weekly.
@@ -13,7 +13,12 @@ concurrency:
   group: gi-pilot-acceptance-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  draft-impact:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+    uses: ./.github/workflows/gi-draft-impact.yml
   isolated-pilot:
+    needs: draft-impact
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft || needs.draft-impact.outputs.scope != 'targeted') }}
     env:
       GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04
@@ -26,7 +31,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Start a disposable local Supabase project
+      - name: Cache pinned browser binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: gi-playwright-ubuntu24-${{ runner.arch }}-1.60.0-chromium-webkit
+      - name: Prepare disposable Supabase and browsers in parallel
         run: |
           supabase init
           python - <<'PY'
@@ -36,13 +46,23 @@ jobs:
           section=section.replace('enable_confirmations = false','enable_confirmations = true',1)
           path.write_text(head+'[auth.email]'+section)
           PY
-          supabase start -x studio,vector,logflare,imgproxy,realtime,edge-runtime
-      - name: Install browser test tools
-        run: |
+          supabase start -x studio,vector,logflare,imgproxy,realtime,edge-runtime > "$RUNNER_TEMP/gi-stack-start.log" 2>&1 &
+          stack_pid=$!
+
+          # Some EC2 mirrors take the entire CI deadline to fetch the WebKit
+          # system packages. Keep Ubuntu's signed archive and normal apt checks.
+          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
+          if test -f "$ubuntu_sources"; then
+            sudo sed -i -E 's#https?://([a-z0-9-]+\.)?ec2\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$ubuntu_sources"
+          fi
           command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
           pip install requests==2.32.5 playwright==1.60.0
           python -m playwright install --with-deps chromium webkit
           curl --fail --silent --show-error --retry 3 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 -o "$RUNNER_TEMP/gi-sdk.js"
+          if ! wait "$stack_pid"; then
+            echo "::error::Disposable Supabase startup failed"
+            exit 1
+          fi
       - name: Run real volunteer, reviewer, email and browser journeys
         run: |
           supabase status -o env > "$RUNNER_TEMP/gi-local.env"

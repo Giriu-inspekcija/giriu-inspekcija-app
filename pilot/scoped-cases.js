@@ -947,7 +947,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       travel.append(node('legend','Kelionės duomenys'));
       form.insertBefore(delivery,submit);
       const deliveryField=(parent,title,input)=>{
-        const label=node('label',title,{className:'field'});label.append(input);parent.append(label);return input;
+        const label=node('label',title,{className:'field'});
+        if(input.tagName==='SELECT')input.setAttribute('aria-label',title);
+        label.append(input);parent.append(label);return input;
       };
       const kind=deliveryField(delivery,'Kvito kategorija',node('select'));
       kind.append(node('option','Ne kuro išlaidos',{value:'non_fuel'}),node('option','Kuro išlaidos',{value:'fuel'}));

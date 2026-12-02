@@ -1,0 +1,26 @@
+name: Classify isolated draft changes
+on:
+  workflow_call:
+    outputs:
+      scope:
+        description: Targeted static suite or full integration
+        value: ${{ jobs.classify.outputs.scope }}
+permissions:
+  contents: read
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    outputs:
+      scope: ${{ steps.impact.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: impact
+        run: |
+          scope=full
+          if git show HEAD^1:scripts/gi-ci-impact.py > "$RUNNER_TEMP/gi-ci-impact.py"; then
+            scope=$(python3 "$RUNNER_TEMP/gi-ci-impact.py")
+          fi
+          echo "scope=$scope" >> "$GITHUB_OUTPUT"
