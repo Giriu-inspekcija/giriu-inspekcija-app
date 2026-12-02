@@ -1,13 +1,7 @@
 name: GI automatic project attribution acceptance
 on:
   pull_request:
-    paths:
-      - 'scripts/gi_time_project_defaults.sql'
-      - 'supabase/migrations/**'
-      - 'tests/acceptance/time_project_defaults.py'
-      - 'pilot/app.js'
-      - 'pilot/index.html'
-      - '.github/workflows/gi-time-project-defaults.yml'
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,7 +9,12 @@ concurrency:
   group: gi-project-defaults-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  draft-impact:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+    uses: ./.github/workflows/gi-draft-impact.yml
   local-attribution:
+    needs: draft-impact
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft || needs.draft-impact.outputs.scope != 'targeted') }}
     env:
       GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04
