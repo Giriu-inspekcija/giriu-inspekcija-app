@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ocr-record",
-  "mode": "manual",
+  "status": "free",
+  "owner": null,
+  "mode": null,
   "phase": "ocr-live-closed-verified",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -2735,7 +2735,7 @@
           89
         ]
       },
-      "phase": "ocr-finite-edge-deployed",
+      "phase": "ocr-live-closed-verified",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2769,8 +2769,8 @@
       "attempts": {
         "edge_deploy": 1
       },
-      "next": "Verify closed live endpoint; secure pilot credential and named authorized originals required for real acceptance.",
-      "checked_at": "2026-12-02T03:14:16.139Z",
+      "next": "Secure scoped key plus designated pilot user, routed project and original(s); real user consent and confirmation. No provider dispatch yet.",
+      "checked_at": "2026-12-02T03:16:06.580Z",
       "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
@@ -2819,7 +2819,47 @@
       "digest": "0e4f27247ab2bed0e5588965e6c0e3a64751da3c06938496a2a655befc93b1a8",
       "source_verified": true,
       "real_case_gate_closed": true,
-      "zero_reservations": true
+      "zero_reservations": true,
+      "issue_updates": [
+        [
+          106,
+          true
+        ],
+        [
+          89,
+          true
+        ]
+      ],
+      "packages": {
+        "ocr": {
+          "phase": "ocr-finite-edge-deployed",
+          "issue": 106,
+          "pr": 112,
+          "source": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+          "previous_edge": 3,
+          "edge_version": 4,
+          "digest": "0e4f27247ab2bed0e5588965e6c0e3a64751da3c06938496a2a655befc93b1a8",
+          "source_verified": true,
+          "real_case_gate_closed": true,
+          "zero_reservations": true,
+          "attempts": {
+            "edge_deploy": 1,
+            "non_sensitive_model_secret": 1,
+            "live_read": 1
+          },
+          "error": null,
+          "next": "Secure scoped key plus designated pilot user, routed project and original(s); real user consent and confirmation. No provider dispatch yet.",
+          "sha": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+          "public_run": 46800909195,
+          "live_response": "not_configured / manual_fallback=true",
+          "checks": [
+            46799890418,
+            46799890498,
+            46799890484,
+            46799890382
+          ]
+        }
+      }
     }
   },
   "recovery": {
@@ -2834,11 +2874,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:15:28.272Z",
-  "target": {
-    "issues": [
-      106,
-      89
-    ]
-  }
+  "started_at": null,
+  "target": null
 }
