@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-pwa-live-await-scoped-ocr-configuration",
+  "status": "held",
+  "owner": "business-girius-release-46788792353-1",
+  "mode": "auto",
+  "phase": "girius-v2-claimed",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2635,6 +2635,14 @@
           "next_pr": 111,
           "next_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8"
         }
+      },
+      "pending": {
+        "owner": "business-girius-release-46788792353-1",
+        "source": "event",
+        "key": "46788792353:1",
+        "effect": "staging",
+        "commit": "433185dd9d4e020654267ddef9dcd0324852de6b",
+        "result": "production_verified"
       }
     }
   },
@@ -2650,6 +2658,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T01:42:14.850Z",
+  "target": {
+    "pr": null,
+    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
+  }
 }
