@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ocr-pilot-01",
-  "mode": "manual",
-  "phase": "finite-ocr-pilot",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "finite-ocr-pilot-await-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2734,7 +2734,43 @@
         "proposed_head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
         "side_effects": "staging GitHub branch and pull request only",
         "issue": 106
-      }
+      },
+      "phase": "finite-ocr-pilot-await-ci",
+      "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
+      "release111_ci": "4/4 success at 5344a852",
+      "public_run": 46788792353,
+      "hosted_quota": "20261202013012",
+      "live_version": "4.0.2",
+      "provider_calls": 0,
+      "per_manifest_max_calls": 4,
+      "pilot_max_reserved_usd": 2,
+      "scope": "original files and scope private; no finance submission",
+      "travel": {
+        "routes": 3,
+        "vehicles": 0,
+        "sheets": 0,
+        "root_journeys": 0
+      },
+      "ci62_baseline_seconds": {
+        "pilot": [
+          238,
+          255
+        ],
+        "attribution": [
+          114,
+          113
+        ]
+      },
+      "branch": "work/receipt-pilot-finite-20261202",
+      "head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
+      "pr": 112,
+      "issue": 106,
+      "error": null,
+      "attempts": {
+        "publish": 1
+      },
+      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
+      "checked_at": "2026-12-02T02:53:14.532Z"
     }
   },
   "recovery": {
@@ -2749,9 +2785,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T02:52:39.319Z",
-  "target": {
-    "issue": 106,
-    "branch": "work/receipt-pilot-finite-20261202"
-  }
+  "started_at": null,
+  "target": null
 }
