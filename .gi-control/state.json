@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-ci-v411",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v411-restore-retry-2026-12-02T18:41:57.088Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T18:41:57.088Z",
+  "phase": "retry-infra-ci-v411",
+  "target": "PR #124 restore-synthetic attempt 2",
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
     "base": "d014415e88c660888b858cb6dc16b0833756bf63",
@@ -17,8 +17,8 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Wait for exact-head checks; no automatic retry loop.",
+    "intended_side_effects": "Retry only failed restore-synthetic job 143679820424 once after observed GHCR EOF during setup.",
+    "next": "Verify exact-head CI results.",
     "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
     "pr": 124,
     "infra_retry": {
