@@ -1,28 +1,32 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-public-v412",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v413-publish-2026-12-02T20:20:06.392Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T20:20:06.392Z",
+  "phase": "publish-v413",
+  "target": {
+    "branch": "work/v413-gis-timeout",
+    "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1"
+  },
   "checkpoint": {
     "main": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
-    "base": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
-    "branch": "work/v412-protection-coverage",
-    "release": "4.0.12",
+    "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+    "branch": "work/v413-gis-timeout",
+    "release": "4.0.13",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Verify gi/public-deployment and normal live GI UI/GIS acceptance.",
-    "head": "938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734",
-    "pr": 125,
-    "publication_error": null,
-    "checks": "4/4 success exact head 938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734",
-    "merge_error": null
+    "intended_side_effects": "Staging-only branch and PR; bounded GIS source timeout and STVK field-selection compatibility.",
+    "previous_live": {
+      "release": "4.0.12",
+      "main": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+      "public_run": 46960977492,
+      "ui": "Full girininkija, equal 3px gaps, single bottom Sources verified live; Varnikų conservation reserve returned; STVK habitat incomplete."
+    },
+    "next": "Run four checks for exact candidate; no production mutation during publication."
   }
 }
