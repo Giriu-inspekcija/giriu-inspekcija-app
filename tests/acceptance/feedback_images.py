@@ -5,13 +5,14 @@ The caller supplies the same session, endpoints, tokens and SQL helper as pilot.
 """
 import base64
 import json
+from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 from uuid import UUID, uuid4
 
 BUCKET = 'gi-feedback-images'
 MAX_BYTES = 5 * 1024 * 1024
 PNG = base64.b64decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0u8AAAAASUVORK5CYII=')
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNo+A8AAgIBgG5WixMAAAAASUVORK5CYII=')
 
 
 def _local_base(value, *, database=False):
@@ -171,24 +172,43 @@ def exercise_feedback_images(*, rest_base, storage_base, db_url, anon_key,
     print('PASS feedback images: private authenticated upload/link/read/sign, role isolation, MIME/size and immutable bytes', flush=True)
 
 
-def main():
-    # Uses the existing disposable fixture infrastructure; pilot validates all
-    # configured API/Auth/REST/mail/DB endpoints before creating fixture accounts.
-    from pilot import BASE, REST, DB, KEY, http, sql, fixture
-    _local_base(BASE)
-    _local_base(REST)
-    _local_base(DB, database=True)
+def exercise_feedback_image_acceptance(*, rest_base, storage_base, db_url, anon_key,
+                                      http, sql, fixture):
+    """One bounded RLS + real HTTP package, called once by the existing pilot run."""
+    _local_base(rest_base)
+    _local_base(storage_base)
+    _local_base(db_url, database=True)
+    assert http.trust_env is False, 'Reuse the pilot HTTP session with trust_env=False'
     assert sql("SELECT count(*) FROM information_schema.columns WHERE table_schema='public' "
                "AND table_name='gi_feedback' AND column_name='attachment_path'") == '1', 'Apply isolated image migration first'
+
+    policy_fixture = Path(__file__).resolve().parents[2] / 'docs/drafts/feedback-attachments-rls.sql'
+    sql("SET gi.fixture_local_only='feedback-image-acceptance';\n" + policy_fixture.read_text())
+    assert sql("SELECT count(*) FROM auth.users WHERE id IN ("
+               "'f1111111-1111-4111-8111-111111111111','f2222222-2222-4222-8222-222222222222',"
+               "'f3333333-3333-4333-8333-333333333333','f4444444-4444-4444-8444-444444444444')") == '0'
+    assert sql("SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects' "
+               "AND policyname='gi_feedback_fixture_permissive'") == '0'
+    print('PASS feedback image SQL RLS: role/session matrix and restrictive guards; fixtures rolled back', flush=True)
+
     owner_id, _, owner_token = fixture('feedback-image-owner')
     other_id, _, other_token = fixture('feedback-image-other')
     staff_id, _, staff_token = fixture('feedback-image-staff')
+    owner_id, other_id, staff_id = (str(UUID(value)) for value in (owner_id, other_id, staff_id))
     sql("UPDATE public.gi_profiles SET role='volunteer' WHERE id IN ('" + owner_id + "','" + other_id + "');"
         "UPDATE public.gi_profiles SET role='coordinator' WHERE id='" + staff_id + "';")
-    exercise_feedback_images(rest_base=REST, storage_base=BASE + '/storage/v1', db_url=DB,
-                             anon_key=KEY, owner_id=owner_id, owner_token=owner_token,
+    exercise_feedback_images(rest_base=rest_base, storage_base=storage_base, db_url=db_url,
+                             anon_key=anon_key, owner_id=owner_id, owner_token=owner_token,
                              other_id=other_id, other_token=other_token,
                              staff_id=staff_id, staff_token=staff_token, http=http, sql=sql)
+
+
+def main():
+    # Optional targeted invocation for an already-running disposable stack. The
+    # normal CI path calls this package through pilot.py; no second CI run needed.
+    from pilot import BASE, REST, DB, KEY, http, sql, fixture
+    exercise_feedback_image_acceptance(rest_base=REST, storage_base=BASE + '/storage/v1',
+                                      db_url=DB, anon_key=KEY, http=http, sql=sql, fixture=fixture)
 
 
 if __name__ == '__main__':

@@ -42,10 +42,10 @@ jobs:
           # Compare actual executable assets, not just HTTP availability or a version label.
           paths = ("pilot/index.html", "pilot/app.js", "pilot/incident-location.js",
                    "pilot/team-thread.js", "pilot/deadlines.js", "pilot/document-export.js",
-                   "pilot/team-hours.js", "pilot/feedback-attachments.js",
                    "pilot/sw.js", "pilot/manifest.webmanifest")
-          if (pathlib.Path('dist') / 'pilot/scoped-cases.js').is_file():
-              paths += ('pilot/scoped-cases.js',)
+          for optional in ('pilot/scoped-cases.js', 'pilot/team-hours.js', 'pilot/feedback-attachments.js'):
+              if (pathlib.Path('dist') / optional).is_file():
+                  paths += (optional,)
           expected = {p: hashlib.sha256((pathlib.Path('dist') / p).read_bytes()).hexdigest() for p in paths}
           deadline = time.monotonic() + 300
           while True:

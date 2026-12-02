@@ -529,16 +529,19 @@ def run_disposable_receipt_browser():
             # not infer it from the expense decision or a prior submit response.
             page.evaluate('asReceiptSubmitter(true)')
             page.get_by_label('Rodyti išlaidas',exact=True).select_option(project)
-            cards=page.locator('article')
+            cards=page.locator('.expense-item')
             fuel_card=cards.filter(has=page.get_by_text('Kvito ID: '+rid,exact=True))
+            fuel_card.locator('summary').click()
             fuel_card.get_by_text('Kvito pristatymas: Įrašyta Sheets',exact=True).wait_for()
             assert fuel_card.get_by_text('Pateikta',exact=True).is_visible()
             assert fuel_card.get_by_text('Kelionės ID: '+delivered['journey_id'],exact=True).is_visible()
             common_id=common['p_id']
             ordinary=cards.filter(has=page.get_by_text('Kvito ID: '+common_id,exact=True))
+            ordinary.locator('summary').click()
             ordinary.get_by_text('Kvito pristatymas: Pateikta pristatyti',exact=True).wait_for()
             assert ordinary.get_by_text('Kelionės ID:',exact=False).count()==0
             legacy=cards.filter(has=page.get_by_text('Kvito failas: original.png',exact=True))
+            legacy.locator('summary').click()
             assert legacy.get_by_text('Pateikta',exact=True).is_visible()
             assert legacy.get_by_text('Kvito pristatymas:',exact=False).count()==0
             claimed=loads(sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{common_id}');"))
@@ -1763,6 +1766,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         }""",b64encode(png).decode())
         page.evaluate('ui.open()')
         list_project.select_option(project_id)
+        expenses.locator('.expense-item').filter(has=page.get_by_text('Kvito failas: storage-original.png',exact=True)).locator('summary').click()
         expenses.get_by_text('Kvito failas: storage-original.png',exact=True).wait_for()
         assert page.evaluate('storageReceiptReads')==[]
         with page.expect_download() as stored:

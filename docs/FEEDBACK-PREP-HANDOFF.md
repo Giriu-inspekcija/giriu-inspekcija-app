@@ -1,10 +1,10 @@
-# Pastabų pataisų paruošimas po v4.0.14
+# GI v4.1.0 – pastabų pataisų leidimo kandidatas
 
 ## Būsena
 
-Paruoštas atskiras kodo paketas. Jis **neįdiegtas produkcijoje ir dar nėra galutinai patvirtintas leidimo kandidatas**. Pradinė bazė buvo `fa4e403961fdd3e7717f74358f4837b4dd240178`; paruošimas suderintas su „Work“ užbaigta v4.0.14 ir `main` įrašu `0812b34b68075cbc5d738a0acc030575845b7e65`.
+Naudotojas autorizavo patikrinti ir įdiegti paruoštą paketą, nekartojant nebūtinų patikrų. Šis įrašas aprašo **v4.1.0 kandidatą prieš privalomas CI patikras ir diegimą**; faktinis leidimo rezultatas fiksuojamas PR, #89 ir valdymo šakoje. Pradinė bazė buvo `fa4e403961fdd3e7717f74358f4837b4dd240178`; paketas suderintas su „Work“ užbaigta v4.0.14 ir `main` įrašu `0812b34b68075cbc5d738a0acc030575845b7e65`.
 
-Žemėlapio šaltinis ir jo testai paimti iš naujos bazės be papildomų pakeitimų. `pilot/index.html` išsaugoti „Work“ žemėlapio ir versijos pakeitimai; `pilot/sw.js` išlaikyta v4.0.14 ir papildytas viešų modulių sąrašas. Galutinio leidimo numeris skiriamas tik sutikrinus tuometinį `main`.
+Žemėlapio šaltinis ir jo testai paimti iš naujos bazės be papildomų pakeitimų. Išsaugoti „Work“ žemėlapio pakeitimai. Versija 4.1.0 vienodai įrašyta į `package.json`, šaltinio antraštę ir PWA talpyklos atsarginę žymą; viešų modulių sąrašas papildytas. Naujos funkcijos numeruojamos MINOR pagal esamą leidimų tvarką.
 
 ## Paruoštas funkcionalumas
 
@@ -19,15 +19,15 @@ Pilnai automatinis OCR šiame pakete neįjungtas. Išsaugoti esami sutikimo, ori
 
 ## SQL ir diegimo seka
 
-SQL paruoštas `docs/drafts/` kataloge, todėl automatiniame migracijų sąraše jo **nėra**:
+Abu SQL projektai palikti kaip paruošimo istorija `docs/drafts/`, o kandidato migracijos sukurtos esamos CI versijos `supabase migration new` komanda:
 
-1. `fuel-route-purpose.sql` pakeičia esamą privačią funkciją, išsaugodamas jos tapatybę, prieigas, originalų įrašymą, paskirtis ir pakartojimo kontrolę. Pašalinamas tik reikalavimas, kad trumpas maršrutas sutaptų su paskirtimi.
-2. `feedback-attachments.sql` vienoje transakcijoje prideda neprivalomą stulpelį, privatų saugyklos kibirą ir RLS taisykles. Vien stulpelio pridėti nepakanka.
+1. `supabase/migrations/20261202215044_gi_fuel_route_purpose.sql` pakeičia esamą privačią funkciją, išsaugodamas jos tapatybę, prieigas, originalų įrašymą, paskirtis ir pakartojimo kontrolę. 2026-12-02 tiesioginis produkcinės funkcijos palyginimas patvirtino: pašalinamas tik reikalavimas, kad trumpas maršrutas sutaptų su paskirtimi.
+2. `supabase/migrations/20261202215027_gi_feedback_images.sql` vienoje transakcijoje prideda neprivalomą stulpelį, privatų saugyklos kibirą ir RLS taisykles. Vien stulpelio pridėti nepakanka. Prieš kandidatą produkcijoje šio stulpelio ir kibiro nebuvo; esamos pastabų skaitymo ir sesijos taisyklės sutikrintos.
 3. `feedback-attachments-rls.sql` yra tik izoliuotos aplinkos testas su `ROLLBACK`. Jo negalima vykdyti produkcijoje ar įtraukti kaip migracijos.
 
-Autentifikuotam Storage priėmimui paruoštas `tests/acceptance/feedback_images.py`, naudojantis esamos izoliuotos aplinkos priemones ir atmetantis išorinį / produkcinį adresą. Jo sintaksė patikrinta, tačiau HTTP scenarijus dar nevykdytas. Tiksli paleidimo vieta ir sąlygos pateiktos `FEEDBACK-ATTACHMENTS-PREP.md`.
+`tests/acceptance/pilot.py` vieną kartą iškviečia `feedback_images.py`: izoliuotą SQL teisių matricą su ROLLBACK ir tikrus autentifikuotus Storage HTTP veiksmus. Esami naršyklių ir atkūrimo CI darbai naudoja tą patį paruošimą; naujo CI darbo ar papildomos aplinkos nėra. Atkūrimo scenarijus įtraukia sintetinį paveikslėlį į esamą visų objektų baitų ir SHA-256 patikrą. Maršruto SQL suderinamumas, identiškas pakartojimas ir seno kelionės įrašo susiejimas tikrinami vienu papildomu ROLLBACK bloku esamame atvejų priėmime.
 
-Leidimo vykdytojas turi palyginti su aktualia produkcine schema ir sukurti dvi naujas migracijas pagal projekto CLI tvarką. Po izoliuotos patikros: taikyti SQL, įdiegti atnaujintą `receipt-workspace` Edge funkciją, patikrinti jų suderinamumą ir tik tada pateikti naują klientą. **Naujo maršruto kliento negalima diegti atskirai:** senas serveris vis dar reikalauja vienodo maršruto ir paskirties.
+Po sėkmingų to paties kandidato CI patikrų: pakartotinai sutikrinti produkcinės schemos kontrolines sumas, vieną kartą taikyti šias migracijas, įdiegti atnaujintą `receipt-workspace` Edge funkciją ir tik tada pateikti naują klientą. **Naujo maršruto kliento negalima diegti atskirai:** senas serveris reikalauja vienodo maršruto ir paskirties. Preflight sutikrino Edge v12: keičiamas tik numatytas `runtime.mjs`; kiti trys failai ir vidinis autentifikavimas išlieka. Esama 2026-12-02 šifruota kopija: GitHub Actions `46811149552` SUCCESS; ankstesni atkūrimo įrodymai ir jau suteikta autorizacija išlaikomi, nauja realios kopijos repeticija nepradedama.
 
 Priedų galimybės patikra rodo lauką tik aptikusi schemą, tačiau ji nėra Storage priėmimo testas. Neigiamas galimybės atsakymas perpatikrinamas vėlesnio darbo vietos atnaujinimo metu. Atsijungimas ir prieigos netekimas uždaro paveikslėlio peržiūrą; ta pati paskyra prisijungusi iš naujo negali atgaivinti seno nutraukto pateikimo.
 
@@ -50,4 +50,4 @@ Sutikrinti šaką su aktualiu `main` ir `.gi-control/PROTOCOL.md`; bendras rašy
 
 Galutinį pakeitimų rinkinį tikrinti įprastomis privalomomis CI patikromis vienam galutiniam SHA. Viešų failų tikrinimo sąrašas papildytas `team-hours.js` ir `feedback-attachments.js`. Patvirtinti faktinį viešą leidimą ir vieną trumpą kiekvienos pakeistos funkcijos patikrą.
 
-Grįžus prie ankstesnio kliento, pridėto privataus kibiro, priedų, neprivalomo stulpelio ir apskaitos istorijos netrinti. Nauja serverio maršruto tvarka turi likti suderinama ir su ankstesniu klientu. Priedas, kurio įkėlimas pavyko, bet naudotojas nebaigė pastabos, gali likti privatus ir nesusietas; automatinio tokių objektų trynimo šiame pakete nėra.
+Grįžimo kliento bazė – patikrinta v4.0.14 `0812b34b68075cbc5d738a0acc030575845b7e65`. Grįžus prie ankstesnio kliento, pridėto privataus kibiro, priedų, neprivalomo stulpelio ir apskaitos istorijos netrinti. Naujas SQL ir suderinamas Edge vykdytojas paliekami: priėmus atskirus maršruto / paskirties duomenis senas vykdytojas galėtų praleisti paskirtį dar laukiančiame „Sheets“ įraše. Priedas, kurio įkėlimas pavyko, bet naudotojas nebaigė pastabos, gali likti privatus ir nesusietas; automatinio tokių objektų trynimo šiame pakete nėra.

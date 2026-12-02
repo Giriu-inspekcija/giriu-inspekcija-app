@@ -38,3 +38,21 @@ git diff --check -- pilot/scoped-cases.js tests/acceptance/real_case_ui.py tests
 The combined Node run passed 22 tests. Python compilation checks syntax only. No browser, local server, production request, database migration, or provider call was run for this preparation. Final mobile browser and database acceptance must run against the reconciled release candidate after the separate Work changes are incorporated.
 
 Root supplies responsive CSS for `.expense-filters`, `.expense-date-range`, `.expense-item`, `.expense-item-heading`, `.expense-item-purpose`, `.expense-item-amount`, `.expense-item-meta`, `.expense-item-state`, `.expense-item-body`, and `.receipt-scan-controls`.
+
+## Release validation review
+
+The prepared private SQL function was compared against `20261202124500_gi_fuel_route_note.sql`. Its body changes only the equality restriction between the short route and purpose. Signature, access checks, active vehicle/route/registry checks, original intake, exact replay, and existing-journey matching remain intact. `CREATE OR REPLACE` preserves the existing function identity and execution grants; no historical snapshot is rewritten.
+
+The current `receipt-workspace` runtime differentiates three forms: detailed origin/destination, legacy short text containing the purpose, and separate short route/purpose. The existing provider fixture already exercises all three through Drive and Sheets, including ambiguous delivery retries. Its 17 tests were rerun successfully; no redundant provider scenario was added.
+
+One bounded SQL compatibility scenario was added as `check_route_purpose_contract` in `tests/acceptance/travel_intake.py`, invoked by the existing isolated `real_case_core.py` fuel acceptance flow. It requires a loopback PostgreSQL URL and the existing synthetic authenticated fixture, runs entirely within a transaction ending in `ROLLBACK`, and verifies:
+
+- new separate short route/purpose and legacy combined text both submit and replay identically;
+- original receipt bytes and the confirmed travel snapshot are preserved;
+- a distinct original can link to the same scoped journey;
+- changing the linked route or purpose is rejected atomically without leaving a partial receipt;
+- the test receipts do not remain after rollback.
+
+Existing core acceptance already covers detailed journeys, so that scenario is not duplicated. The added helper has passed Python compilation, generated-script checks, and its non-loopback guard check. **Its SQL has not been executed locally**; the integrated isolated acceptance job must execute it after the draft replacement becomes an applied versioned migration.
+
+For rollback, an earlier client can continue using the new compatible SQL and worker. Retain the new worker after any independent route/purpose records have been accepted: reverting only the worker to its old short-route rendering could omit the distinct purpose from a pending Sheets delivery. Preserve the accounting snapshots and complete pending delivery with the compatible worker.

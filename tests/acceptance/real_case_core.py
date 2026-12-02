@@ -857,6 +857,8 @@ def exercise_real_case_core(chief):
         f"OR job->>'journey_id' IS DISTINCT FROM '{saved_fuel[0]['delivery']['journey_id']}' "
         "THEN RAISE EXCEPTION 'Claim must retain the verified fuel intake snapshot'; END IF; END $$;")
     print('PASS routed receipt date confirmation, verified fuel vehicle, litres and immutable replay snapshot',flush=True)
+    from travel_intake import check_route_purpose_contract
+    check_route_purpose_contract(sql, fresh, fuel, DB)
     # Exercise recovery through its private entry point, not the lower-level claim helper.
     scope=f"'{project}','{author}','synthetic-registry-route','{key_a}'"
     due=f'private.gi_real_claim_due_original({scope})'
@@ -1512,3 +1514,4 @@ def exercise_real_case_core(chief):
     assert not http.get(paths['event'],headers=headers(chief),timeout=10).ok
     rpc('gi_real_create_case',params,chief,deny)
     print('PASS II.C.1 closed gate, equal staff case visibility, isolated work projection, revocation and immutable history',flush=True)
+
