@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ocr-db-ci",
-  "mode": "manual",
+  "status": "free",
+  "owner": null,
+  "mode": null,
   "phase": "ocr-concurrency-acceptance",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -2734,7 +2734,7 @@
         "proposed_head": "32350e210a103e98410c569145457bd62aa6a415",
         "side_effects": "staging branch only"
       },
-      "phase": "finite-ocr-pilot-await-ci",
+      "phase": "ocr-concurrency-acceptance",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2766,10 +2766,11 @@
       "issue": 106,
       "error": null,
       "attempts": {
-        "publish": 1
+        "push": 1
       },
-      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
-      "checked_at": "2026-12-02T02:53:14.532Z"
+      "next": "Inspect exact-head CI and release gates.",
+      "checked_at": "2026-12-02T02:55:25.724Z",
+      "actual_head": "32350e210a103e98410c569145457bd62aa6a415"
     }
   },
   "recovery": {
@@ -2784,10 +2785,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T02:55:01.516Z",
-  "target": {
-    "issue": 106,
-    "pr": 112,
-    "branch": "work/receipt-pilot-finite-20261202"
-  }
+  "started_at": null,
+  "target": null
 }
