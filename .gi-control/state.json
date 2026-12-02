@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-feedback-v410-20261202215243",
-  "mode": "manual",
-  "started_at": "2026-12-02 21:52:43 UTC",
-  "phase": "publish-v410-release-candidate",
-  "target": "prep/feedback-ux-20261202-v4014",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "v410-candidate-awaiting-ci",
+  "target": "PR #128",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
-    "head": "c40e65a0ba1b857833f4ca25a557085b30076ca3",
+    "head": "a2123b53c34be054882515a1c2aa20ea63745bea",
     "branch": "prep/feedback-ux-20261202-v4014",
-    "pr": null,
-    "release": "unreleased feedback preparation",
+    "pr": 128,
+    "release": "4.1.0 candidate",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": false,
-    "intended_side_effects": "Publish reviewed v4.1.0 candidate and create release PR; no production writes",
+    "intended_side_effects": null,
     "tests": {
       "node_passed": 224,
       "node_optional_gis_skipped": 8,
@@ -33,7 +33,7 @@
     "files": 26,
     "verified": true,
     "error": null,
-    "next": "Review prepared branch; promote SQL drafts into versioned migrations, run isolated SQL/Storage and required CI, then release under existing authorization",
+    "next": "Inspect four required CI jobs for this exact SHA; then apply reviewed backend before merge",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
