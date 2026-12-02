@@ -1,22 +1,17 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v413-record-2026-12-02T20:30:01.810Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T20:30:01.810Z",
-  "phase": "record-v413-delivery",
-  "target": {
-    "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "prs": [
-      125,
-      126
-    ],
-    "issue": 89
-  },
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "complete-ui-source-limited-v413",
+  "target": null,
   "checkpoint": {
     "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
     "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+    "head": "efdc36335275d30f1ff7d4884c3e876d4dc8fce7",
     "branch": "work/v413-gis-timeout",
+    "pr": 126,
     "release": "4.0.13",
     "agent_paused": true,
     "girius_v2": {
@@ -24,18 +19,18 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Update PR125/126 release evidence and append exact UI/source-boundary record to issue89; no production mutation.",
-    "previous_live": {
-      "release": "4.0.12",
-      "main": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
-      "public_run": 46960977492,
-      "ui": "Full girininkija, equal 3px gaps, single bottom Sources verified live; Varnikų conservation reserve returned; STVK habitat incomplete."
+    "intended_side_effects": "none",
+    "checks": "4/4 success exact efdc3633",
+    "public_deployment": {
+      "run": 46963367611,
+      "status": "success",
+      "assets_verified": true
     },
-    "next": "Read back evidence and release control.",
-    "head": "efdc36335275d30f1ff7d4884c3e876d4dc8fce7",
-    "pr": 126,
-    "publication_error": null,
-    "checks": "4/4 success exact head efdc36335275d30f1ff7d4884c3e876d4dc8fce7",
-    "merge_error": null
+    "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
+    "live_source_result": "Varnikų reserve+national park+BAST+inventoried EB returned. Registered STVK habitat query incomplete; physical cause unconfirmed. Municipal and conservation-reserve positive live hits not yet established.",
+    "issue_comment": 7357846453,
+    "record_error": null,
+    "rollback": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+    "next": "Requested layout delivered. No active run. Separate follow-up needs a confirmed accessible STVK habitat contract; do not loop identical failed requests."
   }
 }
