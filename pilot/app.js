@@ -101,6 +101,7 @@
 
   const TASK_PAGE_SIZE = 50;
   let taskCursor = null, hasMoreTasks = false, taskFilter = 'all', memberSearchTerm = '';
+  let ownerLookupRevision=0, ownerLookupTimer=null, selectedOwnerLabel=null;
 
   let nomination=null, projectDefaults=null;
   let refreshFinished=Promise.resolve();
@@ -223,6 +224,7 @@
   function showLoggedOut() {
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
+    clearOwnerLookup();selectedOwnerLabel=null;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
@@ -407,6 +409,7 @@
       $('tasksHeading').textContent = staff() ? 'Organizacijos užduotys' : 'Mano užduotys';
       $('taskFilterPanel').hidden = !approved();
       $('taskQuickOwnerWrap').hidden=!staff();
+      if(!staff()){clearOwnerLookup();selectedOwnerLabel=null;}
       $('memberSearchPanel').hidden = !staff();
 
       if(!approved()) return true;
@@ -479,10 +482,14 @@
       const ownerSelect=$('taskOwnerFilter');
       ownerSelect.innerHTML='<option value="">Visi vykdytojai</option><option value="mine">Tik mano darbai</option>'
         +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').sort((a,b)=>personName(a).localeCompare(personName(b),'lt')).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
-      if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))ownerSelect.add(new Option('Pasirinktas vykdytojas',ownerFilter));
+      if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))
+        ownerSelect.add(new Option(selectedOwnerLabel?.id===ownerFilter?selectedOwnerLabel.name:'Pasirinktas vykdytojas',ownerFilter));
       ownerSelect.value=ownerFilter;
-      $('taskQuickOwner').innerHTML=ownerSelect.innerHTML;$('taskQuickOwner').value=ownerFilter;
-      $('taskClearOwner').hidden=!ownerFilter;
+      const quickOwner=$('taskQuickOwner');
+      quickOwner.innerHTML=ownerSelect.innerHTML;
+      quickOwner.add(new Option('Nepaskirta','unassigned'),quickOwner.options[2]||null);
+      quickOwner.value=ownerFilter||(taskFilter==='unassigned'?'unassigned':'');
+      $('taskClearOwner').hidden=!quickOwner.value;
       const logFields='id,task_id,volunteer_id,minutes,note,activity_title,review_status,review_note,created_at,work_date,project_label,general_activity,worker:gi_profiles!volunteer_id(display_name),job:gi_tasks!task_id(title)';
       // Fetch unrelated workspace datasets together. A slow view should not make
       // every other view wait for another network round-trip.
@@ -1680,12 +1687,54 @@
     const actor=currentUser?.id;
     if(loading)await refreshFinished;
     if(currentUser?.id!==actor||!staff())return;
-    resetLifecycleSelection();ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
-    $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
+    clearOwnerLookup();
+    resetLifecycleSelection();
+    ownerFilter=choice==='unassigned'?'':choice;
+    taskFilter=choice==='unassigned'?'unassigned':'all';
+    searchText='';dueFilter='all';taskCursor=null;tasks=[];
+    $('taskSearchForm').reset();$('taskOwnerFilter').value=ownerFilter;$('taskStatusFilter').value=taskFilter;
     if(navigate)openPanel('tasks');
     await refreshWorkspace();
     if(navigate)$('tasksHeading').scrollIntoView({block:'start'});
   }
+  function clearOwnerLookup(){
+    ++ownerLookupRevision;clearTimeout(ownerLookupTimer);
+    $('ownerLookup').open=false;$('ownerLookupName').value='';
+    $('ownerLookupResults').replaceChildren();$('ownerLookupStatus').textContent='';
+  }
+  $('ownerLookup').addEventListener('toggle',()=>{
+    if(!$('ownerLookup').open)clearOwnerLookup();
+  });
+  $('ownerLookupName').addEventListener('input',()=>{
+    const revision=++ownerLookupRevision,actor=currentUser?.id;
+    clearTimeout(ownerLookupTimer);
+    const results=$('ownerLookupResults'),status=$('ownerLookupStatus');
+    results.replaceChildren();status.textContent='';
+    const term=$('ownerLookupName').value.trim().replace(/[\\%_*]/g,'');
+    if(!staff()||term.length<2)return;
+    status.textContent='Ieškoma…';
+    const current=()=>revision===ownerLookupRevision&&actor===currentUser?.id&&staff()&&$('ownerLookup').open;
+    ownerLookupTimer=setTimeout(async()=>{
+      if(!current())return;
+      try{
+        const {data,error}=await client.from('gi_profiles').select('id,display_name')
+          .neq('role','pending').ilike('display_name','%'+term+'%').order('display_name').order('id').limit(26);
+        if(!current())return;
+        if(error)throw error;
+        for(const member of data.slice(0,25)){
+          const button=document.createElement('button');button.type='button';button.className='outline';
+          button.textContent=personName(member);
+          button.addEventListener('click',()=>{
+            if(!current())return;
+            selectedOwnerLabel={id:member.id,name:button.textContent};
+            chooseTaskOwner(member.id);
+          });
+          results.append(button);
+        }
+        status.textContent=data.length>25?'Rodomi pirmi 25. Patikslinkite vardą.':data.length?'':'Vykdytojų nerasta.';
+      }catch{if(current())status.textContent='Paieška nepavyko. Pakartokite paiešką.';}
+    },250);
+  });
   $('taskQuickOwner').addEventListener('change',event=>chooseTaskOwner(event.target.value));
   $('taskClearOwner').addEventListener('click',()=>chooseTaskOwner(''));
   $('taskSearchForm').addEventListener('submit',event=>{

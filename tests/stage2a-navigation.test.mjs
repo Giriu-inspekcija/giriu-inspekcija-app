@@ -25,7 +25,11 @@ test('permit preview never substitutes the start of validity for the issue date'
 });
 test('member filter and thread back remain explicit, user-scoped interactions',()=>{
  assert.match(app,/chooseTaskOwner\(target.id,\{navigate:true\}\)/);
- assert.match(app,/ownerFilter=choice;taskFilter='all'/);
+ const choice=pick(app,'    ownerFilter=choice===','    searchText=\'\';dueFilter=');
+ for(const [input,owner,filter] of [['mine','mine','all'],['member-id','member-id','all'],['unassigned','','unassigned'],['','','all']]){
+   const context={choice:input};vm.runInNewContext(choice,context);
+   assert.deepEqual([context.ownerFilter,context.taskFilter],[owner,filter]);
+ }
  assert.match(app,/taskClearOwner'\).addEventListener\('click',\(\)=>chooseTaskOwner\(''\)\)/);
  assert.match(html,/id="taskClearOwner"/);
  assert.match(thread,/trail.push\(\{kind:active.kind,id:active.id,scroll:dialog.scrollTop\}\)/);
