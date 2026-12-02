@@ -1,22 +1,23 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T16:16:37.086Z",
-  "phase": "staging",
-  "target": "work/v409-storage-legacy",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "waiting_checks",
+  "target": null,
   "checkpoint": {
     "main": "4a4a32a6393896b501e835b8f1340f562300d941",
     "branch": "work/v409-storage-legacy",
     "base": "4a4a32a6393896b501e835b8f1340f562300d941",
-    "head": "4a4a32a6393896b501e835b8f1340f562300d941",
-    "intended_side_effects": "Publish reviewed source and tests as an isolated pull request",
-    "next": "Verify candidate checks",
+    "head": "8d6c5bd1ab2ece918d1acdd910fbd262e3f31d10",
+    "intended_side_effects": "none",
+    "next": "Inspect four mandatory checks for the exact candidate SHA",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
-    "no_go_30": true
+    "no_go_30": true,
+    "pr": 122
   }
 }
