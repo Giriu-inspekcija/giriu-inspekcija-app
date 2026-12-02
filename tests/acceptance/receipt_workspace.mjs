@@ -301,6 +301,16 @@ test("fuel retries after Drive succeeds and appends kilometres once across two r
     {numberValue:42.75},{numberValue:16.5}]]);
 });
 
+test("unrecorded distance leaves cell C blank, keeps litres in D and replays without another row",async()=>{
+  const {deps,receipt,journey,rows,sheets,history}=fuelFixture();
+  Object.assign(journey,{actualKm:null,routeIncludesPurpose:true,route:"Synthetic route via B"});
+  journey.purpose=journey.route;
+  await deliverFuelReceipt(deps,receipt.expenseId);
+  await deliverFuelReceipt(deps,receipt.expenseId);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows,[history,[{stringValue:journey.actualDate},{stringValue:journey.route},undefined,{numberValue:16.5}]]);
+});
+
 test("fuel fails closed on unapproved or drifted live template before original reads or mutations",async()=>{
   for (const drift of ["headers","formula","title","fingerprint","missing"]) {
     const {deps,receipt,state,sheets,rows,history,target} = fuelFixture();
@@ -551,7 +561,7 @@ test('runtime scopes a private original to its owner and resumes a lost Drive ac
   assert.equal(ops.filter(op=>op==='finish').length,1);
 });
 
-test('production fuel runtime checkpoints Drive and reconciles a lost Sheets acknowledgment',async()=>{
+for (const short of [false,true]) test('production fuel runtime reconciles Drive and Sheets for '+(short?'a route note':'legacy kilometres'),async()=>{
   const {deps,receipt,target,state,sheets,rows,history} = fuelFixture();
   const [projectId,ownerId,receiptId,journeyId,vehicleId,leaseId] = [1,2,3,4,5,6]
     .map(n=>`00000000-0000-4000-8000-00000000000${n}`);
@@ -563,6 +573,7 @@ test('production fuel runtime checkpoints Drive and reconciles a lost Sheets ack
     purpose:'=not a formula',receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
     size:receipt.size,sha256:receipt.sha256,storage_bucket:null,storage_object:null,
     original_base64:Buffer.from(await receipt.readOriginal()).toString('base64')};
+  if(short) job.travel={confirmed:true,travel_on:'2025-02-28',route:job.purpose};
   const allocations = new Map(), ops = [];
   let marker, terminal = false, approved = false;
   const runtime = ()=>createOriginalReceiptRuntime({crypto:webcrypto,routes:new Map([['fake-route',route]]),
@@ -625,8 +636,9 @@ test('production fuel runtime checkpoints Drive and reconciles a lost Sheets ack
   assert.deepEqual(state,before);
   assert.equal(state.uploads,1);
   assert.equal(sheets.writes,1);
-  assert.deepEqual(rows,[history,[{stringValue:'2025-02-28'},{stringValue:'=not a formula · Synthetic A → B'},
-    {numberValue:42.75},{numberValue:16.5}]]);
+  assert.deepEqual(rows,[history,[{stringValue:'2025-02-28'},
+    {stringValue:short?job.purpose:'=not a formula · Synthetic A → B'},
+    short?undefined:{numberValue:42.75},{numberValue:16.5}]]);
 });
 
 test('direct and scheduled Edge callers get operator attention, not a retry, on the fifth acknowledged failure',async()=>{

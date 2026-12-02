@@ -29,7 +29,16 @@ def check_travel_form(page):
     field = lambda name: form.get_by_label(name, exact=True)
     field("Projektas").select_option(label="Test project 0")
     field("Kvito kategorija").select_option("fuel")
-    field("Transporto priemonė").select_option(label="Synthetic car")
+    assert field("Transporto priemonė").input_value().endswith("003")
+    assert not field("Atstumas (km)").is_visible()
+    field("Kvito data").fill("2026-01-03")
+    field("Patvirtinu kvito datą").check()
+    assert field("Kelionės data").input_value() == "2026-01-03"
+    field("Kelionės data").fill("2026-01-01")
+    field("Kvito data").fill("2026-01-04")
+    field("Patvirtinu kvito datą").check()
+    assert field("Kelionės data").input_value() == "2026-01-01"
+    form.get_by_text("Papildomi kelionės duomenys", exact=True).click()
     for label, value in [("Išlaidų paskirtis", "Synthetic purpose"), ("Išvykimo vieta", "Synthetic A"),
                          ("Kelionės tikslas", "Synthetic B"), ("Atstumas (km)", "8"), ("Kelionės data", "2026-01-01")]:
         field(label).fill(value)
