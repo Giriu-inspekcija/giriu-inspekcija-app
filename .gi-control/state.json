@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v410-vmu-2026-12-02T16-47-45-512Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T16:47:45.512Z",
-  "phase": "publish-v410-vmu",
-  "target": "work/v410-vmu-forestry-contacts",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-ci-v410",
+  "target": null,
   "checkpoint": {
     "main": "f970b838fd429b5863293d47bab71add2b539e05",
     "base": "f970b838fd429b5863293d47bab71add2b539e05",
@@ -17,7 +17,9 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Publish a six-file UI and public contact package on an isolated PR branch; no production mutation.",
-    "next": "Run the four required checks for the exact candidate, then deploy and verify the live map card."
+    "intended_side_effects": "none",
+    "next": "Inspect four checks for the exact v4.0.10 PR head, then merge and verify the live map card.",
+    "head": "194f41ee55359769fdbec989565ec5b0513e2b76",
+    "pr": 123
   }
 }
