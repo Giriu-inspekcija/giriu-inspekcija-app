@@ -1,13 +1,13 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v411-merge-2026-12-02T19:42:21.983Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T19:42:21.983Z",
-  "phase": "merge-v411",
-  "target": "PR #124 -> main",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-public-deployment-v411",
+  "target": null,
   "checkpoint": {
-    "main": "d014415e88c660888b858cb6dc16b0833756bf63",
+    "main": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
     "base": "d014415e88c660888b858cb6dc16b0833756bf63",
     "branch": "work/v411-compact-map",
     "release": "4.0.11",
@@ -17,8 +17,8 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Squash merge exact tested PR #124 into unchanged main; allow existing Cloudflare deployment; verify main tree and release lock.",
-    "next": "Verify public assets and live compact map UI.",
+    "intended_side_effects": "none",
+    "next": "Verify gi/public-deployment for exact new main and live compact map card.",
     "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
     "pr": 124,
     "infra_retry": {
@@ -91,6 +91,7 @@
         "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e"
       }
     ],
-    "rollback": "d014415e88c660888b858cb6dc16b0833756bf63"
+    "rollback": "d014415e88c660888b858cb6dc16b0833756bf63",
+    "merge_error": null
   }
 }
