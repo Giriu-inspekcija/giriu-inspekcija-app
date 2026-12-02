@@ -3,7 +3,7 @@
   "status": "held",
   "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
   "mode": "manual",
-  "phase": "v406-rollback-only-route-probe",
+  "phase": "v406-authorized-exact-head-merge",
   "checkpoint": {
     "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
     "active_issue": 106,
@@ -2889,7 +2889,7 @@
     },
     "current_work": {
       "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-      "phase": "v406-rollback-only-route-probe",
+      "phase": "v406-authorized-exact-head-merge",
       "authorization": "Owner explicitly authorized proceeding with v4.0.6 using existing encrypted backup, prior real restore evidence and exact successful candidate checks; repeat real restore not required for this release. Preserve #30, current budget and rollback. Approval received in current direct conversation.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2901,7 +2901,7 @@
         "workspace.mjs"
       ],
       "verify_jwt": false,
-      "intended_side_effects": "One temporary synthetic inline receipt within a single BEGIN/ROLLBACK transaction under authenticated DB caller context, three invalid-input denials and exact replay; no committed rows or HTTP/Storage/Drive/Sheets/OCR calls.",
+      "intended_side_effects": "Merge reviewed PR118 exact239a75a onto verified4bd3c130 after authorized function migration and source verification; triggers public deployment. No receipt/accounting/provider call.",
       "backup_run": 46811149552,
       "backup_artifact": 15570672227,
       "pending_migration": {
@@ -2955,6 +2955,17 @@
         "prosrc_sha256": "54af4870ca82833b5a4431a944abb30b5b464b99d3a5567ab92235293e5a11b0",
         "security_definer": true,
         "definition_sha256": "418bfd172870ac486c2eeab8ba62e89ba881bbc81e4fa209c2c95532250916ad"
+      },
+      "rollback_probe": {
+        "status": "passed",
+        "tests": [
+          "route-only accepted with no distance",
+          "three invalid route payloads denied",
+          "same receipt replay kept one expense and one delivery",
+          "all test rows rolled back"
+        ],
+        "committed_test_rows": 0,
+        "scope": "authenticated DB context; not signed HTTP auth or live Sheets"
       }
     }
   },
@@ -2973,6 +2984,7 @@
   "started_at": "2026-12-02T14:52:13.190Z",
   "target": {
     "pr": 118,
-    "scope": "one transaction with rollback"
+    "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+    "base": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06"
   }
 }
