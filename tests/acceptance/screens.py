@@ -290,6 +290,12 @@ def test_phone_permits(page):
 
     gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
     layer='/lkmp_data/FeatureServer/0'
+    admin_layers={
+        '/vtpsi_vmt_valst_reiksmes_miskai/MapServer/1/query':[
+            {'murp_pav':'Ukmergės','murp_kod':'58'}],
+        '/vtpsi_vmt_valst_reiksmes_miskai/MapServer/2/query':[
+            {'pavadinimas':'Pašilės','gir_kod':'3','murp_kod':'58'}],
+    }
     long_type='SintetinisDokumentoTipas'*3
     rows=[
         dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
@@ -308,7 +314,12 @@ def test_phone_permits(page):
                           body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
             return
         payload={'features':[]}
-        if url.hostname=='services6.arcgis.com':
+        if url.hostname=='www.geoportal.lt':
+            for path,attributes in admin_layers.items():
+                if url.path.endswith(path):
+                    payload={'features':[{'attributes':row} for row in attributes]}
+                    break
+        elif url.hostname=='services6.arcgis.com':
             if url.path.endswith(layer):
                 payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
                                    {'name':'issue_stamp','alias':'Leidimo išdavimo data'}]}
@@ -321,7 +332,13 @@ def test_phone_permits(page):
     assert page.evaluate('innerWidth <= 540')
     page.locator('#captureIncident').click()
     page.locator('#incidentMapOpen').click()
-    page.locator('#incidentMap').press('Enter')
+    map_area=page.locator('#incidentMap')
+    map_area.press('Enter')
+    main=page.locator('#forestMainDetails')
+    compact_admin=page.locator('#forestCompactAdmin')
+    expect(compact_admin).to_be_visible()
+    expect(compact_admin).to_have_text('Ukmergės RP · Pašilės g-ja')
+    assert not main.evaluate('element=>element.open'), 'Administrative area must appear in the collapsed card'
     details=page.locator('#forestPermitDetails')
     summary=details.locator('summary')
     entries=details.locator('.forest-permit-entry')
@@ -350,10 +367,47 @@ def test_phone_permits(page):
                 [...dl.children].every(cell=>cell.scrollWidth<=cell.clientWidth+1) &&
                 dl.scrollWidth<=dl.clientWidth+1;
         }'''), 'Phone permit facts must fit in compact, readable rows without clipping'
-    page.locator('#forestMainDetails > summary').click()
+    main.locator(':scope > summary').click()
     expect(page.locator('#forestInfoState')).to_be_visible()
     expect(page.locator('#forestInfoState')).to_have_text('Privatus')
-    print('PASS phone permit preview, complete facts, source dates and compact layout',flush=True)
+    region=main.locator('#forestInfoRegion')
+    district=main.locator('#forestInfoDistrict')
+    expect(region).to_be_visible()
+    expect(region).to_have_text('Ukmergės regioninis padalinys')
+    expect(district).to_be_visible()
+    expect(district).to_have_text('Pašilės girininkija')
+    contacts=page.locator('#forestRegionContacts')
+    contact_list=contacts.locator('#forestRegionContactList')
+    expect(contacts).to_be_visible()
+    expect(contacts.locator('#forestRegionContactHeading')).to_have_text('Padalinio vadovas')
+    expect(contact_list).to_contain_text('Virginijus Šalčiūnas')
+    expect(contact_list.locator('a[href="tel:+37068681083"]')).to_be_visible()
+    source=contacts.locator('a[href="https://vmu.lt/kontaktai/"]')
+    expect(source).to_be_visible()
+    expect(source).to_have_attribute('rel',re.compile(r'\bnoopener\b'))
+    expect(source).to_have_attribute('rel',re.compile(r'\bnoreferrer\b'))
+
+    # Inspect a different point through the map's documented keyboard controls.
+    # An empty boundary response must clear the old leader and phone, while
+    # leaving the incident's unsent draft point unchanged.
+    previous_info=page.locator('#forestInfoCoords').inner_text()
+    draft_point=page.locator('#incidentCoords').input_value()
+    for path in admin_layers:
+        admin_layers[path]=[]
+    page.locator('#mapInspect').click()
+    map_area.press('ArrowRight')
+    map_area.press('Enter')
+    expect(page.locator('#forestInfoCoords')).not_to_have_text(previous_info)
+    expect(page.locator('#incidentCoords')).to_have_value(draft_point)
+    expect(region).to_have_text('Nenustatyta')
+    expect(district).to_have_text('Nenustatyta')
+    expect(compact_admin).not_to_contain_text('Ukmergės')
+    expect(compact_admin).not_to_contain_text('Pašilės')
+    expect(contacts).to_be_hidden()
+    expect(contact_list).to_be_empty()
+    expect(page.locator('#forestInfoCard a[href="tel:+37068681083"]')).to_have_count(0)
+    page.unroute(gis,mock_gis)
+    print('PASS phone permit preview, compact layout, VMU names/contact and stale contact clearing',flush=True)
 
 
 def test_forms(page):
@@ -845,3 +899,4 @@ def exercise_access_ui(chief_email,password,member_id,member_email):
             browser.close()
     finally:
         server.shutdown()
+

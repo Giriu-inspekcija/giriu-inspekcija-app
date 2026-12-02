@@ -353,9 +353,16 @@ body.map-lock{overflow:hidden}
 .forest-block summary::-webkit-details-marker{display:none}
 .forest-block summary::after{content:'⌄';position:absolute;right:0;top:9px;font-size:18px;line-height:1}
 .forest-block[open] summary::after{content:'⌃'}
-#forestInfoTitle,#forestInfoGroup,#forestCompactFacts{display:block}
-#forestCompactFacts{font-size:12px;color:#3e5546;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
-.forest-main[open] #forestCompactFacts{display:none}
+#forestInfoTitle,#forestInfoGroup,#forestCompactFacts,#forestCompactAdmin{display:block}
+#forestCompactFacts,#forestCompactAdmin{font-size:12px;color:#3e5546;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
+#forestCompactAdmin{font-weight:600}
+.forest-main[open] #forestCompactFacts,.forest-main[open] #forestCompactAdmin{display:none}
+.forest-region-contacts{border-top:1px solid #c3d9c6;padding:8px 0;font-size:13px;overflow-wrap:anywhere}
+.forest-region-contacts p{margin:0 0 3px}
+.forest-region-contact{margin:5px 0}
+.forest-region-contact a{display:inline-flex;align-items:center;min-height:44px;color:#205742;font-weight:600}
+.forest-contact-role,.forest-contact-source{font-size:11px;color:#52665a}
+.forest-contact-source a{color:inherit}
 .forest-block dl{padding-bottom:7px}
 #forestProtectionDetails summary,#forestPermitDetails summary{padding-right:20px}
 #forestProtectionDetails summary{color:#224e7c}
@@ -412,7 +419,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.9</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.10</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -689,8 +696,13 @@ body.map-lock{overflow:hidden}
         <div id="forestInfoOutside">
           <section id="forestInfoCard" hidden aria-label="Miško informacija">
             <details id="forestMainDetails" class="forest-block forest-main">
-              <summary><span id="forestInfoTitle"></span><strong id="forestInfoGroup" aria-live="polite"></strong><span id="forestCompactFacts"></span></summary>
+              <summary><span id="forestInfoTitle"></span><strong id="forestInfoGroup" aria-live="polite"></strong><span id="forestCompactFacts"></span><span id="forestCompactAdmin" aria-live="polite"></span></summary>
               <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd><dt>VMU padalinio teritorija</dt><dd id="forestInfoRegion"></dd><dt>Girininkijos teritorija</dt><dd id="forestInfoDistrict"></dd></dl>
+              <div id="forestRegionContacts" class="forest-region-contacts" hidden>
+                <strong id="forestRegionContactHeading">Padalinio vadovas</strong>
+                <div id="forestRegionContactList"></div>
+                <p class="forest-contact-source"><a href="https://vmu.lt/kontaktai/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Vieši VMU kontaktai</a> · patikrinta <time datetime="2026-12-02">2026-12-02</time></p>
+              </div>
             </details>
             <p id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></p>
             <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary id="forestProtectionSummary">Teritorijos ir buveinės</summary>
@@ -828,3 +840,4 @@ if('serviceWorker' in navigator) {
 }
 </script>
 </body></html>
+
