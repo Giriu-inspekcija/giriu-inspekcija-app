@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-business-control-wake-20261202-ocr-13805d47-01",
-  "mode": "manual",
-  "phase": "operator-wake",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ocr-staging-verified",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2280,7 +2280,26 @@
         "status": "requested",
         "signal_pr": 108,
         "requested_at": "2026-12-01T23:58:46.898823+00:00",
-        "intended_effect": "one neutral wake comment; no production or paid worker invocation"
+        "intended_effect": "one neutral wake comment; no production or paid worker invocation",
+        "recovery": {
+          "previous_owner": "manual-business-control-wake-20261202-ocr-13805d47-01",
+          "abandoned_claim": "90f7ec6ce1fec899c84718ff1640bb67c499c9d1",
+          "authorization": "Owner explicitly confirmed prior manual execution ended and authorized safe recovery on 2026-12-02.",
+          "evidence": {
+            "main": "023c63c7831a8e26d4943a129a9d0c7050308722",
+            "pr107_head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
+            "worker_run": 46759927413,
+            "worker_conclusion": "failure",
+            "latest_candidate_ci": 46765022482,
+            "worker_launch_skipped": 46765022661,
+            "active_relevant_runs": 0,
+            "queued_runs": 0,
+            "prior_wake_comment_found": false,
+            "last_work_run": "623372b3-7220-832d-9e9d-d3072e99c8d5",
+            "last_work_status": "completed"
+          },
+          "effect": "Release abandoned wake-only claim; retain one existing requested marker. Publish only the exact neutral marker after the registry is free; no new work authorization or paid invocation."
+        }
       }
     }
   },
@@ -2296,9 +2315,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-01T23:58:46.898823+00:00",
-  "target": {
-    "pr": 108,
-    "head": "13805d476cc1d24afdbe7368e1d8a2085c74a801"
-  }
+  "started_at": null,
+  "target": null
 }
