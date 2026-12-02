@@ -49,15 +49,27 @@ jobs:
           supabase start -x studio,vector,logflare,imgproxy,realtime,edge-runtime > "$RUNNER_TEMP/gi-stack-start.log" 2>&1 &
           stack_pid=$!
 
-          # Some EC2 mirrors take the entire CI deadline to fetch the WebKit
-          # system packages. Keep Ubuntu's signed archive and normal apt checks.
-          ubuntu_sources=/etc/apt/sources.list.d/ubuntu.sources
-          if test -f "$ubuntu_sources"; then
-            sudo sed -i -E 's#https?://([a-z0-9-]+\.)?ec2\.archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$ubuntu_sources"
-          fi
-          command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
+          # Runner images can resolve apt mirrors indirectly. Give only this
+          # browser bootstrap its own signed sources; leave the runner's sources intact.
+          apt_dir=$(mktemp -d /tmp/gi-browser-apt.XXXXXXXX)
+          chmod 755 "$apt_dir"
+          mkdir "$apt_dir/empty"
+          for pocket in noble noble-updates noble-security; do
+            echo "deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu $pocket main restricted universe multiverse"
+          done > "$apt_dir/ubuntu.list"
+          echo "Dir::Etc::sourcelist \"$apt_dir/ubuntu.list\";" > "$apt_dir/config"
+          echo "Dir::Etc::sourceparts \"$apt_dir/empty\";" >> "$apt_dir/config"
+          scoped_apt=(sudo env "APT_CONFIG=$apt_dir/config")
+          command -v pdftotext || ("${scoped_apt[@]}" apt-get update -qq && "${scoped_apt[@]}" apt-get install -y poppler-utils)
           pip install requests==2.32.5 playwright==1.60.0
-          python -m playwright install --with-deps chromium webkit
+          "${scoped_apt[@]}" "$(command -v python)" -m playwright install-deps chromium webkit
+          package_uri=$(APT_CONFIG="$apt_dir/config" apt-get --print-uris download libflite1)
+          if [[ "$package_uri" != *"https://archive.ubuntu.com/ubuntu/"* ]]; then
+            echo "::error::WebKit package did not resolve from the configured Ubuntu archive"
+            exit 1
+          fi
+          echo "Verified WebKit package source: https://archive.ubuntu.com/ubuntu/"
+          python -m playwright install chromium webkit
           curl --fail --silent --show-error --retry 3 https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 -o "$RUNNER_TEMP/gi-sdk.js"
           if ! wait "$stack_pid"; then
             echo "::error::Disposable Supabase startup failed"
