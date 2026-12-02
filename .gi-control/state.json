@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "prepared-feedback-after-v4014",
-  "target": "#89 user feedback preparation",
+  "status": "held",
+  "owner": "manual-feedback-v410-20261202215243",
+  "mode": "manual",
+  "started_at": "2026-12-02 21:52:43 UTC",
+  "phase": "publish-v410-release-candidate",
+  "target": "prep/feedback-ux-20261202-v4014",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -19,9 +19,9 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "preparation_only": true,
+    "preparation_only": false,
     "production_mutations": false,
-    "intended_side_effects": null,
+    "intended_side_effects": "Publish reviewed v4.1.0 candidate and create release PR; no production writes",
     "tests": {
       "node_passed": 224,
       "node_optional_gis_skipped": 8,
@@ -68,6 +68,9 @@
         "merge": 1,
         "public_deployment": 1
       }
-    }
+    },
+    "candidate_version": "4.1.0",
+    "backup_run": 46811149552,
+    "backup_artifact": 15570672227
   }
 }
