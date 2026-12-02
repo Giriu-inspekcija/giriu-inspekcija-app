@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ocr-model",
-  "mode": "manual",
-  "phase": "set-reviewed-scan-model-only",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ocr-model-confirmed-provider-off",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2735,7 +2735,7 @@
         "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
         "expected_ocr_commit": "8fbd956b077f224747cdf0841a9821120cd3552a"
       },
-      "phase": "v403-travel-ci-await-ci",
+      "phase": "ocr-model-confirmed-provider-off",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2763,14 +2763,14 @@
       },
       "branch": "work/v403-travel-confirmation",
       "head": "6f6e687a1bb00e35c3225384222cd44aee426928",
-      "pr": 114,
-      "issue": 89,
+      "pr": 112,
+      "issue": 106,
       "error": null,
       "attempts": {
-        "publish": 1
+        "set_model": 1
       },
-      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
-      "checked_at": "2026-12-02T03:06:57.150Z",
+      "next": "Finish exact release gates, deploy bounded Edge; provision restricted runtime key privately and obtain consented acceptance inputs. Continue v4.0.3 #114 and CI #113.",
+      "checked_at": "2026-12-02T03:08:51.847Z",
       "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
@@ -2783,7 +2783,7 @@
         ]
       },
       "ocr_pr": 112,
-      "ocr_head": "32350e210a103e98410c569145457bd62aa6a415",
+      "ocr_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "production_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "stacked_on_pr": 112,
       "stacked_on_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
@@ -2794,7 +2794,16 @@
         "root_journeys": 0,
         "personal_tab_verified": true
       },
-      "ci62_pr": 113
+      "ci62_pr": 113,
+      "server_config": {
+        "model": "gpt-5.4-nano-2026-03-17",
+        "saved": true,
+        "confirmed": "Supabase dashboard success and read-back name",
+        "scan_key_present": false,
+        "pilot_manifest_present": false,
+        "provider_calls": 0,
+        "activation": false
+      }
     }
   },
   "recovery": {
@@ -2809,9 +2818,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:07:35.822Z",
-  "target": {
-    "issue": 106,
-    "pr": 112
-  }
+  "started_at": null,
+  "target": null
 }
