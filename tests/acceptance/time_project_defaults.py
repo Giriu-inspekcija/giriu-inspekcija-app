@@ -25,6 +25,17 @@ def exercise():
     assign('ALF',yesterday,today)
     rpc('gi_record_dated_time',{'p_date':today.isoformat(),'p_request':str(uuid.uuid4()),'p_general':False,'p_project':'Savavališkas projektas','p_minutes':75,'p_task_id':None,'p_activity_title':'Projekto testas','p_note':'Testas'},vol,{400,403})
     assert rpc('gi_get_time_project_defaults',{},admin)==[{'user_id':uid,'project_label':'ALF','starts_on':yesterday.isoformat(),'ends_on':today.isoformat()}]
+    # Time attribution cannot authorize sending a receipt from the same project.
+    expense_project = str(uuid.uuid4())
+    sql(f"INSERT INTO private.gi_real_expense_projects(id,label) VALUES ('{expense_project}','ALF');"
+        f"INSERT INTO private.gi_real_expense_members(project_id,user_id,permission) VALUES ('{expense_project}','{uid}','submit');"
+        f"INSERT INTO private.gi_real_project_registry VALUES ('synthetic-{expense_project}','{expense_project}','active');"
+        "UPDATE private.gi_real_case_gate SET expenses_enabled=true WHERE singleton AND NOT enabled;")
+    reservation = {'p_project': expense_project, 'p_hash': 'a' * 64, 'p_attempt': 0}
+    assert rpc('receipt_scan_reserve', reservation, vol) == 'forbidden'
+    sql(f"INSERT INTO private.gi_real_receipt_routes VALUES ('{expense_project}','{uid}','synthetic_expenses')")
+    assert rpc('receipt_scan_reserve', reservation, vol) == 'reserved'
+    sql("UPDATE private.gi_real_case_gate SET expenses_enabled=false WHERE singleton AND NOT enabled")
     key=str(uuid.uuid4());a=log(yesterday,key=key);check(a,'ALF');check(prior,None)
     b=log(today);check(b,'ALF');check(log(today,other),None)
     check(log(yesterday-timedelta(days=1)),None)

@@ -155,6 +155,8 @@ test('injected Auth and Responses transports handle only caller authentication a
       const payload = JSON.parse(init.body);
       assert.equal(init.headers.Authorization, 'Bearer synthetic-scan-key');
       assert.equal(payload.store, false);
+      assert.equal(payload.service_tier, 'default');
+      assert.equal(payload.max_output_tokens, 850);
       assert.equal(payload.text.format.strict, true);
       assert.equal(payload.text.format.schema.additionalProperties, false);
       assert.equal(payload.tools, undefined);
@@ -189,10 +191,17 @@ test('Responses refusal, incomplete output, and HTTP failure fall back without a
 });
 test('runtime reaches Responses only after caller auth, scope, and a fresh reservation', async () => {
   const {createReceiptScanEdgeHandler} = await import('../supabase/functions/receipt-scan/scan.mjs');
+  const digest = Buffer.from(await webcrypto.subtle.digest('SHA-256', png)).toString('hex');
+  const other = '00000000-0000-4000-8000-000000000002';
+  const deadline = '2027-01-01T12:00:00Z';
   for (const [scenario, status, expected] of [
     ['disabled', 503, []], ['non-exact flag', 503, []], ['missing publishable key', 503, []],
     ['scope unavailable', 503, ['auth', 'scope']],
-    ['invalid JWT', 401, ['auth']], ['cross-project', 403, ['auth', 'scope']],
+    ['invalid JWT', 401, ['auth']], ['cross-project', 403, ['auth']],
+    ['other owner', 401, ['auth']], ['other routing', 403, ['auth', 'scope']],
+    ['missing manifest', 503, []], ['too many files', 503, []], ['unreviewed model', 503, []],
+    ['invalid deadline', 503, []], ['expired', 403, ['auth']],
+    ['other file', 403, ['auth', 'scope']], ['expiry during reservation', 503, ['auth','scope','reserve']],
     ['forbidden', 403, ['auth', 'scope', 'reserve']],
     ['duplicate', 409, ['auth', 'scope', 'reserve']],
     ['quota_exhausted', 429, ['auth', 'scope', 'reserve']],
@@ -206,26 +215,33 @@ test('runtime reaches Responses only after caller auth, scope, and a fresh reser
       SUPABASE_URL: 'https://auth.example.invalid',
       RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY: scenario === 'missing publishable key' ? undefined : publicKey,
       RECEIPT_SCAN_OPENAI_API_KEY: 'synthetic-scan-key',
-      RECEIPT_SCAN_OPENAI_MODEL: 'synthetic-model',
+      RECEIPT_SCAN_OPENAI_MODEL: scenario === 'unreviewed model' ? 'other' : 'gpt-5.4-nano-2026-03-17',
+      RECEIPT_SCAN_PILOT: scenario === 'missing manifest' ? undefined : JSON.stringify({
+        owner: project, project, expires: scenario === 'invalid deadline' ? '2027-02-31T12:00:00Z' : deadline,
+        hashes: scenario === 'too many files' ? [digest, 'a'.repeat(64), 'b'.repeat(64)] :
+          [scenario === 'other file' ? 'a'.repeat(64) : digest],
+      }),
     };
     const handler = createReceiptScanEdgeHandler({readEnv: name => {
       if (scenario === 'disabled' || scenario === 'non-exact flag') assert.equal(name, 'RECEIPT_SCAN_ENABLED');
       return env[name];
     }, cryptoImpl: webcrypto,
+      now: () => Date.parse(deadline) - (scenario === 'expired' ||
+        (scenario === 'expiry during reservation' && events.includes('reserve')) ? 0 : 1000),
       fetchImpl: async (url, init) => {
         const target = String(url);
         outbound.push({target, headers: init.headers});
         if (target === 'https://auth.example.invalid/auth/v1/user') {
           events.push('auth');
-          return scenario === 'invalid JWT' ? new Response(null, {status: 401}) : Response.json({id: project});
+          return scenario === 'invalid JWT' ? new Response(null, {status: 401}) : Response.json({id: scenario === 'other owner' ? other : project});
         }
         if (target.endsWith('/rpc/gi_real_workspace_receipt_projects')) {
           events.push('scope');
-          return scenario === 'scope unavailable' ? new Response(null, {status: 503}) : Response.json([project]);
+          return scenario === 'scope unavailable' ? new Response(null, {status: 503}) : Response.json(scenario === 'other routing' ? [] : [project]);
         }
         if (target === 'https://auth.example.invalid/rest/v1/rpc/receipt_scan_reserve') {
           events.push('reserve');
-          return Response.json(scenario);
+          return Response.json(scenario === 'expiry during reservation' ? 'reserved' : scenario);
         }
         events.push('provider');
         return Response.json({status: 'completed', output: [{type: 'message', role: 'assistant',
