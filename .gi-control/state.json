@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "await-exact-ocr-and-relay-checks",
+  "status": "held",
+  "owner": "manual-business-control-relay110-c447aa75-20261202-01",
+  "mode": "manual",
+  "phase": "relay-110-activation",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2262,6 +2262,25 @@
           "tests_passed": 13,
           "activation": "draft; verify exact CI and consumer handling before merge",
           "delivery_limit": "Existing comment suppresses repeat delivery; if Work missed it, reconcile from registered stage without reposting."
+        },
+        "relay_activation": {
+          "status": "prepared",
+          "pr": 110,
+          "head": "c447aa7587adeaa23292e43e985161423ac94815",
+          "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
+          "before": "7b7707296768fcabe1264f1a9acefeb9331e27bd",
+          "effect": "Only existing relay workflow, script and tests; no application, DB, migration, credentials or paid worker changes.",
+          "ci": [
+            46776891571,
+            46776891547
+          ],
+          "ocr_exact_checks": [
+            46776420324,
+            46776420221
+          ],
+          "work_consumer_updated_at": "2026-12-02T00:39:49.638731+00:00",
+          "rollback": "Revert the isolated relay merge using reviewed PR if delivery fails; preserve #107 and all ledger values.",
+          "next": "Merge exact infrastructure SHA; immediately record actual main and release lock; verify default-branch signal delivery and reconcile waiting OCR stage."
         }
       },
       "last": {
@@ -2341,6 +2360,10 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T00:39:49.638731+00:00",
+  "target": {
+    "pr": 110,
+    "head": "c447aa7587adeaa23292e43e985161423ac94815",
+    "base": "023c63c7831a8e26d4943a129a9d0c7050308722"
+  }
 }
