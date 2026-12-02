@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-finite-edge-deployed",
+  "status": "held",
+  "owner": "work-20261202-ocr-record",
+  "mode": "manual",
+  "phase": "ocr-live-closed-verified",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,14 +2728,12 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "deploy-finite-ocr-edge",
-        "sha": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
-        "old_edge": 3,
-        "old_digest": "e816fd369b31829d12df0573ec60c174b617726b21b8e6b3fb1b248b739c40ef",
-        "backup_run": 46576017492,
-        "prior_real_restore": 15452726493,
-        "roll_back": "Disable scan first and preserve original files and reservation ledger",
-        "side_effects": "Replace receipt-scan source only, disabled without credential and scoped pilot; no database or billing writes."
+        "phase": "ocr-live-closed-verified",
+        "side_effects": "Update existing issue records only",
+        "references": [
+          106,
+          89
+        ]
       },
       "phase": "ocr-finite-edge-deployed",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2836,6 +2834,11 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:15:28.272Z",
+  "target": {
+    "issues": [
+      106,
+      89
+    ]
+  }
 }
