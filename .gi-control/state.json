@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "completed-live-registered-habitats-v4014",
-  "target": "#89 STVK buveinės",
+  "status": "held",
+  "owner": "manual-feedback-prep-20261202214050",
+  "mode": "manual",
+  "started_at": "2026-12-02T21:40:50Z",
+  "phase": "stage-feedback-preparation",
+  "target": "#89 user feedback preparation",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
     "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -19,7 +19,14 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": null,
+    "intended_side_effects": {
+      "kind": "staging-only",
+      "branch": "prep/feedback-ux-20261202-v4014",
+      "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
+      "files": 26,
+      "create_pull_request": false,
+      "production_mutations": false
+    },
     "checks": [
       46972991197,
       46972991177,
