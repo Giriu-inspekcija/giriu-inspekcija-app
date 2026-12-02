@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v411-map-2026-12-02T18-34-14-762Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T18:34:37.557Z",
-  "phase": "publish-v411",
-  "target": "work/v411-compact-map",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-ci-v411",
+  "target": null,
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
     "base": "d014415e88c660888b858cb6dc16b0833756bf63",
@@ -17,7 +17,9 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Publish isolated seven-file map UI/GIS PR; no production mutation.",
-    "next": "Verify four exact-head gates, then deploy compact map UI and confirm live."
+    "intended_side_effects": "none",
+    "next": "Inspect four checks for the exact v4.0.11 PR head; preserve documented GIS coverage limitations.",
+    "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
+    "pr": 124
   }
 }
