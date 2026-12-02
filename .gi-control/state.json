@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "travel-current-tested-ci-and-accessible-selects",
+  "status": "held",
+  "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
+  "mode": "manual",
+  "phase": "v406-compatible-worker-deploy",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2859,6 +2859,36 @@
           ]
         }
       }
+    },
+    "current_work": {
+      "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
+      "phase": "v406-compatible-worker-deploy",
+      "authorization": "User requested continue and finish here. Backward-compatible worker preparation; do not apply DB migration or merge #118 while the release restore gate is unresolved.",
+      "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
+      "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+      "pr": 118,
+      "expected_edge_version": 10,
+      "edge_files": [
+        "index.ts",
+        "runtime.mjs",
+        "workspace.mjs"
+      ],
+      "verify_jwt": false,
+      "intended_side_effects": "Replace receipt-workspace with the exact reviewed backward-compatible PR118 files. No schema, secret, gate, permission, quota, receipt or accounting writes.",
+      "backup_run": 46811149552,
+      "backup_artifact": 15570672227,
+      "pending_migration": {
+        "name": "gi_fuel_route_note",
+        "path": "supabase/migrations/20261202124500_gi_fuel_route_note.sql",
+        "sha256": "d85e7c93cd6733f094e26f5871f9496d3240503c987a1bd5299b28bc1178f58e",
+        "apply_authorized_at_gate": false
+      },
+      "existing_function": {
+        "oid": 19133,
+        "definition_sha256": "8e3839e01dac508fb40305398a7bea46d7357f30a86e58f989120aaa44a341d3"
+      },
+      "rollback": "Before any route-only submissions, restore prior exact worker if deployment fails. After route-only data exists, keep compatible worker and prefer UI-only rollback; preserve original files and delivery markers.",
+      "checked_at": "2026-12-02T13:51:09.495Z"
     }
   },
   "recovery": {
@@ -2873,6 +2903,12 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T13:51:09.495Z",
+  "target": {
+    "issue": 106,
+    "pr": 118,
+    "source": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+    "project": "mkhxokzuietqgjdpkcqq",
+    "function": "receipt-workspace"
+  }
 }
