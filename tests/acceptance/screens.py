@@ -310,6 +310,9 @@ def test_phone_permits(page):
         'kpfz_rezervatai':[
             {'id':'0110000009003','pavadinimas':'Sintetinis parko rezervatas','gkodas':'nz4','reiksme':2}],
     }
+    habitats=[{'type':'Feature','geometry':None,'properties':{
+        'Pavadinimas (užpildomas automatiškai)':'Registruota sintetinė buveinė',
+        'Rūšis':'NULL','Steigimo tikslas':'Išsaugoti gerą būklę'}}]
     long_type='SintetinisDokumentoTipas'*3
     rows=[
         dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
@@ -341,9 +344,7 @@ def test_phone_permits(page):
                         break
         elif url.hostname=='services.stvk.lt':
             assert parse_qs(url.query)['QUERY_LAYERS']==['eb_buveines']
-            payload={'type':'FeatureCollection','features':[{'type':'Feature','geometry':None,'properties':{
-                'Pavadinimas (užpildomas automatiškai)':'Registruota sintetinė buveinė',
-                'Rūšis':'NULL','Steigimo tikslas':'Išsaugoti gerą būklę'}}]}
+            payload={'type':'FeatureCollection','features':habitats}
         elif url.hostname=='services6.arcgis.com':
             if url.path.endswith(layer):
                 payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
@@ -496,6 +497,7 @@ def test_phone_permits(page):
     # leaving the incident's unsent draft point unchanged.
     previous_info=page.locator('#forestInfoCoords').inner_text()
     draft_point=page.locator('#incidentCoords').input_value()
+    habitats.clear()
     for dataset in (admin_layers,protected_layers,wfs_layers):
         for path in dataset:
             dataset[path]=[]
@@ -512,6 +514,7 @@ def test_phone_permits(page):
     expect(contact_list).to_be_empty()
     expect(page.locator('#forestInfoCard a[href="tel:+37068681083"]')).to_have_count(0)
     expect(protection).to_be_hidden()
+    expect(page.locator('#forestHabitatSourceStatus')).to_have_text('Šiame taške registruotų buveinių nerasta.')
     page.unroute(gis,mock_gis)
     print('PASS phone compact VMU/contact lines, full forestry name, even row spacing, single source disclosure, protection summary, labeled panel toggle and stale contact clearing',flush=True)
 
