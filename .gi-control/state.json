@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-model-confirmed-provider-off",
+  "status": "held",
+  "owner": "work-20261202-merge112",
+  "mode": "manual",
+  "phase": "merge-verified-pr-112",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,12 +2728,18 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "set-reviewed-scan-model-only",
-        "project": "GI production pilot",
-        "effect": "Add RECEIPT_SCAN_OPENAI_MODEL=gpt-5.4-nano-2026-03-17 only. Snapshot observed absent; no provider key or private manifest; no feature flag change or provider call.",
-        "backup_run": 46576017492,
+        "phase": "merge-verified-pr-112",
         "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
-        "expected_ocr_commit": "8fbd956b077f224747cdf0841a9821120cd3552a"
+        "expected_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
+        "expected_integrated_tree": "1c476215ec9ee14a6784af9f62b90e123d5f4207",
+        "test_runs": [
+          46799890382,
+          46799890498,
+          46799890418,
+          46799890484
+        ],
+        "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b",
+        "side_effects": "Merge PR to main and automatic public Pages deployment. No DB, provider activation or financial writes."
       },
       "phase": "ocr-model-confirmed-provider-off",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2818,6 +2824,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:12:25.692Z",
+  "target": {
+    "issue": 106,
+    "pr": 112
+  }
 }
