@@ -296,6 +296,12 @@ def test_phone_permits(page):
         '/vtpsi_vmt_valst_reiksmes_miskai/MapServer/2/query':[
             {'pavadinimas':'Pašilės','gir_kod':'3','murp_kod':'58'}],
     }
+    protected_layers={
+        '/vstt_stvk/MapServer/6/query':[
+            {'pavadinimas':'Sintetinis botaninis draustinis'}],
+        '/am_bigis_spalvotas/MapServer/2/query':[
+            {'BIGISDBAnketos.BuveinesTipas':'9010'}],
+    }
     long_type='SintetinisDokumentoTipas'*3
     rows=[
         dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
@@ -314,8 +320,8 @@ def test_phone_permits(page):
                           body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
             return
         payload={'features':[]}
-        if url.hostname=='www.geoportal.lt':
-            for path,attributes in admin_layers.items():
+        if url.hostname in ('www.geoportal.lt','osp-sdg.stat.gov.lt'):
+            for path,attributes in {**admin_layers,**protected_layers}.items():
                 if url.path.endswith(path):
                     payload={'features':[{'attributes':row} for row in attributes]}
                     break
@@ -337,8 +343,40 @@ def test_phone_permits(page):
     main=page.locator('#forestMainDetails')
     compact_admin=page.locator('#forestCompactAdmin')
     expect(compact_admin).to_be_visible()
-    expect(compact_admin).to_have_text('Ukmergės RP · Pašilės g-ja')
+    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės g-ija')
     assert not main.evaluate('element=>element.open'), 'Administrative area must appear in the collapsed card'
+    assert compact_admin.evaluate('''element => {
+        const range=document.createRange(); range.selectNodeContents(element);
+        return range.getClientRects().length===1 && element.scrollWidth<=element.clientWidth+1;
+    }'''), 'Short RP and forestry district must fit on one phone line'
+
+    toggle=page.locator('#mapSheetToggle')
+    expect(toggle).to_contain_text('Slėpti skydelį')
+    assert toggle.evaluate('element=>element.getBoundingClientRect().height>=44')
+    assert page.locator('#mapSheetToggleText').evaluate('''element => {
+        const rect=element.getBoundingClientRect(); return rect.width>=80 && rect.height>=12;
+    }'''), 'Map panel toggle must have a readable visible label'
+    toggle.click()
+    expect(page.locator('#mapControlsContent')).to_be_hidden()
+    expect(toggle).to_have_attribute('aria-expanded','false')
+    expect(toggle).to_contain_text('Rodyti skydelį')
+    toggle.click()
+    expect(page.locator('#mapControlsContent')).to_be_visible()
+    expect(toggle).to_have_attribute('aria-expanded','true')
+    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės g-ija')
+
+    protection=page.locator('#forestProtectionDetails')
+    protection_summary=protection.locator(':scope > summary')
+    protection_preview=protection_summary.locator('#forestProtectionPreview')
+    expect(protection_preview).to_be_visible()
+    expect(protection_preview).to_contain_text('EB')
+    expect(protection_preview).to_contain_text(re.compile('draustin',re.IGNORECASE))
+    protection_summary.click()
+    expect(protection_preview).to_be_hidden()
+    expect(protection.locator('#forestProtectionList')).to_contain_text('Sintetinis botaninis draustinis')
+    expect(protection.locator('#forestProtectionList')).to_contain_text('Vakarų taiga')
+    protection_summary.click()
+    expect(protection_preview).to_be_visible()
     details=page.locator('#forestPermitDetails')
     summary=details.locator('summary')
     entries=details.locator('.forest-permit-entry')
@@ -373,19 +411,37 @@ def test_phone_permits(page):
     region=main.locator('#forestInfoRegion')
     district=main.locator('#forestInfoDistrict')
     expect(region).to_be_visible()
-    expect(region).to_have_text('Ukmergės regioninis padalinys')
+    expect(region).to_have_text('Ukmergės RP')
     expect(district).to_be_visible()
-    expect(district).to_have_text('Pašilės girininkija')
+    expect(district).to_have_text('Pašilės g-ija')
+    assert main.locator('#forestAdminLine').evaluate('''element => {
+        const region=element.querySelector('#forestInfoRegion').getBoundingClientRect();
+        const district=element.querySelector('#forestInfoDistrict').getBoundingClientRect();
+        return Math.abs(region.top-district.top)<2 &&
+            district.right<=element.getBoundingClientRect().right+1 &&
+            element.scrollWidth<=element.clientWidth+1;
+    }'''), 'Expanded RP and forestry district must share one unclipped phone line'
     contacts=page.locator('#forestRegionContacts')
     contact_list=contacts.locator('#forestRegionContactList')
     expect(contacts).to_be_visible()
-    expect(contacts.locator('#forestRegionContactHeading')).to_have_text('Padalinio vadovas')
+    expect(contact_list).to_contain_text('Pad. vad.')
     expect(contact_list).to_contain_text('Virginijus Šalčiūnas')
     expect(contact_list.locator('a[href="tel:+37068681083"]')).to_be_visible()
-    source=contacts.locator('a[href="https://vmu.lt/kontaktai/"]')
+    assert contact_list.locator('.forest-region-contact').evaluate('''element => {
+        const name=element.querySelector('.forest-contact-name').getBoundingClientRect();
+        const phone=element.querySelector('a').getBoundingClientRect();
+        const row=element.getBoundingClientRect();
+        return Math.abs(name.top+name.height/2-phone.top-phone.height/2)<2 &&
+            name.left>=row.left-1 && phone.right<=row.right+1 &&
+            element.scrollWidth<=element.clientWidth+1;
+    }'''), 'Regional head and phone must fit together on one unclipped phone line'
+    sources=page.locator('#forestInfoDetails')
+    sources.locator(':scope > summary').click()
+    source=sources.locator('a[href="https://vmu.lt/kontaktai/"]')
     expect(source).to_be_visible()
     expect(source).to_have_attribute('rel',re.compile(r'\bnoopener\b'))
     expect(source).to_have_attribute('rel',re.compile(r'\bnoreferrer\b'))
+    sources.locator(':scope > summary').click()
 
     # Inspect a different point through the map's documented keyboard controls.
     # An empty boundary response must clear the old leader and phone, while
@@ -399,15 +455,15 @@ def test_phone_permits(page):
     map_area.press('Enter')
     expect(page.locator('#forestInfoCoords')).not_to_have_text(previous_info)
     expect(page.locator('#incidentCoords')).to_have_value(draft_point)
-    expect(region).to_have_text('Nenustatyta')
-    expect(district).to_have_text('Nenustatyta')
+    expect(region).to_contain_text(re.compile('nenustatyta',re.IGNORECASE))
+    expect(district).to_contain_text(re.compile('nenustatyta',re.IGNORECASE))
     expect(compact_admin).not_to_contain_text('Ukmergės')
     expect(compact_admin).not_to_contain_text('Pašilės')
     expect(contacts).to_be_hidden()
     expect(contact_list).to_be_empty()
     expect(page.locator('#forestInfoCard a[href="tel:+37068681083"]')).to_have_count(0)
     page.unroute(gis,mock_gis)
-    print('PASS phone permit preview, compact layout, VMU names/contact and stale contact clearing',flush=True)
+    print('PASS phone compact VMU/contact lines, protection summary, labeled panel toggle and stale contact clearing',flush=True)
 
 
 def test_forms(page):

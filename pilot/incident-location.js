@@ -45,15 +45,21 @@ window.giIncidentLocation=function(){
   const stateQuery=archiveRoot+'vmt_miskai/MapServer/8/query';
   const kmbQuery=archiveRoot+'vmt_miskai/MapServer/3/query';
   const ebQuery=archiveRoot+'am_bigis_spalvotas/MapServer/2/query';
+  const regionalParkQuery=archiveRoot+'vstt_stk';
   // STVK data published by the State Data Agency; the BAST/PAST layers
   // describe the Natura 2000 boundaries, not the agricultural aid restrictions.
   const stvkRoot='https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/';
   const protectionDefs=[
     {kind:'bast',label:'Natura 2000 · BAST',url:stvkRoot+'5/query',fields:'pavadinimas,bast_kodas'},
     {kind:'past',label:'Natura 2000 · PAST',url:stvkRoot+'14/query',fields:'pavadinimas,bast_kodas'},
-    {kind:'park',label:'Parkas',url:stvkRoot+'13/query',fields:'pavadinimas'},
-    {kind:'reserve',label:'Draustinis',url:stvkRoot+'6/query',fields:'pavadinimas'},
-    {kind:'strict',label:'Rezervatas',url:stvkRoot+'15/query',fields:'pavadinimas'},
+    // VDA layer 13 currently contains the five national parks only.
+    // Regional parks use the official Geoportal WFS with exact point intersection.
+    {kind:'park',label:'Nacionalinis parkas',url:stvkRoot+'13/query',fields:'pavadinimas'},
+    {kind:'regional_park',label:'Regioninis parkas',url:regionalParkQuery,format:'wfs'},
+    {kind:'reserve',label:'Valstybinis draustinis',url:stvkRoot+'6/query',fields:'pavadinimas'},
+    {kind:'strict',label:'Valstybinis rezervatas',url:stvkRoot+'15/query',fields:'pavadinimas'},
+    {kind:'biosphere_reserve',label:'Biosferos rezervatas',url:stvkRoot+'1/query',fields:'pavadinimas'},
+    {kind:'biosphere_polygon',label:'Biosferos poligonas',url:stvkRoot+'0/query',fields:'pavadinimas'},
     {kind:'kmb',label:'KMB',url:kmbQuery,fields:'KMB_kod,KMB_tip_kod,pot_KMB_tip_kod'},
     {kind:'eb',label:'Inventorizuota EB buveinė',url:ebQuery,fields:'BIGISDBAnketos.BuveinesTipas'}
   ];
@@ -70,11 +76,11 @@ window.giIncidentLocation=function(){
     return [...new Set(rows.map(r=>attribute(r,'murp_pav','rp_pav','pavadinimas','rp_pavadinimas')).filter(Boolean))];
   }
   function adminBase(label,kind){
-    const suffix=kind==='region'?/\s+(?:RP\.?|regioninis\s+padalinys)$/iu:/\s+(?:girininkija|g-ja\.?)$/iu;
+    const suffix=kind==='region'?/\s+(?:RP\.?|regioninis\s+padalinys)$/iu:/\s+(?:girininkija|g-ija\.?|g-ja\.?)$/iu;
     return label.trim().replace(suffix,'').trim();
   }
   function adminName(label,kind,compact=false){
-    return adminBase(label,kind)+' '+(kind==='region'?(compact?'RP':'regioninis padalinys'):(compact?'g-ja':'girininkija'));
+    return adminBase(label,kind)+' '+(kind==='region'?(compact?'RP':'regioninis padalinys'):(compact?'g-ija':'girininkija'));
   }
   function describeRegion(rows){
     if(!rows.length)return 'Nenustatyta';
@@ -94,7 +100,7 @@ window.giIncidentLocation=function(){
   function compactAdmin(value,kind){
     if(!value)return '';
     if(/^(Tikrinama…|Nenustatyta|Pavadinimas nepateiktas|Nepavyko patikrinti)$/.test(value))
-      return (kind==='region'?'RP':'G-ja')+': '+value.toLocaleLowerCase('lt');
+      return (kind==='region'?'RP':'G-ija')+': '+value.toLocaleLowerCase('lt');
     if(/^(RP kodas:|Girininkijos kodas:)/.test(value))return value;
     return value.split(' / ').map(label=>adminName(label,kind,true)).join(' / ');
   }
@@ -138,14 +144,14 @@ window.giIncidentLocation=function(){
     const labels=[...new Set(regionLabels(rows).map(label=>adminName(label,'region')))];
     clearRegionContacts();
     if(!labels.length)return;
-    el('forestRegionContactHeading').textContent=labels.length===1?'Padalinio vadovas':'Padalinių vadovai';
     for(const label of labels){
       const line=document.createElement('div');line.className='forest-region-contact';
-      if(labels.length>1){const region=document.createElement('strong');region.textContent=label;line.append(region);}
-      const contact=regionContact(label),name=document.createElement('p');
-      name.textContent=contact?contact.head:'Vadovo kontaktai nepatvirtinti.';line.append(name);
+      if(labels.length>1){const region=document.createElement('span');region.className='forest-contact-region';region.textContent=adminName(label,'region',true);line.append(region);}
+      const contact=regionContact(label),role=document.createElement('span'),name=document.createElement('span');
+      role.className='forest-contact-role';role.textContent=contact?.acting?'L. e. pad. vad.':'Pad. vad.';
+      role.title=contact?.acting?'Laikinai vykdo padalinio vadovo funkcijas':'Padalinio vadovas';
+      name.className='forest-contact-name';name.textContent=contact?contact.head:'Kontaktai nepatvirtinti.';line.append(role,name);
       if(contact){
-        if(contact.acting){const role=document.createElement('p');role.className='forest-contact-role';role.textContent='Vykdo padalinio vadovo funkcijas';line.append(role);}
         const phone=document.createElement('a');phone.href='tel:'+contact.phone.replace(/\s/g,'');
         phone.textContent=contact.phone;phone.setAttribute('aria-label','Skambinti: '+contact.head);line.append(phone);
       }
@@ -194,12 +200,14 @@ window.giIncidentLocation=function(){
     details.hidden=!lines.length&&!failed.length;
     summary.textContent=lines.length?'Teritorijos ir buveinės ('+lines.length+')':'Teritorijų patikra';
     warning.hidden=!failed.length;warning.textContent=failed.length?'Nepavyko patikrinti: '+failed.join(', ')+'.':'';
-    el('forestProtectionPreview').textContent=lines.length?lines.map(x=>x.label).filter((v,i,a)=>a.indexOf(v)===i).join(' · '):failed.length?'Ne visa teritorijų informacija patikrinta':'';
+    const preview=[...new Set(lines.map(x=>x.label))];
+    if(failed.length)preview.push('Patikra nepilna');
+    el('forestProtectionPreview').textContent=preview.join(' · ');
     el('forestProtectionPreview').hidden=!lines.length&&!failed.length;
   }
   async function loadProtection(p,controller,key){
     const results=await Promise.all(protectionDefs.map(async def=>{
-      try{return [def,{status:'fulfilled',value:await queryAt(def.url,p,def.fields,controller.signal)}];}
+      try{return [def,{status:'fulfilled',value:await queryProtection(def,p,controller.signal)}];}
       catch{return [def,{status:'rejected'}];}
     }));
     if(infoKey!==key||controller.signal.aborted)return;
@@ -229,6 +237,19 @@ window.giIncidentLocation=function(){
     if(d.error||!Array.isArray(d.features)||d.exceededTransferLimit)throw Error('GIS query failed');
     return d.features.map(f=>f.attributes||{});
   }
+  function regionalParkQueryUrl(p){
+    // EPSG:4326 URN in WFS 1.1 uses latitude, longitude (not the ArcGIS order).
+    const filter='<ogc:Filter xmlns:ogc="http://www.opengis.net/ogc" xmlns:gml="http://www.opengis.net/gml"><ogc:Intersects><ogc:PropertyName>geometry</ogc:PropertyName><gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos>'+p[0]+' '+p[1]+'</gml:pos></gml:Point></ogc:Intersects></ogc:Filter>';
+    return regionalParkQuery+'?'+new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:'reg_parkai',outputFormat:'application/json',propertyName:'pavadinimas,gkodas,tipas',maxFeatures:'20',filter});
+  }
+  async function queryProtection(def,p,signal){
+    if(def.format!=='wfs')return queryAt(def.url,p,def.fields,signal);
+    const r=await fetch(regionalParkQueryUrl(p),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    if(!r.ok)throw Error('HTTP '+r.status);
+    const d=await r.json();
+    if(d.error||!Array.isArray(d.features)||d.features.length>=20||Number(d.totalFeatures)>d.features.length||Number(d.numberMatched)>d.features.length)throw Error('Regional park query failed');
+    return d.features.map(f=>f.properties||{});
+  }
   const infoCard=el('forestInfoCard'),infoDetails=el('forestInfoDetails'),infoButton=el('mapInspect');
   let inspectMode=false,inspected=null,infoPoint=null,infoTimer=null,infoAbort=null,infoKey='',detailKey='';
   function cancelInfo(){
@@ -245,9 +266,11 @@ window.giIncidentLocation=function(){
     if(!on)showPointInfo(selected,'Įvykio vieta');
   }
   function setInfo(id,value){
-    el(id).textContent=value;
+    const kind=id==='forestInfoRegion'?'region':id==='forestInfoDistrict'?'district':null;
+    el(id).textContent=kind?compactAdmin(value,kind):value;
+    if(kind)el(id).title=value;
     if(['forestInfoRegion','forestInfoDistrict'].includes(id)){
-      el('forestCompactAdmin').textContent=[compactAdmin(el('forestInfoRegion').textContent,'region'),compactAdmin(el('forestInfoDistrict').textContent,'district')].filter(Boolean).join(' · ');
+      el('forestCompactAdmin').textContent=[el('forestInfoRegion').textContent,el('forestInfoDistrict').textContent].filter(Boolean).join(', ');
     }
     if(['forestInfoState','forestInfoSpecies','forestInfoAge'].includes(id)){
       const parts=['forestInfoState','forestInfoSpecies','forestInfoAge'].map(k=>el(k).textContent).filter(v=>v&&v!=='Tikrinama…');
@@ -269,8 +292,7 @@ window.giIncidentLocation=function(){
   function setSheetCollapsed(collapsed){
     const content=el('mapControlsContent'),toggle=el('mapSheetToggle');
     content.hidden=collapsed;toggle.setAttribute('aria-expanded',String(!collapsed));
-    el('mapSheetToggleText').textContent=collapsed?'Rodyti valdiklius':'Sutraukti skydelį';
-    el('mapSheetChevron').textContent=collapsed?'⌃':'⌄';
+    el('mapSheetToggleText').textContent=collapsed?'Rodyti skydelį':'Slėpti skydelį';
   }
   el('mapSheetToggle').addEventListener('click',()=>setSheetCollapsed(!el('mapControlsContent').hidden));
   function describeGroup(rows){
@@ -407,9 +429,10 @@ window.giIncidentLocation=function(){
     if(key===infoKey)return;
     cancelInfo();infoKey=key;infoPoint=[...p];infoCard.hidden=false;
     clearRegionContacts();
-    infoDetails.open=false;el('forestMainDetails').open=false;el('forestCopyStatus').textContent='';el('forestProtectionDetails').open=false;el('forestProtectionDetails').hidden=true;
+    infoDetails.open=false;el('forestMainDetails').open=false;el('forestCopyStatus').textContent='';el('forestProtectionDetails').open=false;el('forestProtectionDetails').hidden=false;
     el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=true;
-    el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinamos teritorijos ir buveinės…');
+    setInfo('forestProtectionSummary','Teritorijos ir buveinės');
+    el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinama…');
     setInfo('forestInfoTitle',title);setInfo('forestInfoCoords',format(p));
     for(const id of ['forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict'])setInfo(id,'Tikrinama…');
     permitRows=[];permitFailed=false;

@@ -48,17 +48,19 @@ test('forestry district resolves names and codes separately from regional divisi
  assert.match(js,/MapServer\/2\/query/);
  assert.match(js,/setInfo\('forestInfoDistrict',describeDistrict\(rows\)\)/);
  const html=readFileSync(new URL('../pilot/index.html',import.meta.url),'utf8');
- assert.match(html,/Girininkijos teritorija<\/dt><dd id="forestInfoDistrict"/);
+ assert.match(html,/id="forestAdminLine"[^>]*aria-label="Regioninis padalinys ir girininkija"/);
+ assert.doesNotMatch(html,/Girininkijos teritorija<\/dt>/);
 });
 
 test('compact and full administration labels remain unambiguous',()=>{
  const region=ctx.region([{murp_pav:'Ukmergės'}]);
  const district=ctx.district([{pavadinimas:'Pašilės'}]);
- assert.equal(ctx.compact(region,'region')+' · '+ctx.compact(district,'district'),'Ukmergės RP · Pašilės g-ja');
+ assert.equal(ctx.compact(region,'region')+', '+ctx.compact(district,'district'),'Ukmergės RP, Pašilės g-ija');
  assert.equal(ctx.region([{murp_pav:'Ukmergės RP'},{murp_pav:'Ukmergės regioninis padalinys'}]),region);
  assert.equal(ctx.district([{pavadinimas:'Pašilės g-ja'}]),district);
+ assert.equal(ctx.district([{pavadinimas:'Pašilės g-ija'}]),district);
  assert.equal(ctx.compact(ctx.region([]),'region'),'RP: nenustatyta');
- assert.equal(ctx.compact('Nepavyko patikrinti','district'),'G-ja: nepavyko patikrinti');
+ assert.equal(ctx.compact('Nepavyko patikrinti','district'),'G-ija: nepavyko patikrinti');
  assert.equal(ctx.compact('Girininkijos kodas: 3','district'),'Girininkijos kodas: 3');
  assert.equal(ctx.compact(ctx.region([{murp_pav:'Biržų'},{murp_pav:'Rokiškio'}]),'region'),'Biržų RP / Rokiškio RP');
 });

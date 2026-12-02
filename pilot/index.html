@@ -330,11 +330,12 @@ body.map-lock{overflow:hidden}
 .map-controls{display:block;min-width:0;width:100%;box-sizing:border-box}
 #mapControlsContent{width:100%;min-width:0}
 #mapControlsContent[hidden],#mapSheetToggle[hidden]{display:none}
-#mapSheetToggle{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:34px;margin:0 0 5px;padding:3px 8px;font-size:12px;border:0;background:transparent}
-#mapSheetChevron{font-size:19px;line-height:1}
+#mapSheetToggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;margin:4px 0;padding:7px 10px;font-size:12px;font-weight:600;border:1px solid #c3d9c6;border-radius:8px;color:#205742;background:#edf5ee}
+#mapSheetChevron{display:block;flex:none;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mapSheetToggle[aria-expanded=true] #mapSheetChevron{transform:rotate(180deg)}
 #incidentMapPanel.map-fullscreen .map-controls{width:auto;max-width:none}
 #incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]){left:auto;right:8px;width:auto;padding:3px}
-#incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]) #mapSheetToggle{margin:0;min-height:38px;gap:8px}
+#incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]) #mapSheetToggle{margin:0;width:auto;min-height:44px;background:white;box-shadow:0 1px 5px #0003}
 .map-bottom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:4px;width:100%;align-items:stretch}
 .map-bottom button{min-width:0;min-height:44px;padding:5px 3px;font-size:11px;overflow-wrap:normal}
 .map-bottom #mapDone{margin:0;min-width:44px;padding:5px 8px}
@@ -357,17 +358,21 @@ body.map-lock{overflow:hidden}
 #forestCompactFacts,#forestCompactAdmin{font-size:12px;color:#3e5546;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
 #forestCompactAdmin{font-weight:600}
 .forest-main[open] #forestCompactFacts,.forest-main[open] #forestCompactAdmin{display:none}
-.forest-region-contacts{border-top:1px solid #c3d9c6;padding:8px 0;font-size:13px;overflow-wrap:anywhere}
-.forest-region-contacts p{margin:0 0 3px}
-.forest-region-contact{margin:5px 0}
-.forest-region-contact a{display:inline-flex;align-items:center;min-height:44px;color:#205742;font-weight:600}
-.forest-contact-role,.forest-contact-source{font-size:11px;color:#52665a}
+.forest-admin-line{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin:2px 0;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+.forest-region-contacts{padding:0 0 4px;color:#3e5546}
+.forest-region-contact{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;line-height:1.35}
+.forest-region-contact a{display:inline-flex;align-items:center;min-height:44px;color:#205742;font-weight:500;white-space:nowrap}
+.forest-contact-name{min-width:0;overflow-wrap:anywhere}
+.forest-contact-region{flex-basis:100%;font-weight:600;margin-top:3px}
+.forest-contact-role{white-space:nowrap;color:#52665a}
+.forest-contact-source{font-size:11px;color:#52665a}
 .forest-contact-source a{color:inherit}
 .forest-block dl{padding-bottom:7px}
 #forestProtectionDetails summary,#forestPermitDetails summary{padding-right:20px}
 #forestProtectionDetails summary{color:#224e7c}
 #forestPermitDetails summary{color:#9a352d}
-.forest-protection-preview{font-size:11px;margin:3px 0 0;color:#385c7f;font-weight:500}
+.forest-protection-preview{display:block;font-size:12px;margin:3px 0 0;color:#385c7f;font-weight:400;overflow-wrap:anywhere}
+.forest-protection[open] .forest-protection-preview{display:none}
 .forest-coords{display:flex;align-items:center;gap:5px;color:#65756b;font-size:11px;padding:2px 0}
 #forestCopyCoords{min-height:32px;min-width:32px;width:32px;padding:5px;border:0;background:transparent;color:#52665a}
 #forestCopyCoords svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
@@ -394,9 +399,7 @@ body.map-lock{overflow:hidden}
 .map-quick-layers{grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:4px 0}
 .map-quick-layers label{min-height:32px;padding:3px 2px;font-size:11px;white-space:nowrap}
 .map-quick-layers #mapPermitFilter{min-width:0;width:100%;min-height:34px;height:34px;padding:3px 2px;font-size:11px}
-#mapSheetToggle{width:38px;height:30px;min-height:30px;margin:0 auto 2px;justify-content:center;padding:0;border:0;color:#205742;background:#e4eee7;border-radius:999px}
 #incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]){background:transparent;border:0;box-shadow:none}
-#incidentMapPanel.map-fullscreen .map-controls:has(#mapControlsContent[hidden]) #mapSheetToggle{width:42px;height:42px;background:white;box-shadow:0 1px 5px #0003}
 .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #mapSearchPanel{position:absolute;top:35px;left:8px;right:58px;z-index:7;background:#fff;padding:8px;border-radius:10px;box-shadow:0 2px 10px #0003;max-height:45dvh;overflow:auto}
 .map-search-row{display:flex;gap:5px}.map-search-row input{flex:1;min-width:0;padding:8px;font-size:16px}.map-search-row button{flex:none;padding:6px 8px;font-size:12px}
@@ -419,7 +422,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.10</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.11</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -649,7 +652,7 @@ body.map-lock{overflow:hidden}
             <div class="map-credit"><a id="mapCredit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a></div>
           </div>
           <div class="map-controls">
-          <button type="button" id="mapSheetToggle" class="outline" aria-expanded="true" aria-controls="mapControlsContent"><span id="mapSheetToggleText" class="visually-hidden">Sutraukti skydelį</span><span aria-hidden="true" id="mapSheetChevron">⌄</span></button>
+          <button type="button" id="mapSheetToggle" class="outline" aria-expanded="true" aria-controls="mapControlsContent"><span id="mapSheetToggleText">Slėpti skydelį</span><svg id="mapSheetChevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           <div id="mapControlsContent">
           <div class="map-bottom">
             <button type="button" class="outline" id="mapBasemap" aria-label="Rodyti aktualiausią ortofoto" aria-pressed="false">Ortofoto</button>
@@ -697,22 +700,21 @@ body.map-lock{overflow:hidden}
           <section id="forestInfoCard" hidden aria-label="Miško informacija">
             <details id="forestMainDetails" class="forest-block forest-main">
               <summary><span id="forestInfoTitle"></span><strong id="forestInfoGroup" aria-live="polite"></strong><span id="forestCompactFacts"></span><span id="forestCompactAdmin" aria-live="polite"></span></summary>
-              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd><dt>VMU padalinio teritorija</dt><dd id="forestInfoRegion"></dd><dt>Girininkijos teritorija</dt><dd id="forestInfoDistrict"></dd></dl>
+              <dl><dt>Nuosavybė</dt><dd id="forestInfoState"></dd><dt>Vyraujanti rūšis</dt><dd id="forestInfoSpecies"></dd><dt>Medyno amžius</dt><dd id="forestInfoAge"></dd><dt>Kvartalas / sklypas</dt><dd id="forestInfoParcel"></dd></dl>
+              <p id="forestAdminLine" class="forest-admin-line" aria-label="Regioninis padalinys ir girininkija"><span><span id="forestInfoRegion"></span>,</span><span id="forestInfoDistrict"></span></p>
               <div id="forestRegionContacts" class="forest-region-contacts" hidden>
-                <strong id="forestRegionContactHeading">Padalinio vadovas</strong>
                 <div id="forestRegionContactList"></div>
-                <p class="forest-contact-source"><a href="https://vmu.lt/kontaktai/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Vieši VMU kontaktai</a> · patikrinta <time datetime="2026-12-02">2026-12-02</time></p>
               </div>
             </details>
-            <p id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></p>
-            <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary id="forestProtectionSummary">Teritorijos ir buveinės</summary>
+            <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary><span id="forestProtectionSummary">Teritorijos ir buveinės</span><span id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></span></summary>
               <div id="forestProtectionList"></div><p id="forestProtectionStatus" class="small" hidden role="status"></p>
-
+              <p class="small">Šaltiniai neapima visų savivaldybių ir parkų vidaus draustinių bei rezervatų.</p>
             </details>
             <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary><span id="forestPermitSummary">Kirtimų leidimai</span><span id="forestPermitPreview" class="permit-compact-preview"></span></summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
-              <p class="small">VMT, AM / geoportal.lt, STVK / VDA. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys ir girininkija pagal teritorijų ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
+              <p class="small">VMT, AM / geoportal.lt, STVK / VDA ir Geoportal. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys ir girininkija pagal teritorijų ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
+              <p class="forest-contact-source"><a href="https://vmu.lt/kontaktai/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Vieši VMU kontaktai</a> · patikrinta <time datetime="2026-12-02">2026-12-02</time></p>
               <button type="button" id="forestInfoRetry" class="outline">Patikrinti iš naujo</button>
             </details>
           </section>
