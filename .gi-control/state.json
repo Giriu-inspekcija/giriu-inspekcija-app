@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-staging-verified",
+  "status": "held",
+  "owner": "business-girius-manual-7330139390-ocr-ui-01",
+  "mode": "manual",
+  "phase": "publish-consent-review",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2277,7 +2277,7 @@
         "session": "gi-receipt-ocr-20261201-01",
         "pr": 107,
         "head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
-        "status": "requested",
+        "status": "consumed",
         "signal_pr": 108,
         "requested_at": "2026-12-01T23:58:46.898823+00:00",
         "intended_effect": "one neutral wake comment; no production or paid worker invocation",
@@ -2299,7 +2299,10 @@
             "last_work_status": "completed"
           },
           "effect": "Release abandoned wake-only claim; retain one existing requested marker. Publish only the exact neutral marker after the registry is free; no new work authorization or paid invocation."
-        }
+        },
+        "comment_id": 7330139390,
+        "consumed_by": "business-girius-manual-7330139390-ocr-ui-01",
+        "consumed_at": "2026-12-02T00:09:03.454Z"
       }
     }
   },
@@ -2315,6 +2318,11 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T00:09:03.454Z",
+  "target": {
+    "pr": 107,
+    "expected_head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
+    "commit": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
+    "effect": "staging"
+  }
 }
