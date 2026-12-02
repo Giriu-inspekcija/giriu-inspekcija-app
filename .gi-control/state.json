@@ -1,25 +1,25 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-stvk-wms-20261202-01",
-  "mode": "manual",
-  "started_at": "2026-12-02T21:22:56.050Z",
-  "phase": "merge-stvk-v4014",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-v4014-public-deployment",
   "target": "#89 STVK buveinės",
   "checkpoint": {
-    "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+    "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
+    "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
     "head": "efd6daed210b5cb2298e7f147d4e6f6c8935e139",
     "branch": "fix/stvk-registered-habitats",
     "pr": 127,
-    "release": "4.0.14 candidate",
+    "release": "4.0.14",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Merge PR 127 into main at verified head and allow existing Cloudflare deployment",
+    "intended_side_effects": null,
     "checks": [
       46972991197,
       46972991177,
@@ -32,7 +32,7 @@
     "issue_comment": null,
     "record_error": null,
     "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "next": "Merge at exact head and verify main tree",
+    "next": "Wait for gi/public-deployment, then production point checks",
     "previous_free_sha": "26eb2291bdc81a8a9feaad29fd76a2ca0b3998ab",
     "attempts": {
       "staging": 2,
