@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "business-girius-release-46788792353-1",
-  "mode": "auto",
-  "phase": "girius-v2-claimed",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-pwa-live-await-scoped-ocr-configuration",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2365,7 +2365,8 @@
               "expenses": true
             },
             "reservation_rows": 0
-          }
+          },
+          "provider_acceptance": "pending scoped configuration, enforceable provider cost control and consented verification"
         },
         "release_authorization": {
           "source": "owner explicit instruction 2026-12-02",
@@ -2557,26 +2558,40 @@
         }
       },
       "last": {
-        "owner": "business-girius-46781094715-1-clean-ocr",
+        "owner": "business-girius-release-46788792353-1",
         "source": "event",
-        "key": "46781094715:1",
+        "key": "46788792353:1",
         "effect": "staging",
-        "commit": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
+        "commit": "433185dd9d4e020654267ddef9dcd0324852de6b",
         "result": "production_verified",
         "outcome": "verified",
         "evidence": {
-          "checked_at": "2026-12-02T00:46:26.484Z",
-          "comment": 7330876700,
+          "checked_at": "2026-12-02T01:42:45.724Z",
+          "scope": "Public PWA distribution only",
+          "comment": 7331959014,
+          "snapshot": "352a96b403770816505868e68fc7905b9881c1c5",
+          "run": 46788792353,
+          "attempt": 1,
+          "workflow": ".github/workflows/verify-public-deployment.yml",
+          "main": "433185dd9d4e020654267ddef9dcd0324852de6b",
           "public_status": "success",
-          "release_pr": 111,
-          "release_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
-          "stage_key": "receipt-consent-review|320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6|.github/workflows/ci.yml|.github/workflows/pilot-acceptance.yml"
+          "public_html": "v4.0.2 / data-build 433185dd",
+          "public_service_worker": "gi-pilot-shell-4.0.2-433185dd",
+          "live_edge_probe": {
+            "method": "GET",
+            "receipt_sent": false,
+            "status": 503,
+            "result": "not_configured",
+            "manual_fallback": true
+          },
+          "provider_requests": 0
         }
       },
       "handled": {
         "46759927413:1": "blocked",
         "46759715138:1": "verified",
-        "46781094715:1": "verified"
+        "46781094715:1": "verified",
+        "46788792353:1": "verified"
       },
       "production_signal": {
         "comment": 7327891112,
@@ -2635,14 +2650,6 @@
           "next_pr": 111,
           "next_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8"
         }
-      },
-      "pending": {
-        "owner": "business-girius-release-46788792353-1",
-        "source": "event",
-        "key": "46788792353:1",
-        "effect": "staging",
-        "commit": "433185dd9d4e020654267ddef9dcd0324852de6b",
-        "result": "production_verified"
       }
     }
   },
@@ -2658,9 +2665,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T01:42:14.850Z",
-  "target": {
-    "pr": null,
-    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
-  }
+  "started_at": null,
+  "target": null
 }
