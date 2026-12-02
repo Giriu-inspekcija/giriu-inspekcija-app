@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-merge113",
-  "mode": "manual",
-  "phase": "merge-verified-pr-113",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "merged-pr-113-await-public",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2741,8 +2741,8 @@
         "rollback": "Revert workflow PR on main; preserve mandatory full gates on ready PRs.",
         "side_effects": "Merge PR to main and automatic public Pages deployment. No DB, provider activation or financial writes."
       },
-      "phase": "fix-proven-ubuntu-mirror-timeout",
-      "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
+      "phase": "merged-pr-113-await-public",
+      "base": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
       "hosted_quota": "20261202013012",
@@ -2768,15 +2768,15 @@
         ]
       },
       "branch": "work/ci-impact-62-20261202",
-      "head": "8fbd956b077f224747cdf0841a9821120cd3552a",
+      "head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
       "pr": 113,
       "issue": 62,
       "error": null,
       "attempts": {
-        "push": 1
+        "merge": 1
       },
-      "next": "Inspect exact-head CI and release gates.",
-      "checked_at": "2026-12-02T03:19:24.909Z",
+      "next": "Verify public deployment at exact main SHA. Measure actual targeted drafts and record runner seconds. Integrate travel head on the updated base.",
+      "checked_at": "2026-12-02T03:23:37.593Z",
       "actual_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
       "baseline_jobs": {
         "browser": [
@@ -2810,15 +2810,15 @@
         "provider_calls": 0,
         "activation": false
       },
-      "merged": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+      "merged": "da635e3efa034d6dd9c6fd6686f9df9b17bdd9c6",
       "tests": [
-        46799890382,
-        46799890498,
-        46799890418,
-        46799890484
+        46801711242,
+        46801711301,
+        46801711382,
+        46801711368
       ],
-      "integrated_tree": "1c476215ec9ee14a6784af9f62b90e123d5f4207",
-      "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b",
+      "integrated_tree": "7b467c3a1589bef02d514aaa2614df597eae657b",
+      "rollback": "Revert workflow PR on main; preserve mandatory full gates on ready PRs.",
       "source": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
       "previous_edge": 3,
       "edge_version": 4,
@@ -2880,9 +2880,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:23:05.228Z",
-  "target": {
-    "issue": 62,
-    "pr": 113
-  }
+  "started_at": null,
+  "target": null
 }
