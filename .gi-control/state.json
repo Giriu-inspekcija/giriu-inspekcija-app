@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-disclosure-ci-runtime-config-pending",
+  "status": "held",
+  "owner": "manual-v402-ocr-20261202-publish-01",
+  "mode": "manual",
+  "phase": "v402-pwa-publication",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2328,6 +2328,13 @@
             "isolated_encrypted_restore": 46781680942,
             "attempt": 1,
             "all": "success"
+          },
+          "exact_ci": {
+            "static": 46788045908,
+            "browser": 46788045855,
+            "attribution": 46788045945,
+            "isolated_encrypted_restore": 46788046089,
+            "all": "success"
           }
         },
         "release_authorization": {
@@ -2487,6 +2494,26 @@
           "completed_at": "2026-12-02 01:32:38 UTC",
           "new_head": "5344a85260666417c806de08d9ddda446d951161",
           "outcome": "Published two-file UI/documentation patch; Edge and exact applied SQL unchanged. Required candidate checks pending."
+        },
+        "publish_transaction": {
+          "owner": "manual-v402-ocr-20261202-publish-01",
+          "started_at": "2026-12-02 01:37:26 UTC",
+          "production": true,
+          "expected_main": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
+          "expected_head": "5344a85260666417c806de08d9ddda446d951161",
+          "exact_ci": {
+            "static": 46788045908,
+            "browser": 46788045855,
+            "attribution": 46788045945,
+            "isolated_encrypted_restore": 46788046089,
+            "all": "success"
+          },
+          "effect": "Update PR release record, mark ready and merge exact tested candidate to main. Cloudflare publishes PWA automatically. OCR remains disabled/not_configured; manual expense workflow preserved. No new secrets, API requests, paid worker, budget or gate changes. Verify merge and release lock before waiting for public deployment.",
+          "migration": "20261202013012_receipt_scan_quota (already verified, do not replay)",
+          "backup_run": 46576017492,
+          "prior_real_restore_artifact": 15452726493,
+          "owner_exception": "2026-12-02 OCR v4.0.2 explicit authorization",
+          "rollback": "Disable OCR, verify manual entry; if necessary revert only application release through trusted publisher. Keep ledger and #30 gate."
         }
       },
       "last": {
@@ -2583,6 +2610,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02 01:37:26 UTC",
+  "target": {
+    "pr": 111,
+    "commit": "5344a85260666417c806de08d9ddda446d951161"
+  }
 }
