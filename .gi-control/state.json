@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-pause-legacy-agents-1796179249971",
-  "mode": "manual",
-  "phase": "pause-legacy-agents-for-manual-work",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "legacy-agents-paused-awaiting-manual-work",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Obtain approved real-archive restore evidence; prepare restricted Google Workspace destination and separate runtime identity, verify actual sheet append layout and mappings; then safely migrate, deploy, verify production and controlled user journeys. No paid programming restart absent concrete code issue.",
+    "next": "Manual Work owner: read current source and checkpoints; keep legacy API worker and Girius automation paused; complete authorized limited v4.0.2 OCR runtime and live acceptance, then the approved ready backlog in priority order. Do not replay completed merges/migrations or demand a repeat real-backup restore for this release. Preserve #30, current budget and rollback.",
     "primary_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
     "stacked_head": null,
     "runs": [
@@ -60,7 +60,7 @@
     "api_max_usd": 16,
     "api_reserved_usd": 10.4,
     "agent_deadline": null,
-    "agent_paused": false,
+    "agent_paused": true,
     "remaining_api_calls": null,
     "watch_pr": 107,
     "watch_head": "d6241d05538dd98f3ea0dd476d1d89423f34890a",
@@ -2216,7 +2216,7 @@
       "carried_reserved_cents": 780
     },
     "girius_v2": {
-      "write_enabled": true,
+      "write_enabled": false,
       "candidate": "92e06ea84dca6cef2e7e4f308e981e30a316bd0e",
       "pr": 108,
       "signal_pr": 108,
@@ -2693,21 +2693,38 @@
         }
       }
     },
-    "pending_manual_pause": {
-      "owner": "manual-pause-legacy-agents-1796179249971",
+    "single_work_handoff": {
       "recorded_at": "2026-12-02 02:40:49 UTC",
       "scope": "legacy_girius_and_versme",
-      "intended_effects": [
-        "checkpoint.agent_paused=true",
-        "checkpoint.girius_v2.write_enabled=false",
-        "manual Work handoff; preserve code, release, ledger, CI, backup and deployment workflows"
-      ],
-      "automation_pause_verified": true,
-      "automation_id": "Automation_16b7de38b03c81919987183635c3e2fe",
-      "automation_is_enabled": false,
-      "github_active_runs": 0,
-      "github_queued_runs": 0,
-      "production_mutation": false
+      "mode": "manual_work_only",
+      "status": "ready_for_manual_takeover",
+      "previous_phase": "v402-provider-account-verified-await-scoped-runtime",
+      "girius": {
+        "automation_id": "Automation_16b7de38b03c81919987183635c3e2fe",
+        "is_enabled": false,
+        "write_enabled": false,
+        "last_run_id": "4cf10022-f0a0-832c-b42e-7a9cee379425",
+        "last_run_status": "completed"
+      },
+      "versme": {
+        "agent_paused": true,
+        "last_paid_run_id": 46759927413,
+        "last_paid_run_status": "completed",
+        "last_paid_run_conclusion": "failure",
+        "active_runs_at_pause": 0,
+        "queued_runs_at_pause": 0,
+        "resume_requires_explicit_owner_instruction": true
+      },
+      "verified_release": {
+        "main": "433185dd9d4e020654267ddef9dcd0324852de6b",
+        "pr": 111,
+        "merged": true,
+        "public_verification_run": 46788792353
+      },
+      "ocr_state": "v4.0.2 application, quota migration and receipt-scan deployed; scoped runtime activation, finite budget enforcement and live OCR acceptance remain",
+      "next": "Manual Work owner: read current source and checkpoints; keep legacy API worker and Girius automation paused; complete authorized limited v4.0.2 OCR runtime and live acceptance, then the approved ready backlog in priority order. Do not replay completed merges/migrations or demand a repeat real-backup restore for this release. Preserve #30, current budget and rollback.",
+      "budget_ledger_preserved": true,
+      "application_and_workflows_unchanged": true
     }
   },
   "recovery": {
@@ -2722,9 +2739,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 02:40:49 UTC",
-  "target": {
-    "kind": "agent_pause",
-    "scope": "legacy_girius_and_versme"
-  }
+  "started_at": null,
+  "target": null
 }
