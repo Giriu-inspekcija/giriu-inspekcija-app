@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ocr-restore-scope",
-  "mode": "manual",
+  "status": "free",
+  "owner": null,
+  "mode": null,
   "phase": "ocr-release-four-gates",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -2734,7 +2734,7 @@
         "proposed_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
         "side_effects": "staging branch only"
       },
-      "phase": "ci62-measure-candidate-await-ci",
+      "phase": "ocr-release-four-gates",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2760,17 +2760,17 @@
           113
         ]
       },
-      "branch": "work/ci-impact-62-20261202",
+      "branch": "work/receipt-pilot-finite-20261202",
       "head": "2edea83bbe4384cca0776905218d3890edb38efb",
-      "pr": 113,
-      "issue": 62,
+      "pr": 112,
+      "issue": 106,
       "error": null,
       "attempts": {
-        "publish": 1
+        "push": 1
       },
-      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
-      "checked_at": "2026-12-02T02:57:22.724Z",
-      "actual_head": "32350e210a103e98410c569145457bd62aa6a415",
+      "next": "Inspect exact-head CI and release gates.",
+      "checked_at": "2026-12-02T03:04:53.710Z",
+      "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
           255,
@@ -2798,10 +2798,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:04:25.857Z",
-  "target": {
-    "issue": 106,
-    "pr": 112,
-    "branch": "work/receipt-pilot-finite-20261202"
-  }
+  "started_at": null,
+  "target": null
 }
