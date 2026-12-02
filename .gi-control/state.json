@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "merged-pr-112-await-public",
+  "status": "held",
+  "owner": "work-20261202-deploy112",
+  "mode": "manual",
+  "phase": "deploy-finite-ocr-edge",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,18 +2728,14 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "merge-verified-pr-112",
-        "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
-        "expected_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
-        "expected_integrated_tree": "1c476215ec9ee14a6784af9f62b90e123d5f4207",
-        "test_runs": [
-          46799890382,
-          46799890498,
-          46799890418,
-          46799890484
-        ],
-        "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b",
-        "side_effects": "Merge PR to main and automatic public Pages deployment. No DB, provider activation or financial writes."
+        "phase": "deploy-finite-ocr-edge",
+        "sha": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+        "old_edge": 3,
+        "old_digest": "e816fd369b31829d12df0573ec60c174b617726b21b8e6b3fb1b248b739c40ef",
+        "backup_run": 46576017492,
+        "prior_real_restore": 15452726493,
+        "roll_back": "Disable scan first and preserve original files and reservation ledger",
+        "side_effects": "Replace receipt-scan source only, disabled without credential and scoped pilot; no database or billing writes."
       },
       "phase": "merged-pr-112-await-public",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2833,6 +2829,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:13:47.184Z",
+  "target": {
+    "issue": 106,
+    "pr": 112
+  }
 }
