@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "business-girius-7330139390-stage-ci-pr",
-  "mode": "manual",
-  "phase": "open-staging-ci-relay-pr",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "await-exact-ocr-and-relay-checks",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2247,10 +2247,21 @@
           "next": "Verify exact staging CI and browser consent/review; preflight clean release, migration restore and scan-only credentials before live activation."
         },
         "awaiting_ci": {
+          "status": "waiting",
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
-          "workflow": "Synthetic pilot static contract checks",
-          "stage": "receipt-consent-review"
+          "stage": "receipt-consent-review",
+          "paths": [
+            ".github/workflows/ci.yml",
+            ".github/workflows/pilot-acceptance.yml"
+          ]
+        },
+        "relay_review": {
+          "pr": 110,
+          "head": "c447aa7587adeaa23292e43e985161423ac94815",
+          "tests_passed": 13,
+          "activation": "draft; verify exact CI and consumer handling before merge",
+          "delivery_limit": "Existing comment suppresses repeat delivery; if Work missed it, reconcile from registered stage without reposting."
         }
       },
       "last": {
@@ -2330,12 +2341,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T00:12:11.748Z",
-  "target": {
-    "branch": "chore/girius-stage-ci-continuation",
-    "base": "main",
-    "commit": "c447aa7587adeaa23292e43e985161423ac94815",
-    "effect": "staging",
-    "intent": "create review branch and draft PR; no main release"
-  }
+  "started_at": null,
+  "target": null
 }
