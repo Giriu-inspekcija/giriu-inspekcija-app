@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ci-mirror",
-  "mode": "manual",
+  "status": "free",
+  "owner": null,
+  "mode": null,
   "phase": "fix-proven-ubuntu-mirror-timeout",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -2734,7 +2734,7 @@
         "proposed_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
         "side_effects": "staging branch only"
       },
-      "phase": "ocr-live-closed-verified",
+      "phase": "fix-proven-ubuntu-mirror-timeout",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2760,17 +2760,17 @@
           113
         ]
       },
-      "branch": "work/v403-travel-confirmation",
+      "branch": "work/ci-impact-62-20261202",
       "head": "8fbd956b077f224747cdf0841a9821120cd3552a",
-      "pr": 112,
-      "issue": 106,
+      "pr": 113,
+      "issue": 62,
       "error": null,
       "attempts": {
-        "edge_deploy": 1
+        "push": 1
       },
-      "next": "Secure scoped key plus designated pilot user, routed project and original(s); real user consent and confirmation. No provider dispatch yet.",
-      "checked_at": "2026-12-02T03:16:06.580Z",
-      "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
+      "next": "Inspect exact-head CI and release gates.",
+      "checked_at": "2026-12-02T03:19:24.909Z",
+      "actual_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
       "baseline_jobs": {
         "browser": [
           255,
@@ -2873,10 +2873,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:18:59.504Z",
-  "target": {
-    "issue": 62,
-    "pr": 113,
-    "branch": "work/ci-impact-62-20261202"
-  }
+  "started_at": null,
+  "target": null
 }
