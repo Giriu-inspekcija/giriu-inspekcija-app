@@ -1,0 +1,41 @@
+name: GI bounded receipt OCR development
+on:
+  pull_request:
+    types: [synchronize]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: gi-api-development-20261130
+  cancel-in-progress: false
+jobs:
+  develop:
+    if: github.event.pull_request.number == 107 && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/v4.0.2-ocr-20261201' && github.event.before == '71499be69f03a36449b7897ae55df49d759a04fe' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Run trusted release bootstrap and bounded OCR publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GI_ACTIVATION_PREP_HEAD: '71499be69f03a36449b7897ae55df49d759a04fe'
+          GI_ACTIVATION_LAUNCH_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 -m py_compile scripts/gi-bounded-api-worker.py
+          python3 scripts/gi-bounded-api-worker.py --self-test
+          python3 scripts/gi-ci-diagnostics.py --self-test
+          for attempt in 1 2 3; do
+            rc=0
+            python3 scripts/gi-bounded-api-worker.py || rc=$?
+            if [ "$rc" -eq 0 ]; then exit 0; fi
+            if [ "$rc" -ne 75 ] || [ "$attempt" -eq 3 ]; then exit "$rc"; fi
+            echo "Recoverable infrastructure interruption; resuming durable checkpoint"
+            sleep 30
+          done
