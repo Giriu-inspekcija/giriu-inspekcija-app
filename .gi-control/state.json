@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-provider-account-verified-await-scoped-runtime",
+  "status": "held",
+  "owner": "manual-pause-legacy-agents-1796179249971",
+  "mode": "manual",
+  "phase": "pause-legacy-agents-for-manual-work",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2692,6 +2692,22 @@
           "next_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8"
         }
       }
+    },
+    "pending_manual_pause": {
+      "owner": "manual-pause-legacy-agents-1796179249971",
+      "recorded_at": "2026-12-02 02:40:49 UTC",
+      "scope": "legacy_girius_and_versme",
+      "intended_effects": [
+        "checkpoint.agent_paused=true",
+        "checkpoint.girius_v2.write_enabled=false",
+        "manual Work handoff; preserve code, release, ledger, CI, backup and deployment workflows"
+      ],
+      "automation_pause_verified": true,
+      "automation_id": "Automation_16b7de38b03c81919987183635c3e2fe",
+      "automation_is_enabled": false,
+      "github_active_runs": 0,
+      "github_queued_runs": 0,
+      "production_mutation": false
     }
   },
   "recovery": {
@@ -2706,6 +2722,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02 02:40:49 UTC",
+  "target": {
+    "kind": "agent_pause",
+    "scope": "legacy_girius_and_versme"
+  }
 }
