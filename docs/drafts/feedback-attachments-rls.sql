@@ -65,10 +65,15 @@ DO $$ DECLARE affected integer; BEGIN
     AND name='f1111111-1111-4111-8111-111111111111/af111111-1111-4111-8111-111111111111/image';
   GET DIAGNOSTICS affected=ROW_COUNT;
   IF affected<>0 THEN RAISE EXCEPTION 'Image overwrite allowed'; END IF;
-  DELETE FROM storage.objects WHERE bucket_id='gi-feedback-images'
-    AND name='f1111111-1111-4111-8111-111111111111/af111111-1111-4111-8111-111111111111/image';
-  GET DIAGNOSTICS affected=ROW_COUNT;
-  IF affected<>0 THEN RAISE EXCEPTION 'Image deletion allowed'; END IF;
+  -- Storage rejects direct SQL deletes before row policies run. Check the
+  -- restrictive guard here. The HTTP fixture exercises owner and staff deletes
+  -- through the Storage API and verifies the original bytes remain readable.
+  IF NOT EXISTS (SELECT 1 FROM pg_policies
+    WHERE schemaname='storage' AND tablename='objects'
+      AND policyname='gi_feedback_image_delete_guard' AND permissive='RESTRICTIVE'
+      AND cmd='DELETE' AND 'authenticated'=ANY(roles)
+      AND qual='(bucket_id <> ''gi-feedback-images''::text)')
+    THEN RAISE EXCEPTION 'Protected image deletion guard missing or changed'; END IF;
 END $$;
 
 SELECT set_config('request.jwt.claims','{"sub":"f2222222-2222-4222-8222-222222222222","role":"authenticated"}',true);
