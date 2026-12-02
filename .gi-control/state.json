@@ -1,23 +1,27 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "waiting_checks_and_delivery",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T16:26:18.705Z",
+  "phase": "production_migration",
+  "target": "v4.0.9",
   "checkpoint": {
     "main": "4a4a32a6393896b501e835b8f1340f562300d941",
     "branch": "work/v409-storage-legacy",
     "base": "4a4a32a6393896b501e835b8f1340f562300d941",
     "head": "8d6c5bd1ab2ece918d1acdd910fbd262e3f31d10",
-    "intended_side_effects": "none",
-    "next": "Inspect candidate checks and existing delivery",
+    "intended_side_effects": "Replace the reviewed ordinary receipt-read function, verify postconditions, then merge exact candidate",
+    "next": "Verify public deployment and owner download",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
-    "pr": 122
+    "pr": 122,
+    "phase": "production",
+    "migration": "gi_receipt_legacy_info_paths",
+    "migration_sha256": "0e18a62a286c5777b4d344d09d3758927c78d4d6f5011986af7f09055c2b4a59",
+    "evidence": "Four exact-head checks passed; existing private technical guide contains approved backup and expected database state."
   }
 }
