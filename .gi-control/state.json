@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-ocr-20261202-disclosure-01",
-  "mode": "manual",
-  "phase": "v402-provider-disclosure",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-disclosure-ci-runtime-config-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "Owner authorization accepted; quota and Edge installed. OCR currently responds 503 not_configured. Remaining: scoped OCR secrets/model, bounded budget evidence, provider disclosure, exact PWA publication and controlled live acceptance.",
+        "next": "Await required checks for 5344a85260666417c806de08d9ddda446d951161; scoped OCR runtime still not_configured. Finish provider project/key/model and enforced finite budget configuration, publish and live verify.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2298,22 +2298,14 @@
         },
         "clean_release": {
           "pr": 111,
-          "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
+          "head": "5344a85260666417c806de08d9ddda446d951161",
           "base": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
           "version": "4.0.2",
-          "state": "edge-and-quota-deployed-activation-pending",
+          "state": "quota-and-edge-deployed-disclosure-ci-pending",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "Owner authorization accepted; quota and Edge installed. OCR currently responds 503 not_configured. Remaining: scoped OCR secrets/model, bounded budget evidence, provider disclosure, exact PWA publication and controlled live acceptance.",
+          "pending": "Await required checks for 5344a85260666417c806de08d9ddda446d951161; scoped OCR runtime still not_configured. Finish provider project/key/model and enforced finite budget configuration, publish and live verify.",
           "verified_at": "2026-12-02T00:51:19.712Z",
-          "exact_ci": {
-            "static": 46781681035,
-            "browser": 46781681027,
-            "attribution": 46781681067,
-            "isolated_encrypted_restore": 46781680942,
-            "attempt": 1,
-            "all": "success"
-          },
           "additional_tests": {
             "mobile_chromium": "Real candidate UI with synthetic Functions transport: no call before consent, review required, editable amount, separate confirmation.",
             "jwt_rpc": "Signed JWT via HTTP PostgREST 12.2.3 / PostgreSQL 17.12 isolated, fixture identities/gates; invalid/anonymous denied, valid off-route user forbidden. 12 parallel same key: 1 reserved, 11 duplicates; 12 distinct after first: 4 reserved, 8 denied."
@@ -2327,6 +2319,15 @@
             "prior_restore_artifact": 15452726493,
             "prior_restore_scope": "Prior release; predates current production schema changes.",
             "block": "Owner authorization accepted; quota and Edge installed. OCR currently responds 503 not_configured. Remaining: scoped OCR secrets/model, bounded budget evidence, provider disclosure, exact PWA publication and controlled live acceptance."
+          },
+          "previous_exact_ci": {
+            "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
+            "static": 46781681035,
+            "browser": 46781681027,
+            "attribution": 46781681067,
+            "isolated_encrypted_restore": 46781680942,
+            "attempt": 1,
+            "all": "success"
           }
         },
         "release_authorization": {
@@ -2482,7 +2483,10 @@
           "base": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
           "scope": "staging-only PR111 UI wording and release documentation",
           "effect": "Add truthful provider retention link before optional consent, clarify scan 5MiB vs original10MiB limit, document owner exception and already applied quota mapping. No Edge, SQL, credentials, provider calls or gate changes.",
-          "validation": "node --check passed; source migration and Edge unchanged; required exact new CI before publishing"
+          "validation": "node --check passed; source migration and Edge unchanged; required exact new CI before publishing",
+          "completed_at": "2026-12-02 01:32:38 UTC",
+          "new_head": "5344a85260666417c806de08d9ddda446d951161",
+          "outcome": "Published two-file UI/documentation patch; Edge and exact applied SQL unchanged. Required candidate checks pending."
         }
       },
       "last": {
@@ -2579,9 +2583,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 01:31:56 UTC",
-  "target": {
-    "pr": 111,
-    "commit": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8"
-  }
+  "started_at": null,
+  "target": null
 }
