@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "travel-current-tested-ci-and-accessible-selects",
+  "status": "held",
+  "owner": "work-20261202-62-draft",
+  "mode": "manual",
+  "phase": "measure-small-draft-62",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,11 +2728,12 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "travel-current-tested-ci-and-accessible-selects",
-        "branch": "work/v403-travel-confirmation",
-        "expected_head": "6f6e687a1bb00e35c3225384222cd44aee426928",
-        "proposed_head": "5f0e94d42d8ef9911bd0c4e6c2e0ba36c6c510f2",
-        "side_effects": "staging branch only"
+        "phase": "measure-small-draft-62",
+        "branch": "work/measure-ci-62",
+        "expected_base": "da635e3efa034d6dd9c6fd6686f9df9b17bdd9c6",
+        "proposed_head": "6812c2f9d297ccf0c6c30e2ea37f22aea693bed7",
+        "side_effects": "staging GitHub branch and pull request only",
+        "issue": 62
       },
       "phase": "travel-current-tested-ci-and-accessible-selects",
       "base": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
@@ -2873,6 +2874,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:26:44.795Z",
+  "target": {
+    "issue": 62,
+    "branch": "work/measure-ci-62"
+  }
 }
