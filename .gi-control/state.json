@@ -1,8 +1,8 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-travel-ci-base",
-  "mode": "manual",
+  "status": "free",
+  "owner": null,
+  "mode": null,
   "phase": "travel-current-tested-ci-and-accessible-selects",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
@@ -2734,7 +2734,7 @@
         "proposed_head": "5f0e94d42d8ef9911bd0c4e6c2e0ba36c6c510f2",
         "side_effects": "staging branch only"
       },
-      "phase": "merged-pr-113-await-public",
+      "phase": "travel-current-tested-ci-and-accessible-selects",
       "base": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2760,17 +2760,17 @@
           113
         ]
       },
-      "branch": "work/ci-impact-62-20261202",
+      "branch": "work/v403-travel-confirmation",
       "head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
-      "pr": 113,
-      "issue": 62,
+      "pr": 114,
+      "issue": 106,
       "error": null,
       "attempts": {
-        "merge": 1
+        "push": 1
       },
-      "next": "Verify public deployment at exact main SHA. Measure actual targeted drafts and record runner seconds. Integrate travel head on the updated base.",
-      "checked_at": "2026-12-02T03:23:37.593Z",
-      "actual_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
+      "next": "Inspect exact-head CI and release gates.",
+      "checked_at": "2026-12-02T03:26:10.970Z",
+      "actual_head": "5f0e94d42d8ef9911bd0c4e6c2e0ba36c6c510f2",
       "baseline_jobs": {
         "browser": [
           255,
@@ -2873,10 +2873,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:25:41.618Z",
-  "target": {
-    "issue": 106,
-    "pr": 114,
-    "branch": "work/v403-travel-confirmation"
-  }
+  "started_at": null,
+  "target": null
 }
