@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
-  "mode": "manual",
-  "phase": "v406-record-reviewed-handoff",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v406-await-explicit-restore-gate-decision",
   "checkpoint": {
     "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
     "active_issue": 106,
@@ -11,7 +11,7 @@
     "stacked_pr": null,
     "notes": "v4.0.5 main 4bd3c130 deployed and live OCR verified. PR118 v4.0.6 exact head 239a75af has 4/4 successful checks. Reviewed compatible receipt-workspace worker prepared; DB migration and public v4.0.6 wait on explicit release restore gate.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Resolve v4.0.6 real-restore release gate, then apply reviewed function migration and merge exact tested PR118. Do not rescan originals or restart agents.",
+    "next": "PR118 v4.0.6 exact head 239a75afe1f5656a8ba750a40e900c9065a1d521 has 4/4 CI success and compatible receipt-workspace v11 is deployed. Obtain the actual real archive restore evidence or the owner's explicit v4.0.6 decision accepting existing evidence; prior waiver was v4.0.2 only. Then apply reviewed gi_fuel_route_note migration once, verify same function OID/owner/ACL and migration result, merge exact tested PR118, verify public deployment and finish live travel acceptance using the already confirmed route. Do not rescan originals, invent km, renew keys or restart legacy agents.",
     "primary_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
     "stacked_head": null,
     "runs": [
@@ -2728,26 +2728,23 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "travel-current-tested-ci-and-accessible-selects",
-        "branch": "work/v403-travel-confirmation",
-        "expected_head": "6f6e687a1bb00e35c3225384222cd44aee426928",
-        "proposed_head": "5f0e94d42d8ef9911bd0c4e6c2e0ba36c6c510f2",
-        "side_effects": "staging branch only"
+        "phase": "v406-await-explicit-restore-gate-decision",
+        "side_effects": "none pending; awaiting explicit restore gate decision"
       },
-      "phase": "travel-current-tested-ci-and-accessible-selects",
-      "base": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+      "phase": "v406-await-explicit-restore-gate-decision",
+      "base": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "release111_ci": "4/4 success at 5344a852",
-      "public_run": 46788792353,
+      "public_run": 46892760226,
       "hosted_quota": "20261202013012",
-      "live_version": "4.0.2",
-      "provider_calls": 0,
+      "live_version": "4.0.5",
+      "provider_calls": 3,
       "per_manifest_max_calls": 4,
       "pilot_max_reserved_usd": 2,
-      "scope": "original files and scope private; no finance submission",
+      "scope": "limited OCR live acceptance completed; no accounting receipt submitted",
       "travel": {
         "routes": 3,
-        "vehicles": 0,
-        "sheets": 0,
+        "vehicles": 1,
+        "sheets": 1,
         "root_journeys": 0
       },
       "ci62_baseline_seconds": {
@@ -2760,17 +2757,17 @@
           113
         ]
       },
-      "branch": "work/v403-travel-confirmation",
-      "head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
-      "pr": 114,
+      "branch": "work/v405-fuel-route-note",
+      "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+      "pr": 118,
       "issue": 106,
       "error": null,
       "attempts": {
         "push": 1
       },
-      "next": "Inspect exact-head CI and release gates.",
-      "checked_at": "2026-12-02T03:26:10.970Z",
-      "actual_head": "5f0e94d42d8ef9911bd0c4e6c2e0ba36c6c510f2",
+      "next": "PR118 v4.0.6 exact head 239a75afe1f5656a8ba750a40e900c9065a1d521 has 4/4 CI success and compatible receipt-workspace v11 is deployed. Obtain the actual real archive restore evidence or the owner's explicit v4.0.6 decision accepting existing evidence; prior waiver was v4.0.2 only. Then apply reviewed gi_fuel_route_note migration once, verify same function OID/owner/ACL and migration result, merge exact tested PR118, verify public deployment and finish live travel acceptance using the already confirmed route. Do not rescan originals, invent km, renew keys or restart legacy agents.",
+      "checked_at": "2026-12-02T13:56:35.374Z",
+      "actual_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
       "baseline_jobs": {
         "browser": [
           255,
@@ -2783,13 +2780,13 @@
       },
       "ocr_pr": 112,
       "ocr_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
-      "production_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
+      "production_sha": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "stacked_on_pr": 112,
       "stacked_on_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "private_mapping_preflight": {
         "routes": 3,
-        "vehicles": 0,
-        "sheets": 0,
+        "vehicles": 1,
+        "sheets": 1,
         "root_journeys": 0,
         "personal_tab_verified": true
       },
@@ -2798,10 +2795,10 @@
         "model": "gpt-5.4-nano-2026-03-17",
         "saved": true,
         "confirmed": "Supabase dashboard success and read-back name",
-        "scan_key_present": false,
-        "pilot_manifest_present": false,
-        "provider_calls": 0,
-        "activation": false
+        "scan_key_present": true,
+        "pilot_manifest_present": true,
+        "provider_calls": 3,
+        "activation": true
       },
       "merged": "da635e3efa034d6dd9c6fd6686f9df9b17bdd9c6",
       "tests": [
@@ -2813,12 +2810,12 @@
       "integrated_tree": "7b467c3a1589bef02d514aaa2614df597eae657b",
       "rollback": "Revert workflow PR on main; preserve mandatory full gates on ready PRs.",
       "source": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
-      "previous_edge": 3,
-      "edge_version": 4,
-      "digest": "0e4f27247ab2bed0e5588965e6c0e3a64751da3c06938496a2a655befc93b1a8",
+      "previous_edge": 10,
+      "edge_version": 11,
+      "digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
       "source_verified": true,
       "real_case_gate_closed": true,
-      "zero_reservations": true,
+      "zero_reservations": false,
       "issue_updates": [
         [
           106,
@@ -2831,7 +2828,7 @@
       ],
       "packages": {
         "ocr": {
-          "phase": "ocr-finite-edge-deployed",
+          "phase": "limited-pilot-live-verified",
           "issue": 106,
           "pr": 112,
           "source": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
@@ -2840,29 +2837,55 @@
           "digest": "0e4f27247ab2bed0e5588965e6c0e3a64751da3c06938496a2a655befc93b1a8",
           "source_verified": true,
           "real_case_gate_closed": true,
-          "zero_reservations": true,
+          "zero_reservations": false,
           "attempts": {
             "edge_deploy": 1,
             "non_sensitive_model_secret": 1,
             "live_read": 1
           },
           "error": null,
-          "next": "Secure scoped key plus designated pilot user, routed project and original(s); real user consent and confirmation. No provider dispatch yet.",
+          "next": "Pilot demonstrated; do not rescan these originals. Fuel slots exhausted; one non-fuel retry remains.",
           "sha": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
-          "public_run": 46800909195,
+          "public_run": 46892760226,
           "live_response": "not_configured / manual_fallback=true",
           "checks": [
             46799890418,
             46799890498,
             46799890484,
             46799890382
-          ]
+          ],
+          "public_source": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
+          "public_version": "4.0.5",
+          "retry_pr": 119,
+          "provider_calls": 3,
+          "originals": 2,
+          "per_manifest_max_calls": 4,
+          "pilot_max_reserved_usd": 2,
+          "actual_provider_charge_usd": null
+        },
+        "travel_v406": {
+          "phase": "v406-await-explicit-restore-gate-decision",
+          "pr": 118,
+          "source": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+          "checks": [
+            46893338519,
+            46893338475,
+            46893338464,
+            46893338658
+          ],
+          "worker_version": 11,
+          "worker_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
+          "migration_applied": false,
+          "public_deployed": false,
+          "next": "PR118 v4.0.6 exact head 239a75afe1f5656a8ba750a40e900c9065a1d521 has 4/4 CI success and compatible receipt-workspace v11 is deployed. Obtain the actual real archive restore evidence or the owner's explicit v4.0.6 decision accepting existing evidence; prior waiver was v4.0.2 only. Then apply reviewed gi_fuel_route_note migration once, verify same function OID/owner/ACL and migration result, merge exact tested PR118, verify public deployment and finish live travel acceptance using the already confirmed route. Do not rescan originals, invent km, renew keys or restart legacy agents."
         }
-      }
+      },
+      "primary_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
+      "actual_provider_charge_usd": null
     },
     "current_work": {
       "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
-      "phase": "v406-record-reviewed-handoff",
+      "phase": "v406-await-explicit-restore-gate-decision",
       "authorization": "User requested continue and finish here. Backward-compatible worker preparation; do not apply DB migration or merge #118 while the release restore gate is unresolved.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2892,11 +2915,25 @@
       "edge_version": 11,
       "edge_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
       "worker_source_verified": true,
-      "finished_at": "2026-12-02T13:52:05.175Z",
+      "finished_at": "2026-12-02T13:56:35.374Z",
       "database_migration_applied": false,
       "public_release": "4.0.5",
-      "next": "Resolve v4.0.6 real-restore release gate, then apply reviewed function migration and merge exact tested PR118. Do not rescan originals or restart agents.",
-      "error": null
+      "next": "PR118 v4.0.6 exact head 239a75afe1f5656a8ba750a40e900c9065a1d521 has 4/4 CI success and compatible receipt-workspace v11 is deployed. Obtain the actual real archive restore evidence or the owner's explicit v4.0.6 decision accepting existing evidence; prior waiver was v4.0.2 only. Then apply reviewed gi_fuel_route_note migration once, verify same function OID/owner/ACL and migration result, merge exact tested PR118, verify public deployment and finish live travel acceptance using the already confirmed route. Do not rescan originals, invent km, renew keys or restart legacy agents.",
+      "error": null,
+      "completed": [
+        "independent exact-head code review",
+        "all four CI success verified",
+        "compatible receipt-workspace v11 deployed and all source files verified",
+        "DB unchanged and migration absent verified",
+        "3 OCR reservations / 2 originals / 0 accounting deliveries verified",
+        "#30 resident gate closed verified",
+        "PR title/body and existing guide updated and read back"
+      ],
+      "documentation_verified": true,
+      "issue106_comment": 7347694425,
+      "issue89_comment": 7347697256,
+      "awaiting_user": true,
+      "automatic_continuation": false
     }
   },
   "recovery": {
@@ -2911,10 +2948,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T13:54:30.873Z",
-  "target": {
-    "pr": 118,
-    "issue": 89,
-    "document": "05 existing technical guide"
-  }
+  "started_at": null,
+  "target": null
 }
