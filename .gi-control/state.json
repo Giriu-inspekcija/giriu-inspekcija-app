@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "fix-proven-ubuntu-mirror-timeout",
+  "status": "held",
+  "owner": "work-20261202-merge113",
+  "mode": "manual",
+  "phase": "merge-verified-pr-113",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,11 +2728,18 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "fix-proven-ubuntu-mirror-timeout",
-        "branch": "work/ci-impact-62-20261202",
-        "expected_head": "2edea83bbe4384cca0776905218d3890edb38efb",
-        "proposed_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
-        "side_effects": "staging branch only"
+        "phase": "merge-verified-pr-113",
+        "expected_base": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+        "expected_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
+        "expected_integrated_tree": "7b467c3a1589bef02d514aaa2614df597eae657b",
+        "test_runs": [
+          46801711242,
+          46801711301,
+          46801711382,
+          46801711368
+        ],
+        "rollback": "Revert workflow PR on main; preserve mandatory full gates on ready PRs.",
+        "side_effects": "Merge PR to main and automatic public Pages deployment. No DB, provider activation or financial writes."
       },
       "phase": "fix-proven-ubuntu-mirror-timeout",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2873,6 +2880,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:23:05.228Z",
+  "target": {
+    "issue": 62,
+    "pr": 113
+  }
 }
