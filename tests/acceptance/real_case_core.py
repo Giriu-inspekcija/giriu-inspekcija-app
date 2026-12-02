@@ -1080,6 +1080,12 @@ def exercise_real_case_core(chief):
     run_recovery=f"private.gi_real_run_original('{project}','{recovery_id}','{author}'"
     recovery_lease=str(uuid.UUID(sql(f"SELECT {run_recovery},NULL,'claim',NULL)->>'lease_id';").strip()))
     assert sql(f"SELECT {run_recovery},'{recovery_lease}','pin','[\"SyntheticDrive\",\"SyntheticRoot\"]');").strip()=='true'
+    from receipt_storage_policy import exercise_receipt_storage_info_paths
+    exercise_receipt_storage_info_paths(
+        project=project,receipt_id=recovery_id,object_name=recovery_path,
+        other_object=boundary_url.split('/gi-real-receipts/',1)[1],
+        owner_id=author,reviewer_id=reviewer,owner_token=fresh,reviewer_token=other,
+        outsider_token=outsider,recovery_token=recovery_token,lease=recovery_lease)
     recovery_url=storage_base+'authenticated/'+bucket+recovery_path
     def recovery_headers(lease):
         return {**headers(recovery_token),'x-gi-receipt-lease':lease}
