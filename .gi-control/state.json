@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v410-merged-await-public-verification",
-  "target": "PR #128",
+  "status": "held",
+  "owner": "v410-public-confirmation",
+  "mode": "manual",
+  "started_at": "2026-12-02T22:19:08.350Z",
+  "phase": "record-public-confirmation",
+  "target": "#89",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": null,
+    "intended_side_effects": "Record deployment result on #89",
     "tests": {
       "four_required": "success",
       "runs": [
