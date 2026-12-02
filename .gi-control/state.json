@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "legacy-agents-paused-awaiting-manual-work",
+  "status": "held",
+  "owner": "work-20261202-ocr-pilot-01",
+  "mode": "manual",
+  "phase": "finite-ocr-pilot",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2725,6 +2725,16 @@
       "next": "Manual Work owner: read current source and checkpoints; keep legacy API worker and Girius automation paused; complete authorized limited v4.0.2 OCR runtime and live acceptance, then the approved ready backlog in priority order. Do not replay completed merges/migrations or demand a repeat real-backup restore for this release. Preserve #30, current budget and rollback.",
       "budget_ledger_preserved": true,
       "application_and_workflows_unchanged": true
+    },
+    "manual_work": {
+      "intent": {
+        "phase": "finite-ocr-pilot",
+        "branch": "work/receipt-pilot-finite-20261202",
+        "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
+        "proposed_head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
+        "side_effects": "staging GitHub branch and pull request only",
+        "issue": 106
+      }
     }
   },
   "recovery": {
@@ -2739,6 +2749,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T02:52:39.319Z",
+  "target": {
+    "issue": 106,
+    "branch": "work/receipt-pilot-finite-20261202"
+  }
 }
