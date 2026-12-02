@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T16:30:13.680Z",
-  "phase": "documentation",
-  "target": "completed release pull requests",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "waiting_public_deployment",
+  "target": null,
   "checkpoint": {
     "main": "f970b838fd429b5863293d47bab71add2b539e05",
     "branch": "work/v409-storage-legacy",
     "base": "4a4a32a6393896b501e835b8f1340f562300d941",
     "head": "8d6c5bd1ab2ece918d1acdd910fbd262e3f31d10",
-    "intended_side_effects": "Update completed release descriptions with verified status",
-    "next": "Verify public deployment for the new release",
+    "intended_side_effects": "none",
+    "next": "Verify public deployment for v4.0.9 and record final acceptance",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
