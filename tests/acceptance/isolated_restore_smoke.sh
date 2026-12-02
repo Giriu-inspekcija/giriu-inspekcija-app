@@ -21,6 +21,21 @@ trap cleanup EXIT
 trap 'rc=$?; echo "GI_RESTORE_DIAGNOSTIC: shell line $LINENO exit=$rc" >&2' ERR
 mkdir -p "$tmp/snapshot/storage-export" "$tmp/restore"
 for needed in supabase age psql python3 sha256sum; do command -v "$needed" >/dev/null || { echo "Missing $needed" >&2; exit 2; }; done
+# Seed spent OCR slots only in the loopback source, then verify the restored
+# duplicate decision without calling any provider or enabling production OCR.
+psql "$source_db" -XAtq -v ON_ERROR_STOP=1 <<'SQL'
+DO $$
+DECLARE
+  owner_id uuid := 'b0000000-0000-4000-8000-000000000001';
+  project_id uuid := 'b0000000-0000-4000-8000-000000000002';
+BEGIN
+  FOR slot IN 0..1 LOOP
+    IF receipt_scan_private.reserve(owner_id, project_id, repeat('a',64), slot) IS DISTINCT FROM 'reserved' THEN
+      RAISE EXCEPTION 'Cannot seed synthetic spent OCR slot';
+    END IF;
+  END LOOP;
+END $$;
+SQL
 # The source must already contain the completed synthetic real-case fixture.
 # Capture fingerprints, not row contents, and never open the gate in this test.
 real_case_snapshot() {
@@ -451,6 +466,24 @@ for table in gi_tasks gi_incidents gi_cases gi_documents gi_document_versions gi
   [[ "$source_count" == "$target_count" ]] || { echo "Restore row mismatch: $table" >&2; exit 1; }
 done
 test "$(psql "$target_db" -XAtq -c "SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('public.gi_cases'::regclass,'public.gi_incidents'::regclass,'public.gi_documents'::regclass,'public.gi_work_logs'::regclass)")" = "t"
+psql "$target_db" -XAtq -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+DO $$
+BEGIN
+  FOR slot IN 0..1 LOOP
+    IF receipt_scan_private.reserve('b0000000-0000-4000-8000-000000000001',
+         'b0000000-0000-4000-8000-000000000002', repeat('a',64), slot) IS DISTINCT FROM 'duplicate' THEN
+      RAISE EXCEPTION 'Restoring the archive reopened a spent OCR slot';
+    END IF;
+  END LOOP;
+  IF has_schema_privilege('authenticated','receipt_scan_private','usage') OR
+     has_schema_privilege('anon','receipt_scan_private','usage') THEN
+    RAISE EXCEPTION 'Private OCR ledger exposed after restore';
+  END IF;
+END $$;
+ROLLBACK;
+SQL
+echo "PASS restored OCR original and retry reservations remain spent and private"
 # Account access state and audit are included in the encrypted archive.
 for table in gi_access_controls gi_access_events; do
   source_hash="$(psql "$source_db" -XAtq -v ON_ERROR_STOP=1 -c "SELECT md5(coalesce(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text),'')) FROM private.$table t")"
