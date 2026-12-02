@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v407-await-exact-head-ci",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v407-version-label-fix",
   "checkpoint": {
     "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
@@ -2890,7 +2890,7 @@
     },
     "current_work": {
       "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-      "phase": "v407-await-exact-head-ci",
+      "phase": "v407-version-label-fix",
       "authorization": "Owner explicitly authorized proceeding with v4.0.6 using existing encrypted backup, prior real restore evidence and exact successful candidate checks; repeat real restore not required for this release. Preserve #30, current budget and rollback. Approval received in current direct conversation.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2902,7 +2902,7 @@
         "workspace.mjs"
       ],
       "verify_jwt": false,
-      "intended_side_effects": "none while exact-head checks run",
+      "intended_side_effects": "Synchronize two source release labels4.0.6→4.0.7 on PR120 after exact browser failure. No runtime logic or production changes.",
       "backup_run": 46811149552,
       "backup_artifact": 15570672227,
       "pending_migration": {
@@ -2917,7 +2917,7 @@
         "definition_sha256": "8e3839e01dac508fb40305398a7bea46d7357f30a86e58f989120aaa44a341d3"
       },
       "rollback": "Before any route-only submissions, restore prior exact worker if deployment fails. After route-only data exists, keep compatible worker and prefer UI-only rollback; preserve original files and delivery markers.",
-      "checked_at": "2026-12-02T15:14:38.544Z",
+      "checked_at": "2026-12-02T15:16:33.892Z",
       "edge_version": 11,
       "edge_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
       "worker_source_verified": true,
@@ -3013,6 +3013,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T15:16:33.892Z",
+  "target": "PR120 work/v407-receipt-jsonb"
 }
