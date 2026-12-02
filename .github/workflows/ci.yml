@@ -17,6 +17,20 @@ jobs:
     env:
       GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-latest
+    services:
+      receipt-db:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: receipt-adapter-synthetic-only
+          POSTGRES_DB: gi_receipt_adapter
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gi_receipt_adapter"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +42,12 @@ jobs:
       - run: python3 scripts/gi-ci-diagnostics.py -- npm test
       - name: Receipt Workspace integration candidate synthetic tests
         run: python3 scripts/gi-ci-diagnostics.py -- node --test tests/acceptance/receipt_workspace.mjs
+      - name: Receipt worker real Postgres.js JSON boundary (synthetic loopback only)
+        env:
+          GI_RECEIPT_TEST_DB_URL: postgres://postgres:receipt-adapter-synthetic-only@127.0.0.1:5432/gi_receipt_adapter
+        run: |
+          npm install --no-save --ignore-scripts --package-lock=false postgres@3.4.7
+          python3 scripts/gi-ci-diagnostics.py -- node --test tests/acceptance/receipt_database.mjs
       - name: Publish bounded synthetic failure diagnostic
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

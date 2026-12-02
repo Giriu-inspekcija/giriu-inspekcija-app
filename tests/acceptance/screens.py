@@ -177,6 +177,10 @@ def exercise(user,password):
                     page.locator('[data-nav="tasks"]').click()
                     expect(owner).to_have_value('mine')
                     page.locator('#taskClearOwner').click()
+                    # The old card stays visible while chooseTaskOwner awaits the
+                    # preceding team refresh. Wait for the new render before
+                    # opening its menu or measuring mobile action geometry.
+                    expect(page.locator('[data-task-view="all"]')).to_have_attribute('aria-pressed','true')
                     expect(direct).to_be_visible()
                 expect(direct.locator('[data-assign-self]')).to_have_count(0)
                 expect(direct.locator('[data-step="accept"]')).to_be_visible()
