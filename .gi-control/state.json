@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v406-function-migrated-verified",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v406-rollback-only-route-probe",
   "checkpoint": {
     "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
     "active_issue": 106,
@@ -2889,7 +2889,7 @@
     },
     "current_work": {
       "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-      "phase": "v406-function-migrated-verified",
+      "phase": "v406-rollback-only-route-probe",
       "authorization": "Owner explicitly authorized proceeding with v4.0.6 using existing encrypted backup, prior real restore evidence and exact successful candidate checks; repeat real restore not required for this release. Preserve #30, current budget and rollback. Approval received in current direct conversation.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2901,7 +2901,7 @@
         "workspace.mjs"
       ],
       "verify_jwt": false,
-      "intended_side_effects": "Apply only reviewed gi_fuel_route_note CREATE OR REPLACE function migration; preserve OID/owner/ACL and all gates. No accounting or provider request.",
+      "intended_side_effects": "One temporary synthetic inline receipt within a single BEGIN/ROLLBACK transaction under authenticated DB caller context, three invalid-input denials and exact replay; no committed rows or HTTP/Storage/Drive/Sheets/OCR calls.",
       "backup_run": 46811149552,
       "backup_artifact": 15570672227,
       "pending_migration": {
@@ -2970,6 +2970,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T14:52:13.190Z",
+  "target": {
+    "pr": 118,
+    "scope": "one transaction with rollback"
+  }
 }
