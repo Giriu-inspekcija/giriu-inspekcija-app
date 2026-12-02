@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-merge112",
-  "mode": "manual",
-  "phase": "merge-verified-pr-112",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "merged-pr-112-await-public",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2741,7 +2741,7 @@
         "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b",
         "side_effects": "Merge PR to main and automatic public Pages deployment. No DB, provider activation or financial writes."
       },
-      "phase": "ocr-model-confirmed-provider-off",
+      "phase": "merged-pr-112-await-public",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2768,15 +2768,15 @@
         ]
       },
       "branch": "work/v403-travel-confirmation",
-      "head": "6f6e687a1bb00e35c3225384222cd44aee426928",
+      "head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "pr": 112,
       "issue": 106,
       "error": null,
       "attempts": {
-        "set_model": 1
+        "merge": 1
       },
-      "next": "Finish exact release gates, deploy bounded Edge; provision restricted runtime key privately and obtain consented acceptance inputs. Continue v4.0.3 #114 and CI #113.",
-      "checked_at": "2026-12-02T03:08:51.847Z",
+      "next": "Verify public deployment at exact main SHA. Deploy matching bounded Edge source while OCR remains closed.",
+      "checked_at": "2026-12-02T03:13:08.864Z",
       "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
@@ -2809,7 +2809,16 @@
         "pilot_manifest_present": false,
         "provider_calls": 0,
         "activation": false
-      }
+      },
+      "merged": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+      "tests": [
+        46799890382,
+        46799890498,
+        46799890418,
+        46799890484
+      ],
+      "integrated_tree": "1c476215ec9ee14a6784af9f62b90e123d5f4207",
+      "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b"
     }
   },
   "recovery": {
@@ -2824,9 +2833,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:12:25.692Z",
-  "target": {
-    "issue": 106,
-    "pr": 112
-  }
+  "started_at": null,
+  "target": null
 }
