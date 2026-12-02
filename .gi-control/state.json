@@ -1,34 +1,32 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-public-v410",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v410-vmu-2026-12-02T16-47-45-512Z-final",
+  "mode": "manual",
+  "started_at": "2026-12-02T17:05:32.947Z",
+  "phase": "record-v410-complete",
+  "target": "PR #123 / issue #89",
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
     "base": "f970b838fd429b5863293d47bab71add2b539e05",
     "branch": "work/v410-vmu-forestry-contacts",
-    "release": "4.0.10",
-    "agent_paused": true,
-    "girius_v2": {
-      "write_enabled": false
-    },
-    "no_go_30": true,
-    "automatic_continuation": false,
-    "intended_side_effects": "none; verified main merge completed, existing deployment workflow may continue",
-    "next": "Verify public deployment for the exact v4.0.10 main SHA and live compact/expanded card.",
     "head": "194f41ee55359769fdbec989565ec5b0513e2b76",
     "pr": 123,
-    "pr_state": "open",
-    "ci_reopen_attempted": true,
+    "release": "4.0.10",
+    "public_run": 46931092608,
     "checks": [
       46929983654,
       46929983806,
       46929984008,
       46929983749
     ],
-    "rollback": "f970b838fd429b5863293d47bab71add2b539e05"
+    "agent_paused": true,
+    "girius_v2": {
+      "write_enabled": false
+    },
+    "no_go_30": true,
+    "automatic_continuation": false,
+    "intended_side_effects": "Update PR release evidence and shared development-plan checkpoint only.",
+    "next": "Record completed live verification and release the lock."
   }
 }
