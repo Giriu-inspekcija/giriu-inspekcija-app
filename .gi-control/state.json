@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-release-four-gates",
+  "status": "held",
+  "owner": "work-20261202-travel",
+  "mode": "manual",
+  "phase": "v403-travel-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,11 +2728,12 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "ocr-release-four-gates",
-        "branch": "work/receipt-pilot-finite-20261202",
-        "expected_head": "32350e210a103e98410c569145457bd62aa6a415",
-        "proposed_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
-        "side_effects": "staging branch only"
+        "phase": "v403-travel-ci",
+        "branch": "work/v403-travel-confirmation",
+        "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
+        "proposed_head": "6f6e687a1bb00e35c3225384222cd44aee426928",
+        "side_effects": "staging GitHub branch and pull request only",
+        "issue": 89
       },
       "phase": "ocr-release-four-gates",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2798,6 +2799,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:05:48.222Z",
+  "target": {
+    "issue": 89,
+    "branch": "work/v403-travel-confirmation"
+  }
 }
