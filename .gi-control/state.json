@@ -1,11 +1,16 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-ci-v413",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v413-merge-2026-12-02T20:26:13.921Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T20:26:13.921Z",
+  "phase": "merge-v413",
+  "target": {
+    "pr": 126,
+    "branch": "work/v413-gis-timeout",
+    "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
+    "head": "efdc36335275d30f1ff7d4884c3e876d4dc8fce7"
+  },
   "checkpoint": {
     "main": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
     "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
@@ -17,16 +22,17 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
+    "intended_side_effects": "Merge tested PR126 and start existing public deployment; no DB/secrets/permissions mutation.",
     "previous_live": {
       "release": "4.0.12",
       "main": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
       "public_run": 46960977492,
       "ui": "Full girininkija, equal 3px gaps, single bottom Sources verified live; Varnikų conservation reserve returned; STVK habitat incomplete."
     },
-    "next": "Inspect exact-head four checks, then controlled merge/public deployment and normal live GIS acceptance.",
+    "next": "Verify merged tree and release before deployment polling.",
     "head": "efdc36335275d30f1ff7d4884c3e876d4dc8fce7",
     "pr": 126,
-    "publication_error": null
+    "publication_error": null,
+    "checks": "4/4 success exact head efdc36335275d30f1ff7d4884c3e876d4dc8fce7"
   }
 }
