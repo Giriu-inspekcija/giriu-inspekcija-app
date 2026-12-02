@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v406-live-delivery-reconciliation",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v407-receipt-jsonb-publish",
   "checkpoint": {
     "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
@@ -2890,7 +2890,7 @@
     },
     "current_work": {
       "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-      "phase": "v406-live-delivery-reconciliation",
+      "phase": "v407-receipt-jsonb-publish",
       "authorization": "Owner explicitly authorized proceeding with v4.0.6 using existing encrypted backup, prior real restore evidence and exact successful candidate checks; repeat real restore not required for this release. Preserve #30, current budget and rollback. Approval received in current direct conversation.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2902,7 +2902,7 @@
         "workspace.mjs"
       ],
       "verify_jwt": false,
-      "intended_side_effects": "none while reconciling existing authenticated submission; no duplicate submit",
+      "intended_side_effects": "Publish one scoped worker JSONB adapter fix, real Postgres17 driver regression and patch release version on isolated PR from verified7bdb8573. No production mutation or provider call.",
       "backup_run": 46811149552,
       "backup_artifact": 15570672227,
       "pending_migration": {
@@ -2917,14 +2917,14 @@
         "definition_sha256": "8e3839e01dac508fb40305398a7bea46d7357f30a86e58f989120aaa44a341d3"
       },
       "rollback": "Before any route-only submissions, restore prior exact worker if deployment fails. After route-only data exists, keep compatible worker and prefer UI-only rollback; preserve original files and delivery markers.",
-      "checked_at": "2026-12-02T15:05:24.659Z",
+      "checked_at": "2026-12-02T15:11:40.111Z",
       "edge_version": 11,
       "edge_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
       "worker_source_verified": true,
       "finished_at": "2026-12-02T14:53:44.371Z",
       "database_migration_applied": true,
       "public_release": "4.0.6",
-      "next": "Diagnose existing receipt delivery, then recover through existing ID/lease mechanism. Actual fuel travel date still unconfirmed.",
+      "next": "All four exact-head release checks, then deploy reviewed worker and public patch release. Recover only existing receipt with bounded operator reconciliation.",
       "error": null,
       "completed": [
         "independent exact-head code review",
@@ -2978,6 +2978,18 @@
         "state": "retry",
         "new_ocr_calls": 0,
         "compensation_requested": false
+      },
+      "hotfix": {
+        "branch": "work/v407-receipt-jsonb",
+        "base": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
+        "root_cause": "Pre-stringified JSON parameter is JSON-serialized again by postgres@3.4.7 inferred jsonb binding; pin rejects string before Storage/Google",
+        "files": [
+          "supabase/functions/receipt-workspace/index.ts",
+          "supabase/functions/receipt-workspace/database.mjs",
+          "tests/acceptance/receipt_database.mjs",
+          ".github/workflows/ci.yml",
+          "package.json"
+        ]
       }
     }
   },
@@ -2993,6 +3005,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T15:11:40.111Z",
+  "target": "work/v407-receipt-jsonb"
 }
