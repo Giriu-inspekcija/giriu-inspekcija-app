@@ -711,6 +711,7 @@ def run_disposable_receipt_browser():
             fill_receipt(large)
             category.select_option('fuel')
             field('Kelionės data').fill(travel['travel_on'])
+            page.get_by_text('Papildomi kelionės duomenys',exact=True).click()
             field('Išvykimo vieta').fill('  Synthetic A  ')
             field('Kelionės tikslas').fill('  Synthetic B  ')
             distance=field('Atstumas (km)')
@@ -821,6 +822,16 @@ def run_disposable_receipt_browser():
             assert list_journeys(str(uuid4()))=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
             print('PASS disposable receipt journey picker: distinct originals share one confirmed journey; immediate operator attention')
+            note='Synthetic A via B to C for consultation'
+            compact={**fuel,'p_id':str(uuid4()),'p_purpose':note,'p_travel':{
+                **common['p_travel'],'confirmed':True,'travel_on':travel['travel_on'],
+                'vehicle_id':vehicle_id,'fuel_litres':2.5,'route':note}}
+            for changes in ({'route':'Different note'},{'origin':'Unexpected'},{'distance_m':0}):
+                assert submit({**compact,'p_travel':{**compact['p_travel'],**changes}})['error']['code']=='22023'
+            assert submit(compact)=={'data':compact['p_id'],'error':None}
+            assert submit(compact)=={'data':compact['p_id'],'error':None}
+            compact_journey=next(j for j in list_journeys(project)['data'] if j['purpose']==note)
+            assert compact_journey['travel']=={'confirmed':True,'travel_on':travel['travel_on'],'route':note}
             page.evaluate('asReceiptReviewer()')
             assert list_journeys(project)=={'data':[],'error':None}
             assert submit({**fuel,'p_expected_user':reviewer})['error']['code']=='42501'

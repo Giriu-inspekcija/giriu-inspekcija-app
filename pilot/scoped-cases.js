@@ -958,6 +958,10 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const origin=deliveryField(travel,'Išvykimo vieta',node('input',null,{maxLength:160}));
       const destination=deliveryField(travel,'Kelionės tikslas',node('input',null,{maxLength:160}));
       const distance=deliveryField(travel,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
+      const extra=node('details');
+      extra.append(node('summary','Papildomi kelionės duomenys'),origin.parentElement,destination.parentElement,distance.parentElement);
+      travel.append(extra);
+      message(travel,'Išlaidų paskirties lauke trumpai parašykite, kur ir kokiu tikslu važiavote. Kilometrų nurodyti neprivaloma.');
       const confirm=deliveryField(travel,'Patvirtinu šiuos kelionės duomenis',node('input',null,{type:'checkbox'}));
       const receiptDay=deliveryField(delivery,'Kvito data',node('input',null,{type:'date'}));
       const receiptConfirm=deliveryField(delivery,'Patvirtinu kvito datą',node('input',null,{type:'checkbox'}));
@@ -1003,7 +1007,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           scanResult.textContent=(response.data.manual_fallback?'Yra neaiškių duomenų. ':'')+summary+'. Patikrinkite pagal originalą.';
           const apply=button('Perkelti pasiūlymus į formą',()=>{
             if(!current())return;
-            if(values.receipt_on)receiptDay.value=values.receipt_on;
+            if(values.receipt_on){receiptDay.value=values.receipt_on;receiptDay.dispatchEvent(new Event('input'));}
             if(values.currency==='EUR'&&Number.isSafeInteger(values.amount_eur_cents))amount.value=(values.amount_eur_cents/100).toFixed(2);
             if(['fuel','non_fuel'].includes(values.category)){kind.value=values.category;kind.dispatchEvent(new Event('change'));}
             if(values.category==='fuel'&&Number.isFinite(values.fuel_litres))litres.value=String(values.fuel_litres);
@@ -1040,6 +1044,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             vehicleIds.add(row.vehicle_id);vehicle.append(node('option',row.label,{value:row.vehicle_id}));
           }
           vehicle.disabled=!vehicleIds.size;
+          if(vehicleIds.size===1)vehicle.value=vehicleIds.values().next().value;
           vehicleStatus.textContent=vehicleIds.size?'':'Šiam projektui neturite aktyvios transporto priemonės. Paprašykite administratoriaus patikrinti automobilio ir kelionės lapo susiejimus.';
         }catch{if(current())vehicleStatus.textContent='Nepavyko įkelti transporto priemonių. Pasirinkite kvito kategoriją iš naujo.';}
       }
@@ -1054,7 +1059,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           const t=saved?.travel;
           purpose.value=saved?.purpose??'';
           day.value=t?.travel_on??'';origin.value=t?.origin??'';destination.value=t?.destination??'';
-          distance.value=t?String(t.distance_m/1000):'';vehicle.value=saved?.vehicle_id??'';
+          distance.value=Number.isInteger(t?.distance_m)?String(t.distance_m/1000):'';
+          extra.open=!!t?.origin;
+          vehicle.value=saved?.vehicle_id??(vehicleIds.size===1?vehicleIds.values().next().value:'');
         }
         linked=saved;
         for(const input of [purpose,day,origin,destination,distance])input.readOnly=!!saved;
@@ -1076,7 +1083,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             const t=row.travel;
             journeys.set(row.journey_id,row);
             const vehicleLabel=Array.from(vehicle.options).find(option=>option.value===row.vehicle_id)?.textContent;
-            journey.append(node('option',`${t.travel_on} · ${t.origin} → ${t.destination} · ${row.purpose} · ${vehicleLabel}`,
+            const summary=t.route||`${t.origin} → ${t.destination} · ${row.purpose}`;
+            journey.append(node('option',`${t.travel_on} · ${summary} · ${vehicleLabel}`,
               {value:row.journey_id}));
           }
           journeyCursor=page.at(-1)??journeyCursor;
@@ -1100,10 +1108,22 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         // A hand-entered trip belongs to the project in which it was entered.
         for(const input of [day,origin,destination,distance])input.value='';
         if(kind.value==='fuel')purpose.value='';
-        receiptConfirm.checked=false;syncVehicles();
+        receiptConfirm.checked=false;suggestedDay='';extra.open=false;syncVehicles();
       });
-      kind.addEventListener('change',syncVehicles);
-      receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;});
+      let suggestedDay='';
+      function suggestReceiptDay(){
+        if(linked||kind.value!=='fuel'||!receiptConfirm.checked)return;
+        if(!day.value||day.value===suggestedDay){
+          suggestedDay=receiptDay.value;
+          day.value=suggestedDay;
+          confirm.checked=false;
+        }
+      }
+      message(travel,'Patvirtinus kvito datą ji pasiūloma kaip kelionės data. Jei važiavote kitą dieną, ją pataisykite.');
+      kind.addEventListener('change',()=>{syncVehicles();suggestReceiptDay();});
+      receiptConfirm.addEventListener('change',suggestReceiptDay);
+      day.addEventListener('input',()=>{suggestedDay='';});
+      receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;confirm.checked=false;});
       for(const input of [purpose,day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
       vehicle.addEventListener('change',()=>{confirm.checked=false;});
       form.addEventListener('reset',()=>queueMicrotask(syncVehicles));
@@ -1147,12 +1167,19 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             const km=distance.value.trim().match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
             const meters=km?Number(km[1])*1000+Number((km[2]||'').padEnd(3,'0')):0;
             const start=origin.value.trim(),end=destination.value.trim();
-            if(!confirm.checked||meters<=0||!isoDay.test(day.value)||!start||!end
-              ||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
-              status.textContent='Įveskite kelionės datą, vietas ir teigiamą atstumą iki 9 999,999 km, tada patvirtinkite duomenis.';return;
+            const detailed=!!(start||end||distance.value.trim());
+            if(!confirm.checked||!isoDay.test(day.value)||(detailed&&(!start||!end))
+              ||(distance.value.trim()&&meters<=0)||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
+              status.textContent='Patikrinkite kelionės datą ir maršrutą, tada patvirtinkite duomenis. Pildydami papildomus laukus nurodykite abi vietas ir palikite atstumą tuščią arba įveskite teigiamą skaičių.';return;
             }
             Object.assign(intake,{fuel_litres:fuelLitres,vehicle_id:vehicle.value,
-              confirmed:true,travel_on:day.value,origin:start,destination:end,distance_m:meters});
+              confirmed:true,travel_on:day.value});
+            if(detailed){
+              intake.origin=start;intake.destination=end;
+              if(meters>0)intake.distance_m=meters;
+            }else{
+              intake.route=description;
+            }
             if(linked)intake.journey_id=linked.journey_id;
           }
           workspace={p_expected_user:uid,p_kind:kind.value,p_travel:intake};

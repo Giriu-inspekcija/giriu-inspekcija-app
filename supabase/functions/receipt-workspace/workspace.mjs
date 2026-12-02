@@ -221,7 +221,7 @@ export async function deliverFuelReceipt(deps, receiptId) {
   const date = typeof day === "string" ? new Date(`${day}T00:00:00Z`) : new Date(NaN);
   if (journey?.id !== journeyId || journey.ownerId !== ownerId || !validId(journey.vehicleId) ||
       !/^\d{4}-\d{2}-\d{2}$/.test(day) || day.startsWith("0000") || !Number.isFinite(+date) ||
-      date.toISOString().slice(0, 10) !== day || !text(journey.purpose) || !text(journey.route) || !positive(journey.actualKm)) {
+      date.toISOString().slice(0, 10) !== day || !text(journey.purpose) || !text(journey.route) || (journey.actualKm !== null && !positive(journey.actualKm))) {
     throw new Error("Invalid confirmed fuel journey");
   }
   const vehicle = await loadVerifiedVehicle(ownerId, journey.vehicleId);
@@ -258,7 +258,8 @@ export async function deliverFuelReceipt(deps, receiptId) {
       await hash([target.template,spreadsheetId,sheetId,props.title,headerRow,actual]) !== templateFingerprint) {
     throw new Error("Fuel template fingerprint or headers mismatch");
   }
-  const cells = [day, `${journey.purpose} · ${journey.route}`, journey.actualKm, fuelLitres];
+  const description = journey.routeIncludesPurpose ? journey.route : `${journey.purpose} · ${journey.route}`;
+  const cells = [day, description, journey.actualKm, fuelLitres];
   // The first confirmed append supplies the journey row. Additional originals for
   // that journey retain their own litres in their receipt snapshot, not in a second row.
   const binding = await hash([target.template, ownerId, journeyId, vehicle.id, spreadsheetId, sheetId,
@@ -286,7 +287,9 @@ export async function deliverFuelReceipt(deps, receiptId) {
   if (!await hasMarker()) {
     // Sheets applies this batch atomically. Reusing the unique metadata ID prevents
     // a second append even if two workers read 404 or the first response is lost.
-    const values = cells.map(value => ({userEnteredValue:typeof value === "number" ? {numberValue:value} : {stringValue:value}}));
+    const values = cells.map(value => value === null ? {} : {
+      userEnteredValue:typeof value === "number" ? {numberValue:value} : {stringValue:value}
+    });
     const response = await transport(`${base}:batchUpdate`, {method:"POST", redirect:"error",
       headers:{"content-type":"application/json"}, body:JSON.stringify({requests:[
         {appendCells:{sheetId, rows:[{values}], fields:"userEnteredValue"}},

@@ -290,9 +290,16 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
       };
       if (job.kind === 'fuel') {
         const travel = job.travel;
-        if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true ||
-            !Number.isInteger(travel.distance_m) || typeof travel.origin !== 'string' || !travel.origin.trim() ||
-            typeof travel.destination !== 'string' || !travel.destination.trim()) throw new Error('Invalid fuel snapshot');
+        if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true) throw new Error('Invalid fuel snapshot');
+        const shortRoute = Object.hasOwn(travel,'route');
+        const hasPlace = value => typeof value === 'string' && value.trim().length > 0;
+        if (shortRoute ? !hasPlace(travel.route) || travel.route !== job.purpose ||
+            ['origin','destination','distance_m'].some(field => Object.hasOwn(travel,field))
+          : !hasPlace(travel.origin) || !hasPlace(travel.destination)) throw new Error('Invalid fuel route');
+        const metres = travel.distance_m;
+        if (Object.hasOwn(travel,'distance_m') && (!Number.isInteger(metres) || metres < 1 || metres > 9999999)) {
+          throw new Error('Invalid fuel distance');
+        }
         const sheet = await call('fuel_target');
         if (!sheet) throw new Error('No approved fuel destination');
         const journeyId = `${projectId}_${job.journey_id}`;
@@ -301,8 +308,9 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
         const {deliverFuelReceipt} = await import('./workspace.mjs');
         await deliverFuelReceipt({...deps,
           loadFuelJourney:async (o,j) => o === owner && j === journeyId ? {id:j, ownerId:o,
-            actualDate:travel.travel_on, purpose:job.purpose, route:`${travel.origin} → ${travel.destination}`,
-            actualKm:travel.distance_m/1000, vehicleId:job.vehicle_id} : null,
+            actualDate:travel.travel_on, purpose:job.purpose, route:shortRoute ? travel.route : `${travel.origin} → ${travel.destination}`,
+            routeIncludesPurpose:shortRoute,
+            actualKm:metres === undefined ? null : metres/1000, vehicleId:job.vehicle_id} : null,
           loadVerifiedVehicle:async (o,id) => o === owner && id === job.vehicle_id && await check()
             ? {id,ownerId:o,verified:true} : null,
           loadPersonalSheet:async o => o === owner ? {...sheet,ownerId:o} : null,
