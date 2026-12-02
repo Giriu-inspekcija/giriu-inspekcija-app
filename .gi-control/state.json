@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-travel",
-  "mode": "manual",
-  "phase": "v403-travel-ci",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v403-travel-ci-await-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2735,7 +2735,7 @@
         "side_effects": "staging GitHub branch and pull request only",
         "issue": 89
       },
-      "phase": "ocr-release-four-gates",
+      "phase": "v403-travel-ci-await-ci",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2761,16 +2761,16 @@
           113
         ]
       },
-      "branch": "work/receipt-pilot-finite-20261202",
-      "head": "2edea83bbe4384cca0776905218d3890edb38efb",
-      "pr": 112,
-      "issue": 106,
+      "branch": "work/v403-travel-confirmation",
+      "head": "6f6e687a1bb00e35c3225384222cd44aee426928",
+      "pr": 114,
+      "issue": 89,
       "error": null,
       "attempts": {
-        "push": 1
+        "publish": 1
       },
-      "next": "Inspect exact-head CI and release gates.",
-      "checked_at": "2026-12-02T03:04:53.710Z",
+      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
+      "checked_at": "2026-12-02T03:06:57.150Z",
       "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
@@ -2784,7 +2784,17 @@
       },
       "ocr_pr": 112,
       "ocr_head": "32350e210a103e98410c569145457bd62aa6a415",
-      "production_sha": "433185dd9d4e020654267ddef9dcd0324852de6b"
+      "production_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
+      "stacked_on_pr": 112,
+      "stacked_on_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
+      "private_mapping_preflight": {
+        "routes": 3,
+        "vehicles": 0,
+        "sheets": 0,
+        "root_journeys": 0,
+        "personal_tab_verified": true
+      },
+      "ci62_pr": 113
     }
   },
   "recovery": {
@@ -2799,9 +2809,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:05:48.222Z",
-  "target": {
-    "issue": 89,
-    "branch": "work/v403-travel-confirmation"
-  }
+  "started_at": null,
+  "target": null
 }
