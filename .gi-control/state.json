@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "waiting_checks",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T16:19:48.322Z",
+  "phase": "live_acceptance",
+  "target": "existing application",
   "checkpoint": {
     "main": "4a4a32a6393896b501e835b8f1340f562300d941",
     "branch": "work/v409-storage-legacy",
     "base": "4a4a32a6393896b501e835b8f1340f562300d941",
     "head": "8d6c5bd1ab2ece918d1acdd910fbd262e3f31d10",
-    "intended_side_effects": "none",
-    "next": "Inspect four mandatory checks for the exact candidate SHA",
+    "intended_side_effects": "Submit one user-approved receipt through the application",
+    "next": "Verify the resulting delivery",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
