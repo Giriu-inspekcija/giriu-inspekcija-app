@@ -1,33 +1,37 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-stvk-wms-20261202-01",
-  "mode": "manual",
-  "started_at": "2026-12-02T21:13:22.277Z",
-  "phase": "stage-registered-habitat-wms",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-stvk-ci",
   "target": "#89 STVK buveinės",
   "checkpoint": {
     "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
     "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
-    "head": "efdc36335275d30f1ff7d4884c3e876d4dc8fce7",
+    "head": "d78cdaae1c999c42d1128a0e6fe07708adc035ec",
     "branch": "fix/stvk-registered-habitats",
-    "pr": null,
-    "release": "4.0.13",
+    "pr": 127,
+    "release": "4.0.14 candidate",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Create candidate from exact main, new staging branch and PR only",
+    "intended_side_effects": null,
     "checks": [],
     "public_deployment": null,
     "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
     "live_source_result": "Varnikų reserve+national park+BAST+inventoried EB returned. Registered STVK habitat query incomplete; physical cause unconfirmed. Municipal and conservation-reserve positive live hits not yet established.",
-    "issue_comment": 7357846453,
+    "issue_comment": null,
     "record_error": null,
-    "rollback": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
-    "next": "Verify candidate SHA and four CI checks",
-    "previous_free_sha": "5ebfb40ca8707b4bdf227f8a509e50b1a39efe81"
+    "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
+    "next": "Await all four required checks for d78cdaae1c999c42d1128a0e6fe07708adc035ec",
+    "previous_free_sha": "5ebfb40ca8707b4bdf227f8a509e50b1a39efe81",
+    "attempts": {
+      "live_source": 1,
+      "staging": 1
+    }
   }
 }
