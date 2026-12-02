@@ -310,7 +310,6 @@ body.map-lock{overflow:hidden}
 #incidentMapStatus:empty,#mapBasemapStatus:empty{display:none}
 #mapBasemapStatus{font-size:12px;margin:4px 0}
 #mapBasemap[aria-pressed=true]{background:#205742;color:#fff}
-.map-source{font-size:10px;margin:2px 0;color:#65756b}.map-source summary{min-height:18px;padding:0;cursor:pointer}
 #incidentMapPanel.map-fullscreen{display:block;overflow:hidden;padding:0}
 #incidentMapPanel.map-fullscreen .map-frame{position:absolute;inset:0;margin:0;display:block;min-height:0}
 #incidentMapPanel.map-fullscreen .map-controls{position:absolute;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:8;background:#f9fbf8f5;border:1px solid #bdcfc0;border-radius:12px;padding:6px;box-shadow:0 2px 12px #0003}
@@ -324,7 +323,6 @@ body.map-lock{overflow:hidden}
 #incidentMapPanel.map-fullscreen #forestInfoCard{margin:3px 0;padding:5px 8px}
 #incidentMapPanel.map-fullscreen #mapLayerMenu{max-height:none}
 #incidentMapPanel.map-fullscreen #mapBasemapStatus{font-size:10px}
-#incidentMapPanel.map-fullscreen .map-source{display:none}
 #incidentMapPanel.map-fullscreen #incidentMap{height:100%;width:100%;max-height:none;min-height:0;border-radius:0;border:0}
 /* Compact map workspace; map and controls do not compete for layout width. */
 .map-controls{display:block;min-width:0;width:100%;box-sizing:border-box}
@@ -358,7 +356,7 @@ body.map-lock{overflow:hidden}
 #forestCompactFacts,#forestCompactAdmin{font-size:12px;color:#3e5546;font-weight:400;margin-top:3px;overflow-wrap:anywhere}
 #forestCompactAdmin{font-weight:600}
 .forest-main[open] #forestCompactFacts,.forest-main[open] #forestCompactAdmin{display:none}
-.forest-admin-line{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin:2px 0;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
+#forestMainDetails>p.forest-admin-line{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap;margin:3px 0 0;font-size:13px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 .forest-region-contacts{padding:0 0 4px;color:#3e5546}
 .forest-region-contact{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;line-height:1.35}
 .forest-region-contact a{display:inline-flex;align-items:center;min-height:44px;color:#205742;font-weight:500;white-space:nowrap}
@@ -368,6 +366,7 @@ body.map-lock{overflow:hidden}
 .forest-contact-source{font-size:11px;color:#52665a}
 .forest-contact-source a{color:inherit}
 .forest-block dl{padding-bottom:7px}
+#forestMainDetails>dl{margin-bottom:0;padding-bottom:0;line-height:1.4}
 #forestProtectionDetails summary,#forestPermitDetails summary{padding-right:20px}
 #forestProtectionDetails summary{color:#224e7c}
 #forestPermitDetails summary{color:#9a352d}
@@ -377,7 +376,10 @@ body.map-lock{overflow:hidden}
 #forestCopyCoords{min-height:32px;min-width:32px;width:32px;padding:5px;border:0;background:transparent;color:#52665a}
 #forestCopyCoords svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
 #forestCopyStatus{font-size:11px}
-#forestInfoDetails summary{font-size:11px;color:#65756b;font-weight:400;min-height:28px;padding:4px 0}
+#forestInfoDetails{margin-top:4px;padding-top:0;border-top:0}
+#forestInfoDetails summary{font-size:12px;color:#65756b;font-weight:400;min-height:36px;padding:6px 0;box-sizing:border-box}
+.forest-source-list{margin:0 0 6px;padding-left:17px;font-size:12px;color:#52665a;line-height:1.4}
+.forest-source-list li{margin:4px 0}
 #mapOverlayStatus,#mapOverlayCredit,#mapBasemapStatus{font-size:11px;margin:3px 0}
 
 /* v32: coordinate list with small visual remove icon and full touch area. */
@@ -422,7 +424,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.11</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.12</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -686,9 +688,8 @@ body.map-lock{overflow:hidden}
             <label><input id="layer-restrictions" type="checkbox"> Natura 2000 miškų apribojimai (paramos duomenys)</label>
 
             <button type="button" id="mapOverlayRetry" class="outline">Atnaujinti sluoksnius</button>
-            <p class="small">Papildoma patikra: <a href="https://atvira.amvmt.lt/" target="_blank" rel="noopener noreferrer">oficialus VMT žemėlapis ↗</a> · <a href="https://stvk.lt/map" target="_blank" rel="noopener noreferrer">STVK ↗</a>.</p>
           </div>
-          <p id="mapOverlayStatus" role="status"></p><details class="map-source"><summary>Žemėlapio šaltiniai</summary><p id="mapOverlayCredit"></p><a href="https://www.geoportal.lt/map/" target="_blank" rel="noopener noreferrer">Ortofoto · Geoportal ↗</a></details>
+          <p id="mapOverlayStatus" role="status"></p>
           <p id="mapBasemapStatus" role="status" class="small"></p>
           <p id="incidentMapStatus" role="status" class="small"></p>
           <p id="mapInspectHint" hidden>Palieskite norimą vietą – įvykio taškai nesikeis.</p>
@@ -708,13 +709,22 @@ body.map-lock{overflow:hidden}
             </details>
             <details id="forestProtectionDetails" hidden class="forest-block forest-protection"><summary><span id="forestProtectionSummary">Teritorijos ir buveinės</span><span id="forestProtectionPreview" class="forest-protection-preview" hidden aria-live="polite"></span></summary>
               <div id="forestProtectionList"></div><p id="forestProtectionStatus" class="small" hidden role="status"></p>
-              <p class="small">Šaltiniai neapima visų savivaldybių ir parkų vidaus draustinių bei rezervatų.</p>
             </details>
             <details id="forestPermitDetails" hidden class="forest-block forest-permits"><summary><span id="forestPermitSummary">Kirtimų leidimai</span><span id="forestPermitPreview" class="permit-compact-preview"></span></summary><div class="permit-point-filter"><select id="forestPermitFilter" aria-label="Leidimų ir pranešimų laikotarpis"><option value="active" selected>Galiojantys</option><option value="expired">Pasibaigę</option><option value="all">Visi</option></select></div><div id="forestPermitList"></div></details>
             <div class="forest-coords"><span id="forestInfoCoords"></span><button type="button" id="forestCopyCoords" class="outline" title="Kopijuoti koordinates" aria-label="Kopijuoti koordinates"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button><span id="forestCopyStatus" role="status"></span></div>
             <details id="forestInfoDetails"><summary>Šaltiniai</summary>
-              <p class="small">VMT, AM / geoportal.lt, STVK / VDA ir Geoportal. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Nuosavybė pagal VMT leidimą arba VRM ribas. Istorinių leidimų aprėptis gali būti nepilna. VMU padalinys ir girininkija pagal teritorijų ribas, ne nuosavybę. Patikrai koordinatės perduodamos GIS paslaugoms; vietovardžio paieška – Geoportal GV_DRLT.</p>
+              <ul class="forest-source-list">
+                <li>Miško grupė, medynas, kvartalas, sklypas, KMB ir potencialios KMB – <a href="https://atvira.amvmt.lt/" target="_blank" rel="noopener noreferrer">VMT miškų duomenys ↗</a>.</li>
+                <li>RP ir girininkija – VMT administracinių teritorijų ribos. Jos nenurodo miško savininko.</li>
+                <li>Nuosavybė – VMT leidimo duomenys arba valstybinės reikšmės miškų ribos.</li>
+                <li>Kirtimų leidimai ir pranešimai – VMT vieši leidimų duomenys. Istorinių leidimų aprėptis gali būti nepilna.</li>
+                <li>Saugomos teritorijos ir registruotos buveinės – <a href="https://stvk.lt/map" target="_blank" rel="noopener noreferrer">STVK ↗</a>, duomenys per VDA ir Geoportal.</li>
+                <li>Inventorizuotos EB buveinės – Aplinkos ministerijos BIGIS per Geoportal. Tai atskiras šaltinis nuo STVK registruotų buveinių.</li>
+                <li>Ortofoto ir vietovardžių paieška – <a href="https://www.geoportal.lt/map/" target="_blank" rel="noopener noreferrer">Geoportal ↗</a>.</li>
+              </ul>
               <p class="forest-contact-source"><a href="https://vmu.lt/kontaktai/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">Vieši VMU kontaktai</a> · patikrinta <time datetime="2026-12-02">2026-12-02</time></p>
+              <p id="mapOverlayCredit"></p>
+              <p class="small">Rodomi pasirinktą tašką kertantys viešų šaltinių įrašai. Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso. Jei šaltinis neatsako ar pateikia nepilną atsakymą, rodoma „Patikra nepilna“. Patikrai koordinatės perduodamos GIS paslaugoms.</p>
               <button type="button" id="forestInfoRetry" class="outline">Patikrinti iš naujo</button>
             </details>
           </section>

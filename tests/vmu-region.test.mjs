@@ -55,12 +55,12 @@ test('forestry district resolves names and codes separately from regional divisi
 test('compact and full administration labels remain unambiguous',()=>{
  const region=ctx.region([{murp_pav:'Ukmergės'}]);
  const district=ctx.district([{pavadinimas:'Pašilės'}]);
- assert.equal(ctx.compact(region,'region')+', '+ctx.compact(district,'district'),'Ukmergės RP, Pašilės g-ija');
+ assert.equal(ctx.compact(region,'region')+', '+ctx.compact(district,'district'),'Ukmergės RP, Pašilės girininkija');
  assert.equal(ctx.region([{murp_pav:'Ukmergės RP'},{murp_pav:'Ukmergės regioninis padalinys'}]),region);
  assert.equal(ctx.district([{pavadinimas:'Pašilės g-ja'}]),district);
  assert.equal(ctx.district([{pavadinimas:'Pašilės g-ija'}]),district);
  assert.equal(ctx.compact(ctx.region([]),'region'),'RP: nenustatyta');
- assert.equal(ctx.compact('Nepavyko patikrinti','district'),'G-ija: nepavyko patikrinti');
+ assert.equal(ctx.compact('Nepavyko patikrinti','district'),'Girininkija: nepavyko patikrinti');
  assert.equal(ctx.compact('Girininkijos kodas: 3','district'),'Girininkijos kodas: 3');
  assert.equal(ctx.compact(ctx.region([{murp_pav:'Biržų'},{murp_pav:'Rokiškio'}]),'region'),'Biržų RP / Rokiškio RP');
 });

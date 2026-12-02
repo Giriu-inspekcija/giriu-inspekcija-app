@@ -302,6 +302,16 @@ def test_phone_permits(page):
         '/am_bigis_spalvotas/MapServer/2/query':[
             {'BIGISDBAnketos.BuveinesTipas':'9010'}],
     }
+    wfs_layers={
+        'savivaldybiu_draustiniai':[
+            {'id':'0210200009001','pavadinimas':'Sintetinis savivaldybės draustinis','gkodas':'nd2','reiksme':2}],
+        'kpfz_draustiniai':[
+            {'id':'0210700009002','pavadinimas':'Sintetinis parko draustinis','gkodas':'nz5','reiksme':3}],
+        'kpfz_rezervatai':[
+            {'id':'0110000009003','pavadinimas':'Sintetinis parko rezervatas','gkodas':'nz4','reiksme':2}],
+        'eb_buveines':[
+            {'id':'1400000090001','pavadinimas':'Registruota sintetinė buveinė','buv_kodas':'9010','buv_tipas':6,'rusis':None}],
+    }
     long_type='SintetinisDokumentoTipas'*3
     rows=[
         dict(id='QA-PERMIT-A',kirtimo_rusis='Plynasis',issue_stamp=1583101800000,
@@ -321,10 +331,16 @@ def test_phone_permits(page):
             return
         payload={'features':[]}
         if url.hostname in ('www.geoportal.lt','osp-sdg.stat.gov.lt'):
-            for path,attributes in {**admin_layers,**protected_layers}.items():
-                if url.path.endswith(path):
-                    payload={'features':[{'attributes':row} for row in attributes]}
-                    break
+            if url.path.endswith('/vstt_stk'):
+                feature_type=parse_qs(url.query).get('typeName',[''])[0]
+                payload={'type':'FeatureCollection','features':[
+                    {'type':'Feature','geometry':None,'properties':row}
+                    for row in wfs_layers.get(feature_type,[])]}
+            else:
+                for path,attributes in {**admin_layers,**protected_layers}.items():
+                    if url.path.endswith(path):
+                        payload={'features':[{'attributes':row} for row in attributes]}
+                        break
         elif url.hostname=='services6.arcgis.com':
             if url.path.endswith(layer):
                 payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
@@ -343,7 +359,7 @@ def test_phone_permits(page):
     main=page.locator('#forestMainDetails')
     compact_admin=page.locator('#forestCompactAdmin')
     expect(compact_admin).to_be_visible()
-    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės g-ija')
+    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės girininkija')
     assert not main.evaluate('element=>element.open'), 'Administrative area must appear in the collapsed card'
     assert compact_admin.evaluate('''element => {
         const range=document.createRange(); range.selectNodeContents(element);
@@ -363,7 +379,7 @@ def test_phone_permits(page):
     toggle.click()
     expect(page.locator('#mapControlsContent')).to_be_visible()
     expect(toggle).to_have_attribute('aria-expanded','true')
-    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės g-ija')
+    expect(compact_admin).to_have_text('Ukmergės RP, Pašilės girininkija')
 
     protection=page.locator('#forestProtectionDetails')
     protection_summary=protection.locator(':scope > summary')
@@ -371,10 +387,18 @@ def test_phone_permits(page):
     expect(protection_preview).to_be_visible()
     expect(protection_preview).to_contain_text('EB')
     expect(protection_preview).to_contain_text(re.compile('draustin',re.IGNORECASE))
+    expect(protection_preview).to_contain_text('STVK buveinės')
     protection_summary.click()
     expect(protection_preview).to_be_hidden()
     expect(protection.locator('#forestProtectionList')).to_contain_text('Sintetinis botaninis draustinis')
     expect(protection.locator('#forestProtectionList')).to_contain_text('Vakarų taiga')
+    for protected_name in ['Sintetinis savivaldybės draustinis','Sintetinis parko draustinis',
+                           'Sintetinis parko rezervatas','Registruota sintetinė buveinė']:
+        expect(protection.locator('#forestProtectionList')).to_contain_text(protected_name)
+    registered=protection.locator('.forest-protection-line').filter(has_text='Registruota sintetinė buveinė')
+    inventoried=protection.locator('.forest-protection-line').filter(has_text='Vakarų taiga')
+    expect(registered.locator('strong')).to_have_text('STVK buveinė')
+    expect(inventoried.locator('strong')).to_have_text('Inventorizuota EB buveinė')
     protection_summary.click()
     expect(protection_preview).to_be_visible()
     details=page.locator('#forestPermitDetails')
@@ -413,7 +437,7 @@ def test_phone_permits(page):
     expect(region).to_be_visible()
     expect(region).to_have_text('Ukmergės RP')
     expect(district).to_be_visible()
-    expect(district).to_have_text('Pašilės g-ija')
+    expect(district).to_have_text('Pašilės girininkija')
     assert main.locator('#forestAdminLine').evaluate('''element => {
         const region=element.querySelector('#forestInfoRegion').getBoundingClientRect();
         const district=element.querySelector('#forestInfoDistrict').getBoundingClientRect();
@@ -421,6 +445,13 @@ def test_phone_permits(page):
             district.right<=element.getBoundingClientRect().right+1 &&
             element.scrollWidth<=element.clientWidth+1;
     }'''), 'Expanded RP and forestry district must share one unclipped phone line'
+    assert main.evaluate('''element => {
+        const age=element.querySelector('#forestInfoAge').getBoundingClientRect();
+        const parcel=element.querySelector('#forestInfoParcel').getBoundingClientRect();
+        const admin=element.querySelector('#forestAdminLine').getBoundingClientRect();
+        const rowGap=parcel.top-age.bottom, adminGap=admin.top-parcel.bottom;
+        return rowGap>=0 && adminGap>=0 && adminGap<=4 && Math.abs(adminGap-rowGap)<=2;
+    }'''), 'Parcel and administration must keep the same compact row spacing'
     contacts=page.locator('#forestRegionContacts')
     contact_list=contacts.locator('#forestRegionContactList')
     expect(contacts).to_be_visible()
@@ -436,7 +467,19 @@ def test_phone_permits(page):
             element.scrollWidth<=element.clientWidth+1;
     }'''), 'Regional head and phone must fit together on one unclipped phone line'
     sources=page.locator('#forestInfoDetails')
+    expect(sources).to_have_count(1)
+    expect(page.locator('.map-source')).to_have_count(0)
+    expect(page.locator('#mapOverlayCredit')).to_have_count(1)
+    expect(sources.locator('#mapOverlayCredit')).to_have_count(1)
+    assert not sources.evaluate('element=>element.open'), 'Source details must stay discreet until opened'
+    assert sources.evaluate('''element => {
+        const card=element.closest('#forestInfoCard');
+        return card && !document.querySelector('#incidentMap').contains(element) &&
+            element.getBoundingClientRect().top>=card.querySelector('.forest-coords').getBoundingClientRect().bottom-1;
+    }'''), 'The single source disclosure must sit below the information cards, outside the map image'
     sources.locator(':scope > summary').click()
+    expect(sources).to_contain_text('VMT administracinių teritorijų ribos')
+    expect(sources).to_contain_text('STVK registruotų buveinių')
     source=sources.locator('a[href="https://vmu.lt/kontaktai/"]')
     expect(source).to_be_visible()
     expect(source).to_have_attribute('rel',re.compile(r'\bnoopener\b'))
@@ -448,8 +491,9 @@ def test_phone_permits(page):
     # leaving the incident's unsent draft point unchanged.
     previous_info=page.locator('#forestInfoCoords').inner_text()
     draft_point=page.locator('#incidentCoords').input_value()
-    for path in admin_layers:
-        admin_layers[path]=[]
+    for dataset in (admin_layers,protected_layers,wfs_layers):
+        for path in dataset:
+            dataset[path]=[]
     page.locator('#mapInspect').click()
     map_area.press('ArrowRight')
     map_area.press('Enter')
@@ -462,8 +506,9 @@ def test_phone_permits(page):
     expect(contacts).to_be_hidden()
     expect(contact_list).to_be_empty()
     expect(page.locator('#forestInfoCard a[href="tel:+37068681083"]')).to_have_count(0)
+    expect(protection).to_be_hidden()
     page.unroute(gis,mock_gis)
-    print('PASS phone compact VMU/contact lines, protection summary, labeled panel toggle and stale contact clearing',flush=True)
+    print('PASS phone compact VMU/contact lines, full forestry name, even row spacing, single source disclosure, protection summary, labeled panel toggle and stale contact clearing',flush=True)
 
 
 def test_forms(page):

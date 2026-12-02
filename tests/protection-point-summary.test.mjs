@@ -12,6 +12,10 @@ test('protection entries show actual names and codes, not yes/no',()=>{
  assert.equal(ctx.describe('bast',{pavadinimas:'Miškas',bast_kodas:'LTTEST001'}),'Miškas · LTTEST001');
  assert.match(ctx.describe('kmb',{KMB_tip_kod:'A1',KMB_nr:'123'}),/A1.*123/);
  assert.match(ctx.describe('eb',{'BIGISDBAnketos.BuveinesTipas':'9010'}),/9010\*.*Vakarų taiga/);
+ assert.equal(ctx.describe('municipal_reserve',{pavadinimas:'Savivaldybės bandymo draustinis'}),'Savivaldybės bandymo draustinis');
+ assert.match(ctx.describe('stvk_habitat',{pavadinimas:'Registruota miško buveinė',buv_kodas:'9010',buv_tipas:6}),/9010\*.*Registruota miško buveinė.*Miškų buveinės/);
+ assert.equal(ctx.describe('stvk_habitat',{pavadinimas:'Rūšies buveinė',buv_tipas:11,rusis:'1355'}),'Rūšies buveinė · Žinduolių buveinės · Rūšies kodas 1355');
+ assert.equal(ctx.describe('stvk_habitat',{buv_tipas:999,rusis:'9999'}),'Buveinių grupės kodas 999 · Rūšies kodas 9999');
  assert.match(ctx.describe('kmb',{pot_KMB_tip_kod:'A1',KMB_kod:123}),/Potenciali KMB A1.*123/);
  assert.match(html,/id="forestProtectionDetails" hidden/);
  assert.match(js,/details.hidden=!lines.length&&!failed.length/);
@@ -19,22 +23,41 @@ test('protection entries show actual names and codes, not yes/no',()=>{
  assert.match(js,/void loadProtection\(p,controller,key\)/);
  assert.match(html,/Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso/);
 });
-test('regional parks use exact WFS intersection with latitude-first coordinates and GeoJSON properties',async()=>{
+test('STVK layers use exact WFS intersection, declared fields and GeoJSON properties',async()=>{
  let request;
- const c={URLSearchParams,regionalParkQuery:'https://www.geoportal.lt/mapproxy/vstt_stk',fetch:async(url,options)=>{
+ const c={URLSearchParams,stvkWfsQuery:'https://www.geoportal.lt/mapproxy/vstt_stk',stvkRoot:'https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/',kmbQuery:'https://example.test/kmb',ebQuery:'https://example.test/eb',fetch:async(url,options)=>{
   request={url:new URL(url),options};
   return {ok:true,json:async()=>({type:'FeatureCollection',totalFeatures:1,features:[{properties:{pavadinimas:'Labanoro regioninis parkas',tipas:7}}]})};
  }};
- vm.runInNewContext(js.slice(js.indexOf('  function regionalParkQueryUrl('),js.indexOf('  const infoCard='))+';this.query=queryProtection;',c);
- const rows=await c.query({format:'wfs'},[55.27,25.77]);
+ vm.runInNewContext(js.slice(js.indexOf('  const protectionDefs='),js.indexOf('  function attribute('))+js.slice(js.indexOf('  function wfsPointQueryUrl('),js.indexOf('  const infoCard='))+';this.query=queryProtection;this.defs=protectionDefs;',c);
+ const park=c.defs.find(d=>d.kind==='regional_park');
+ const rows=await c.query(park,[55.27,25.77]);
  assert.equal(rows[0].pavadinimas,'Labanoro regioninis parkas');
  assert.equal(request.url.searchParams.get('typeName'),'reg_parkai');
  assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<gml:pos>55\.27 25\.77<\/gml:pos>/);
  assert.equal(request.options.credentials,'omit');
+ assert.equal(request.url.searchParams.get('maxFeatures'),'20');
+ const types=['savivaldybiu_draustiniai','kpfz_draustiniai','kpfz_rezervatai','eb_buveines'];
+ for(const layer of types){
+  const def=c.defs.find(d=>d.layer===layer);assert.ok(def,layer);
+  const signal=new AbortController().signal;
+  await c.query(def,[54.646,24.974],signal);
+  assert.equal(request.url.searchParams.get('typeName'),layer);
+  assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<ogc:PropertyName>geometry<\/ogc:PropertyName>.*<gml:pos>54\.646 24\.974<\/gml:pos>/);
+  assert.equal(request.url.searchParams.get('propertyName'),layer==='eb_buveines'?'id,pavadinimas,buv_kodas,buv_tipas,rusis':'id,pavadinimas,gkodas,reiksme');
+  assert.equal(request.url.searchParams.get('maxFeatures'),layer==='eb_buveines'?'100':'20');
+  assert.equal(request.options.signal,signal);
+ }
  c.fetch=async()=>({ok:true,json:async()=>({features:[],totalFeatures:0})});
- assert.equal((await c.query({format:'wfs'},[0,0])).length,0);
+ for(const def of c.defs.filter(d=>d.format==='wfs'))assert.equal((await c.query(def,[0,0])).length,0);
  c.fetch=async()=>({ok:false,status:403});
- await assert.rejects(c.query({format:'wfs'},[55.27,25.77]),/HTTP 403/);
+ await assert.rejects(c.query(park,[55.27,25.77]),/HTTP 403/);
+ c.fetch=async()=>({ok:true,json:async()=>({features:[{properties:{pavadinimas:'Viena'} }],totalFeatures:2})});
+ await assert.rejects(c.query(park,[55.27,25.77]),/incomplete/);
+ c.fetch=async()=>({ok:true,json:async()=>({features:Array.from({length:20},()=>({properties:{pavadinimas:'Viena'}}))})});
+ await assert.rejects(c.query(park,[55.27,25.77]),/incomplete/);
+ c.fetch=async()=>({ok:true,json:async()=>({features:[{}],numberMatched:1})});
+ await assert.rejects(c.query(park,[55.27,25.77]),/properties missing/);
 });
 test('official STVK, KMB and EB polygon point sources are browser accessible', {skip:process.env.GITHUB_HEAD_REF!=='feature/protection-point-summary',timeout:90000},async()=>{
  const stvk='https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/';
