@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
-  "mode": "manual",
-  "phase": "v406-compatible-worker-deploy",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v406-compatible-worker-ready-restore-decision-pending",
   "checkpoint": {
-    "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
-    "active_issue": 93,
-    "primary_pr": 94,
+    "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
+    "active_issue": 106,
+    "primary_pr": 118,
     "stacked_pr": null,
-    "notes": "v3.8.2 deployed, public verification 46457917231 success. V2 old run stopped after one incomplete API response, used=1 preserved. Prep all five tests green. Align shared UI version and close-on-refresh-failure. Draft PR94 has old ancestry/conflict; no direct merge, eventual reviewed clean release from current main. No real data activation.",
+    "notes": "v4.0.5 main 4bd3c130 deployed and live OCR verified. PR118 v4.0.6 exact head 239a75af has 4/4 successful checks. Reviewed compatible receipt-workspace worker prepared; DB migration and public v4.0.6 wait on explicit release restore gate.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Manual Work owner: read current source and checkpoints; keep legacy API worker and Girius automation paused; complete authorized limited v4.0.2 OCR runtime and live acceptance, then the approved ready backlog in priority order. Do not replay completed merges/migrations or demand a repeat real-backup restore for this release. Preserve #30, current budget and rollback.",
-    "primary_head": "691f4d163eabe33f20f2950fe1d24c3506261fe3",
+    "next": "Resolve v4.0.6 real-restore release gate, then apply reviewed function migration and merge exact tested PR118. Do not rescan originals or restart agents.",
+    "primary_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
     "stacked_head": null,
     "runs": [
       {
@@ -2862,7 +2862,7 @@
     },
     "current_work": {
       "owner": "manual-work-v406-20261202-2026-12-02T13-51-09-494Z",
-      "phase": "v406-compatible-worker-deploy",
+      "phase": "v406-compatible-worker-ready-restore-decision-pending",
       "authorization": "User requested continue and finish here. Backward-compatible worker preparation; do not apply DB migration or merge #118 while the release restore gate is unresolved.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2888,7 +2888,15 @@
         "definition_sha256": "8e3839e01dac508fb40305398a7bea46d7357f30a86e58f989120aaa44a341d3"
       },
       "rollback": "Before any route-only submissions, restore prior exact worker if deployment fails. After route-only data exists, keep compatible worker and prefer UI-only rollback; preserve original files and delivery markers.",
-      "checked_at": "2026-12-02T13:51:09.495Z"
+      "checked_at": "2026-12-02T13:51:09.495Z",
+      "edge_version": 11,
+      "edge_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
+      "worker_source_verified": true,
+      "finished_at": "2026-12-02T13:52:05.175Z",
+      "database_migration_applied": false,
+      "public_release": "4.0.5",
+      "next": "Resolve v4.0.6 real-restore release gate, then apply reviewed function migration and merge exact tested PR118. Do not rescan originals or restart agents.",
+      "error": null
     }
   },
   "recovery": {
@@ -2903,12 +2911,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T13:51:09.495Z",
-  "target": {
-    "issue": 106,
-    "pr": 118,
-    "source": "239a75afe1f5656a8ba750a40e900c9065a1d521",
-    "project": "mkhxokzuietqgjdpkcqq",
-    "function": "receipt-workspace"
-  }
+  "started_at": null,
+  "target": null
 }
