@@ -1,27 +1,27 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-  "mode": "manual",
-  "phase": "v407-mobile-test-sync",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v407-await-synchronized-ci",
   "checkpoint": {
     "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
     "primary_pr": 120,
-    "primary_head": "0e5e802e51c04606ce6f9274a09e5a44dc67be03",
+    "primary_head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "notes": "Current checkpoint intentionally excludes private deployment, receipt, account and financial metadata. Private incident and prior evidence are in the existing internal technical guide. Keep legacy agents paused and retain #30 NO-GO.",
     "current_work": {
-      "phase": "v407-mobile-test-sync",
+      "phase": "v407-await-synchronized-ci",
       "release": "4.0.6",
       "public_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "public_run": 46907968335,
       "candidate_release": "4.0.7",
       "candidate_pr": 120,
-      "candidate_head": "0e5e802e51c04606ce6f9274a09e5a44dc67be03",
+      "candidate_head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
       "checks": [
         {
           "run": 46912789851,
@@ -40,24 +40,25 @@
           "result": "failure"
         }
       ],
-      "next": "Diagnose exact browser failure, complete required checks, deploy reviewed worker and public patch, then verify existing authorized receipt delivery. Do not duplicate intake or OCR.",
+      "next": "Verify all four exact-head gates, then deploy reviewed worker and public patch and complete existing intake delivery.",
       "no_go_30": true,
       "automatic_continuation": false,
-      "checked_at": "2026-12-02T15:30:01.888Z",
-      "intended_side_effects": "Add a visible filter-transition wait to the existing Android browser test after reproduced stale-DOM menu/geometry failures. Preserve all assertions and production app logic.",
+      "checked_at": "2026-12-02T15:30:50.833Z",
+      "intended_side_effects": "none while synchronized exact-head checks run",
       "browser_recheck": {
         "run": 46912789878,
         "requested_attempt": 2,
         "maximum_unmodified_rechecks": 1,
         "reason": "Unchanged Android details disclosure did not close; diagnose deterministically if repeated"
-      }
+      },
+      "browser_test_sync": true
     },
     "manual_work": {
-      "phase": "v407-await-browser-fix",
+      "phase": "v407-await-synchronized-ci",
       "production_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "live_version": "4.0.6",
       "pr": 120,
-      "head": "0e5e802e51c04606ce6f9274a09e5a44dc67be03",
+      "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
       "next": "Resolve browser check; then exact verified release and live acceptance"
     }
   },
@@ -73,6 +74,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T15:30:01.888Z",
-  "target": "PR120 existing browser test"
+  "started_at": null,
+  "target": null
 }
