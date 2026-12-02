@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-ocr-20261202-public-config-01",
-  "mode": "manual",
-  "phase": "v402-runtime-safe-configuration",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-runtime-safe-config-await-provider-login",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed.",
+        "next": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2304,7 +2304,7 @@
           "state": "pwa-deployed-live-ocr-blocked-configuration",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed.",
+          "pending": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user.",
           "verified_at": "2026-12-02T00:51:19.712Z",
           "additional_tests": {
             "mobile_chromium": "Real candidate UI with synthetic Functions transport: no call before consent, review required, editable amount, separate confirmation.",
@@ -2318,7 +2318,7 @@
             "prior_backup_run": 46576017492,
             "prior_restore_artifact": 15452726493,
             "prior_restore_scope": "Prior release; predates current production schema changes.",
-            "block": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed."
+            "block": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user."
           },
           "previous_exact_ci": {
             "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
@@ -2349,10 +2349,12 @@
             "browser_state": "Public sign-in page rendered; authenticated receipt workflow not exercised"
           },
           "provider": {
-            "state": "not_configured",
-            "http": 503,
+            "state": "disabled-awaiting-scoped-provider-account",
+            "enabled": false,
+            "publishable_key_configured": true,
+            "provider_key_present": false,
+            "model_present": false,
             "provider_requests_this_turn": 0,
-            "credentials_changed": false,
             "finite_spending_limit_verified": false
           },
           "security_review": {
@@ -2565,7 +2567,21 @@
           "edge_sha256": "e816fd369b31829d12df0573ec60c174b617726b21b8e6b3fb1b248b739c40ef",
           "intended_effect": "Use authenticated Supabase Dashboard to add only RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY using existing enabled default publishable key and RECEIPT_SCAN_ENABLED=false. No provider key/model, spending, API calls, new permissions, existing secret replacement or schema changes. Verify saved names/digests then release.",
           "preflight": "User returned browser control; Supabase project confirmed. No RECEIPT_SCAN_* custom secrets currently exist. OpenAI API dashboard requires separate sign-in; current provider project, credit and finite spend boundary unverified.",
-          "rollback": "Keep RECEIPT_SCAN_ENABLED=false; preserve all other secrets and quota ledger."
+          "rollback": "Keep RECEIPT_SCAN_ENABLED=false; preserve all other secrets and quota ledger.",
+          "completed_at": "2026-12-02 01:50:25 UTC",
+          "outcome": "Both new settings saved in Supabase Dashboard and verified by visible exact SHA256 digests; only existing public API key copied and enable flag false. No existing secrets modified and no provider call.",
+          "saved": {
+            "RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY": {
+              "sha256": "704807347874b870e8af6d6b24c9c40533e90a4d002e2f431037ce2eb7e39753",
+              "source": "existing enabled default publishable key",
+              "updated_at": "2026-12-02T01:50:06Z"
+            },
+            "RECEIPT_SCAN_ENABLED": {
+              "value": false,
+              "sha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+              "updated_at": "2026-12-02T01:50:06Z"
+            }
+          }
         }
       },
       "last": {
@@ -2676,9 +2692,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 01:49:31 UTC",
-  "target": {
-    "pr": 111,
-    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
-  }
+  "started_at": null,
+  "target": null
 }
