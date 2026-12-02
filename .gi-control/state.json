@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "finite-ocr-pilot-await-ci",
+  "status": "held",
+  "owner": "work-20261202-ocr-db-ci",
+  "mode": "manual",
+  "phase": "ocr-concurrency-acceptance",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,12 +2728,11 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "finite-ocr-pilot",
+        "phase": "ocr-concurrency-acceptance",
         "branch": "work/receipt-pilot-finite-20261202",
-        "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
-        "proposed_head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
-        "side_effects": "staging GitHub branch and pull request only",
-        "issue": 106
+        "expected_head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
+        "proposed_head": "32350e210a103e98410c569145457bd62aa6a415",
+        "side_effects": "staging branch only"
       },
       "phase": "finite-ocr-pilot-await-ci",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2785,6 +2784,10 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T02:55:01.516Z",
+  "target": {
+    "issue": 106,
+    "pr": 112,
+    "branch": "work/receipt-pilot-finite-20261202"
+  }
 }
