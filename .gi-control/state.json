@@ -1,51 +1,73 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-feedback-prep-20261202214050",
-  "mode": "manual",
-  "started_at": "2026-12-02T21:40:50Z",
-  "phase": "stage-feedback-preparation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "prepared-feedback-after-v4014",
   "target": "#89 user feedback preparation",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
-    "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "head": "efd6daed210b5cb2298e7f147d4e6f6c8935e139",
-    "branch": "fix/stvk-registered-habitats",
-    "pr": 127,
-    "release": "4.0.14",
+    "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
+    "head": "c40e65a0ba1b857833f4ca25a557085b30076ca3",
+    "branch": "prep/feedback-ux-20261202-v4014",
+    "pr": null,
+    "release": "unreleased feedback preparation",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": {
-      "kind": "staging-only",
-      "branch": "prep/feedback-ux-20261202-v4014",
-      "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
-      "files": 26,
-      "create_pull_request": false,
-      "production_mutations": false
+    "preparation_only": true,
+    "production_mutations": false,
+    "intended_side_effects": null,
+    "tests": {
+      "node_passed": 224,
+      "node_optional_gis_skipped": 8,
+      "receipt_workspace_passed": 17,
+      "sql_storage_acceptance": "prepared-not-run",
+      "browser_full_acceptance": "not-run",
+      "synthetic_visual": "375px and 760px reviewed"
     },
-    "checks": [
-      46972991197,
-      46972991177,
-      46972991054,
-      46972991333
-    ],
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46973799114",
-    "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
-    "live_source_result": "STVK WMS: Varnikai 1500000037099 and 1500000019374, confirmed empty control at Vilnius, stale state cleared in live v4.0.14.",
-    "issue_comment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/issues/89#issuecomment-7359266086",
-    "record_error": null,
-    "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "next": "Completed; no active continuation",
-    "previous_free_sha": "6dc763ef57280a959109ab8f51e1560da412f565",
-    "attempts": {
-      "staging_candidates": 2,
-      "fixture_fixes": 1,
-      "merge": 1,
-      "public_deployment": 1
+    "files": 26,
+    "verified": true,
+    "error": null,
+    "next": "Review prepared branch; promote SQL drafts into versioned migrations, run isolated SQL/Storage and required CI, then release under existing authorization",
+    "previous_release": {
+      "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
+      "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
+      "head": "efd6daed210b5cb2298e7f147d4e6f6c8935e139",
+      "branch": "fix/stvk-registered-habitats",
+      "pr": 127,
+      "release": "4.0.14",
+      "agent_paused": true,
+      "girius_v2": {
+        "write_enabled": false
+      },
+      "no_go_30": true,
+      "automatic_continuation": false,
+      "intended_side_effects": null,
+      "checks": [
+        46972991197,
+        46972991177,
+        46972991054,
+        46972991333
+      ],
+      "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46973799114",
+      "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
+      "live_source_result": "STVK WMS: Varnikai 1500000037099 and 1500000019374, confirmed empty control at Vilnius, stale state cleared in live v4.0.14.",
+      "issue_comment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/issues/89#issuecomment-7359266086",
+      "record_error": null,
+      "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
+      "next": "Completed; no active continuation",
+      "previous_free_sha": "6dc763ef57280a959109ab8f51e1560da412f565",
+      "attempts": {
+        "staging_candidates": 2,
+        "fixture_fixes": 1,
+        "merge": 1,
+        "public_deployment": 1
+      }
     }
   }
 }
