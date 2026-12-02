@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-live-closed-verified",
+  "status": "held",
+  "owner": "work-20261202-ci-mirror",
+  "mode": "manual",
+  "phase": "fix-proven-ubuntu-mirror-timeout",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,12 +2728,11 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "ocr-live-closed-verified",
-        "side_effects": "Update existing issue records only",
-        "references": [
-          106,
-          89
-        ]
+        "phase": "fix-proven-ubuntu-mirror-timeout",
+        "branch": "work/ci-impact-62-20261202",
+        "expected_head": "2edea83bbe4384cca0776905218d3890edb38efb",
+        "proposed_head": "edacf1e867f3d7d9444a89437327d11e6c793a67",
+        "side_effects": "staging branch only"
       },
       "phase": "ocr-live-closed-verified",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2874,6 +2873,10 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:18:59.504Z",
+  "target": {
+    "issue": 62,
+    "pr": 113,
+    "branch": "work/ci-impact-62-20261202"
+  }
 }
