@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-deploy112",
-  "mode": "manual",
-  "phase": "deploy-finite-ocr-edge",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ocr-finite-edge-deployed",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2737,7 +2737,7 @@
         "roll_back": "Disable scan first and preserve original files and reservation ledger",
         "side_effects": "Replace receipt-scan source only, disabled without credential and scoped pilot; no database or billing writes."
       },
-      "phase": "merged-pr-112-await-public",
+      "phase": "ocr-finite-edge-deployed",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2769,10 +2769,10 @@
       "issue": 106,
       "error": null,
       "attempts": {
-        "merge": 1
+        "edge_deploy": 1
       },
-      "next": "Verify public deployment at exact main SHA. Deploy matching bounded Edge source while OCR remains closed.",
-      "checked_at": "2026-12-02T03:13:08.864Z",
+      "next": "Verify closed live endpoint; secure pilot credential and named authorized originals required for real acceptance.",
+      "checked_at": "2026-12-02T03:14:16.139Z",
       "actual_head": "8fbd956b077f224747cdf0841a9821120cd3552a",
       "baseline_jobs": {
         "browser": [
@@ -2814,7 +2814,14 @@
         46799890484
       ],
       "integrated_tree": "1c476215ec9ee14a6784af9f62b90e123d5f4207",
-      "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b"
+      "rollback": "Disable receipt-scan before any rollback; preserve hashes, ledger and originals. Prior public SHA 433185dd9d4e020654267ddef9dcd0324852de6b",
+      "source": "c4eb4a344d51e2a6aa43d2ab0d1ccfe042f47681",
+      "previous_edge": 3,
+      "edge_version": 4,
+      "digest": "0e4f27247ab2bed0e5588965e6c0e3a64751da3c06938496a2a655befc93b1a8",
+      "source_verified": true,
+      "real_case_gate_closed": true,
+      "zero_reservations": true
     }
   },
   "recovery": {
@@ -2829,9 +2836,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T03:13:47.184Z",
-  "target": {
-    "issue": 106,
-    "pr": 112
-  }
+  "started_at": null,
+  "target": null
 }
