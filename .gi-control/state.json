@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v408-await-public-verification",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v408-reconcile-existing-delivery",
   "checkpoint": {
     "main": "4a4a32a6393896b501e835b8f1340f562300d941",
     "active_issue": 106,
@@ -15,10 +15,10 @@
     },
     "notes": "Current checkpoint intentionally excludes private deployment, receipt, account and financial metadata. Private incident and prior evidence are in the existing internal technical guide. Keep legacy agents paused and retain #30 NO-GO.",
     "current_work": {
-      "phase": "v408-await-public-verification",
-      "release": "4.0.7",
-      "public_sha": "657139e5836e9388274baeac51da0d0aef6b9a1b",
-      "public_run": 46917108497,
+      "phase": "v408-reconcile-existing-delivery",
+      "release": "4.0.8",
+      "public_sha": "4a4a32a6393896b501e835b8f1340f562300d941",
+      "public_run": 46920842096,
       "candidate_release": "4.0.8",
       "candidate_pr": 121,
       "candidate_head": "ad0140e58e43534e159ddfd3ef8ff899eb77b846",
@@ -44,17 +44,17 @@
           "result": "success"
         }
       ],
-      "next": "Verify exact public release and live original access, then one bounded existing delivery recovery.",
+      "next": "Record private incident history, allow one bounded existing delivery recovery and observe normal worker.",
       "no_go_30": true,
       "automatic_continuation": false,
-      "checked_at": "2026-12-02T15:57:00.658Z",
-      "intended_side_effects": "none while public release check runs",
+      "checked_at": "2026-12-02T16:00:53.290Z",
+      "intended_side_effects": "Private audit and one guarded existing delivery recovery",
       "merged_sha": "4a4a32a6393896b501e835b8f1340f562300d941"
     },
     "manual_work": {
-      "phase": "v408-await-public-verification",
-      "production_sha": "657139e5836e9388274baeac51da0d0aef6b9a1b",
-      "live_version": "4.0.7",
+      "phase": "v408-reconcile-existing-delivery",
+      "production_sha": "4a4a32a6393896b501e835b8f1340f562300d941",
+      "live_version": "4.0.8",
       "pr": 121,
       "head": "ad0140e58e43534e159ddfd3ef8ff899eb77b846",
       "next": "Verify exact public release and live original access, then one bounded existing delivery recovery."
@@ -72,6 +72,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T16:00:53.290Z",
+  "target": "Existing receipt recovery after verified Storage compatibility fix"
 }
