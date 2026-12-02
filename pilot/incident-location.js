@@ -45,7 +45,7 @@ window.giIncidentLocation=function(){
   const stateQuery=archiveRoot+'vmt_miskai/MapServer/8/query';
   const kmbQuery=archiveRoot+'vmt_miskai/MapServer/3/query';
   const ebQuery=archiveRoot+'am_bigis_spalvotas/MapServer/2/query';
-  const regionalParkQuery=archiveRoot+'vstt_stk';
+  const stvkWfsQuery=archiveRoot+'vstt_stk';
   // STVK data published by the State Data Agency; the BAST/PAST layers
   // describe the Natura 2000 boundaries, not the agricultural aid restrictions.
   const stvkRoot='https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/';
@@ -55,13 +55,19 @@ window.giIncidentLocation=function(){
     // VDA layer 13 currently contains the five national parks only.
     // Regional parks use the official Geoportal WFS with exact point intersection.
     {kind:'park',label:'Nacionalinis parkas',url:stvkRoot+'13/query',fields:'pavadinimas'},
-    {kind:'regional_park',label:'Regioninis parkas',url:regionalParkQuery,format:'wfs'},
-    {kind:'reserve',label:'Valstybinis draustinis',url:stvkRoot+'6/query',fields:'pavadinimas'},
-    {kind:'strict',label:'Valstybinis rezervatas',url:stvkRoot+'15/query',fields:'pavadinimas'},
+    {kind:'regional_park',label:'Regioninis parkas',url:stvkWfsQuery,format:'wfs',layer:'reg_parkai',fields:'pavadinimas,gkodas,tipas'},
+    {kind:'reserve',label:'Valstybinis draustinis',preview:'Draustiniai',url:stvkRoot+'6/query',fields:'pavadinimas'},
+    // Separate STVK layers include municipality and conservation-zone areas
+    // absent from the VDA state-reserve layers. Attribute contract: STVK specification.
+    {kind:'municipal_reserve',label:'Savivaldybės draustinis',preview:'Draustiniai',url:stvkWfsQuery,format:'wfs',layer:'savivaldybiu_draustiniai',fields:'id,pavadinimas,gkodas,reiksme'},
+    {kind:'complex_reserve',label:'Draustinis saugomoje teritorijoje',preview:'Draustiniai',url:stvkWfsQuery,format:'wfs',layer:'kpfz_draustiniai',fields:'id,pavadinimas,gkodas,reiksme'},
+    {kind:'strict',label:'Valstybinis rezervatas',preview:'Rezervatai',url:stvkRoot+'15/query',fields:'pavadinimas'},
+    {kind:'complex_strict',label:'Rezervatas saugomoje teritorijoje',preview:'Rezervatai',url:stvkWfsQuery,format:'wfs',layer:'kpfz_rezervatai',fields:'id,pavadinimas,gkodas,reiksme'},
     {kind:'biosphere_reserve',label:'Biosferos rezervatas',url:stvkRoot+'1/query',fields:'pavadinimas'},
     {kind:'biosphere_polygon',label:'Biosferos poligonas',url:stvkRoot+'0/query',fields:'pavadinimas'},
     {kind:'kmb',label:'KMB',url:kmbQuery,fields:'KMB_kod,KMB_tip_kod,pot_KMB_tip_kod'},
-    {kind:'eb',label:'Inventorizuota EB buveinė',url:ebQuery,fields:'BIGISDBAnketos.BuveinesTipas'}
+    {kind:'eb',label:'Inventorizuota EB buveinė',url:ebQuery,fields:'BIGISDBAnketos.BuveinesTipas'},
+    {kind:'stvk_habitat',label:'STVK buveinė',preview:'STVK buveinės',url:stvkWfsQuery,format:'wfs',layer:'eb_buveines',fields:'id,pavadinimas,buv_kodas,buv_tipas,rusis',maxFeatures:100}
   ];
   function attribute(row,...keys){
     const entries=Object.entries(row||{});
@@ -80,7 +86,7 @@ window.giIncidentLocation=function(){
     return label.trim().replace(suffix,'').trim();
   }
   function adminName(label,kind,compact=false){
-    return adminBase(label,kind)+' '+(kind==='region'?(compact?'RP':'regioninis padalinys'):(compact?'g-ija':'girininkija'));
+    return adminBase(label,kind)+' '+(kind==='region'?(compact?'RP':'regioninis padalinys'):'girininkija');
   }
   function describeRegion(rows){
     if(!rows.length)return 'Nenustatyta';
@@ -100,7 +106,7 @@ window.giIncidentLocation=function(){
   function compactAdmin(value,kind){
     if(!value)return '';
     if(/^(Tikrinama…|Nenustatyta|Pavadinimas nepateiktas|Nepavyko patikrinti)$/.test(value))
-      return (kind==='region'?'RP':'G-ija')+': '+value.toLocaleLowerCase('lt');
+      return (kind==='region'?'RP':'Girininkija')+': '+value.toLocaleLowerCase('lt');
     if(/^(RP kodas:|Girininkijos kodas:)/.test(value))return value;
     return value.split(' / ').map(label=>adminName(label,kind,true)).join(' / ');
   }
@@ -172,13 +178,22 @@ window.giIncidentLocation=function(){
       const label=attribute(row,'KMB_tip_pav','tip_pav','tipo_pav');
       return [code,label,potential&&'Potenciali KMB '+potential,num&&'Nr. '+num].filter(Boolean).join(' · ')||'Buveinės tipas nepateiktas';
     }
-    if(kind==='eb'){
+    if(kind==='eb'||kind==='stvk_habitat'){
       const raw=attribute(row,'BIGISDBAnketos.BuveinesTipas','buv_kodas','buveines_kodas','buveine','buv_kod','kodas','habitatcode');
       const names={'9010':['9010*','Vakarų taiga'],'9020':['9020*','Plačialapių ir mišrūs miškai'],'9050':['9050','Žolių turtingi eglynai'],'9060':['9060','Spygliuočių miškai ant ozų'],'9070':['9070','Medžiais apaugusios ganyklos'],'9080':['9080*','Pelkėti lapuočių miškai'],'9160':['9160','Skroblynai'],'9180':['9180*','Griovų ir šlaitų miškai'],'9190':['9190','Sausieji ąžuolynai'],'91D0':['91D0*','Pelkiniai miškai'],'91E0':['91E0*','Aliuviniai miškai'],'91F0':['91F0','Paupių guobynai'],'91T0':['91T0','Kerpšiliai']};
       const mapped=names[raw.toUpperCase().replace(/\*$/,'')];
       const code=mapped?.[0]||raw;
       const type=attribute(row,'buv_pav','buveines_pavadinimas','buveines_tipas','pavadinimas')||mapped?.[1]||'';
-      return [code,type&&type!==code?type:''].filter(Boolean).join(' · ')||'Buveinės kodas nepateiktas';
+      const parts=[code,type&&type!==code?type:''].filter(Boolean);
+      if(kind==='stvk_habitat'){
+        // Published STVK cls_37 labels; rusis is a classifier code, not a name.
+        const groups={1:'Atodangų ir olų buveinės',2:'Augalų buveinės',3:'Bestuburių gyvūnų buveinės',4:'Gėlųjų vandenų buveinės',5:'Jūros buveinės',6:'Miškų buveinės',7:'Pajūrio ir žemyninių smėlynų buveinės',8:'Pelkių buveinės',9:'Pievų buveinės',10:'Viržynai ir kadagynai',11:'Žinduolių buveinės',12:'Žuvų ir nėgių buveinės',13:'Varliagyvių ir roplių buveinės',14:'Paukščių sankaupų buveinės',15:'Perinčių paukščių buveinės',16:'Bestuburių gyvūnų buveinės',17:'Augalų buveinės'};
+        const group=attribute(row,'buv_tipas'),species=attribute(row,'rusis');
+        if(group)parts.push(groups[Number(group)]||'Buveinių grupės kodas '+group);
+        if(species)parts.push('Rūšies kodas '+species);
+        if(!parts.length){const id=attribute(row,'id');if(id)parts.push('STVK objektas '+id);}
+      }
+      return parts.join(' · ')||'Buveinės kodas nepateiktas';
     }
     return name||'Pavadinimas nepateiktas';
   }
@@ -188,7 +203,8 @@ window.giIncidentLocation=function(){
     for(const [def,result] of results){
       if(result.status!=='fulfilled'){failed.push(def.label);continue;}
       for(const value of new Set(result.value.map(row=>protectionText(def.kind,row)))){
-        lines.push({label:def.kind==='kmb'&&value.startsWith('Potenciali KMB')?'pKMB':def.label,value});
+        const label=def.kind==='kmb'&&value.startsWith('Potenciali KMB')?'pKMB':def.label;
+        lines.push({label,preview:def.preview||label,value});
       }
     }
     list.replaceChildren(...lines.map(({label,value})=>{
@@ -200,7 +216,7 @@ window.giIncidentLocation=function(){
     details.hidden=!lines.length&&!failed.length;
     summary.textContent=lines.length?'Teritorijos ir buveinės ('+lines.length+')':'Teritorijų patikra';
     warning.hidden=!failed.length;warning.textContent=failed.length?'Nepavyko patikrinti: '+failed.join(', ')+'.':'';
-    const preview=[...new Set(lines.map(x=>x.label))];
+    const preview=[...new Set(lines.map(x=>x.preview))];
     if(failed.length)preview.push('Patikra nepilna');
     el('forestProtectionPreview').textContent=preview.join(' · ');
     el('forestProtectionPreview').hidden=!lines.length&&!failed.length;
@@ -237,18 +253,21 @@ window.giIncidentLocation=function(){
     if(d.error||!Array.isArray(d.features)||d.exceededTransferLimit)throw Error('GIS query failed');
     return d.features.map(f=>f.attributes||{});
   }
-  function regionalParkQueryUrl(p){
+  function wfsPointQueryUrl(def,p){
     // EPSG:4326 URN in WFS 1.1 uses latitude, longitude (not the ArcGIS order).
     const filter='<ogc:Filter xmlns:ogc="http://www.opengis.net/ogc" xmlns:gml="http://www.opengis.net/gml"><ogc:Intersects><ogc:PropertyName>geometry</ogc:PropertyName><gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos>'+p[0]+' '+p[1]+'</gml:pos></gml:Point></ogc:Intersects></ogc:Filter>';
-    return regionalParkQuery+'?'+new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:'reg_parkai',outputFormat:'application/json',propertyName:'pavadinimas,gkodas,tipas',maxFeatures:'20',filter});
+    return def.url+'?'+new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:def.layer,outputFormat:'application/json',propertyName:def.fields,maxFeatures:String(def.maxFeatures||20),filter});
   }
   async function queryProtection(def,p,signal){
     if(def.format!=='wfs')return queryAt(def.url,p,def.fields,signal);
-    const r=await fetch(regionalParkQueryUrl(p),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    const r=await fetch(wfsPointQueryUrl(def,p),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error('HTTP '+r.status);
     const d=await r.json();
-    if(d.error||!Array.isArray(d.features)||d.features.length>=20||Number(d.totalFeatures)>d.features.length||Number(d.numberMatched)>d.features.length)throw Error('Regional park query failed');
-    return d.features.map(f=>f.properties||{});
+    if(d.error||!Array.isArray(d.features))throw Error('STVK query failed');
+    const limit=def.maxFeatures||20,counts=[d.totalFeatures,d.numberMatched].filter(v=>v!==null&&v!==undefined&&v!=='').map(Number).filter(n=>Number.isInteger(n)&&n>=0);
+    if(d.features.length>limit||counts.some(n=>n>d.features.length)||(!counts.length&&d.features.length===limit))throw Error('STVK result incomplete');
+    if(d.features.some(f=>!f||!f.properties||typeof f.properties!=='object'||Array.isArray(f.properties)))throw Error('STVK properties missing');
+    return d.features.map(f=>f.properties);
   }
   const infoCard=el('forestInfoCard'),infoDetails=el('forestInfoDetails'),infoButton=el('mapInspect');
   let inspectMode=false,inspected=null,infoPoint=null,infoTimer=null,infoAbort=null,infoKey='',detailKey='';
