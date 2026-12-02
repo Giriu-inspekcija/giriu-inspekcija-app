@@ -124,6 +124,60 @@ def signal(run, control_sha, result, session=None, pull_request=None):
     }
 
 
+CI_PATHS = {'.github/workflows/ci.yml': 'Synthetic pilot static contract checks',
+            '.github/workflows/pilot-acceptance.yml': 'Pilot user journeys'}
+
+
+def pending_ci(checkpoint):
+    progress = checkpoint.get('girius_v2') or {}
+    wait = (progress.get('business') or {}).get('awaiting_ci') or {}
+    route = checkpoint.get('v4_ocr_agent') or {}
+    paths = wait.get('paths')
+    if (wait.get('status') != 'waiting' or not valid_session(wait.get('stage'))
+            or not valid_sha(wait.get('head')) or not positive(wait.get('pr'))
+            or not isinstance(paths, list) or not paths or any(p not in CI_PATHS for p in paths)
+            or len(paths) != len(set(paths)) or wait['pr'] != route.get('pr')
+            or not valid_session(route.get('session')) or not route.get('branch')):
+        return None
+    return wait, route
+
+
+def ci_candidate(run, pinned, checkpoint):
+    pending = pending_ci(checkpoint)
+    if not pending:
+        return None
+    wait, route = pending
+    sha, branch = wait['head'], route['branch']
+    if (run['head_sha'] != sha or run['head_branch'] != branch or run['path'] not in wait['paths']
+            or run['event'] != 'pull_request'):
+        return None
+    pr = api('/pulls/' + str(wait['pr']))
+    if (pr['state'] != 'open' or not pr['draft'] or pr['head']['sha'] != sha or pr['head']['ref'] != branch
+            or pr['head']['repo']['full_name'] != REPO):
+        return None
+    runs = []
+    for path in sorted(wait['paths']):
+        current = latest_run(sha, path, branch)
+        if (not current or current['event'] != 'pull_request' or current['name'] != CI_PATHS[path]
+                or current['status'] != 'completed' or current['conclusion'] not in FAILURES | {'success'}):
+            return None
+        runs.append(current)
+    # Only the last completion can publish. The watchdog retries that same source.
+    last = max(runs, key=lambda row: (row['updated_at'], row['id'], row['run_attempt']))
+    if (last['id'], last['run_attempt']) != (run['id'], run['run_attempt']):
+        return None
+    progress = checkpoint['girius_v2']
+    if f"{run['id']}:{run['run_attempt']}" in progress.get('handled', {}):
+        return None
+    key_parts = [wait['stage'], sha] + sorted(wait['paths'])
+    stage_key = '|'.join(key_parts)
+    if stage_key in progress.get('completed_ci_stages', {}):
+        return None
+    result = 'stage_ci_success' if all(row['conclusion'] == 'success' for row in runs) else 'stage_ci_failure'
+    return {**signal(run, pinned, result, route['session'], wait['pr']), 'stage_key': stage_key,
+            'checks': [[row['id'], row['run_attempt'], row['conclusion']] for row in runs]}
+
+
 def candidate(run):
     run_id, attempt, sha, branch, path, event, repository, status, conclusion = run_identity(run)
     if not positive(run_id) or not positive(attempt) or not valid_sha(sha):
@@ -135,6 +189,8 @@ def candidate(run):
             return None
         pinned, _ = snapshot()
         return signal(run, pinned, 'production_verified' if conclusion == 'success' else 'production_failed')
+    if path in CI_PATHS:
+        return ci_candidate(run, *snapshot())
     if path != WORKER_PATH:
         return None
     pinned, checkpoint = snapshot()
@@ -177,7 +233,9 @@ def existing_comment(pr, payload):
             if user.get('id') != BOT_ID or user.get('type') != 'Bot' or not body.startswith(PREFIX):
                 continue
             try:
-                if key(json.loads(body.removeprefix(PREFIX))) == key(payload):
+                previous = json.loads(body.removeprefix(PREFIX))
+                if key(previous) == key(payload) or (payload.get('stage_key') and
+                                                     previous.get('stage_key') == payload['stage_key']):
                     return comment
             except (TypeError, ValueError, KeyError):
                 continue
@@ -213,6 +271,10 @@ def watchdog():
     targets = [(ref('main'), VERIFY_PATH, 'main')]
     if valid_sha(route.get('launch')) and isinstance(route.get('branch'), str):
         targets.append((route['launch'], WORKER_PATH, route['branch']))
+    pending = pending_ci(checkpoint)
+    if pending:
+        wait, route = pending
+        targets.extend((wait['head'], path, route['branch']) for path in wait['paths'])
     mailbox = None
     for commit, path, branch in targets:
         run = latest_run(commit, path, branch)
