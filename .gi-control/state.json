@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-stvk-wms-20261202-01",
-  "mode": "manual",
-  "started_at": "2026-12-02T21:18:06.714Z",
-  "phase": "fix-stvk-point-change-fixture",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-corrected-stvk-ci",
   "target": "#89 STVK buveinės",
   "checkpoint": {
     "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
     "base": "ebb7d13c46322e3b5c57cdf2c32d98dc6e88e2e1",
-    "head": "d78cdaae1c999c42d1128a0e6fe07708adc035ec",
+    "head": "efd6daed210b5cb2298e7f147d4e6f6c8935e139",
     "branch": "fix/stvk-registered-habitats",
     "pr": 127,
     "release": "4.0.14 candidate",
@@ -19,7 +19,7 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Correct only the synthetic WMS fixture on PR 127, CAS from its exact tested parent",
+    "intended_side_effects": null,
     "checks": [],
     "public_deployment": null,
     "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
@@ -27,11 +27,11 @@
     "issue_comment": null,
     "record_error": null,
     "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "next": "Await all four required checks for d78cdaae1c999c42d1128a0e6fe07708adc035ec",
+    "next": "Wait for four CI checks on final head",
     "previous_free_sha": "85084c504751a4f94108d530e1a225a4a8b6e099",
     "attempts": {
-      "live_source": 1,
-      "staging": 1
+      "staging": 2,
+      "fixture_fixes": 1
     }
   }
 }
