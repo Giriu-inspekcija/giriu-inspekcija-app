@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v403-travel-ci-await-ci",
+  "status": "held",
+  "owner": "work-20261202-ocr-model",
+  "mode": "manual",
+  "phase": "set-reviewed-scan-model-only",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,12 +2728,12 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "v403-travel-ci",
-        "branch": "work/v403-travel-confirmation",
+        "phase": "set-reviewed-scan-model-only",
+        "project": "GI production pilot",
+        "effect": "Add RECEIPT_SCAN_OPENAI_MODEL=gpt-5.4-nano-2026-03-17 only. Snapshot observed absent; no provider key or private manifest; no feature flag change or provider call.",
+        "backup_run": 46576017492,
         "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
-        "proposed_head": "6f6e687a1bb00e35c3225384222cd44aee426928",
-        "side_effects": "staging GitHub branch and pull request only",
-        "issue": 89
+        "expected_ocr_commit": "8fbd956b077f224747cdf0841a9821120cd3552a"
       },
       "phase": "v403-travel-ci-await-ci",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2809,6 +2809,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T03:07:35.822Z",
+  "target": {
+    "issue": 106,
+    "pr": 112
+  }
 }
