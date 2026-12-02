@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-ocr-20261202-publish-01",
-  "mode": "manual",
-  "phase": "v402-pwa-publication",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-main-merged-await-public-verification",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "Await required checks for 5344a85260666417c806de08d9ddda446d951161; scoped OCR runtime still not_configured. Finish provider project/key/model and enforced finite budget configuration, publish and live verify.",
+        "next": "Verify gi/public-deployment on 433185dd9d4e020654267ddef9dcd0324852de6b. Supabase secret management requires Dashboard sign-in; user handoff prepared. Scan-only credential/model and actual budget boundary not verified; no OCR provider request authorized by deployment alone.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2301,10 +2301,10 @@
           "head": "5344a85260666417c806de08d9ddda446d951161",
           "base": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
           "version": "4.0.2",
-          "state": "quota-and-edge-deployed-disclosure-ci-pending",
+          "state": "merged-public-verification-pending",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "Await required checks for 5344a85260666417c806de08d9ddda446d951161; scoped OCR runtime still not_configured. Finish provider project/key/model and enforced finite budget configuration, publish and live verify.",
+          "pending": "Verify gi/public-deployment on 433185dd9d4e020654267ddef9dcd0324852de6b. Supabase secret management requires Dashboard sign-in; user handoff prepared. Scan-only credential/model and actual budget boundary not verified; no OCR provider request authorized by deployment alone.",
           "verified_at": "2026-12-02T00:51:19.712Z",
           "additional_tests": {
             "mobile_chromium": "Real candidate UI with synthetic Functions transport: no call before consent, review required, editable amount, separate confirmation.",
@@ -2335,7 +2335,8 @@
             "attribution": 46788045945,
             "isolated_encrypted_restore": 46788046089,
             "all": "success"
-          }
+          },
+          "merge_sha": "433185dd9d4e020654267ddef9dcd0324852de6b"
         },
         "release_authorization": {
           "source": "owner explicit instruction 2026-12-02",
@@ -2513,7 +2514,11 @@
           "backup_run": 46576017492,
           "prior_real_restore_artifact": 15452726493,
           "owner_exception": "2026-12-02 OCR v4.0.2 explicit authorization",
-          "rollback": "Disable OCR, verify manual entry; if necessary revert only application release through trusted publisher. Keep ledger and #30 gate."
+          "rollback": "Disable OCR, verify manual entry; if necessary revert only application release through trusted publisher. Keep ledger and #30 gate.",
+          "completed_at": "2026-12-02 01:38:17 UTC",
+          "merged": true,
+          "merge_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
+          "outcome": "PR111 exact tested candidate merged. Await separate public asset verification; provider still not_configured. Release control before waiting."
         }
       },
       "last": {
@@ -2610,9 +2615,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 01:37:26 UTC",
-  "target": {
-    "pr": 111,
-    "commit": "5344a85260666417c806de08d9ddda446d951161"
-  }
+  "started_at": null,
+  "target": null
 }
