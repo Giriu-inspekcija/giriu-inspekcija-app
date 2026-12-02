@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-business-control-relay110-c447aa75-20261202-01",
-  "mode": "manual",
-  "phase": "relay-110-activation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "relay-110-merged-await-delivery",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2260,11 +2260,11 @@
           "pr": 110,
           "head": "c447aa7587adeaa23292e43e985161423ac94815",
           "tests_passed": 13,
-          "activation": "draft; verify exact CI and consumer handling before merge",
+          "activation": "merged; default-branch signal delivery verification pending",
           "delivery_limit": "Existing comment suppresses repeat delivery; if Work missed it, reconcile from registered stage without reposting."
         },
         "relay_activation": {
-          "status": "prepared",
+          "status": "merged-awaiting-delivery-verification",
           "pr": 110,
           "head": "c447aa7587adeaa23292e43e985161423ac94815",
           "base": "023c63c7831a8e26d4943a129a9d0c7050308722",
@@ -2280,7 +2280,10 @@
           ],
           "work_consumer_updated_at": "2026-12-02T00:39:49.638731+00:00",
           "rollback": "Revert the isolated relay merge using reviewed PR if delivery fails; preserve #107 and all ledger values.",
-          "next": "Merge exact infrastructure SHA; immediately record actual main and release lock; verify default-branch signal delivery and reconcile waiting OCR stage."
+          "next": "Verify exact main public deployment and authentic stage_ci_success for OCR pending stage; confirm new Work execution. Keep previous verified production unchanged until evidence.",
+          "merge_sha": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
+          "pr_merged": true,
+          "verified_head": "c447aa7587adeaa23292e43e985161423ac94815"
         }
       },
       "last": {
@@ -2360,10 +2363,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T00:39:49.638731+00:00",
-  "target": {
-    "pr": 110,
-    "head": "c447aa7587adeaa23292e43e985161423ac94815",
-    "base": "023c63c7831a8e26d4943a129a9d0c7050308722"
-  }
+  "started_at": null,
+  "target": null
 }
