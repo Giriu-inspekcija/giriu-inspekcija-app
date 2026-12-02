@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-ci-v411-provider-delay",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v411-merge-2026-12-02T19:42:21.983Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T19:42:21.983Z",
+  "phase": "merge-v411",
+  "target": "PR #124 -> main",
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
     "base": "d014415e88c660888b858cb6dc16b0833756bf63",
@@ -17,8 +17,8 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Read exact-head queued rerun results; no duplicate retry. Merge #124 only after four required checks succeed, then verify public build and live compact map UI.",
+    "intended_side_effects": "Squash merge exact tested PR #124 into unchanged main; allow existing Cloudflare deployment; verify main tree and release lock.",
+    "next": "Verify public assets and live compact map UI.",
     "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
     "pr": 124,
     "infra_retry": {
@@ -60,6 +60,37 @@
       "Regional-park WFS exact Intersects succeeded initially, later rejected current environment with HTTP 403; failures remain visible as incomplete checks.",
       "VDA draustiniai/rezervatai do not establish all municipality and park-interior coverage; no unverified field mappings added."
     ],
-    "issue_comment": null
+    "issue_comment": null,
+    "ci": [
+      {
+        "name": "static-checks",
+        "job": 143679819167,
+        "url": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46942247186/job/143679819167",
+        "conclusion": "success",
+        "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e"
+      },
+      {
+        "name": "local-attribution",
+        "job": 143696066569,
+        "url": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46942247157/job/143696066569",
+        "conclusion": "success",
+        "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e"
+      },
+      {
+        "name": "isolated-pilot",
+        "job": 143679820051,
+        "url": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46942247140/job/143679820051",
+        "conclusion": "success",
+        "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e"
+      },
+      {
+        "name": "restore-synthetic",
+        "job": 143696966222,
+        "url": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46942247207/job/143696966222",
+        "conclusion": "success",
+        "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e"
+      }
+    ],
+    "rollback": "d014415e88c660888b858cb6dc16b0833756bf63"
   }
 }
