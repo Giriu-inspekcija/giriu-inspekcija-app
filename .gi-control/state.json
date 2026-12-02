@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-  "mode": "manual",
-  "phase": "v407-deploy-verified-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v407-await-public-verification",
   "checkpoint": {
-    "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
+    "main": "657139e5836e9388274baeac51da0d0aef6b9a1b",
     "active_issue": 106,
     "primary_pr": 120,
     "primary_head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
@@ -15,7 +15,7 @@
     },
     "notes": "Current checkpoint intentionally excludes private deployment, receipt, account and financial metadata. Private incident and prior evidence are in the existing internal technical guide. Keep legacy agents paused and retain #30 NO-GO.",
     "current_work": {
-      "phase": "v407-deploy-verified-release",
+      "phase": "v407-await-public-verification",
       "release": "4.0.6",
       "public_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "public_run": 46907968335,
@@ -44,19 +44,20 @@
           "result": "success"
         }
       ],
-      "next": "Deploy reviewed adapter and merge exact verified candidate; then verify public release and live delivery.",
+      "next": "Verify the exact public release, then resume one reconciled existing delivery.",
       "no_go_30": true,
       "automatic_continuation": false,
-      "checked_at": "2026-12-02T15:37:43.895Z",
-      "intended_side_effects": "Reviewed worker deployment and PR #120 merge"
+      "checked_at": "2026-12-02T15:38:41.362Z",
+      "intended_side_effects": "none while public release check runs",
+      "merged_sha": "657139e5836e9388274baeac51da0d0aef6b9a1b"
     },
     "manual_work": {
-      "phase": "v407-deploy-verified-release",
+      "phase": "v407-await-public-verification",
       "production_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "live_version": "4.0.6",
       "pr": 120,
       "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
-      "next": "Verified release deployment"
+      "next": "Verify the exact public release, then resume one reconciled existing delivery."
     }
   },
   "recovery": {
@@ -71,6 +72,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T15:37:43.895Z",
-  "target": "PR #120 verified release"
+  "started_at": null,
+  "target": null
 }
