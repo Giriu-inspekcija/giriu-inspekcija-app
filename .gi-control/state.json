@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v407-await-one-browser-recheck",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v407-mobile-test-sync",
   "checkpoint": {
     "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
@@ -15,7 +15,7 @@
     },
     "notes": "Current checkpoint intentionally excludes private deployment, receipt, account and financial metadata. Private incident and prior evidence are in the existing internal technical guide. Keep legacy agents paused and retain #30 NO-GO.",
     "current_work": {
-      "phase": "v407-await-one-browser-recheck",
+      "phase": "v407-mobile-test-sync",
       "release": "4.0.6",
       "public_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "public_run": 46907968335,
@@ -43,8 +43,8 @@
       "next": "Diagnose exact browser failure, complete required checks, deploy reviewed worker and public patch, then verify existing authorized receipt delivery. Do not duplicate intake or OCR.",
       "no_go_30": true,
       "automatic_continuation": false,
-      "checked_at": "2026-12-02T15:26:12.185Z",
-      "intended_side_effects": "none while one browser recheck runs",
+      "checked_at": "2026-12-02T15:30:01.888Z",
+      "intended_side_effects": "Add a visible filter-transition wait to the existing Android browser test after reproduced stale-DOM menu/geometry failures. Preserve all assertions and production app logic.",
       "browser_recheck": {
         "run": 46912789878,
         "requested_attempt": 2,
@@ -73,6 +73,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T15:30:01.888Z",
+  "target": "PR120 existing browser test"
 }
