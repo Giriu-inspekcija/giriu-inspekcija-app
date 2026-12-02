@@ -36,3 +36,15 @@ Kartą per savaitę: įvykdyti testai, nepraėję scenarijai, atvirų aukštos s
 Kiekvienam PR vykdoma visa greitoji statinė ir vienetinių testų patikra. Juodraštyje, kuriame keičiasi tik dokumentacija arba sąraše aiškiai nurodyti žemėlapio ar prekės ženklo vienetiniai testai, integraciniai darbai rodomi kaip praleisti. Greitai vietinei pataisos patikrai galima paleisti konkretų failą, pvz. `node --test tests/compact-map-controls.test.mjs`. Pakeitus bet kokį bendrą įrankį, prieigos kontrolę, DB, originalų saugojimą ar nežinomą failą, vykdomi visi trys integraciniai darbai. Juodraščio apimtį parenka bazinės šakos klasifikatorius. Kai jo nėra, vykdoma visa patikra.
 
 Perkėlus PR iš juodraščio į peržiūrą, galutiniam integruotam kodui privalomi statiniai testai, naršyklės scenarijai, projektų priskyrimas ir izoliuotas atkūrimas. Prieš sujungimą reikia atverti darbų būsenas ir patikrinti galutinį SHA. Praleistas darbas nelaikomas įvykdytu testu. Esamos atsarginių kopijų patikros ir viešo diegimo patvirtinimas išlieka. Naršyklės darbo talpykloje saugomi tik nurodytos Playwright versijos dvejetainiai failai. Vietinė DB ir naršyklių profiliai kiekvieną kartą kuriami iš naujo.
+
+### 2026-12-02 pilnų patikrų matavimas
+
+Trukmės paimtos iš baigtų GitHub Actions darbų pradžios ir pabaigos laikų. Suma rodo visų keturių vykdytojų darbo sekundes, įskaitant pasiruošimą. Darbai vyksta lygiagrečiai. Faktinis platformos mokestis iš šių trukmių nenustatomas.
+
+| Tikrintas pakeitimas | Statinė | Naršyklės | Projektų teisės | Atkūrimas | Vykdytojų suma |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [#111 OCR leidimas](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46788045855) | 15 s | 238 s | 114 s | 182 s | 549 s |
+| [#112 riboto OCR patikros](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46799890418) | 7 s | 246 s | 395 s | 218 s | 866 s |
+| [#113 galutinis pakeitimas](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46801711382) | 12 s | 183 s | 119 s | 195 s | 509 s |
+
+Pirmas #113 bandymas per 20 minučių nebaigė siųstis „WebKit“ sistemos paketų iš EC2 veidrodžio. Po pakeitimo „Ubuntu“ pasirašyto archyvo naudojimas šioje vykdyklėje leido paruošti naršykles ir izoliuotą duomenų bazę per 79 s. Skirtingų vykdyklių tinklo sparta ir šakų turinys skiriasi, todėl šie matavimai nenustato garantuotos trukmės.
