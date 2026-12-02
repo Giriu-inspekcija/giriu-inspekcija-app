@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-corrected-stvk-ci",
+  "status": "locked",
+  "owner": "work-stvk-wms-20261202-01",
+  "mode": "manual",
+  "started_at": "2026-12-02T21:22:56.050Z",
+  "phase": "merge-stvk-v4014",
   "target": "#89 STVK buveinės",
   "checkpoint": {
     "main": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -19,16 +19,21 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": null,
-    "checks": [],
+    "intended_side_effects": "Merge PR 127 into main at verified head and allow existing Cloudflare deployment",
+    "checks": [
+      46972991197,
+      46972991177,
+      46972991054,
+      46972991333
+    ],
     "public_deployment": null,
     "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
     "live_source_result": "Varnikų reserve+national park+BAST+inventoried EB returned. Registered STVK habitat query incomplete; physical cause unconfirmed. Municipal and conservation-reserve positive live hits not yet established.",
     "issue_comment": null,
     "record_error": null,
     "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "next": "Wait for four CI checks on final head",
-    "previous_free_sha": "85084c504751a4f94108d530e1a225a4a8b6e099",
+    "next": "Merge at exact head and verify main tree",
+    "previous_free_sha": "26eb2291bdc81a8a9feaad29fd76a2ca0b3998ab",
     "attempts": {
       "staging": 2,
       "fixture_fixes": 1
