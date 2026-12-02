@@ -851,6 +851,10 @@ if __name__=='__main__':
 with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
     for engine in ((p.chromium,p.webkit) if p else ()):
         browser=engine.launch()
+        from travel_intake import check_travel_form
+        travel_page=browser.new_page()
+        check_travel_form(travel_page)
+        travel_page.close()
         page=browser.new_page()
         page.set_content('<main id="root"></main>')
         page.add_script_tag(path=str(JS))
