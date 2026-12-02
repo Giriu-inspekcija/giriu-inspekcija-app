@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v411-retry-2026-12-02T18:40:33.739Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T18:40:33.739Z",
-  "phase": "retry-infra-ci-v411",
-  "target": "PR #124 local-attribution attempt 2",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-ci-v411",
+  "target": null,
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
     "base": "d014415e88c660888b858cb6dc16b0833756bf63",
@@ -17,9 +17,15 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Retry only failed local-attribution job 143679819726 once after observed GHCR EOF/503 before tests.",
-    "next": "Verify exact-head CI results.",
+    "intended_side_effects": "none",
+    "next": "Wait for exact-head checks; no automatic retry loop.",
     "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
-    "pr": 124
+    "pr": 124,
+    "infra_retry": {
+      "job": 143679819726,
+      "run": 46942247157,
+      "reason": "GHCR EOF/503 before application tests",
+      "retry_count": 1
+    }
   }
 }
