@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "v410-public-confirmation",
-  "mode": "manual",
-  "started_at": "2026-12-02T22:19:08.350Z",
-  "phase": "record-public-confirmation",
-  "target": "#89",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "v410-public-verified",
+  "target": "PR #128",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
     "head": "21e42f8ecf21ef95c6f3575c41a972672a74ba51",
     "branch": "prep/feedback-ux-20261202-v4014",
     "pr": 128,
-    "release": "v4.1.0 merged",
+    "release": "4.1.0 live",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Record deployment result on #89",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success",
       "runs": [
@@ -34,7 +34,7 @@
     "files": 26,
     "verified": true,
     "error": null,
-    "next": "Verify public-deployment on merged main, then public UI",
+    "next": "Completed; authenticated user journeys verified on isolated stack",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -78,6 +78,7 @@
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
-    "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65"
+    "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46983502420"
   }
 }
