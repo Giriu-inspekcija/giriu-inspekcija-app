@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-20261202-ci62",
-  "mode": "manual",
-  "phase": "ci62-measure-candidate",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ci62-measure-candidate-await-ci",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2735,7 +2735,7 @@
         "side_effects": "staging GitHub branch and pull request only",
         "issue": 62
       },
-      "phase": "ocr-concurrency-acceptance",
+      "phase": "ci62-measure-candidate-await-ci",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46788792353,
@@ -2761,17 +2761,30 @@
           113
         ]
       },
-      "branch": "work/receipt-pilot-finite-20261202",
-      "head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
-      "pr": 112,
-      "issue": 106,
+      "branch": "work/ci-impact-62-20261202",
+      "head": "2edea83bbe4384cca0776905218d3890edb38efb",
+      "pr": 113,
+      "issue": 62,
       "error": null,
       "attempts": {
-        "push": 1
+        "publish": 1
       },
-      "next": "Inspect exact-head CI and release gates.",
-      "checked_at": "2026-12-02T02:55:25.724Z",
-      "actual_head": "32350e210a103e98410c569145457bd62aa6a415"
+      "next": "Await exact-head CI; verify actual deployment prerequisites before enabling.",
+      "checked_at": "2026-12-02T02:57:22.724Z",
+      "actual_head": "32350e210a103e98410c569145457bd62aa6a415",
+      "baseline_jobs": {
+        "browser": [
+          255,
+          238
+        ],
+        "attribution": [
+          113,
+          114
+        ]
+      },
+      "ocr_pr": 112,
+      "ocr_head": "32350e210a103e98410c569145457bd62aa6a415",
+      "production_sha": "433185dd9d4e020654267ddef9dcd0324852de6b"
     }
   },
   "recovery": {
@@ -2786,9 +2799,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T02:56:51.856Z",
-  "target": {
-    "issue": 62,
-    "branch": "work/ci-impact-62-20261202"
-  }
+  "started_at": null,
+  "target": null
 }
