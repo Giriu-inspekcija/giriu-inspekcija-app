@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-v4014-public-deployment",
+  "status": "locked",
+  "owner": "work-stvk-wms-20261202-01",
+  "mode": "manual",
+  "started_at": "2026-12-02T21:25:23.599Z",
+  "phase": "record-live-stvk-v4014",
   "target": "#89 STVK buveinės",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -19,7 +19,7 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": null,
+    "intended_side_effects": "Update #89 once with production and point evidence; release control",
     "checks": [
       46972991197,
       46972991177,
@@ -33,7 +33,7 @@
     "record_error": null,
     "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
     "next": "Wait for gi/public-deployment, then production point checks",
-    "previous_free_sha": "26eb2291bdc81a8a9feaad29fd76a2ca0b3998ab",
+    "previous_free_sha": "6dc763ef57280a959109ab8f51e1560da412f565",
     "attempts": {
       "staging": 2,
       "fixture_fixes": 1
