@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v412-publish-2026-12-02T20:07:42.525Z",
-  "mode": "manual",
-  "started_at": "2026-12-02T20:07:42.525Z",
-  "phase": "publish-v412",
-  "target": "work/v412-protection-coverage",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-ci-v412",
+  "target": null,
   "checkpoint": {
     "main": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
     "base": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
@@ -17,7 +17,10 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Publish seven verified source/test/version files on one isolated branch and open release PR. No production/DB/secret changes.",
-    "next": "Inspect four checks for exact new head; then merge and verify public/live coverage."
+    "intended_side_effects": "none",
+    "next": "Inspect exact-head four checks, then controlled merge/public deployment and live GIS acceptance.",
+    "head": "938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734",
+    "pr": 125,
+    "publication_error": null
   }
 }
