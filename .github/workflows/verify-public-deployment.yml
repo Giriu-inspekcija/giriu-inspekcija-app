@@ -43,8 +43,9 @@ jobs:
           paths = ("pilot/index.html", "pilot/app.js", "pilot/incident-location.js",
                    "pilot/team-thread.js", "pilot/deadlines.js", "pilot/document-export.js",
                    "pilot/sw.js", "pilot/manifest.webmanifest")
-          if (pathlib.Path('dist') / 'pilot/scoped-cases.js').is_file():
-              paths += ('pilot/scoped-cases.js',)
+          for optional in ('pilot/scoped-cases.js', 'pilot/team-hours.js', 'pilot/feedback-attachments.js'):
+              if (pathlib.Path('dist') / optional).is_file():
+                  paths += (optional,)
           expected = {p: hashlib.sha256((pathlib.Path('dist') / p).read_bytes()).hexdigest() for p in paths}
           deadline = time.monotonic() + 300
           while True:
@@ -83,3 +84,4 @@ jobs:
             state=failure; description="Public GI version not verified"
           fi
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state="$state" -f context=gi/public-deployment -f description="$description" -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+

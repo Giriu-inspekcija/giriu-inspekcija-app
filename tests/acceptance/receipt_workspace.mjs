@@ -561,7 +561,8 @@ test('runtime scopes a private original to its owner and resumes a lost Drive ac
   assert.equal(ops.filter(op=>op==='finish').length,1);
 });
 
-for (const short of [false,true]) test('production fuel runtime reconciles Drive and Sheets for '+(short?'a route note':'legacy kilometres'),async()=>{
+for (const mode of ['legacy','combined','separate']) test('production fuel runtime reconciles Drive and Sheets for '+mode+' route and purpose',async()=>{
+  const short=mode!=='legacy';
   const {deps,receipt,target,state,sheets,rows,history} = fuelFixture();
   const [projectId,ownerId,receiptId,journeyId,vehicleId,leaseId] = [1,2,3,4,5,6]
     .map(n=>`00000000-0000-4000-8000-00000000000${n}`);
@@ -573,7 +574,7 @@ for (const short of [false,true]) test('production fuel runtime reconciles Drive
     purpose:'=not a formula',receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
     size:receipt.size,sha256:receipt.sha256,storage_bucket:null,storage_object:null,
     original_base64:Buffer.from(await receipt.readOriginal()).toString('base64')};
-  if(short) job.travel={confirmed:true,travel_on:'2025-02-28',route:job.purpose};
+  if(short) job.travel={confirmed:true,travel_on:'2025-02-28',route:mode==='separate'?'Synthetic A via B and back':job.purpose};
   const allocations = new Map(), ops = [];
   let marker, terminal = false, approved = false;
   const runtime = ()=>createOriginalReceiptRuntime({crypto:webcrypto,routes:new Map([['fake-route',route]]),
@@ -637,7 +638,7 @@ for (const short of [false,true]) test('production fuel runtime reconciles Drive
   assert.equal(state.uploads,1);
   assert.equal(sheets.writes,1);
   assert.deepEqual(rows,[history,[{stringValue:'2025-02-28'},
-    {stringValue:short?job.purpose:'=not a formula · Synthetic A → B'},
+    {stringValue:mode==='separate'?job.purpose+' · '+job.travel.route:short?job.purpose:'=not a formula · Synthetic A → B'},
     short?undefined:{numberValue:42.75},{numberValue:16.5}]]);
 });
 
@@ -732,3 +733,4 @@ test('Receipt federation exchanges only the dedicated subject and scopes the fin
   await assert.rejects(token(),/Wrong receipt identity/);
   assert.equal(calls.length,1);
 });
+

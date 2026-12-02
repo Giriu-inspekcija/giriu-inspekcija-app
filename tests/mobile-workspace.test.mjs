@@ -38,8 +38,11 @@ test('feedback retry keeps id, verifies exact ownership and payload on duplicate
   const fn=app.slice(a,b);
   assert.match(fn,/if\(!currentUser\|\|!approved\(\)\|\|feedbackSending\)return/);
   assert.match(fn,/feedbackRetry\?\.signature!==signature/);
-  assert.match(fn,/insert\(\{id,reporter_id:owner,category,message\}\)/);
+  assert.match(fn,/const payload=\{id,reporter_id:owner,category,message\}/);
+  assert.match(fn,/client\.from\('gi_feedback'\)\.insert\(payload\)/);
+  assert.match(fn,/prior\.data\.attachment_path!==attachmentPath/);
   assert.match(fn,/result\.error\.code!=='23505'/);
   assert.match(fn,/prior\.data\.category!==category\|\|prior\.data\.message!==message/);
   assert.match(fn,/feedbackRetry=null;\s*form\.reset\(\)/);
 });
+

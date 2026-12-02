@@ -221,9 +221,48 @@
       if(!incidentLocation.isThreadView())incidentLocation.closeView();
     }})
     :{clear(){ $('realCasesSection')?.replaceChildren(); },gate:async()=>false,open:async()=>{},refresh:async()=>{}};
+  const teamHours=window.giTeamHours?.create&&$('teamHoursPanel')
+    ?window.giTeamHours.create({client,root:$('teamHoursPanel'),user:()=>currentUser,isStaff:staff})
+    :{open(){},refresh(){},invalidate(){},clear(){}};
   let signInFlight=null, feedbackSending=false, feedbackRetry=null, savedMapSeq=0;
+  const feedbackImages=window.giFeedbackAttachments;
+  let feedbackAttachmentAvailable=false,feedbackAttachmentOwner=null,feedbackImageSeq=0,feedbackSubmitEpoch=0;
+  function syncFeedbackImageFields(){
+    for(const formId of ['feedbackForm','quickFeedbackForm']){
+      const field=$(formId).querySelector('.feedback-image-field');
+      if(!field)continue;
+      const input=field.querySelector('input'),remove=field.querySelector('[data-feedback-image-clear]');
+      const selected=!!input.files?.length;
+      field.hidden=!feedbackAttachmentAvailable&&!selected;
+      input.disabled=!feedbackAttachmentAvailable||feedbackSending;
+      if(remove){remove.hidden=!selected;remove.disabled=feedbackSending;}
+    }
+  }
+  function clearFeedbackImage(){
+    feedbackImageSeq++;
+    if($('feedbackImageDialog')?.open)$('feedbackImageDialog').close();
+    $('feedbackImagePreview')?.removeAttribute('src');
+    if($('feedbackImagePreview'))$('feedbackImagePreview').hidden=true;
+    if($('feedbackImageStatus'))$('feedbackImageStatus').textContent='';
+  }
+  async function loadFeedbackImageCapability(actor){
+    if(!feedbackImages||feedbackAttachmentOwner===actor)return;
+    const status=await feedbackImages.checkAvailability(client,{isCurrent:()=>currentUser?.id===actor&&approved()});
+    if(currentUser?.id!==actor)return;
+    feedbackAttachmentAvailable=status.available;
+    // Recheck missing/unavailable capability on a later workspace refresh so an
+    // already-open client can discover the completed migration without sign-out.
+    feedbackAttachmentOwner=status.available?actor:null;
+    syncFeedbackImageFields();
+  }
+  const feedbackImageButton=path=>feedbackImages?.isPath(path)
+    ?'<button type="button" class="outline feedback-image-open" data-feedback-image="'+escapeHTML(path)+'">Rodyti paveikslėlį</button>':'';
   function showLoggedOut() {
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
+    teamHours.clear();
+    feedbackSubmitEpoch++;
+    clearFeedbackImage();feedbackAttachmentAvailable=false;feedbackAttachmentOwner=null;
+    $('feedbackForm').reset();$('quickFeedbackForm').reset();syncFeedbackImageFields();
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     clearOwnerLookup();selectedOwnerLabel=null;memberReturn=null;$('returnToMember').hidden=true;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
@@ -265,6 +304,9 @@
       $('workspace').hidden=true;
       savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
+      teamHours.clear();
+      clearFeedbackImage();
+      feedbackSubmitEpoch++;
       throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
     }
     if(state.data==='active')return true;
@@ -379,6 +421,8 @@
       if(!await checkAccessState())return false;
       await fetchProfile();
       if(currentUser?.id!==actor)return false;
+      if(!staff()){teamHours.clear();clearFeedbackImage();}
+      if(!approved())feedbackSubmitEpoch++;
       $('greeting').textContent = 'Darbo vieta';
       $('roleName').textContent = (profile.display_name?profile.display_name+' · ':'') + (roleNames[profile.role] || 'Laukia patvirtinimo') + (profile.volunteer_rank ? ' · '+({pradedantysis:'Pradedantysis',patyres:'Patyręs',vyriausias:'Vyriausias',regiono_vadas:'Regiono vadas'}[profile.volunteer_rank] || profile.volunteer_rank) : '');
       $('pendingView').hidden = approved();
@@ -468,9 +512,12 @@
         if(access.error)throw access.error;
         if(!access.error)memberAccessStates=Object.fromEntries((access.data||[]).map(x=>[x.user_id,x]));
       }
+      await loadFeedbackImageCapability(actor);
+      if(currentUser?.id!==actor)return false;
+      const attachmentField=feedbackAttachmentAvailable?',attachment_path':'';
       const [feedbackResult,queue,reminder]=await Promise.all([
-        client.from('gi_feedback').select('id,reporter_id,category,message,created_at').order('created_at',{ascending:false}).limit(60),
-        staff()?client.from('gi_feedback_review').select('id,reports,task_id,resolved_at,resolution,gi_feedback!example_id(category,message)').order('last_report_at',{ascending:false}).limit(60):Promise.resolve({data:[]}),
+        client.from('gi_feedback').select('id,reporter_id,category,message,created_at'+attachmentField).order('created_at',{ascending:false}).limit(60),
+        staff()?client.from('gi_feedback_review').select('id,reports,task_id,resolved_at,resolution,gi_feedback!example_id(category,message'+attachmentField+')').order('last_report_at',{ascending:false}).limit(60):Promise.resolve({data:[]}),
         client.rpc('gi_deadline_counts')
       ]);
       if(feedbackResult.error||queue.error||reminder.error)throw feedbackResult.error||queue.error||reminder.error;
@@ -539,6 +586,8 @@
       renderIncidents();
       renderPendingMembers();
       renderFeedback();
+      teamHours.invalidate();
+      if(activePanel==='time')void teamHours.open();
       $('workspace').hidden=false;
       restoreWorkspaceUi(uiState);thread.restore();
       if(activePanel==='realCases')await realCases.refresh();
@@ -546,6 +595,8 @@
       return true;
     } catch(error) {
       if(currentUser?.id!==actor)return false;
+      teamHours.clear();
+      clearFeedbackImage();
       if(expiredSession(error)){endExpiredSession();return false;}
       incidentLocation.closeView();
       recoverWorkspace(error);
@@ -564,6 +615,7 @@
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
     activePanel=name;
+    if(name==='time'&&!loading)void teamHours.open();
     $('quickFeedback').hidden=!approved();
     for(const panel of ['tasks','time','incidents','realCases','documents','team','feedback']){
       $(panel+'Section').hidden=panel!==name;
@@ -600,6 +652,45 @@
   $('quickFeedback').addEventListener('click',openQuickFeedback);
   $('threadQuickFeedback').addEventListener('click',openQuickFeedback);
   $('quickFeedbackClose').addEventListener('click',()=>$('quickFeedbackDialog').close());
+  $('feedbackImageClose')?.addEventListener('click',()=>$('feedbackImageDialog').close());
+  $('feedbackImageDialog')?.addEventListener('close',()=>{
+    if(!$('feedbackImageDialog').open)clearFeedbackImage();
+  });
+  $('feedbackImagePreview')?.addEventListener('error',()=>{
+    $('feedbackImagePreview').hidden=true;
+    $('feedbackImageStatus').textContent='Paveikslėlio nepavyko parodyti. Uždarykite ir bandykite dar kartą.';
+  });
+  async function showFeedbackImage(event){
+    const button=event.target.closest('[data-feedback-image]');
+    if(!button||!currentUser||!approved()||!feedbackImages)return;
+    const owner=currentUser.id,path=button.dataset.feedbackImage;
+    clearFeedbackImage();
+    const seq=++feedbackImageSeq;
+    const isCurrent=()=>currentUser?.id===owner&&approved()&&feedbackImageSeq===seq;
+    $('feedbackImageStatus').textContent='Atidaromas paveikslėlis…';
+    $('feedbackImageDialog').showModal();
+    try{
+      const url=await feedbackImages.signedUrl(client,path,{isCurrent});
+      if(!isCurrent())return;
+      $('feedbackImagePreview').src=url;$('feedbackImagePreview').hidden=false;
+      $('feedbackImageStatus').textContent='';
+    }catch(error){
+      if(isCurrent())$('feedbackImageStatus').textContent='Nepavyko atidaryti paveikslėlio. Patikrinkite ryšį ir bandykite dar kartą.';
+    }
+  }
+  $('feedbackQueue').addEventListener('click',showFeedbackImage);
+  $('feedbackList').addEventListener('click',showFeedbackImage);
+  for(const formId of ['feedbackForm','quickFeedbackForm']){
+    $(formId).addEventListener('change',event=>{
+      if(event.target.matches('input[name="screenshot"]'))syncFeedbackImageFields();
+    });
+    $(formId).addEventListener('click',event=>{
+      if(!event.target.closest('[data-feedback-image-clear]')||feedbackSending)return;
+      event.preventDefault();
+      $(formId).querySelector('input[name="screenshot"]').value='';
+      syncFeedbackImageFields();
+    });
+  }
 
   function updateNewTaskDestination(){
     const assigned=$('newTaskDestination').value==='assigned';
@@ -867,6 +958,7 @@
           .map(p=>'<article class="card"><b>'+escapeHTML(personName(p))+'</b>'+memberLink(p)+'</article>').join(''));
   }
   function renderFeedback() {
+    clearFeedbackImage();
     // The review list may update while the user is reading or editing a note.
     // Retain expanded rows and unsent task drafts across DOM replacement.
     const expandedQueue=new Set([...$('feedbackQueue').querySelectorAll('details[data-feedback-id][open]')]
@@ -891,6 +983,7 @@
         +'<span class="feedback-snippet">'+escapeHTML(preview)+'</span>'
         +'<span class="small">×'+Number(g.reports||1)+'</span></summary>'
         +'<p>'+escapeHTML(full)+'</p>'
+        +feedbackImageButton(g.gi_feedback?.attachment_path)
         +(g.resolved_at?'<p class="small">Sprendimas: '+escapeHTML(g.resolution||'Išspręsta')+'</p>':'<div class="actions">'
           +(g.task_id?'<span class="small">Užduotis '+escapeHTML(g.task_id.slice(0,8))+'</span>'
             :'<button type="button" class="outline" data-feedback-start="'+escapeHTML(g.id)+'">Sukurti užduotį</button>')
@@ -911,6 +1004,7 @@
         +'<span class="feedback-snippet">'+escapeHTML(preview)+'</span>'
         +'<span class="small">'+escapeHTML(new Date(item.created_at).toLocaleDateString('lt-LT'))+'</span></summary>'
         +'<p>'+escapeHTML(message)+'</p>'
+        +feedbackImageButton(item.attachment_path)
         +(staff()?'<p class="small">Pateikė: '+escapeHTML(who?personName(who):'Testuotojas')+'</p>':'')
         +'</details>';
     }).join(''):'<p class="small">Pastabų dar nėra.</p>';
@@ -1865,29 +1959,48 @@
     const message=origin?'['+origin+'] '+raw:raw;
     if(message.length>1500)return toast('Pastaba per ilga – sutrumpinkite tekstą.',true);
     const owner=currentUser.id,category=String(data.get('category')||'pasiulymas');
-    const signature=JSON.stringify([owner,category,message]);
-    if(feedbackRetry?.signature!==signature)feedbackRetry={signature,id:crypto.randomUUID()};
-    const id=feedbackRetry.id;
+    const epoch=feedbackSubmitEpoch;
+    const isCurrent=()=>currentUser?.id===owner&&approved()&&feedbackSubmitEpoch===epoch;
+    const selectedImage=form.querySelector('input[name="screenshot"]')?.files?.[0]||null;
     feedbackSending=true;
     const restore=busy(button,'Siunčiama…');
     const controls=[...form.querySelectorAll('input,select,textarea')].filter(el=>!el.disabled);
     controls.forEach(el=>el.disabled=true);
+    syncFeedbackImageFields();
     toast('Pastaba siunčiama…');
     try{
-      const send=()=>client.from('gi_feedback').insert({id,reporter_id:owner,category,message});
+      if(selectedImage&&!feedbackImages)throw Error('Paveikslėlio pridėjimas nepasiekiamas. Atnaujinkite programėlę.');
+      const prepared=selectedImage?await feedbackImages.prepare(selectedImage):null;
+      if(!isCurrent())return;
+      if(prepared&&!feedbackAttachmentAvailable){
+        const status=await feedbackImages.checkAvailability(client,{isCurrent});
+        if(!status.available)throw Error('Paveikslėlio pridėjimas šiuo metu nepasiekiamas. Paveikslėlis ir tekstas liko formoje.');
+        feedbackAttachmentAvailable=true;feedbackAttachmentOwner=owner;
+      }
+      const signature=JSON.stringify([owner,category,message,prepared?.signature||null]);
+      if(feedbackRetry?.signature!==signature)feedbackRetry={signature,id:crypto.randomUUID()};
+      const id=feedbackRetry.id;
+      const attachmentPath=await feedbackImages?.upload(client,{owner,id,prepared,isCurrent})||null;
+      if(!isCurrent())return;
+      const payload={id,reporter_id:owner,category,message};
+      if(attachmentPath)payload.attachment_path=attachmentPath;
+      const send=()=>client.from('gi_feedback').insert(payload);
       let result=await send();
+      if(!isCurrent())return;
       const transient=r=>[0,502,503,504].includes(r.status)||/failed to fetch|networkerror|load failed|fetch failed|timeout/i.test(r.error?.message||'');
-      if(result.error&&transient(result)&&navigator.onLine!==false&&currentUser?.id===owner){
+      if(result.error&&transient(result)&&navigator.onLine!==false&&isCurrent()){
         await new Promise(resolve=>setTimeout(resolve,400));
-        if(currentUser?.id!==owner)return;
+        if(!isCurrent())return;
         result=await send();
+        if(!isCurrent())return;
       }
       if(result.error){
         if(result.error.code!=='23505'&&!transient(result))throw result.error;
-        const prior=await client.from('gi_feedback').select('id,reporter_id,category,message').eq('id',id).eq('reporter_id',owner).maybeSingle();
-        if(prior.error||prior.data?.id!==id||prior.data.category!==category||prior.data.message!==message)throw result.error;
+        const prior=await client.from('gi_feedback').select('id,reporter_id,category,message'+(attachmentPath?',attachment_path':'')).eq('id',id).eq('reporter_id',owner).maybeSingle();
+        if(prior.error||prior.data?.id!==id||prior.data.category!==category||prior.data.message!==message
+          ||(attachmentPath&&prior.data.attachment_path!==attachmentPath))throw result.error;
       }
-      if(currentUser?.id!==owner)return;
+      if(!isCurrent())return;
       feedbackRetry=null;
       form.reset();
       if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
@@ -1895,8 +2008,8 @@
       toast('Pastaba išsiųsta. Ačiū, kad padedate tobulinti programėlę!');
       if(activePanel==='feedback'&&!mutationInFlight)await refreshWorkspace();
     }catch(error){
-      if(currentUser?.id===owner)toast('Nepavyko išsiųsti pastabos: '+(error?.message||'Patikrinkite ryšį.')+' Tekstas išsaugotas formoje.',true);
-    }finally{controls.forEach(el=>el.disabled=false);restore();feedbackSending=false;}
+      if(isCurrent())toast('Nepavyko išsiųsti pastabos: '+(error?.message||'Patikrinkite ryšį.')+' Tekstas išsaugotas formoje.',true);
+    }finally{controls.forEach(el=>el.disabled=false);restore();feedbackSending=false;syncFeedbackImageFields();}
   }
   $('feedbackForm').addEventListener('submit',event=>{
     event.preventDefault();
@@ -2680,3 +2793,4 @@
     notice('Nepavyko įkelti Supabase prisijungimo bibliotekos. Patikrink tinklą.',true);
   }
 })();
+

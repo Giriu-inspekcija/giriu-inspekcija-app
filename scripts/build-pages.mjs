@@ -15,6 +15,7 @@ const required=[
   'pilot/index.html','pilot/app.js','pilot/sw.js',
   'pilot/manifest.webmanifest','pilot/privatumas.html',
   'pilot/team-thread.js','pilot/scoped-cases.js','pilot/deadlines.js','pilot/document-export.js','pilot/incident-location.js',
+  'pilot/team-hours.js','pilot/feedback-attachments.js',
   'pilot/vendor/fflate-0.8.2.js','pilot/vendor/fflate-LICENSE.txt'
 ];
 const optional=['pilot/real-cases.html','pilot/real-cases.js'];
@@ -69,3 +70,4 @@ writeFileSync(join(output,'index.html'),`<!doctype html>
 </body></html>`);
 console.log('Cloudflare public bundle prepared in dist/ ('+
             (required.length+present.length+1)+' allowlisted files)');
+

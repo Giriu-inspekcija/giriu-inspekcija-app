@@ -293,7 +293,7 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
         if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true) throw new Error('Invalid fuel snapshot');
         const shortRoute = Object.hasOwn(travel,'route');
         const hasPlace = value => typeof value === 'string' && value.trim().length > 0;
-        if (shortRoute ? !hasPlace(travel.route) || travel.route !== job.purpose ||
+        if (shortRoute ? !hasPlace(travel.route) || travel.route.trim().length > 500 || /[\u0000-\u001f\u007f]/.test(travel.route) ||
             ['origin','destination','distance_m'].some(field => Object.hasOwn(travel,field))
           : !hasPlace(travel.origin) || !hasPlace(travel.destination)) throw new Error('Invalid fuel route');
         const metres = travel.distance_m;
@@ -309,7 +309,10 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
         await deliverFuelReceipt({...deps,
           loadFuelJourney:async (o,j) => o === owner && j === journeyId ? {id:j, ownerId:o,
             actualDate:travel.travel_on, purpose:job.purpose, route:shortRoute ? travel.route : `${travel.origin} → ${travel.destination}`,
-            routeIncludesPurpose:shortRoute,
+            // Legacy short-route records stored purpose and route in one field.
+            // New intake keeps them separate; retain both in the existing Sheets cell.
+            routeIncludesPurpose:shortRoute && typeof job.purpose === 'string'
+              && travel.route.trim() === job.purpose.trim(),
             actualKm:metres === undefined ? null : metres/1000, vehicleId:job.vehicle_id} : null,
           loadVerifiedVehicle:async (o,id) => o === owner && id === job.vehicle_id && await check()
             ? {id,ownerId:o,verified:true} : null,
@@ -342,3 +345,4 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
     }
   };
 }
+

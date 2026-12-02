@@ -1,6 +1,6 @@
 // Cache only public PWA shell. NEVER cache Supabase requests, user data or auth tokens.
-const CACHE='gi-pilot-shell-4.0.14-source';
-const ASSETS=['./','./index.html','./app.js','./team-thread.js','./scoped-cases.js','./incident-location.js','./deadlines.js','./document-export.js','./vendor/fflate-0.8.2.js','./manifest.webmanifest','../logo.png','../icon-192.png','../icon-512.png','../icon-192-maskable.png','../icon-512-maskable.png','../apple-touch-icon.png','../favicon-64.png'];
+const CACHE='gi-pilot-shell-4.1.0-source';
+const ASSETS=['./','./index.html','./app.js','./team-thread.js','./scoped-cases.js','./team-hours.js','./feedback-attachments.js','./incident-location.js','./deadlines.js','./document-export.js','./vendor/fflate-0.8.2.js','./manifest.webmanifest','../logo.png','../icon-192.png','../icon-512.png','../icon-192-maskable.png','../icon-512-maskable.png','../apple-touch-icon.png','../favicon-64.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));
 });
@@ -25,4 +25,5 @@ self.addEventListener('fetch',event=>{
     return response;
   }).catch(()=>caches.match(request)));
 });
+
 

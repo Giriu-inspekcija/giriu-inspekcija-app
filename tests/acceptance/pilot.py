@@ -389,5 +389,13 @@ if __name__=='__main__':
         rpc('gi_approve_volunteer',{'p_user':member_id},login(user))
         exercise_access_ui(user,PASSWORD,member_id,member_email)
 
+    # Reuse this disposable stack once for the additive image migration's SQL
+    # role matrix and real Storage HTTP contract. The retained synthetic image
+    # also becomes part of the existing encrypted backup/restore fixture.
+    from feedback_images import exercise_feedback_image_acceptance
+    exercise_feedback_image_acceptance(rest_base=REST,storage_base=BASE+'/storage/v1',
+                                      db_url=DB,anon_key=KEY,http=http,sql=sql,fixture=fixture)
+
     from real_case_core import exercise_real_case_core
     exercise_real_case_core(login(user))
+

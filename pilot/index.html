@@ -421,10 +421,50 @@ body.map-lock{overflow:hidden}
 .quick-owner{display:flex;gap:6px;align-items:center;margin:5px 0 8px}.quick-owner[hidden]{display:none}.quick-owner select{min-width:0;flex:1;width:auto;min-height:40px}.quick-owner button{flex:none;width:40px;min-height:40px;padding:0;font-size:20px}.quick-owner button[hidden]{display:none}
 .quick-owner{flex-wrap:wrap}.quick-owner details{order:3;flex-basis:100%}.quick-owner details summary{width:fit-content;cursor:pointer;font-size:13px}.quick-owner details button{width:auto;font-size:14px;padding:4px 8px;margin:2px}.member-work-link,.thread-back{width:auto;min-height:36px;font-size:13px;padding:6px 10px}.thread-related ul{padding-left:1.25rem;margin:6px 0}.thread-related li{margin:5px 0}.permit-compact-preview{display:block;font-size:12px;font-weight:500;color:#293e33;line-height:1.45}.permit-compact-preview:empty{display:none}
 .task-lifecycle-bar{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;margin:4px 0}.task-lifecycle-bar button{width:auto;min-height:36px;padding:5px 10px;font-size:13px}.task-lifecycle-bar button[hidden]{display:none}.task-lifecycle-bar button[aria-pressed=true]{color:#fff;background:#205742}.task-archive-x{margin-left:auto;flex:0 0 36px;width:36px;min-height:36px;font-size:21px;line-height:1;padding:0}.task-select-label{display:flex;align-items:center;justify-content:center;margin-left:auto;min-width:36px;min-height:36px}.task-select-label input{width:20px;height:20px;margin:0}.tag.cancelled{background:#eee;color:#555}
+/* Compact feedback improvements; isolated from map styling. */
+#teamHoursPanel .small,.expense-filters .small,.expense-item .small,.feedback-image-field .small{font-size:.875rem}
+#teamHoursPanel .field{font-size:.875rem}
+.team-hours-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.team-hours-heading h3{margin:0;font-size:1.05rem}
+.team-hours-heading button,.team-hours-filters button,.expense-filters button{min-height:44px;font-size:.875rem}
+.team-hours-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.team-hours-filters .field{flex:1 1 155px;margin:0;font-size:.875rem}
+.team-hours-filters input{min-height:44px}
+.team-hours-status{margin:12px 0;font-size:.9375rem;font-weight:600;line-height:1.5}
+.team-hours-person,.expense-item{padding:0;margin:8px 0;border:1px solid var(--line);border-radius:11px;background:#fff;overflow:hidden}
+.team-hours-person>summary,.expense-item>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:48px;padding:12px;list-style:none;cursor:pointer}
+.team-hours-person>summary::-webkit-details-marker,.expense-item>summary::-webkit-details-marker{display:none}
+.team-hours-person>summary::after,.expense-item>summary::after{content:'⌄';margin-left:auto;font-size:1.15rem;line-height:1}
+.team-hours-person[open]>summary::after,.expense-item[open]>summary::after{content:'⌃'}
+.team-hours-name{font-weight:700;flex:1 1 145px;overflow-wrap:anywhere}
+.team-hours-person-total{font-size:.875rem;flex:1 1 185px;line-height:1.45}
+.team-hours-entries{padding:0 12px;margin:0;list-style:none}
+.team-hours-entries>li{padding:10px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:.9375rem}
+.team-hours-person>p{padding:0 12px 8px;font-size:.875rem}
+.team-hours-entry-head{display:flex;justify-content:space-between;gap:12px;margin-bottom:3px;font-size:.875rem}
+.team-hours-note{white-space:pre-wrap;margin:6px 0 0;color:#425c4b}
+.expense-filters{margin:10px 0 12px}.expense-filters .field{font-size:.875rem}
+.expense-date-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.expense-item>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px}
+.expense-item>summary::after{grid-column:2;grid-row:1/4;align-self:center}
+.expense-item-heading{display:flex;align-items:baseline;gap:8px;min-width:0;grid-column:1}
+.expense-item-purpose{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:1rem}
+.expense-item-amount{font-weight:750;white-space:nowrap;font-size:1rem}
+.expense-item-meta,.expense-item-state{grid-column:1;min-width:0;overflow-wrap:anywhere;font-size:.875rem;line-height:1.45;color:#526b5c}
+.expense-item-meta{display:flex;flex-wrap:wrap;gap:2px 8px}
+.expense-item-body{padding:0 12px 12px;border-top:1px solid var(--line)}
+.expense-item-body p{margin:8px 0}.receipt-scan-controls{padding:10px;border:1px solid var(--line);border-radius:10px;margin:10px 0}
+.feedback-image-field{font-size:.875rem}.feedback-image-field input[type=file]{font-size:.875rem;padding:10px}
+.feedback-image-hint{margin:0;font-size:.875rem;font-weight:400}
+.feedback-image-dialog{width:min(94vw,52rem);max-height:92dvh}
+.feedback-image-dialog img{display:block;width:auto;max-width:100%;height:auto;max-height:72dvh;margin:12px auto;object-fit:contain}
+.feedback-image-dialog .thread-top{align-items:flex-start}.feedback-image-dialog h2{margin:0}
+.feedback-image-dialog button{min-height:44px}.feedback-image-open{min-height:44px;margin:4px 0;font-size:.875rem}
+@media(max-width:540px){.team-hours-filters .field{order:-1;flex-basis:100%}.team-hours-filters button{flex:1 1 auto;padding-inline:8px}.team-hours-person>summary{gap:4px 8px}.team-hours-name{flex-basis:calc(100% - 25px)}.team-hours-person-total{order:2;flex-basis:100%}.team-hours-person>summary::after{order:1}.expense-item-purpose{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.expense-item-heading{align-items:flex-start}.feedback-image-dialog{padding:14px}}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.0.14</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -610,6 +650,7 @@ body.map-lock{overflow:hidden}
     </form></details>
     <details class="card" id="timeHistoryPanel"><summary><b>Mano ankstesni laiko įrašai</b></summary>
       <div id="workLogsList"></div></details>
+    <section id="teamHoursPanel" class="card" aria-label="Savanorių savaitės valandos" hidden></section>
     <details id="staffTimePanel" class="review-panel" hidden><summary><b>Koordinatoriaus peržiūra · <span id="reviewCount" class="tag"></span> laiko įrašų</b></summary>
       <div id="staffTimeLogs"></div>
       <details><summary><b>Patvirtintų valandų ataskaita</b></summary>
@@ -792,6 +833,7 @@ body.map-lock{overflow:hidden}
     <p class="small" id="feedbackContext" aria-live="polite">Skiltis: Pastabos</p>
     <label class="field">Pastabos tipas<select name="category"><option value="klaida">Neveikia / klaida</option><option value="pasiulymas">Siūlau pagerinti</option><option value="klausimas">Klausimas</option></select></label>
     <label class="field">Kas nutiko arba ką siūlai?<textarea name="message" minlength="5" maxlength="1500" required placeholder="Pvz., spaudžiant „Išsaugoti“ niekas nepasikeitė. Tikėjausi..."></textarea></label>
+    <div class="feedback-image-field" hidden><label class="field">Paveikslėlis (nebūtina)<input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" disabled></label><div class="actions"><span class="feedback-image-hint">JPG, PNG arba WebP · iki 5 MB</span><button type="button" class="outline" data-feedback-image-clear hidden>Pašalinti paveikslėlį</button></div></div>
     <button type="submit">Pateikti pastabą</button>
    </form>
    <p class="small">Nerašyk asmens duomenų. Pastaba nepublikuojama viešai.</p>
@@ -839,13 +881,20 @@ body.map-lock{overflow:hidden}
    <option value="klaida">Neveikia / klaida</option><option value="pasiulymas">Pasiūlymas</option><option value="klausimas">Klausimas</option>
   </select></label>
   <label class="field">Trumpai aprašykite<textarea name="message" required minlength="5" maxlength="1400" rows="4" placeholder="Kas neveikia arba kaip būtų patogiau?"></textarea></label>
+  <div class="feedback-image-field" hidden><label class="field">Paveikslėlis (nebūtina)<input name="screenshot" type="file" accept="image/jpeg,image/png,image/webp" disabled></label><div class="actions"><span class="feedback-image-hint">JPG, PNG arba WebP · iki 5 MB</span><button type="button" class="outline" data-feedback-image-clear hidden>Pašalinti paveikslėlį</button></div></div>
   <button type="submit" id="quickFeedbackSend">Išsiųsti pastabą</button>
   <p class="small">Pastabą matys tik jūsų paskyra ir GI koordinatoriai. Neįrašykite asmens duomenų.</p>
  </form>
 </dialog>
 <script defer src="./team-thread.js"></script>
+<dialog id="feedbackImageDialog" class="feedback-image-dialog" aria-labelledby="feedbackImageTitle">
+ <div class="thread-top"><h2 id="feedbackImageTitle">Pastabos paveikslėlis</h2><button type="button" class="outline" id="feedbackImageClose">Uždaryti</button></div>
+ <p id="feedbackImageStatus" role="status" class="small"></p><img id="feedbackImagePreview" alt="Prie pastabos pridėtas paveikslėlis" referrerpolicy="no-referrer" hidden>
+</dialog>
 <script defer src="./incident-location.js"></script>
 <script defer src="./scoped-cases.js"></script>
+<script defer src="./team-hours.js"></script>
+<script defer src="./feedback-attachments.js"></script>
 <script defer src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator) {
@@ -853,4 +902,5 @@ if('serviceWorker' in navigator) {
 }
 </script>
 </body></html>
+
 
