@@ -947,7 +947,9 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       travel.append(node('legend','Kelionės duomenys'));
       form.insertBefore(delivery,submit);
       const deliveryField=(parent,title,input)=>{
-        const label=node('label',title,{className:'field'});label.append(input);parent.append(label);return input;
+        const label=node('label',title,{className:'field'});
+        if(input.tagName==='SELECT')input.setAttribute('aria-label',title);
+        label.append(input);parent.append(label);return input;
       };
       const kind=deliveryField(delivery,'Kvito kategorija',node('select'));
       kind.append(node('option','Ne kuro išlaidos',{value:'non_fuel'}),node('option','Kuro išlaidos',{value:'fuel'}));
@@ -1038,7 +1040,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             vehicleIds.add(row.vehicle_id);vehicle.append(node('option',row.label,{value:row.vehicle_id}));
           }
           vehicle.disabled=!vehicleIds.size;
-          vehicleStatus.textContent=vehicleIds.size?'':'Kuro čekių kelionės lapas dar nesusietas. Kreipkitės į administratorių.';
+          vehicleStatus.textContent=vehicleIds.size?'':'Šiam projektui neturite aktyvios transporto priemonės. Paprašykite administratoriaus patikrinti automobilio ir kelionės lapo susiejimus.';
         }catch{if(current())vehicleStatus.textContent='Nepavyko įkelti transporto priemonių. Pasirinkite kvito kategoriją iš naujo.';}
       }
       const journey=deliveryField(travel,'Patvirtinta kelionė',node('select'));
@@ -1062,7 +1064,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       journey.addEventListener('change',()=>applyJourney(journeys.get(journey.value)??null));
       async function loadJourneys(seq,target){
         const current=()=>active()&&seq===vehicleLoad&&project.value===target&&!travel.hidden;
-        if(!current()||moreJourneys.disabled)return;
+        if(!current()||!vehicleIds.size||moreJourneys.disabled)return;
         moreJourneys.disabled=true;journeyStatus.textContent='Įkeliamos patvirtintos kelionės…';
         try{
           const page=await rpc('gi_real_workspace_receipt_journeys',{p_project:target,
@@ -1094,10 +1096,15 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         const target=project.value,pending=loadVehicles(),seq=vehicleLoad;
         void pending.then(()=>loadJourneys(seq,target));
       };
-      project.addEventListener('change',()=>{receiptConfirm.checked=false;syncVehicles();});
+      project.addEventListener('change',()=>{
+        // A hand-entered trip belongs to the project in which it was entered.
+        for(const input of [day,origin,destination,distance])input.value='';
+        if(kind.value==='fuel')purpose.value='';
+        receiptConfirm.checked=false;syncVehicles();
+      });
       kind.addEventListener('change',syncVehicles);
       receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;});
-      for(const input of [day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
+      for(const input of [purpose,day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
       vehicle.addEventListener('change',()=>{confirm.checked=false;});
       form.addEventListener('reset',()=>queueMicrotask(syncVehicles));
       submit.disabled=true;
