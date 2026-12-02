@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-pwa-live-await-scoped-ocr-configuration",
+  "status": "held",
+  "owner": "manual-v402-ocr-20261202-public-config-01",
+  "mode": "manual",
+  "phase": "v402-runtime-safe-configuration",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2555,6 +2555,17 @@
           "effect": "Record observed public build success and precise Supabase Dashboard sign-in blocker only; no application, DB, secrets, budget or automation mutation. A genuine deployment event has started Work run 4cf10022-f0a0-832c-b42e-7a9cee379425; preserve existing single coordinator.",
           "final_action": "User signs into prepared Supabase tab to continue approved OCR configuration.",
           "completed_at": "2026-12-02 01:40:49 UTC"
+        },
+        "runtime_config_transaction": {
+          "owner": "manual-v402-ocr-20261202-public-config-01",
+          "started_at": "2026-12-02 01:49:31 UTC",
+          "production": true,
+          "expected_main": "433185dd9d4e020654267ddef9dcd0324852de6b",
+          "edge_version": 1,
+          "edge_sha256": "e816fd369b31829d12df0573ec60c174b617726b21b8e6b3fb1b248b739c40ef",
+          "intended_effect": "Use authenticated Supabase Dashboard to add only RECEIPT_SCAN_SUPABASE_PUBLISHABLE_KEY using existing enabled default publishable key and RECEIPT_SCAN_ENABLED=false. No provider key/model, spending, API calls, new permissions, existing secret replacement or schema changes. Verify saved names/digests then release.",
+          "preflight": "User returned browser control; Supabase project confirmed. No RECEIPT_SCAN_* custom secrets currently exist. OpenAI API dashboard requires separate sign-in; current provider project, credit and finite spend boundary unverified.",
+          "rollback": "Keep RECEIPT_SCAN_ENABLED=false; preserve all other secrets and quota ledger."
         }
       },
       "last": {
@@ -2665,6 +2676,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02 01:49:31 UTC",
+  "target": {
+    "pr": 111,
+    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
+  }
 }
