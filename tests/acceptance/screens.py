@@ -288,7 +288,7 @@ def test_phone_permits(page):
     import re
     from urllib.parse import parse_qs, urlsplit
 
-    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt|services\.stvk\.lt)/')
     layer='/lkmp_data/FeatureServer/0'
     admin_layers={
         '/vtpsi_vmt_valst_reiksmes_miskai/MapServer/1/query':[
@@ -309,8 +309,6 @@ def test_phone_permits(page):
             {'id':'0210700009002','pavadinimas':'Sintetinis parko draustinis','gkodas':'nz5','reiksme':3}],
         'kpfz_rezervatai':[
             {'id':'0110000009003','pavadinimas':'Sintetinis parko rezervatas','gkodas':'nz4','reiksme':2}],
-        'eb_buveines':[
-            {'id':'1400000090001','pavadinimas':'Registruota sintetinė buveinė','buv_kodas':'9010','buv_tipas':6,'rusis':None}],
     }
     long_type='SintetinisDokumentoTipas'*3
     rows=[
@@ -341,6 +339,11 @@ def test_phone_permits(page):
                     if url.path.endswith(path):
                         payload={'features':[{'attributes':row} for row in attributes]}
                         break
+        elif url.hostname=='services.stvk.lt':
+            assert parse_qs(url.query)['QUERY_LAYERS']==['eb_buveines']
+            payload={'type':'FeatureCollection','features':[{'type':'Feature','geometry':None,'properties':{
+                'Pavadinimas (užpildomas automatiškai)':'Registruota sintetinė buveinė',
+                'Rūšis':'NULL','Steigimo tikslas':'Išsaugoti gerą būklę'}}]}
         elif url.hostname=='services6.arcgis.com':
             if url.path.endswith(layer):
                 payload={'fields':[{'name':'galioja_nuo','alias':'Galioja nuo'},
@@ -398,6 +401,8 @@ def test_phone_permits(page):
     registered=protection.locator('.forest-protection-line').filter(has_text='Registruota sintetinė buveinė')
     inventoried=protection.locator('.forest-protection-line').filter(has_text='Vakarų taiga')
     expect(registered.locator('strong')).to_have_text('STVK buveinė')
+    expect(registered).to_contain_text('Tikslas: Išsaugoti gerą būklę')
+    expect(registered).not_to_contain_text('NULL')
     expect(inventoried.locator('strong')).to_have_text('Inventorizuota EB buveinė')
     protection_summary.click()
     expect(protection_preview).to_be_visible()
@@ -831,7 +836,7 @@ def test_forms(page):
 
     # Exercise point clearing separately so the saved-map fixture above stays intact.
     import re
-    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt)/')
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt|services\.stvk\.lt)/')
     def mock_gis(route):
         headers={'access-control-allow-origin':'*'}
         if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:

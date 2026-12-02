@@ -67,9 +67,7 @@ window.giIncidentLocation=function(){
     {kind:'biosphere_polygon',label:'Biosferos poligonas',url:stvkRoot+'0/query',fields:'pavadinimas'},
     {kind:'kmb',label:'KMB',url:kmbQuery,fields:'KMB_kod,KMB_tip_kod,pot_KMB_tip_kod'},
     {kind:'eb',label:'Inventorizuota EB buveinė',url:ebQuery,fields:'BIGISDBAnketos.BuveinesTipas'},
-    // The published schema alone does not establish this layer's physical WFS
-    // property selection. Read its returned public attributes without guessing.
-    {kind:'stvk_habitat',label:'STVK buveinė',preview:'STVK buveinės',url:stvkWfsQuery,format:'wfs',layer:'eb_buveines',maxFeatures:100}
+    {kind:'stvk_habitat',label:'STVK buveinė',preview:'STVK buveinės',format:'wms',url:'https://services.stvk.lt/wms/stvk',layer:'eb_buveines',maxFeatures:100}
   ];
   function attribute(row,...keys){
     const entries=Object.entries(row||{});
@@ -180,30 +178,39 @@ window.giIncidentLocation=function(){
       const label=attribute(row,'KMB_tip_pav','tip_pav','tipo_pav');
       return [code,label,potential&&'Potenciali KMB '+potential,num&&'Nr. '+num].filter(Boolean).join(' · ')||'Buveinės tipas nepateiktas';
     }
-    if(kind==='eb'||kind==='stvk_habitat'){
+    if(kind==='stvk_habitat'){
+      const field=key=>{
+        const value=attribute(row,key);
+        return /^(null|-)$/i.test(value)?'':value;
+      };
+      const name=field('Pavadinimas (užpildomas automatiškai)')||field('Buveinės kodas');
+      const group=field('Buveinės tipas (užpildomas automatiškai, pagal įvestą rūšį arba kodą)');
+      const species=field('Rūšis'),goal=field('Steigimo tikslas');
+      if(!name&&!group&&!species)return '';
+      return [name||group,species&&'Rūšis: '+species,goal&&'Tikslas: '+goal].filter(Boolean).join(' · ');
+    }
+    if(kind==='eb'){
       const raw=attribute(row,'BIGISDBAnketos.BuveinesTipas','buv_kodas','buveines_kodas','buveine','buv_kod','kodas','habitatcode');
       const names={'9010':['9010*','Vakarų taiga'],'9020':['9020*','Plačialapių ir mišrūs miškai'],'9050':['9050','Žolių turtingi eglynai'],'9060':['9060','Spygliuočių miškai ant ozų'],'9070':['9070','Medžiais apaugusios ganyklos'],'9080':['9080*','Pelkėti lapuočių miškai'],'9160':['9160','Skroblynai'],'9180':['9180*','Griovų ir šlaitų miškai'],'9190':['9190','Sausieji ąžuolynai'],'91D0':['91D0*','Pelkiniai miškai'],'91E0':['91E0*','Aliuviniai miškai'],'91F0':['91F0','Paupių guobynai'],'91T0':['91T0','Kerpšiliai']};
       const mapped=names[raw.toUpperCase().replace(/\*$/,'')];
       const code=mapped?.[0]||raw;
       const type=attribute(row,'buv_pav','buveines_pavadinimas','buveines_tipas','pavadinimas')||mapped?.[1]||'';
       const parts=[code,type&&type!==code?type:''].filter(Boolean);
-      if(kind==='stvk_habitat'){
-        // Published STVK cls_37 labels; rusis is a classifier code, not a name.
-        const groups={1:'Atodangų ir olų buveinės',2:'Augalų buveinės',3:'Bestuburių gyvūnų buveinės',4:'Gėlųjų vandenų buveinės',5:'Jūros buveinės',6:'Miškų buveinės',7:'Pajūrio ir žemyninių smėlynų buveinės',8:'Pelkių buveinės',9:'Pievų buveinės',10:'Viržynai ir kadagynai',11:'Žinduolių buveinės',12:'Žuvų ir nėgių buveinės',13:'Varliagyvių ir roplių buveinės',14:'Paukščių sankaupų buveinės',15:'Perinčių paukščių buveinės',16:'Bestuburių gyvūnų buveinės',17:'Augalų buveinės'};
-        const group=attribute(row,'buv_tipas'),species=attribute(row,'rusis');
-        if(group)parts.push(groups[Number(group)]||'Buveinių grupės kodas '+group);
-        if(species)parts.push('Rūšies kodas '+species);
-        if(!parts.length){const id=attribute(row,'id');if(id)parts.push('STVK objektas '+id);}
-      }
       return parts.join(' · ')||'Buveinės kodas nepateiktas';
     }
     return name||'Pavadinimas nepateiktas';
   }
   function paintProtection(results){
     const list=el('forestProtectionList'),warning=el('forestProtectionStatus'),summary=el('forestProtectionSummary'),details=el('forestProtectionDetails');
-    const lines=[],failed=[];
+    const lines=[],failed=[],incomplete=[];
     for(const [def,result] of results){
-      if(result.status!=='fulfilled'){failed.push(def.label);continue;}
+      if(def.kind==='stvk_habitat'){
+        const count=result.value?.length;
+        const status=result.reason||(!count?'Šiame taške registruotų buveinių nerasta.':'Šiame taške rasta objektų: '+count+'.');
+        setInfo('forestHabitatSourceStatus',status);
+      }
+      if(result.status==='rejected'){failed.push(def.label);continue;}
+      if(result.status==='partial')incomplete.push(def.label);
       for(const value of new Set(result.value.map(row=>protectionText(def.kind,row)))){
         const label=def.kind==='kmb'&&value.startsWith('Potenciali KMB')?'pKMB':def.label;
         lines.push({label,preview:def.preview||label,value});
@@ -215,13 +222,16 @@ window.giIncidentLocation=function(){
       const detail=document.createElement('span');detail.textContent=value;
       line.append(title,detail);return line;
     }));
-    details.hidden=!lines.length&&!failed.length;
+    details.hidden=!lines.length&&!failed.length&&!incomplete.length;
     summary.textContent=lines.length?'Teritorijos ir buveinės ('+lines.length+')':'Teritorijų patikra';
-    warning.hidden=!failed.length;warning.textContent=failed.length?'Nepavyko patikrinti: '+failed.join(', ')+'.':'';
+    const messages=[];
+    if(failed.length)messages.push('Nepavyko patikrinti: '+failed.join(', ')+'.');
+    if(incomplete.length)messages.push('Nepilni duomenys: '+incomplete.join(', ')+'.');
+    warning.hidden=!messages.length;warning.textContent=messages.join(' ');
     const preview=[...new Set(lines.map(x=>x.preview))];
-    if(failed.length)preview.push('Patikra nepilna');
+    if(messages.length)preview.push('Patikra nepilna');
     el('forestProtectionPreview').textContent=preview.join(' · ');
-    el('forestProtectionPreview').hidden=!lines.length&&!failed.length;
+    el('forestProtectionPreview').hidden=!lines.length&&!messages.length;
   }
   async function loadProtection(p,controller,key){
     const results=await Promise.all(protectionDefs.map(async def=>{
@@ -230,7 +240,11 @@ window.giIncidentLocation=function(){
       if(controller.signal.aborted)abort();
       const timer=setTimeout(abort,12000);
       try{return [def,{status:'fulfilled',value:await queryProtection(def,p,source.signal)}];}
-      catch{return [def,{status:'rejected'}];}
+      catch(error){
+        const reason=source.signal.aborted?'Pasiekta 12 s laukimo riba.':error.sourceDetail||'Tinklo arba naršyklės prieigos klaida.';
+        if(error.partialRows)return [def,{status:'partial',reason,value:error.partialRows}];
+        return [def,{status:'rejected',reason}];
+      }
       finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort);}
     }));
     if(infoKey!==key||controller.signal.aborted)return;
@@ -267,7 +281,43 @@ window.giIncidentLocation=function(){
     if(def.fields)params.set('propertyName',def.fields);
     return def.url+'?'+params;
   }
+  function habitatInfoUrl(def,[lat,lon]){
+    // CRS:84 uses longitude first. The middle pixel is exactly the selected point.
+    const delta=0.000015;
+    const bbox=[lon-delta,lat-delta,lon+delta,lat+delta].map(v=>v.toFixed(7)).join(',');
+    const params=new URLSearchParams({SERVICE:'WMS',VERSION:'1.3.0',REQUEST:'GetFeatureInfo',
+      LAYERS:def.layer,QUERY_LAYERS:def.layer,STYLES:'',CRS:'CRS:84',BBOX:bbox,
+      WIDTH:'3',HEIGHT:'3',I:'1',J:'1',FORMAT:'image/png',INFO_FORMAT:'application/geo+json',
+      FEATURE_COUNT:String(def.maxFeatures+1),FI_POLYGON_TOLERANCE:'0',WITH_GEOMETRY:'TRUE'});
+    return def.url+'?'+params;
+  }
+  async function queryRegisteredHabitats(def,p,signal){
+    const start=Date.now();
+    const response=await fetch(habitatInfoUrl(def,p),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+    const body=await response.text();
+    const mime=(response.headers.get('content-type')||'').split(';')[0].trim();
+    // Only show protocol metadata and a recognised OGC exception code. Never show raw server text.
+    const failure=(reason,rows)=>{
+      const type=/^[a-z0-9.+-]+\/[a-z0-9.+-]+$/i.test(mime)?mime:'tipas nenurodytas';
+      const recognized=body.slice(0,4096).match(/(?:exceptionCode|code)=["'](LayerNotQueryable|LayerNotDefined|InvalidParameterValue|MissingParameterValue|InvalidFormat|InvalidCRS|OperationNotSupported|NoApplicableCode)["']/i);
+      const detail=reason+' (HTTP '+response.status+', '+type+', '+(Date.now()-start)+' ms'+(recognized?', '+recognized[1]:'')+').';
+      return Object.assign(new Error(detail),{sourceDetail:detail,partialRows:rows});
+    };
+    if(!response.ok)throw failure('Šaltinis atmetė užklausą');
+    let data;
+    try{data=JSON.parse(body);}catch{throw failure('Šaltinis nepateikė GeoJSON');}
+    if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw failure('Neatpažintas šaltinio atsakymas');
+    const rows=[];
+    for(const f of data.features.slice(0,def.maxFeatures)){
+      if(f?.type==='Feature'&&protectionText('stvk_habitat',f.properties||{}))rows.push(f.properties);
+    }
+    if(rows.length!==data.features.length||Number(data.numberMatched)>rows.length||Number(data.totalFeatures)>rows.length){
+      throw failure('Šaltinis pateikė nepilnus duomenis',rows);
+    }
+    return rows;
+  }
   async function queryProtection(def,p,signal){
+    if(def.format==='wms')return queryRegisteredHabitats(def,p,signal);
     if(def.format!=='wfs')return queryAt(def.url,p,def.fields,signal);
     const r=await fetch(wfsPointQueryUrl(def,p),{signal,credentials:'omit',referrerPolicy:'no-referrer'});
     if(!r.ok)throw Error('HTTP '+r.status);
@@ -459,6 +509,7 @@ window.giIncidentLocation=function(){
     clearRegionContacts();
     infoDetails.open=false;el('forestMainDetails').open=false;el('forestCopyStatus').textContent='';el('forestProtectionDetails').open=false;el('forestProtectionDetails').hidden=false;
     el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=false;setInfo('forestProtectionStatus','Tikrinama…');
+    setInfo('forestHabitatSourceStatus','Tikrinama…');
     setInfo('forestProtectionSummary','Teritorijos ir buveinės');
     el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinama…');
     setInfo('forestInfoTitle',title);setInfo('forestInfoCoords',format(p));
@@ -1118,7 +1169,7 @@ window.giIncidentLocation=function(){
     if(!viewer)return;
     const saved=viewer;viewer=null;cancelInfo();inspected=null;inspectMode=false;
     closeMap();cancelInfo();infoCard.hidden=true;
-    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestCompactAdmin','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict','forestProtectionPreview','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
+    for(const id of ['forestInfoCoords','forestInfoTitle','forestCompactFacts','forestCompactAdmin','forestInfoGroup','forestInfoAge','forestInfoSpecies','forestInfoParcel','forestInfoState','forestInfoRegion','forestInfoDistrict','forestProtectionPreview','forestHabitatSourceStatus','forestCopyStatus','forestPermitPreview'])el(id).textContent='';
     clearRegionContacts();
     el('forestProtectionList').replaceChildren();el('forestPermitList').replaceChildren();permitRows=[];
     mapHome.insertBefore(panel,el('forestInfoOutside'));
