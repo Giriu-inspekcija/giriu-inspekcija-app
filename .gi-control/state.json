@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-ci-v410",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v410-vmu-2026-12-02T16-47-45-512Z-release",
+  "mode": "manual",
+  "started_at": "2026-12-02T17:02:54.517Z",
+  "phase": "merge-v410",
+  "target": "PR #123 → main",
   "checkpoint": {
     "main": "f970b838fd429b5863293d47bab71add2b539e05",
     "base": "f970b838fd429b5863293d47bab71add2b539e05",
@@ -17,11 +17,18 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Observe exact-head CI after one bounded event recovery; no further reopen loop.",
+    "intended_side_effects": "Merge tested PR 123 into main; existing Cloudflare/public verification workflows deploy the UI. No database or access changes.",
+    "next": "Verify exact published main tree and live map card.",
     "head": "194f41ee55359769fdbec989565ec5b0513e2b76",
     "pr": 123,
     "pr_state": "open",
-    "ci_reopen_attempted": true
+    "ci_reopen_attempted": true,
+    "checks": [
+      46929983654,
+      46929983806,
+      46929984008,
+      46929983749
+    ],
+    "rollback": "f970b838fd429b5863293d47bab71add2b539e05"
   }
 }
