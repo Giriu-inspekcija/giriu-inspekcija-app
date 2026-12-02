@@ -26,6 +26,8 @@ def exercise_receipt_storage_info_paths(*, project, receipt_id, object_name, oth
     recovery = 'gi_real_receipt_recovery_read_allowed'
     info = ('/object/info/authenticated/gi-real-receipts/',
             '/storage/v1/object/info/authenticated/gi-real-receipts/')
+    legacy_info = ('/object/info/gi-real-receipts/',
+                   '/storage/v1/object/info/gi-real-receipts/')
     commands = ['BEGIN;']
 
     def check(helper, actor, path, allowed, label, *, method='GET',
@@ -71,6 +73,24 @@ RESET ROLE;
             check(recovery, 'recovery', path, False, 'recovery non-GET info allowed',
                   method=method, request_lease=lease)
 
+    # Storage uses this authenticated legacy info path for supabase-js download().
+    # It remains unavailable to the recovery reader, whose explicit route differs.
+    for prefix in legacy_info:
+        path = prefix + object_name
+        check(ordinary, 'owner', path, True, 'owner legacy info GET denied')
+        check(ordinary, 'reviewer', path, True, 'reviewer legacy info GET denied')
+        check(ordinary, 'outsider', path, False, 'outsider legacy info GET allowed')
+        check(ordinary, 'recovery', path, False, 'recovery identity inherited ordinary legacy access',
+              request_lease=lease)
+        check(ordinary, 'owner', path, False, 'legacy request/object mismatch allowed',
+              target=other_object)
+        check(recovery, 'recovery', path, False, 'recovery legacy info GET allowed',
+              request_lease=lease)
+        for method in ('POST', 'HEAD'):
+            check(ordinary, 'owner', path, False, 'ordinary non-GET legacy info allowed', method=method)
+            check(recovery, 'recovery', path, False, 'recovery non-GET legacy info allowed',
+                  method=method, request_lease=lease)
+
     for prefix in ('/object/authenticated/gi-real-receipts/',
                    '/storage/v1/object/authenticated/gi-real-receipts/'):
         check(ordinary, 'owner', prefix + object_name, True, 'existing owner GET denied')
@@ -79,12 +99,12 @@ RESET ROLE;
 
     for prefix in ('/object/', '/storage/v1/object/'):
         for suffix in ('list/gi-real-receipts', 'sign/gi-real-receipts/' + object_name,
-                       'info/gi-real-receipts/' + object_name):
+                       'info/public/gi-real-receipts/' + object_name):
             for method in ('GET', 'POST'):
                 check(ordinary, 'owner', prefix + suffix, False,
-                      'ordinary listing/signing/unauthenticated-info allowed', method=method)
+                      'ordinary listing/signing/public-info allowed', method=method)
                 check(recovery, 'recovery', prefix + suffix, False,
-                      'recovery listing/signing/unauthenticated-info allowed',
+                      'recovery listing/signing/public-info allowed',
                       method=method, request_lease=lease)
 
     delivery = f"project_id={literal(project)} AND receipt_id={literal(receipt_id)}"
@@ -111,8 +131,10 @@ RESET ROLE;
     )
     for label, mutation, denied in mutations:
         commands.extend(['SAVEPOINT policy_state;', mutation + ';'])
-        for prefix in info:
+        for prefix in info + legacy_info:
             for helper, actor in denied:
+                if prefix in legacy_info and helper == recovery:
+                    continue  # Recovery legacy info is always denied, including the baseline.
                 check(helper, actor, prefix + object_name, False, label + ' allowed info GET',
                       request_lease=lease if helper == recovery else None)
         commands.extend(['ROLLBACK TO SAVEPOINT policy_state;', 'RELEASE SAVEPOINT policy_state;'])
@@ -123,8 +145,11 @@ RESET ROLE;
         check(ordinary, 'reviewer', prefix + object_name, True, 'reviewer fixture not restored')
         check(recovery, 'recovery', prefix + object_name, True, 'recovery fixture not restored',
               request_lease=lease)
+    for prefix in legacy_info:
+        check(ordinary, 'owner', prefix + object_name, True, 'legacy owner fixture not restored')
+        check(ordinary, 'reviewer', prefix + object_name, True, 'legacy reviewer fixture not restored')
     commands.append('ROLLBACK;')
     sql('\n'.join(commands))
-    print('PASS receipt Storage policy: authenticated-info GET, owner/reviewer scope, '
+    print('PASS receipt Storage policy: authenticated-info GET, legacy owner/reviewer info GET, '
           'exact live lease and target, denied methods/paths, revoked grants and suspended owner',
           flush=True)
