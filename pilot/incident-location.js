@@ -67,7 +67,9 @@ window.giIncidentLocation=function(){
     {kind:'biosphere_polygon',label:'Biosferos poligonas',url:stvkRoot+'0/query',fields:'pavadinimas'},
     {kind:'kmb',label:'KMB',url:kmbQuery,fields:'KMB_kod,KMB_tip_kod,pot_KMB_tip_kod'},
     {kind:'eb',label:'Inventorizuota EB buveinė',url:ebQuery,fields:'BIGISDBAnketos.BuveinesTipas'},
-    {kind:'stvk_habitat',label:'STVK buveinė',preview:'STVK buveinės',url:stvkWfsQuery,format:'wfs',layer:'eb_buveines',fields:'id,pavadinimas,buv_kodas,buv_tipas,rusis',maxFeatures:100}
+    // The published schema alone does not establish this layer's physical WFS
+    // property selection. Read its returned public attributes without guessing.
+    {kind:'stvk_habitat',label:'STVK buveinė',preview:'STVK buveinės',url:stvkWfsQuery,format:'wfs',layer:'eb_buveines',maxFeatures:100}
   ];
   function attribute(row,...keys){
     const entries=Object.entries(row||{});
@@ -223,8 +225,13 @@ window.giIncidentLocation=function(){
   }
   async function loadProtection(p,controller,key){
     const results=await Promise.all(protectionDefs.map(async def=>{
-      try{return [def,{status:'fulfilled',value:await queryProtection(def,p,controller.signal)}];}
+      const source=new AbortController(),abort=()=>source.abort();
+      controller.signal.addEventListener('abort',abort,{once:true});
+      if(controller.signal.aborted)abort();
+      const timer=setTimeout(abort,12000);
+      try{return [def,{status:'fulfilled',value:await queryProtection(def,p,source.signal)}];}
       catch{return [def,{status:'rejected'}];}
+      finally{clearTimeout(timer);controller.signal.removeEventListener('abort',abort);}
     }));
     if(infoKey!==key||controller.signal.aborted)return;
     paintProtection(results);
@@ -256,7 +263,9 @@ window.giIncidentLocation=function(){
   function wfsPointQueryUrl(def,p){
     // EPSG:4326 URN in WFS 1.1 uses latitude, longitude (not the ArcGIS order).
     const filter='<ogc:Filter xmlns:ogc="http://www.opengis.net/ogc" xmlns:gml="http://www.opengis.net/gml"><ogc:Intersects><ogc:PropertyName>geometry</ogc:PropertyName><gml:Point srsName="urn:ogc:def:crs:EPSG::4326"><gml:pos>'+p[0]+' '+p[1]+'</gml:pos></gml:Point></ogc:Intersects></ogc:Filter>';
-    return def.url+'?'+new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:def.layer,outputFormat:'application/json',propertyName:def.fields,maxFeatures:String(def.maxFeatures||20),filter});
+    const params=new URLSearchParams({service:'WFS',version:'1.1.0',request:'GetFeature',typeName:def.layer,outputFormat:'application/json',maxFeatures:String(def.maxFeatures||20),filter});
+    if(def.fields)params.set('propertyName',def.fields);
+    return def.url+'?'+params;
   }
   async function queryProtection(def,p,signal){
     if(def.format!=='wfs')return queryAt(def.url,p,def.fields,signal);
@@ -449,7 +458,7 @@ window.giIncidentLocation=function(){
     cancelInfo();infoKey=key;infoPoint=[...p];infoCard.hidden=false;
     clearRegionContacts();
     infoDetails.open=false;el('forestMainDetails').open=false;el('forestCopyStatus').textContent='';el('forestProtectionDetails').open=false;el('forestProtectionDetails').hidden=false;
-    el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=true;
+    el('forestProtectionList').replaceChildren();el('forestProtectionStatus').hidden=false;setInfo('forestProtectionStatus','Tikrinama…');
     setInfo('forestProtectionSummary','Teritorijos ir buveinės');
     el('forestProtectionPreview').hidden=false;setInfo('forestProtectionPreview','Tikrinama…');
     setInfo('forestInfoTitle',title);setInfo('forestInfoCoords',format(p));

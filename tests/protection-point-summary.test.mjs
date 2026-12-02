@@ -44,7 +44,7 @@ test('STVK layers use exact WFS intersection, declared fields and GeoJSON proper
   await c.query(def,[54.646,24.974],signal);
   assert.equal(request.url.searchParams.get('typeName'),layer);
   assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<ogc:PropertyName>geometry<\/ogc:PropertyName>.*<gml:pos>54\.646 24\.974<\/gml:pos>/);
-  assert.equal(request.url.searchParams.get('propertyName'),layer==='eb_buveines'?'id,pavadinimas,buv_kodas,buv_tipas,rusis':'id,pavadinimas,gkodas,reiksme');
+  assert.equal(request.url.searchParams.get('propertyName'),layer==='eb_buveines'?null:'id,pavadinimas,gkodas,reiksme');
   assert.equal(request.url.searchParams.get('maxFeatures'),layer==='eb_buveines'?'100':'20');
   assert.equal(request.options.signal,signal);
  }
@@ -58,6 +58,33 @@ test('STVK layers use exact WFS intersection, declared fields and GeoJSON proper
  await assert.rejects(c.query(park,[55.27,25.77]),/incomplete/);
  c.fetch=async()=>({ok:true,json:async()=>({features:[{}],numberMatched:1})});
  await assert.rejects(c.query(park,[55.27,25.77]),/properties missing/);
+});
+test('one stalled GIS source finishes as incomplete without hiding successful results or leaking stale points',async()=>{
+ const timers=new Map();let sequence=0,painted=null;
+ const c={AbortController,infoKey:'current',protectionDefs:[{kind:'ok'},{kind:'slow'}],
+  setTimeout:(fn,delay)=>{assert.equal(delay,12000);timers.set(++sequence,fn);return sequence;},
+  clearTimeout:id=>timers.delete(id),paintProtection:results=>{painted=results;},
+  queryProtection:async(def,p,signal)=>{
+   if(def.kind==='ok')return [{pavadinimas:'Gautas draustinis'}];
+   return new Promise((resolve,reject)=>{
+    if(signal.aborted)reject(new Error('aborted'));
+    else signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});
+   });
+  }};
+ vm.runInNewContext(js.slice(js.indexOf('  async function loadProtection('),js.indexOf('  const groupDefs='))+';this.load=loadProtection;',c);
+ const controller=new AbortController(),work=c.load([54.646,24.974],controller,'current');
+ await Promise.resolve();
+ for(const fire of [...timers.values()])fire();
+ await work;
+ assert.equal(controller.signal.aborted,false);
+ assert.equal(painted[0][1].status,'fulfilled');
+ assert.equal(painted[0][1].value[0].pavadinimas,'Gautas draustinis');
+ assert.equal(painted[1][1].status,'rejected');
+ assert.equal(timers.size,0);
+ painted=null;
+ const previous=new AbortController(),stale=c.load([54.646,24.974],previous,'current');
+ previous.abort();await stale;
+ assert.equal(painted,null);assert.equal(timers.size,0);
 });
 test('official STVK, KMB and EB polygon point sources are browser accessible', {skip:process.env.GITHUB_HEAD_REF!=='feature/protection-point-summary',timeout:90000},async()=>{
  const stvk='https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/';
