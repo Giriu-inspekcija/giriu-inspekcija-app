@@ -1,17 +1,17 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-  "mode": "manual",
-  "phase": "v406-authorized-exact-head-merge",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v406-merged-await-public-verification",
   "checkpoint": {
-    "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
+    "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
     "primary_pr": 118,
     "stacked_pr": null,
     "notes": "v4.0.5 main 4bd3c130 deployed and live OCR verified. PR118 v4.0.6 exact head 239a75af has 4/4 successful checks. Reviewed compatible receipt-workspace worker prepared; DB migration and public v4.0.6 wait on explicit release restore gate.",
     "lock_test": "manual claim accepted; competing stale auto claim returned error; actual head confirmed manual",
-    "next": "Complete narrow rollback-only new route/replay DB probe, then merge exact tested PR118 and verify public release.",
+    "next": "Verify public deployment for the new full main SHA; then signed-in UI acceptance. Keep lock free while deployment runs.",
     "primary_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
     "stacked_head": null,
     "runs": [
@@ -2731,7 +2731,7 @@
         "phase": "v406-await-explicit-restore-gate-decision",
         "side_effects": "none pending; awaiting explicit restore gate decision"
       },
-      "phase": "v406-function-migrated-verified",
+      "phase": "v406-merged-await-public-verification",
       "base": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "release111_ci": "4/4 success at 5344a852",
       "public_run": 46892760226,
@@ -2765,7 +2765,7 @@
       "attempts": {
         "push": 1
       },
-      "next": "Complete narrow rollback-only new route/replay DB probe, then merge exact tested PR118 and verify public release.",
+      "next": "Verify public deployment for the new full main SHA; then signed-in UI acceptance. Keep lock free while deployment runs.",
       "checked_at": "2026-12-02T13:56:35.374Z",
       "actual_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
       "baseline_jobs": {
@@ -2881,7 +2881,8 @@
           "hosted_migration": {
             "name": "gi_fuel_route_note",
             "version": "20261202145017"
-          }
+          },
+          "merge_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104"
         }
       },
       "primary_head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2889,7 +2890,7 @@
     },
     "current_work": {
       "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
-      "phase": "v406-authorized-exact-head-merge",
+      "phase": "v406-merged-await-public-verification",
       "authorization": "Owner explicitly authorized proceeding with v4.0.6 using existing encrypted backup, prior real restore evidence and exact successful candidate checks; repeat real restore not required for this release. Preserve #30, current budget and rollback. Approval received in current direct conversation.",
       "main": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06",
       "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
@@ -2920,10 +2921,10 @@
       "edge_version": 11,
       "edge_digest": "47e25afb61b8b0bc5a0c7b2cc7c1563988cb2914ba167de370dcd77c00d1ef74",
       "worker_source_verified": true,
-      "finished_at": "2026-12-02T14:50:21.582Z",
+      "finished_at": "2026-12-02T14:53:44.371Z",
       "database_migration_applied": true,
       "public_release": "4.0.5",
-      "next": "Complete narrow rollback-only new route/replay DB probe, then merge exact tested PR118 and verify public release.",
+      "next": "Verify public deployment for the new full main SHA; then signed-in UI acceptance. Keep lock free while deployment runs.",
       "error": null,
       "completed": [
         "independent exact-head code review",
@@ -2966,7 +2967,9 @@
         ],
         "committed_test_rows": 0,
         "scope": "authenticated DB context; not signed HTTP auth or live Sheets"
-      }
+      },
+      "merge_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
+      "merged_pr": 118
     }
   },
   "recovery": {
@@ -2981,10 +2984,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T14:52:13.190Z",
-  "target": {
-    "pr": 118,
-    "head": "239a75afe1f5656a8ba750a40e900c9065a1d521",
-    "base": "4bd3c130cbb0ba1513fe0a3364efed5c18fc1d06"
-  }
+  "started_at": null,
+  "target": null
 }
