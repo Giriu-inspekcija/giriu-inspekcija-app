@@ -101,6 +101,8 @@
 
   const TASK_PAGE_SIZE = 50;
   let taskCursor = null, hasMoreTasks = false, taskFilter = 'all', memberSearchTerm = '';
+  let ownerLookupRevision=0, ownerLookupTimer=null, selectedOwnerLabel=null;
+  let memberReturn=null;
 
   let nomination=null, projectDefaults=null;
   let refreshFinished=Promise.resolve();
@@ -223,6 +225,7 @@
   function showLoggedOut() {
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
+    clearOwnerLookup();selectedOwnerLabel=null;memberReturn=null;$('returnToMember').hidden=true;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
@@ -407,6 +410,7 @@
       $('tasksHeading').textContent = staff() ? 'Organizacijos užduotys' : 'Mano užduotys';
       $('taskFilterPanel').hidden = !approved();
       $('taskQuickOwnerWrap').hidden=!staff();
+      if(!staff()){clearOwnerLookup();selectedOwnerLabel=null;memberReturn=null;$('returnToMember').hidden=true;}
       $('memberSearchPanel').hidden = !staff();
 
       if(!approved()) return true;
@@ -479,10 +483,14 @@
       const ownerSelect=$('taskOwnerFilter');
       ownerSelect.innerHTML='<option value="">Visi vykdytojai</option><option value="mine">Tik mano darbai</option>'
         +members.filter(m=>m.id!==currentUser.id && m.role!=='pending').sort((a,b)=>personName(a).localeCompare(personName(b),'lt')).map(m=>'<option value="'+escapeHTML(m.id)+'">'+escapeHTML(personName(m))+'</option>').join('');
-      if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))ownerSelect.add(new Option('Pasirinktas vykdytojas',ownerFilter));
+      if(ownerFilter && ![...ownerSelect.options].some(o=>o.value===ownerFilter))
+        ownerSelect.add(new Option(selectedOwnerLabel?.id===ownerFilter?selectedOwnerLabel.name:'Pasirinktas vykdytojas',ownerFilter));
       ownerSelect.value=ownerFilter;
-      $('taskQuickOwner').innerHTML=ownerSelect.innerHTML;$('taskQuickOwner').value=ownerFilter;
-      $('taskClearOwner').hidden=!ownerFilter;
+      const quickOwner=$('taskQuickOwner');
+      quickOwner.innerHTML=ownerSelect.innerHTML;
+      quickOwner.add(new Option('Nepaskirta','unassigned'),quickOwner.options[2]||null);
+      quickOwner.value=ownerFilter||(taskFilter==='unassigned'?'unassigned':'');
+      $('taskClearOwner').hidden=!quickOwner.value;
       const logFields='id,task_id,volunteer_id,minutes,note,activity_title,review_status,review_note,created_at,work_date,project_label,general_activity,worker:gi_profiles!volunteer_id(display_name),job:gi_tasks!task_id(title)';
       // Fetch unrelated workspace datasets together. A slow view should not make
       // every other view wait for another network round-trip.
@@ -553,6 +561,7 @@
     if(activePanel==='realCases'&&name!=='realCases')realCases.clear();
     if(name==='documents'&&!canWriteDocuments())name='tasks';
     if(name==='team'&&!staff())name='tasks';
+    if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
     activePanel=name;
     $('quickFeedback').hidden=!approved();
@@ -805,8 +814,10 @@
       +(admin()&&memberEmails[p.id]?.verified===false
         ?'<button class="outline" type="button" data-purge-invalid="'+escapeHTML(p.id)+'">Išvalyti klaidingą adresą</button>':'')
       +'</article>').join('');
+    const memberLink=p=>'<button type="button" class="outline member-work-link" data-member-work="'+escapeHTML(p.id)+'">Darbai ir terminai ↗</button>';
     const candidateRows=candidates.map(p=>'<article class="card">'+person(p)
       +'<p class="small">Kandidatas – tik specialiai pažymėtos demonstracinės užduotys.</p>'
+      +(admin()?'':memberLink(p))
       +'<button type="button" data-promote-candidate="'+escapeHTML(p.id)+'">Patvirtinti kaip savanorį</button>'
       +'</article>').join('');
     const projectForm=p=>{
@@ -824,7 +835,7 @@
       return '<article class="card">'+person(p)
         +'<p class="small">Dabartinis vaidmuo: '+escapeHTML(roleNames[p.role]||p.role)
         +(p.volunteer_rank?' · '+escapeHTML(rankNames[p.volunteer_rank]||p.volunteer_rank):'')+'</p>'
-        +'<button type="button" class="outline member-work-link" data-member-work="'+id+'">Darbai ir terminai ↗</button>'
+        +memberLink(p)
         +(memberAccessStates?.[p.id]&&p.role!=='admin'&&(memberAccessStates[p.id].suspended||((p.registration_state||'active')==='active'&&['candidate','volunteer','coordinator'].includes(p.role)))
           ?'<div class="actions"><span class="small">'+(memberAccessStates[p.id].suspended?'Prieiga sustabdyta':'Prieiga aktyvi')+'</span><button class="outline" type="button" data-account-access="'+id+'">'+(memberAccessStates[p.id].suspended?'Atkurti prieigą':'Sustabdyti prieigą')+'</button></div>':'')
         +(p.id===nomination?'<button type="button" data-appoint-reviewer="'+id+'">Suteikti valandų tvirtinimo teisę</button>':'')
@@ -851,7 +862,9 @@
       +(candidateRows||'<p class="small">Patvirtintų kandidatų nėra.</p>')
       +(admin()?'<hr><h3>Vaidmenys ir papildomos teisės</h3>'
         +'<p class="small">Laipsnis nesuteikia dokumentų prieigos. Registracijos atmetimas nėra „Supabase“ paskyros ištrynimas.</p>'
-        +(managed||'<p class="small">Nėra valdomų narių.</p>'):'');
+        +(managed||'<p class="small">Nėra valdomų narių.</p>'):
+        '<hr><h3>Narių darbai</h3>'+others.filter(p=>['volunteer','coordinator','admin'].includes(p.role)&&p.registration_state==='active')
+          .map(p=>'<article class="card"><b>'+escapeHTML(personName(p))+'</b>'+memberLink(p)+'</article>').join(''));
   }
   function renderFeedback() {
     // The review list may update while the user is reading or editing a note.
@@ -1680,14 +1693,78 @@
     const actor=currentUser?.id;
     if(loading)await refreshFinished;
     if(currentUser?.id!==actor||!staff())return;
-    resetLifecycleSelection();ownerFilter=choice;taskFilter='all';searchText='';dueFilter='all';taskCursor=null;tasks=[];
-    $('taskSearchForm').reset();$('taskOwnerFilter').value=choice;$('taskStatusFilter').value='all';
+    if(navigate&&activePanel==='team'){
+      const source=[...$('pendingMembers').querySelectorAll('[data-member-work]')].find(el=>el.dataset.memberWork===choice);
+      memberReturn={actor,id:choice,taskFilter,ownerFilter,searchText,dueFilter,memberSearchTerm,
+        top:source?.getBoundingClientRect().top,scroll:window.scrollY};
+      $('returnToMember').hidden=false;
+    }
+    clearOwnerLookup();
+    resetLifecycleSelection();
+    ownerFilter=choice==='unassigned'?'':choice;
+    taskFilter=choice==='unassigned'?'unassigned':'all';
+    searchText='';dueFilter='all';taskCursor=null;tasks=[];
+    $('taskSearchForm').reset();$('taskOwnerFilter').value=ownerFilter;$('taskStatusFilter').value=taskFilter;
     if(navigate)openPanel('tasks');
     await refreshWorkspace();
     if(navigate)$('tasksHeading').scrollIntoView({block:'start'});
   }
+  function clearOwnerLookup(){
+    ++ownerLookupRevision;clearTimeout(ownerLookupTimer);
+    $('ownerLookup').open=false;$('ownerLookupName').value='';
+    $('ownerLookupResults').replaceChildren();$('ownerLookupStatus').textContent='';
+  }
+  $('ownerLookup').addEventListener('toggle',()=>{
+    if(!$('ownerLookup').open)clearOwnerLookup();
+  });
+  $('ownerLookupName').addEventListener('input',()=>{
+    const revision=++ownerLookupRevision,actor=currentUser?.id;
+    clearTimeout(ownerLookupTimer);
+    const results=$('ownerLookupResults'),status=$('ownerLookupStatus');
+    results.replaceChildren();status.textContent='';
+    const term=$('ownerLookupName').value.trim().replace(/[\\%_*]/g,'');
+    if(!staff()||term.length<2)return;
+    status.textContent='Ieškoma…';
+    const current=()=>revision===ownerLookupRevision&&actor===currentUser?.id&&staff()&&$('ownerLookup').open;
+    ownerLookupTimer=setTimeout(async()=>{
+      if(!current())return;
+      try{
+        const {data,error}=await client.from('gi_profiles').select('id,display_name')
+          .neq('role','pending').ilike('display_name','%'+term+'%').order('display_name').order('id').limit(26);
+        if(!current())return;
+        if(error)throw error;
+        for(const member of data.slice(0,25)){
+          const button=document.createElement('button');button.type='button';button.className='outline';
+          button.textContent=personName(member);
+          button.addEventListener('click',()=>{
+            if(!current())return;
+            selectedOwnerLabel={id:member.id,name:button.textContent};
+            chooseTaskOwner(member.id);
+          });
+          results.append(button);
+        }
+        status.textContent=data.length>25?'Rodomi pirmi 25. Patikslinkite vardą.':data.length?'':'Vykdytojų nerasta.';
+      }catch{if(current())status.textContent='Paieška nepavyko. Pakartokite paiešką.';}
+    },250);
+  });
   $('taskQuickOwner').addEventListener('change',event=>chooseTaskOwner(event.target.value));
   $('taskClearOwner').addEventListener('click',()=>chooseTaskOwner(''));
+  $('returnToMember').addEventListener('click',async()=>{
+    if(loading)await refreshFinished;
+    const saved=memberReturn;
+    if(!saved||!staff()||currentUser?.id!==saved.actor)return;
+    ({taskFilter,ownerFilter,searchText,dueFilter,memberSearchTerm}=saved);
+    taskCursor=null;tasks=[];resetLifecycleSelection();
+    $('taskStatusFilter').value=taskFilter;$('taskSearch').value=searchText;
+    $('taskDueFilter').value=dueFilter;$('memberSearch').value=memberSearchTerm;
+    openPanel('team');
+    if(!await refreshWorkspace()||currentUser?.id!==saved.actor||!staff()||activePanel!=='team')return;
+    const source=[...$('pendingMembers').querySelectorAll('[data-member-work]')].find(el=>el.dataset.memberWork===saved.id);
+    if(source&&Number.isFinite(saved.top)){
+      source.focus({preventScroll:true});
+      window.scrollBy(0,source.getBoundingClientRect().top-saved.top);
+    }else window.scrollTo(0,saved.scroll);
+  });
   $('taskSearchForm').addEventListener('submit',event=>{
     event.preventDefault();
     if(!approved()||loading)return;
