@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-ocr-20261202-handoff-01",
-  "mode": "manual",
-  "phase": "v402-record-verified-publication",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-pwa-live-await-scoped-ocr-configuration",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2552,7 +2552,8 @@
         "handoff_transaction": {
           "owner": "manual-v402-ocr-20261202-handoff-01",
           "effect": "Record observed public build success and precise Supabase Dashboard sign-in blocker only; no application, DB, secrets, budget or automation mutation. A genuine deployment event has started Work run 4cf10022-f0a0-832c-b42e-7a9cee379425; preserve existing single coordinator.",
-          "final_action": "User signs into prepared Supabase tab to continue approved OCR configuration."
+          "final_action": "User signs into prepared Supabase tab to continue approved OCR configuration.",
+          "completed_at": "2026-12-02 01:40:49 UTC"
         }
       },
       "last": {
@@ -2649,9 +2650,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 01:40:26 UTC",
-  "target": {
-    "pr": 111,
-    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
-  }
+  "started_at": null,
+  "target": null
 }
