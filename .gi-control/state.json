@@ -1,33 +1,23 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "complete",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v411-map-2026-12-02T18-34-14-762Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T18:34:37.557Z",
+  "phase": "publish-v411",
+  "target": "work/v411-compact-map",
   "checkpoint": {
     "main": "d014415e88c660888b858cb6dc16b0833756bf63",
-    "base": "f970b838fd429b5863293d47bab71add2b539e05",
-    "branch": "work/v410-vmu-forestry-contacts",
-    "head": "194f41ee55359769fdbec989565ec5b0513e2b76",
-    "pr": 123,
-    "release": "4.0.10",
-    "public_run": 46931092608,
-    "checks": [
-      46929983654,
-      46929983806,
-      46929984008,
-      46929983749
-    ],
+    "base": "d014415e88c660888b858cb6dc16b0833756bf63",
+    "branch": "work/v411-compact-map",
+    "release": "4.0.11",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Requested VMU map card improvement is deployed and live-verified; await the next user-requested task.",
-    "issue_comment": 7352897143
+    "intended_side_effects": "Publish isolated seven-file map UI/GIS PR; no production mutation.",
+    "next": "Verify four exact-head gates, then deploy compact map UI and confirm live."
   }
 }
