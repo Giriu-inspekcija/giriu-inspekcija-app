@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v407-await-synchronized-ci",
+  "status": "held",
+  "owner": "manual-v406-release-2026-12-02T14-49-16-964Z",
+  "mode": "manual",
+  "phase": "v407-deploy-verified-release",
   "checkpoint": {
     "main": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
     "active_issue": 106,
@@ -15,7 +15,7 @@
     },
     "notes": "Current checkpoint intentionally excludes private deployment, receipt, account and financial metadata. Private incident and prior evidence are in the existing internal technical guide. Keep legacy agents paused and retain #30 NO-GO.",
     "current_work": {
-      "phase": "v407-await-synchronized-ci",
+      "phase": "v407-deploy-verified-release",
       "release": "4.0.6",
       "public_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "public_run": 46907968335,
@@ -24,42 +24,39 @@
       "candidate_head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
       "checks": [
         {
-          "run": 46912789851,
+          "run": 46915526514,
+          "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
           "result": "success"
         },
         {
-          "run": 46912789866,
+          "run": 46915526458,
+          "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
           "result": "success"
         },
         {
-          "run": 46912789713,
+          "run": 46915526608,
+          "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
           "result": "success"
         },
         {
-          "run": 46912789878,
-          "result": "failure"
+          "run": 46915526453,
+          "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
+          "result": "success"
         }
       ],
-      "next": "Verify all four exact-head gates, then deploy reviewed worker and public patch and complete existing intake delivery.",
+      "next": "Deploy reviewed adapter and merge exact verified candidate; then verify public release and live delivery.",
       "no_go_30": true,
       "automatic_continuation": false,
-      "checked_at": "2026-12-02T15:30:50.833Z",
-      "intended_side_effects": "none while synchronized exact-head checks run",
-      "browser_recheck": {
-        "run": 46912789878,
-        "requested_attempt": 2,
-        "maximum_unmodified_rechecks": 1,
-        "reason": "Unchanged Android details disclosure did not close; diagnose deterministically if repeated"
-      },
-      "browser_test_sync": true
+      "checked_at": "2026-12-02T15:37:43.895Z",
+      "intended_side_effects": "Reviewed worker deployment and PR #120 merge"
     },
     "manual_work": {
-      "phase": "v407-await-synchronized-ci",
+      "phase": "v407-deploy-verified-release",
       "production_sha": "7bdb8573c0c27c1e89cb448f1de86937bb6b0104",
       "live_version": "4.0.6",
       "pr": 120,
       "head": "3d6162dbd3ddd70bc56256e9f77798a1bed036e5",
-      "next": "Resolve browser check; then exact verified release and live acceptance"
+      "next": "Verified release deployment"
     }
   },
   "recovery": {
@@ -74,6 +71,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T15:37:43.895Z",
+  "target": "PR #120 verified release"
 }
