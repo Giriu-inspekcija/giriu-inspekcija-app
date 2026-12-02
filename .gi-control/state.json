@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-runtime-safe-config-await-provider-login",
+  "status": "held",
+  "owner": "manual-v402-20261202-provider-account-audit-01",
+  "mode": "manual",
+  "phase": "v402-provider-account-audit-checkpoint",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2582,6 +2582,14 @@
               "updated_at": "2026-12-02T01:50:06Z"
             }
           }
+        },
+        "provider_account_audit_transaction": {
+          "owner": "manual-v402-20261202-provider-account-audit-01",
+          "started_at": "2026-12-02 02:16:45 UTC",
+          "production": false,
+          "intended_effect": "Update coordination checkpoint only: existing provider and Business sign-ins verified; remove obsolete login blocker. No app, database, secret, billing, account permissions, credit claim, paid call, automation, key, or budget changes. Do not copy private billing details into repository.",
+          "expected_main": "433185dd9d4e020654267ddef9dcd0324852de6b",
+          "preflight": "Control free; PR111 merged and current main unchanged. Owner-authorized read-only account audit completed in authenticated browser. Existing API organization and default project verified, credit available, provider scan-only credential/model and finite runtime allocation still not configured. #30 remains closed."
         }
       },
       "last": {
@@ -2692,6 +2700,10 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02 02:16:45 UTC",
+  "target": {
+    "kind": "checkpoint-only",
+    "main": "433185dd9d4e020654267ddef9dcd0324852de6b",
+    "pr": 111
+  }
 }
