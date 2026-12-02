@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-v410-21e42f8-production",
-  "mode": "manual",
-  "started_at": "2026-12-02T22:15:46.280Z",
-  "phase": "v410-approved-backend-and-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "v410-merged-await-public-verification",
   "target": "PR #128",
   "checkpoint": {
-    "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
+    "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
     "head": "21e42f8ecf21ef95c6f3575c41a972672a74ba51",
     "branch": "prep/feedback-ux-20261202-v4014",
     "pr": 128,
-    "release": "4.1.0 candidate",
+    "release": "v4.1.0 merged",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,19 +21,20 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Apply gi_feedback_images blob 024a357c5ba5cd39aa07b521fb2a2005446a60d9 (no attachment column/bucket/helpers, existing insert-own policy), gi_fuel_route_purpose blob 1f03527d9bde2d4f8cfe15abdf038b18b808c13c (old route equality present), deploy receipt-workspace over v12 unchanged JWT config, merge tested PR 128 over 0812b34b after verification",
+    "intended_side_effects": null,
     "tests": {
-      "node_passed": 224,
-      "node_optional_gis_skipped": 8,
-      "receipt_workspace_passed": 17,
-      "sql_storage_acceptance": "prepared-not-run",
-      "browser_full_acceptance": "not-run",
-      "synthetic_visual": "375px and 760px reviewed"
+      "four_required": "success",
+      "runs": [
+        46981865911,
+        46981866081,
+        46981866120,
+        46981865864
+      ]
     },
     "files": 26,
     "verified": true,
     "error": null,
-    "next": "Inspect exact SHA CI after replacing unsupported direct Storage SQL delete with guard validation; HTTP deletion checks retained",
+    "next": "Verify public-deployment on merged main, then public UI",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -71,6 +72,12 @@
     },
     "candidate_version": "4.1.0",
     "backup_run": 46811149552,
-    "backup_artifact": 15570672227
+    "backup_artifact": 15570672227,
+    "migrations": [
+      "gi_feedback_images",
+      "gi_fuel_route_purpose"
+    ],
+    "receipt_workspace_version": 13,
+    "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65"
   }
 }
