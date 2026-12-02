@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "business-girius-manual-7330139390-ocr-ui-01",
-  "mode": "manual",
-  "phase": "publish-consent-review",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "ocr-ui-staging",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,16 +2230,27 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "repair caller authorization and quota RPC on PR107; isolate release and verify restore before migration",
+        "next": "Verify exact staging CI and browser consent/review; preflight clean release, migration restore and scan-only credentials before live activation.",
         "last_repair": {
           "pr": 107,
-          "head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
-          "local_ocr_tests": 12,
-          "local_unit_pass": 179,
-          "local_skip": 7,
-          "next": "Verify exact staging CI, disposable SQL test, UI, release-specific restore and scan-only key before activation",
-          "exact_static_success": 46765022482,
-          "worker_skipped": 46765022661
+          "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
+          "previous": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
+          "worker_terminal": 46759927413,
+          "wake_comment": 7330139390,
+          "sql_evidence": "Isolated PostgreSQL with synthetic auth.uid and exact project routing/expense functions; 12 independent connections: identical 1 reservation/11 duplicates; distinct 5 reserved/7 quota denials. Anonymous, other owner/project denied. Does not verify live gateway.",
+          "tests": {
+            "unit_pass": 179,
+            "unit_skipped": 7,
+            "prior_static": 46765022482
+          },
+          "checked_at": "2026-12-02T00:09:54.701Z",
+          "next": "Verify exact staging CI and browser consent/review; preflight clean release, migration restore and scan-only credentials before live activation."
+        },
+        "awaiting_ci": {
+          "pr": 107,
+          "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
+          "workflow": "Synthetic pilot static contract checks",
+          "stage": "receipt-consent-review"
         }
       },
       "last": {
@@ -2302,7 +2313,8 @@
         },
         "comment_id": 7330139390,
         "consumed_by": "business-girius-manual-7330139390-ocr-ui-01",
-        "consumed_at": "2026-12-02T00:09:03.454Z"
+        "consumed_at": "2026-12-02T00:09:03.454Z",
+        "outcome": "Published staging consent/review and recorded isolated concurrency results"
       }
     }
   },
@@ -2318,11 +2330,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T00:09:03.454Z",
-  "target": {
-    "pr": 107,
-    "expected_head": "13805d476cc1d24afdbe7368e1d8a2085c74a801",
-    "commit": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
-    "effect": "staging"
-  }
+  "started_at": null,
+  "target": null
 }
