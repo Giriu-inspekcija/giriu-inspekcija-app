@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v410-candidate-awaiting-ci",
+  "status": "held",
+  "owner": "gi-v410-21e42f8-production",
+  "mode": "manual",
+  "started_at": "2026-12-02T22:15:46.280Z",
+  "phase": "v410-approved-backend-and-release",
   "target": "PR #128",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -20,8 +20,8 @@
     "no_go_30": true,
     "automatic_continuation": false,
     "preparation_only": false,
-    "production_mutations": false,
-    "intended_side_effects": null,
+    "production_mutations": true,
+    "intended_side_effects": "Apply gi_feedback_images blob 024a357c5ba5cd39aa07b521fb2a2005446a60d9 (no attachment column/bucket/helpers, existing insert-own policy), gi_fuel_route_purpose blob 1f03527d9bde2d4f8cfe15abdf038b18b808c13c (old route equality present), deploy receipt-workspace over v12 unchanged JWT config, merge tested PR 128 over 0812b34b after verification",
     "tests": {
       "node_passed": 224,
       "node_optional_gis_skipped": 8,
