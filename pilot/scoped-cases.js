@@ -935,7 +935,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       for(const p of projects)project.append(node('option',p.label,{value:p.project_id}));
       if(projects.length===1){project.value=projects[0].project_id;project.options[1].defaultSelected=true;}
       const picker=field('Čekio nuotrauka arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
-      message(form,'Pasirinkite nuotrauką, fotografuokite, jei įrenginys siūlo kamerą, arba pasirinkite PDF. Iki 10 MiB. Originalas nekeičiamas.');
+      message(form,'Pasirinkite nuotrauką, fotografuokite, jei įrenginys siūlo kamerą, arba pasirinkite PDF. Originalui pateikti – iki 10 MiB; automatiniam nuskaitymui – iki 5 MiB. Originalas nekeičiamas.');
       const amount=field('Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));
       const purpose=field('Išlaidų paskirtis',node('textarea',null,{required:true,maxLength:500,rows:2}));
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
@@ -965,6 +965,11 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const vehicle=deliveryField(travel,'Transporto priemonė',node('select'));
       const vehicleStatus=node('p','',{role:'status'});
       travel.append(vehicleStatus);
+      const scanPrivacy=node('p','Paspaudus „Nuskaityti čekį“, pasirinktas čekis perduodamas „OpenAI“. Pagal standartines tiekėjo sąlygas turinys gali būti saugomas iki 30 dienų piktnaudžiavimo prevencijai; taikomos dokumentacijoje nurodytos išimtys. ',{className:'small'});
+      scanPrivacy.append(node('a','„OpenAI“ duomenų tvarkymo sąlygos',{
+        href:'https://developers.openai.com/api/docs/guides/your-data',target:'_blank',rel:'noopener noreferrer'
+      }));
+      delivery.append(scanPrivacy);
       const consent=deliveryField(delivery,'Sutinku šį čekį siųsti „OpenAI“ nuskaityti. Galiu duomenis įvesti ranka.',node('input',null,{type:'checkbox'}));
       const scanResult=node('p','',{role:'status'});
       let scanRevision=0;
