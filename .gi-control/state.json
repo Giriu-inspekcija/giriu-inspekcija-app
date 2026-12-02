@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-ocr-20261202-edge-stage-01",
-  "mode": "manual",
-  "phase": "v402-edge-deploy-preflight",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-edge-verified-quota-config-pending",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "Trusted release operator must verify a current production archive restored in isolation for this change and authorize the exact migration and scoped OCR activation/provider usage. Do not copy secret values to GitHub or chat; no live receipt test until authorized.",
+        "next": "Apply exact reviewed additive quota migration under short CAS; configure approved scan-only runtime and finite spending boundary; publish and verify exact PWA. No repeated backup restore or re-authorization required.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2301,10 +2301,10 @@
           "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
           "base": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
           "version": "4.0.2",
-          "state": "candidate-verified-production-gated",
+          "state": "edge-deployed-activation-pending",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "Trusted release operator must verify a current production archive restored in isolation for this change and authorize the exact migration and scoped OCR activation/provider usage. Do not copy secret values to GitHub or chat; no live receipt test until authorized.",
+          "pending": "Owner authorized release and waived repeat real restore. Quota migration, scoped secret/model/budget configuration and controlled live verification remain.",
           "verified_at": "2026-12-02T00:51:19.712Z",
           "exact_ci": {
             "static": 46781681035,
@@ -2322,11 +2322,11 @@
             "schema_exists": false,
             "reserve_rpc_exists": false,
             "routing_dependency_exists": true,
-            "scan_function_deployed": false,
+            "scan_function_deployed": true,
             "prior_backup_run": 46576017492,
             "prior_restore_artifact": 15452726493,
             "prior_restore_scope": "Prior release; predates current production schema changes.",
-            "block": "Trusted release operator must verify a current production archive restored in isolation for this change and authorize the exact migration and scoped OCR activation/provider usage. Do not copy secret values to GitHub or chat; no live receipt test until authorized."
+            "block": "Owner authorized release and waived repeat real restore. Quota migration, scoped secret/model/budget configuration and controlled live verification remain."
           }
         },
         "release_authorization": {
@@ -2345,7 +2345,25 @@
           "stage": "edge-first",
           "effect": "Deploy only exact tested receipt-scan source, self-authenticated; no migration yet, no provider calls, no secrets changes. Verify code and status; quota RPC currently absent.",
           "expected_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
-          "expected_main": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78"
+          "expected_main": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
+          "completed_at": "2026-12-02 01:27:57 UTC",
+          "outcome": "Exact tested receipt-scan deployed and re-read. Prior caller ended after verification; resumed only to reconcile and finish its same bounded transaction. No migration or secrets change, no provider invocation.",
+          "evidence": {
+            "function_id": "d5e3a296-11d0-4457-98e4-53c12289afde",
+            "version": 1,
+            "status": "ACTIVE",
+            "verify_jwt": false,
+            "ezbr_sha256": "e816fd369b31829d12df0573ec60c174b617726b21b8e6b3fb1b248b739c40ef",
+            "source_matches_pr111": true,
+            "quota_schema_absent": true,
+            "reserve_rpc_absent": true,
+            "main": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
+            "pr111_head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
+            "active_workflow_runs": 0,
+            "queued_workflow_runs": 0,
+            "automation_run": "3568220e-a1ac-832e-b696-be17a1235693",
+            "automation_status": "completed"
+          }
         }
       },
       "last": {
@@ -2442,9 +2460,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02T01:21:22.603659Z",
-  "target": {
-    "pr": 111,
-    "commit": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8"
-  }
+  "started_at": null,
+  "target": null
 }
