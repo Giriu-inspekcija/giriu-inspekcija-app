@@ -19,6 +19,23 @@ test('protection entries show actual names and codes, not yes/no',()=>{
  assert.match(js,/void loadProtection\(p,controller,key\)/);
  assert.match(html,/Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso/);
 });
+test('regional parks use exact WFS intersection with latitude-first coordinates and GeoJSON properties',async()=>{
+ let request;
+ const c={URLSearchParams,regionalParkQuery:'https://www.geoportal.lt/mapproxy/vstt_stk',fetch:async(url,options)=>{
+  request={url:new URL(url),options};
+  return {ok:true,json:async()=>({type:'FeatureCollection',totalFeatures:1,features:[{properties:{pavadinimas:'Labanoro regioninis parkas',tipas:7}}]})};
+ }};
+ vm.runInNewContext(js.slice(js.indexOf('  function regionalParkQueryUrl('),js.indexOf('  const infoCard='))+';this.query=queryProtection;',c);
+ const rows=await c.query({format:'wfs'},[55.27,25.77]);
+ assert.equal(rows[0].pavadinimas,'Labanoro regioninis parkas');
+ assert.equal(request.url.searchParams.get('typeName'),'reg_parkai');
+ assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<gml:pos>55\.27 25\.77<\/gml:pos>/);
+ assert.equal(request.options.credentials,'omit');
+ c.fetch=async()=>({ok:true,json:async()=>({features:[],totalFeatures:0})});
+ assert.equal((await c.query({format:'wfs'},[0,0])).length,0);
+ c.fetch=async()=>({ok:false,status:403});
+ await assert.rejects(c.query({format:'wfs'},[55.27,25.77]),/HTTP 403/);
+});
 test('official STVK, KMB and EB polygon point sources are browser accessible', {skip:process.env.GITHUB_HEAD_REF!=='feature/protection-point-summary',timeout:90000},async()=>{
  const stvk='https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/';
  const geo='https://www.geoportal.lt/mapproxy/';
@@ -57,3 +74,4 @@ test('permit detail rows include verified type and dates; do not invent issue da
  assert.match(js,/jei|tai neįrodo, kad leidimų nėra/);
  assert.match(html,/Istorinių leidimų aprėptis gali būti nepilna/);
 });
+
