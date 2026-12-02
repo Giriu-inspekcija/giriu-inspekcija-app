@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v402-20261202-provider-account-audit-01",
-  "mode": "manual",
-  "phase": "v402-provider-account-audit-checkpoint",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "phase": "v402-provider-account-verified-await-scoped-runtime",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user.",
+        "next": "Existing Supabase and OpenAI API dashboard sign-ins completed and inspected; do not ask for provider login again solely because of the previous checkpoint. API account owner, existing organization/project and positive prepaid credit were observed. Business/API credits are separate; no API benefit claim is shown in current authenticated billing UIs and no grant was claimed. Finish scoped OCR runtime: separate scan identity/key, reviewed model, finite pilot allocation inside existing authorization, quota/expiry enforcement and controlled authenticated live acceptance. Keep OCR disabled until these pass; no new paid programming session, credit purchase, auto-reload or budget extension.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2304,7 +2304,7 @@
           "state": "pwa-deployed-live-ocr-blocked-configuration",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user.",
+          "pending": "Existing Supabase and OpenAI API dashboard sign-ins completed and inspected; do not ask for provider login again solely because of the previous checkpoint. API account owner, existing organization/project and positive prepaid credit were observed. Business/API credits are separate; no API benefit claim is shown in current authenticated billing UIs and no grant was claimed. Finish scoped OCR runtime: separate scan identity/key, reviewed model, finite pilot allocation inside existing authorization, quota/expiry enforcement and controlled authenticated live acceptance. Keep OCR disabled until these pass; no new paid programming session, credit purchase, auto-reload or budget extension.",
           "verified_at": "2026-12-02T00:51:19.712Z",
           "additional_tests": {
             "mobile_chromium": "Real candidate UI with synthetic Functions transport: no call before consent, review required, editable amount, separate confirmation.",
@@ -2318,7 +2318,7 @@
             "prior_backup_run": 46576017492,
             "prior_restore_artifact": 15452726493,
             "prior_restore_scope": "Prior release; predates current production schema changes.",
-            "block": "Supabase Dashboard authentication completed. Public key and explicit disabled flag saved/verified. No OCR OpenAI key or model existed in project. OpenAI API dashboard is at sign-in; user must authenticate existing API account to verify approved project/credit and prepare scan-only key/model and finite existing-budget limit. No new credit purchase, budget extension, credentials in chat, repeat backup restore or general deployment authorization needed. Then controlled live scan with authenticated authorized app user."
+            "block": "Provider sign-in resolved; scan-only runtime identity/key, model, finite spending limit and live acceptance remain."
           },
           "previous_exact_ci": {
             "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
@@ -2349,13 +2349,16 @@
             "browser_state": "Public sign-in page rendered; authenticated receipt workflow not exercised"
           },
           "provider": {
-            "state": "disabled-awaiting-scoped-provider-account",
+            "state": "disabled-awaiting-scoped-key-model-budget",
             "enabled": false,
             "publishable_key_configured": true,
             "provider_key_present": false,
             "model_present": false,
             "provider_requests_this_turn": 0,
-            "finite_spending_limit_verified": false
+            "finite_spending_limit_verified": false,
+            "account_authentication_verified": true,
+            "existing_api_project_inspected": true,
+            "available_prepaid_credit_observed": true
           },
           "security_review": {
             "checked_at": "2026-12-02 01:40:03 UTC",
@@ -2589,7 +2592,10 @@
           "production": false,
           "intended_effect": "Update coordination checkpoint only: existing provider and Business sign-ins verified; remove obsolete login blocker. No app, database, secret, billing, account permissions, credit claim, paid call, automation, key, or budget changes. Do not copy private billing details into repository.",
           "expected_main": "433185dd9d4e020654267ddef9dcd0324852de6b",
-          "preflight": "Control free; PR111 merged and current main unchanged. Owner-authorized read-only account audit completed in authenticated browser. Existing API organization and default project verified, credit available, provider scan-only credential/model and finite runtime allocation still not configured. #30 remains closed."
+          "preflight": "Control free; PR111 merged and current main unchanged. Owner-authorized read-only account audit completed in authenticated browser. Existing API organization and default project verified, credit available, provider scan-only credential/model and finite runtime allocation still not configured. #30 remains closed.",
+          "completed_at": "2026-12-02 02:17:31 UTC",
+          "outcome": "Read-only provider and Business account audit completed. Owner access on both services verified in authenticated UI. Existing API organization/default project and positive credit confirmed, but scan-only credentials/model and finite runtime allocation remain unconfigured. No API benefit activation option found; no account or billing mutations. GitHub worker reads opaque OPENAI_API_KEY; exact equality to the user-visible programming key was not proven. All historical budgets/reservations preserved. No production changes or provider calls.",
+          "private_details": "Account financial amounts, private identity metadata and key values deliberately omitted from repository checkpoint."
         }
       },
       "last": {
@@ -2700,10 +2706,6 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": "2026-12-02 02:16:45 UTC",
-  "target": {
-    "kind": "checkpoint-only",
-    "main": "433185dd9d4e020654267ddef9dcd0324852de6b",
-    "pr": 111
-  }
+  "started_at": null,
+  "target": null
 }
