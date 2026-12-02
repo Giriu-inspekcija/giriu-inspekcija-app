@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-stvk-wms-20261202-01",
-  "mode": "manual",
-  "started_at": "2026-12-02T21:25:23.599Z",
-  "phase": "record-live-stvk-v4014",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "completed-live-registered-habitats-v4014",
   "target": "#89 STVK buveinės",
   "checkpoint": {
     "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -19,24 +19,26 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "Update #89 once with production and point evidence; release control",
+    "intended_side_effects": null,
     "checks": [
       46972991197,
       46972991177,
       46972991054,
       46972991333
     ],
-    "public_deployment": null,
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46973799114",
     "ui": "Full girininkija, equal3px spacing, one bottom Sources disclosure live verified.",
-    "live_source_result": "Varnikų reserve+national park+BAST+inventoried EB returned. Registered STVK habitat query incomplete; physical cause unconfirmed. Municipal and conservation-reserve positive live hits not yet established.",
-    "issue_comment": null,
+    "live_source_result": "STVK WMS: Varnikai 1500000037099 and 1500000019374, confirmed empty control at Vilnius, stale state cleared in live v4.0.14.",
+    "issue_comment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/issues/89#issuecomment-7359266086",
     "record_error": null,
     "rollback": "fa4e403961fdd3e7717f74358f4837b4dd240178",
-    "next": "Wait for gi/public-deployment, then production point checks",
+    "next": "Completed; no active continuation",
     "previous_free_sha": "6dc763ef57280a959109ab8f51e1560da412f565",
     "attempts": {
-      "staging": 2,
-      "fixture_fixes": 1
+      "staging_candidates": 2,
+      "fixture_fixes": 1,
+      "merge": 1,
+      "public_deployment": 1
     }
   }
 }
