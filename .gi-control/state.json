@@ -1,32 +1,23 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "complete",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v410-vmu-2026-12-02T16-47-45-512Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T16:47:45.512Z",
+  "phase": "publish-v410-vmu",
+  "target": "work/v410-vmu-forestry-contacts",
   "checkpoint": {
     "main": "f970b838fd429b5863293d47bab71add2b539e05",
-    "branch": "work/v409-storage-legacy",
-    "base": "4a4a32a6393896b501e835b8f1340f562300d941",
-    "head": "8d6c5bd1ab2ece918d1acdd910fbd262e3f31d10",
-    "pr": 122,
-    "release": "4.0.9",
-    "public_run": 46925797875,
-    "checks": [
-      46924758216,
-      46924758295,
-      46924758461,
-      46924758529
-    ],
+    "base": "f970b838fd429b5863293d47bab71add2b539e05",
+    "branch": "work/v410-vmu-forestry-contacts",
+    "release": "4.0.10",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Bounded receipt pilot completed; await the next user-requested feature. Preserve broader real-case restrictions."
+    "intended_side_effects": "Publish a six-file UI and public contact package on an isolated PR branch; no production mutation.",
+    "next": "Run the four required checks for the exact candidate, then deploy and verify the live map card."
   }
 }
