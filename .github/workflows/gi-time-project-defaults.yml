@@ -42,10 +42,14 @@ jobs:
           PY
       - name: Start isolated local test stack
         run: supabase start -x studio,vector,logflare,imgproxy,realtime,edge-runtime
+      - name: Cache pinned Chromium binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: gi-playwright-ubuntu24-${{ runner.arch }}-1.60.0-chromium
       - name: Test actual REST authorization, defaults, expiry, and correction
         run: |
-          python -m pip install requests==2.32.5 playwright==1.60.0
-          python -m playwright install --with-deps chromium
+          bash scripts/gi-ci-install-browsers.sh chromium
           curl --fail --silent --show-error --location https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 -o "$RUNNER_TEMP/gi-project-sdk.js"
           supabase status -o env > "$RUNNER_TEMP/gi-local.env"
           set -a
