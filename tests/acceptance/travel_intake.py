@@ -31,6 +31,11 @@ def check_travel_form(page):
     field("Kvito kategorija").select_option("fuel")
     assert field("Transporto priemonė").input_value().endswith("003")
     assert not field("Atstumas (km)").is_visible()
+    field("Maršrutas").fill("Synthetic A – B")
+    confirmed = field("Patvirtinu šiuos kelionės duomenis")
+    confirmed.check()
+    field("Maršrutas").fill("Synthetic A – B – A")
+    assert not confirmed.is_checked()
     field("Kvito data").fill("2026-01-03")
     field("Patvirtinu kvito datą").check()
     assert field("Kelionės data").input_value() == "2026-01-03"
@@ -42,7 +47,7 @@ def check_travel_form(page):
     for label, value in [("Išlaidų paskirtis", "Synthetic purpose"), ("Išvykimo vieta", "Synthetic A"),
                          ("Kelionės tikslas", "Synthetic B"), ("Atstumas (km)", "8"), ("Kelionės data", "2026-01-01")]:
         field(label).fill(value)
-    confirmed = field("Patvirtinu šiuos kelionės duomenis")
+    assert field("Maršrutas").is_disabled()
     confirmed.check()
     field("Išlaidų paskirtis").fill("Revised purpose")
     assert not confirmed.is_checked()
@@ -51,6 +56,7 @@ def check_travel_form(page):
     form.get_by_text("Šiam projektui neturite aktyvios transporto priemonės.", exact=False).wait_for()
     assert not confirmed.is_checked() and field("Transporto priemonė").is_disabled()
     assert all(field(name).input_value() == "" for name in
-               ["Išlaidų paskirtis", "Išvykimo vieta", "Kelionės tikslas", "Atstumas (km)", "Kelionės data"])
+               ["Išlaidų paskirtis", "Maršrutas", "Išvykimo vieta", "Kelionės tikslas", "Atstumas (km)", "Kelionės data"])
     assert page.evaluate("""!tripCalls.some(([name,args])=>
         name==='gi_real_workspace_receipt_journeys' && args.p_project.endsWith('002'))""")
+

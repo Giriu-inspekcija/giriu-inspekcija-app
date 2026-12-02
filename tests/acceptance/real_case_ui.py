@@ -177,6 +177,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert detail['receipt_filename']==original['p_filename'] and detail['receipt_mime']==original['p_mime']
     assert not {'receipt_base64','png_base64'}.intersection(detail)
     page.get_by_label('Rodyti išlaidas',exact=True).select_option(project_id)
+    page.locator('.expense-item > summary').click()
     with page.expect_download() as downloaded:
         page.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
     assert downloaded.value.suggested_filename=='original.png' and downloaded.value.path().read_bytes()==png
@@ -750,7 +751,8 @@ def run_disposable_receipt_browser():
             path=committed['receipt_storage_path']
             assert page.evaluate('start=>trace.slice(start).filter(([step])=>step===\'upload\')',trace_start)==[['upload',path]]
             field('Rodyti išlaidas').select_option(project)
-            card=page.locator('article').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
+            card=page.locator('.expense-item').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
+            card.locator('summary').click()
             with page.expect_download() as downloaded:
                 card.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True).click()
             assert downloaded.value.suggested_filename=='workspace.pdf' and downloaded.value.path().read_bytes()==large
@@ -822,15 +824,16 @@ def run_disposable_receipt_browser():
             assert list_journeys(str(uuid4()))=={'data':[],'error':None}
             print('PASS disposable Receipt Workspace mobile form: confirmation, routed payloads, identical retry and original bytes')
             print('PASS disposable receipt journey picker: distinct originals share one confirmed journey; immediate operator attention')
-            note='Synthetic A via B to C for consultation'
-            compact={**fuel,'p_id':str(uuid4()),'p_purpose':note,'p_travel':{
+            note='Synthetic A via B to C'
+            short_purpose='Synthetic consultation'
+            compact={**fuel,'p_id':str(uuid4()),'p_purpose':short_purpose,'p_travel':{
                 **common['p_travel'],'confirmed':True,'travel_on':travel['travel_on'],
                 'vehicle_id':vehicle_id,'fuel_litres':2.5,'route':note}}
-            for changes in ({'route':'Different note'},{'origin':'Unexpected'},{'distance_m':0}):
+            for changes in ({'route':''},{'route':'x'*501},{'route':'A\nB'},{'origin':'Unexpected'},{'distance_m':0}):
                 assert submit({**compact,'p_travel':{**compact['p_travel'],**changes}})['error']['code']=='22023'
             assert submit(compact)=={'data':compact['p_id'],'error':None}
             assert submit(compact)=={'data':compact['p_id'],'error':None}
-            compact_journey=next(j for j in list_journeys(project)['data'] if j['purpose']==note)
+            compact_journey=next(j for j in list_journeys(project)['data'] if j['purpose']==short_purpose)
             assert compact_journey['travel']=={'confirmed':True,'travel_on':travel['travel_on'],'route':note}
             page.evaluate('asReceiptReviewer()')
             assert list_journeys(project)=={'data':[],'error':None}
@@ -1686,6 +1689,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert not downloads
 
         # An in-flight receipt must not download after switching projects.
+        expenses.locator('.expense-item > summary').click()
         receipt=expenses.get_by_role('button',name='Atsisiųsti kvito originalą',exact=True)
         page.evaluate('window.holdReceipt=true')
         receipt.click()
@@ -1718,8 +1722,9 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert pending.is_visible() and note.input_value()=='Synthetic receipt needs clarification' and note.is_disabled()
         assert decision.input_value()=='declined' and decision.is_disabled()
         expenses.get_by_role('button',name='Pakartoti tą patį sprendimą',exact=True).click()
-        declined=expenses.get_by_text('Atmesta · Peržiūros pastaba: Synthetic receipt needs clarification',exact=True)
+        declined=expenses.get_by_text('Atmesta',exact=True)
         declined.wait_for()
+        expenses.get_by_text('Peržiūros pastaba: Synthetic receipt needs clarification',exact=True).wait_for()
         assert page.evaluate(review_calls)==[{'p_project':project_id,'p_id':attempts[0]['p_id'],
             'p_decision':'declined','p_note':'Synthetic receipt needs clarification'}]*2
         assert downloads==['receipt.pdf']
@@ -1888,3 +1893,4 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         mobile.close()
         browser.close()
         print('PASS scoped cases UI '+engine.name+' one-click full/revoke, independent choices, stale scope removal, closed gate')
+

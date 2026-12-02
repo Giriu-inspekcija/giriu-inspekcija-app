@@ -11,6 +11,7 @@ test('Cloudflare Pages bundle contains only public PWA assets',()=>{
   const required=[
     'index.html','sw.js','manifest.webmanifest','logo.png',
     'pilot/index.html','pilot/app.js','pilot/scoped-cases.js','pilot/privatumas.html',
+    'pilot/team-hours.js','pilot/feedback-attachments.js',
     'pilot/sw.js','pilot/manifest.webmanifest','pilot/vendor/fflate-0.8.2.js','_headers'
   ];
   for(const file of required)assert.ok(existsSync(join(out,file)),file+' missing');
@@ -28,3 +29,4 @@ test('Cloudflare Pages bundle contains only public PWA assets',()=>{
   assert.match(entry,/supabase-js/);
   assert.match(readFileSync(join(out,'_headers'),'utf8'),/no-cache/);
 });
+
