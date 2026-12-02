@@ -5,6 +5,8 @@ on:
       - GI bounded receipt OCR development
       - GI bounded API development session
       - Verify public GI deployment
+      - Synthetic pilot static contract checks
+      - Pilot user journeys
     types: [completed]
   schedule:
     - cron: '17 */3 * * *'

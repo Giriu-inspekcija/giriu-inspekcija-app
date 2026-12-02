@@ -22,6 +22,33 @@ JOB = [{'name': 'develop', 'started_at': 'now', 'conclusion': 'success'}]
 
 
 class RelayTest(unittest.TestCase):
+    def test_registered_ci_requires_complete_current_stage(self):
+        paths = list(relay.CI_PATHS)
+        wait = dict(pr=11, status='waiting', stage='ocr-review', head=SHA, paths=paths)
+        progress = {'business': {'awaiting_ci': wait}}
+        state = {'v4_ocr_agent': ROUTE, 'girius_v2': progress}
+        rows = {path: dict(RUN, id=100+i, path=path, name=relay.CI_PATHS[path], updated_at='now')
+                for i, path in enumerate(paths)}
+        last = rows[paths[-1]]
+        pr = dict(state='open', draft=True, head=dict(ref=BRANCH, sha=SHA, repo=dict(full_name=relay.REPO)))
+        with patch.object(relay, 'snapshot', return_value=(CONTROL, state)), patch.object(relay, 'api', return_value=pr), \
+             patch.object(relay, 'latest_run', side_effect=lambda sha,path,branch: rows[path]):
+            payload = relay.candidate(last)
+            self.assertEqual(payload['result'], 'stage_ci_success')
+            self.assertIsNone(relay.candidate(dict(last, head_sha=CONTROL)))
+            self.assertIsNone(relay.candidate(rows[paths[0]]))
+            rows[paths[0]]['conclusion'] = 'skipped'
+            self.assertIsNone(relay.candidate(last))
+            rows[paths[0]]['conclusion'] = 'failure'
+            self.assertEqual(relay.candidate(last)['result'], 'stage_ci_failure')
+            progress['handled'] = {'101:1': 'observed'}
+            self.assertIsNone(relay.candidate(last))
+            progress['handled'] = {}
+            progress['completed_ci_stages'] = {payload['stage_key']: True}
+            self.assertIsNone(relay.candidate(last))
+            wait['status'] = 'closed'
+            self.assertIsNone(relay.candidate(last))
+
     def test_worker_outcomes(self):
         success = dict(LEDGER, complete=False, phase='done')
         failure = dict(RUN, conclusion='failure')
