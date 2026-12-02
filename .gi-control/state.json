@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-ui-staging",
+  "status": "held",
+  "owner": "business-girius-7330139390-stage-ci-pr",
+  "mode": "manual",
+  "phase": "open-staging-ci-relay-pr",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2330,6 +2330,12 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T00:12:11.748Z",
+  "target": {
+    "branch": "chore/girius-stage-ci-continuation",
+    "base": "main",
+    "commit": "c447aa7587adeaa23292e43e985161423ac94815",
+    "effect": "staging",
+    "intent": "create review branch and draft PR; no main release"
+  }
 }
