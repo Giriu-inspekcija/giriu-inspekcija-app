@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "v402-main-merged-await-public-verification",
+  "status": "held",
+  "owner": "manual-v402-ocr-20261202-handoff-01",
+  "mode": "manual",
+  "phase": "v402-record-verified-publication",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2230,7 +2230,7 @@
         "previous_last_run": "c733a120-e5cc-832d-ba91-17c5b0989420",
         "previous_completed_at": "2026-12-01T22:43:51.847942Z",
         "source": "owner-confirmed personal control center",
-        "next": "Verify gi/public-deployment on 433185dd9d4e020654267ddef9dcd0324852de6b. Supabase secret management requires Dashboard sign-in; user handoff prepared. Scan-only credential/model and actual budget boundary not verified; no OCR provider request authorized by deployment alone.",
+        "next": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed.",
         "last_repair": {
           "pr": 107,
           "head": "320bf6ddde1e1008d2f4551a4aeab209ad6e4bd6",
@@ -2301,10 +2301,10 @@
           "head": "5344a85260666417c806de08d9ddda446d951161",
           "base": "16bcbe50e4348a2e92e016fcb8c1b215ad9cee78",
           "version": "4.0.2",
-          "state": "merged-public-verification-pending",
+          "state": "pwa-deployed-live-ocr-blocked-configuration",
           "migration_sha256": "1a5944c5ad7a46e270a1f3098d9e0c13106a0fc97a29951cd0a6861b1a044cce",
           "rollback": "Disable Edge OCR, verify manual fallback; if necessary revert PWA. Preserve reservation ledger.",
-          "pending": "Verify gi/public-deployment on 433185dd9d4e020654267ddef9dcd0324852de6b. Supabase secret management requires Dashboard sign-in; user handoff prepared. Scan-only credential/model and actual budget boundary not verified; no OCR provider request authorized by deployment alone.",
+          "pending": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed.",
           "verified_at": "2026-12-02T00:51:19.712Z",
           "additional_tests": {
             "mobile_chromium": "Real candidate UI with synthetic Functions transport: no call before consent, review required, editable amount, separate confirmation.",
@@ -2318,7 +2318,7 @@
             "prior_backup_run": 46576017492,
             "prior_restore_artifact": 15452726493,
             "prior_restore_scope": "Prior release; predates current production schema changes.",
-            "block": "Owner authorization accepted; quota and Edge installed. OCR currently responds 503 not_configured. Remaining: scoped OCR secrets/model, bounded budget evidence, provider disclosure, exact PWA publication and controlled live acceptance."
+            "block": "PWA, exact Edge and quota are deployed. Live OCR is blocked by scoped runtime configuration and controlled acceptance. Supabase connector lacks secret management; no local scoped credentials; Dashboard redirects to sign-in. User must sign into the prepared Supabase browser tab, then coordinator checks existing OCR-only key/model and budget without secret disclosure. No further general deployment/restore authorization needed."
           },
           "previous_exact_ci": {
             "head": "d650e145d4b67b36b99ef561a05c4ca0251ea5f8",
@@ -2336,7 +2336,36 @@
             "isolated_encrypted_restore": 46788046089,
             "all": "success"
           },
-          "merge_sha": "433185dd9d4e020654267ddef9dcd0324852de6b"
+          "merge_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
+          "public_deployment": {
+            "sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
+            "status": "success",
+            "run": 46788792353,
+            "url": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46788792353",
+            "verified_at": "2026-12-02 01:40:03 UTC",
+            "browser_version": "4.0.2",
+            "browser_build": "433185dd",
+            "browser_url": "https://komanda.giriuinspekcija.lt/pilot/",
+            "browser_state": "Public sign-in page rendered; authenticated receipt workflow not exercised"
+          },
+          "provider": {
+            "state": "not_configured",
+            "http": 503,
+            "provider_requests_this_turn": 0,
+            "credentials_changed": false,
+            "finite_spending_limit_verified": false
+          },
+          "security_review": {
+            "checked_at": "2026-12-02 01:40:03 UTC",
+            "all_checks_complete": true,
+            "new_warning": "Intentional authenticated SECURITY DEFINER public.receipt_scan_reserve; scope checked by auth.uid and private project routing, fixed search_path, no anonymous/service_role execution; private schema/tables revoked.",
+            "preexisting_warnings": "Leaked password protection disabled and multiple permissive policies unchanged; #30 stays closed.",
+            "gate": {
+              "real_cases": false,
+              "expenses": true
+            },
+            "reservation_rows": 0
+          }
         },
         "release_authorization": {
           "source": "owner explicit instruction 2026-12-02",
@@ -2519,6 +2548,11 @@
           "merged": true,
           "merge_sha": "433185dd9d4e020654267ddef9dcd0324852de6b",
           "outcome": "PR111 exact tested candidate merged. Await separate public asset verification; provider still not_configured. Release control before waiting."
+        },
+        "handoff_transaction": {
+          "owner": "manual-v402-ocr-20261202-handoff-01",
+          "effect": "Record observed public build success and precise Supabase Dashboard sign-in blocker only; no application, DB, secrets, budget or automation mutation. A genuine deployment event has started Work run 4cf10022-f0a0-832c-b42e-7a9cee379425; preserve existing single coordinator.",
+          "final_action": "User signs into prepared Supabase tab to continue approved OCR configuration."
         }
       },
       "last": {
@@ -2615,6 +2649,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02 01:40:26 UTC",
+  "target": {
+    "pr": 111,
+    "commit": "433185dd9d4e020654267ddef9dcd0324852de6b"
+  }
 }
