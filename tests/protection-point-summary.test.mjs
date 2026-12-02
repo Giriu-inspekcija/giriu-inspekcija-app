@@ -13,12 +13,12 @@ test('protection entries show actual names and codes, not yes/no',()=>{
  assert.match(ctx.describe('kmb',{KMB_tip_kod:'A1',KMB_nr:'123'}),/A1.*123/);
  assert.match(ctx.describe('eb',{'BIGISDBAnketos.BuveinesTipas':'9010'}),/9010\*.*Vakarų taiga/);
  assert.equal(ctx.describe('municipal_reserve',{pavadinimas:'Savivaldybės bandymo draustinis'}),'Savivaldybės bandymo draustinis');
- assert.match(ctx.describe('stvk_habitat',{pavadinimas:'Registruota miško buveinė',buv_kodas:'9010',buv_tipas:6}),/9010\*.*Registruota miško buveinė.*Miškų buveinės/);
- assert.equal(ctx.describe('stvk_habitat',{pavadinimas:'Rūšies buveinė',buv_tipas:11,rusis:'1355'}),'Rūšies buveinė · Žinduolių buveinės · Rūšies kodas 1355');
- assert.equal(ctx.describe('stvk_habitat',{buv_tipas:999,rusis:'9999'}),'Buveinių grupės kodas 999 · Rūšies kodas 9999');
+ assert.equal(ctx.describe('stvk_habitat',{'Pavadinimas (užpildomas automatiškai)':'Pelkiniai miškai','Rūšis':'NULL','Steigimo tikslas':'Išsaugoti gerą būklę'}),'Pelkiniai miškai · Tikslas: Išsaugoti gerą būklę');
+ assert.equal(ctx.describe('stvk_habitat',{'Rūšis':'Lutra lutra'}),'Rūšis: Lutra lutra');
+ assert.equal(ctx.describe('stvk_habitat',{Id:'123','Rūšis':'NULL'}),'');
  assert.match(ctx.describe('kmb',{pot_KMB_tip_kod:'A1',KMB_kod:123}),/Potenciali KMB A1.*123/);
  assert.match(html,/id="forestProtectionDetails" hidden/);
- assert.match(js,/details.hidden=!lines.length&&!failed.length/);
+ assert.match(js,/details.hidden=!lines.length&&!failed.length&&!incomplete.length/);
  assert.match(js,/if\(infoKey!==key\|\|controller.signal.aborted\)return;\s*paintProtection/);
  assert.match(js,/void loadProtection\(p,controller,key\)/);
  assert.match(html,/Inventorizuotos EB buveinės savaime nepatvirtina apsaugos statuso/);
@@ -37,15 +37,15 @@ test('STVK layers use exact WFS intersection, declared fields and GeoJSON proper
  assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<gml:pos>55\.27 25\.77<\/gml:pos>/);
  assert.equal(request.options.credentials,'omit');
  assert.equal(request.url.searchParams.get('maxFeatures'),'20');
- const types=['savivaldybiu_draustiniai','kpfz_draustiniai','kpfz_rezervatai','eb_buveines'];
+ const types=['savivaldybiu_draustiniai','kpfz_draustiniai','kpfz_rezervatai'];
  for(const layer of types){
   const def=c.defs.find(d=>d.layer===layer);assert.ok(def,layer);
   const signal=new AbortController().signal;
   await c.query(def,[54.646,24.974],signal);
   assert.equal(request.url.searchParams.get('typeName'),layer);
   assert.match(request.url.searchParams.get('filter'),/<ogc:Intersects>.*<ogc:PropertyName>geometry<\/ogc:PropertyName>.*<gml:pos>54\.646 24\.974<\/gml:pos>/);
-  assert.equal(request.url.searchParams.get('propertyName'),layer==='eb_buveines'?null:'id,pavadinimas,gkodas,reiksme');
-  assert.equal(request.url.searchParams.get('maxFeatures'),layer==='eb_buveines'?'100':'20');
+  assert.equal(request.url.searchParams.get('propertyName'),'id,pavadinimas,gkodas,reiksme');
+  assert.equal(request.url.searchParams.get('maxFeatures'),'20');
   assert.equal(request.options.signal,signal);
  }
  c.fetch=async()=>({ok:true,json:async()=>({features:[],totalFeatures:0})});
@@ -58,6 +58,53 @@ test('STVK layers use exact WFS intersection, declared fields and GeoJSON proper
  await assert.rejects(c.query(park,[55.27,25.77]),/incomplete/);
  c.fetch=async()=>({ok:true,json:async()=>({features:[{}],numberMatched:1})});
  await assert.rejects(c.query(park,[55.27,25.77]),/properties missing/);
+});
+function habitatAdapter(fetcher){
+ const c={URLSearchParams,fetch:fetcher,protectionText:ctx.describe};
+ vm.runInNewContext(js.slice(js.indexOf('  function habitatInfoUrl('),js.indexOf('  async function queryProtection('))+';this.query=queryRegisteredHabitats;this.url=habitatInfoUrl;',c);
+ const def={url:'https://services.stvk.lt/wms/stvk',layer:'eb_buveines',maxFeatures:100};
+ return {query:(p,signal)=>c.query(def,p,signal),url:p=>c.url(def,p)};
+}
+test('registered habitat pixel, public attributes, empty, protocol error and partial collection',async()=>{
+ const feature={type:'Feature',id:'eb_buveines.37099',properties:{'Id':'1500000037099','Buveinės kodas':'Pelkiniai miškai','Rūšis':'NULL','Steigimo tikslas':'Išsaugoti gerą būklę'}};
+ const payload=features=>JSON.stringify({type:'FeatureCollection',features});
+ let body=payload([feature]),status=200;
+ const adapter=habitatAdapter(async(url,options)=>{
+   assert.equal(options.credentials,'omit');
+   const params=new URL(url).searchParams;
+   assert.equal(params.get('QUERY_LAYERS'),'eb_buveines');
+   assert.equal(params.get('CRS'),'CRS:84');
+   assert.equal(params.get('BBOX'),'24.9739850,54.6459850,24.9740150,54.6460150');
+   assert.equal(params.get('I'),'1');assert.equal(params.get('J'),'1');
+   assert.equal(params.get('FI_POLYGON_TOLERANCE'),'0');assert.equal(params.get('FEATURE_COUNT'),'101');
+   return new Response(body,{status,headers:{'Content-Type':body.startsWith('<')?'text/xml':'application/geo+json'}});
+ });
+ const query=()=>adapter.query([54.646,24.974]);
+ assert.equal((await query())[0].Id,'1500000037099');
+ body=payload([]);assert.equal((await query()).length,0);
+ body=payload([feature,{type:'Feature',properties:{Id:'123'}}]);
+ await assert.rejects(query(),e=>e.partialRows.length===1&&/nepilnus/.test(e.sourceDetail));
+ body=payload(Array(101).fill(feature));await assert.rejects(query(),e=>e.partialRows.length===100);
+ body='<ServiceException code="LayerNotQueryable">private server detail</ServiceException>';
+ await assert.rejects(query(),e=>/HTTP 200, text\/xml, \d+ ms, LayerNotQueryable/.test(e.sourceDetail)&&!e.sourceDetail.includes('private'));
+ status=503;await assert.rejects(query(),/HTTP 503/);
+});
+test('public STVK WMS returns registered Varnikai features and an empty urban control for GI origin',{
+ skip:process.env.GI_STVK_LIVE!=='1'&&process.env.GITHUB_HEAD_REF!=='fix/stvk-registered-habitats',timeout:30000
+},async()=>{
+ const origin='https://komanda.giriuinspekcija.lt';
+ const adapter=habitatAdapter(async(url,options)=>{
+   const started=Date.now();
+   const r=await fetch(url,{...options,headers:{Origin:origin},signal:AbortSignal.timeout(12000)});
+   const cors=r.headers.get('access-control-allow-origin');
+   console.log('STVK GetFeatureInfo',r.status,r.headers.get('content-type'),Date.now()-started+' ms','GI CORS',cors);
+   assert.ok(cors==='*'||cors===origin,'STVK must allow the GI origin');
+   return r;
+ });
+ const [varnikai,empty]=await Promise.all([adapter.query([54.646,24.974]),adapter.query([54.6858,25.2879])]);
+ assert.ok(varnikai.some(row=>row.Id==='1500000037099'&&ctx.describe('stvk_habitat',row).includes('Pelkiniai miškai')));
+ assert.ok(varnikai.some(row=>row.Id==='1500000019374'&&ctx.describe('stvk_habitat',row).includes('Žolių turtingi eglynai')));
+ assert.equal(empty.length,0);
 });
 test('one stalled GIS source finishes as incomplete without hiding successful results or leaking stale points',async()=>{
  const timers=new Map();let sequence=0,painted=null;
