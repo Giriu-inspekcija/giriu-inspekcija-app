@@ -1,11 +1,16 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "await-ci-v412",
-  "target": null,
+  "status": "held",
+  "owner": "manual-v412-merge-2026-12-02T20:13:18.505Z",
+  "mode": "manual",
+  "started_at": "2026-12-02T20:13:18.505Z",
+  "phase": "merge-v412",
+  "target": {
+    "pr": 125,
+    "branch": "work/v412-protection-coverage",
+    "base": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
+    "head": "938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734"
+  },
   "checkpoint": {
     "main": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
     "base": "0925c77dc0f425a1c84fd931ba79fab7bc4952bf",
@@ -17,10 +22,11 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "none",
-    "next": "Inspect exact-head four checks, then controlled merge/public deployment and live GIS acceptance.",
+    "intended_side_effects": "Merge tested PR125 and start existing production deployment; no DB/secrets/permissions changes.",
+    "next": "Verify new main tree and release lock before deployment polling.",
     "head": "938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734",
     "pr": 125,
-    "publication_error": null
+    "publication_error": null,
+    "checks": "4/4 success exact head 938bd1b6c3c994ae85f59bb0f4c50d7bd14c3734"
   }
 }
