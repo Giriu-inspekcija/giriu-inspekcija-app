@@ -1,14 +1,7 @@
 name: GI isolated encrypted backup and restore acceptance
 on:
   pull_request:
-    paths:
-      - 'scripts/gi_backup*'
-      - 'scripts/gi_restore.sh'
-      - 'scripts/gi_restore_auth_compat.py'
-      - 'tests/acceptance/test_restore_auth_compat.py'
-      - 'tests/acceptance/isolated_restore_smoke.sh'
-      - 'supabase/migrations/**'
-      - '.github/workflows/gi-isolated-restore.yml'
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +9,12 @@ concurrency:
   group: gi-isolated-restore-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
+  draft-impact:
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
+    uses: ./.github/workflows/gi-draft-impact.yml
   restore-synthetic:
+    needs: draft-impact
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || !github.event.pull_request.draft || needs.draft-impact.outputs.scope != 'targeted') }}
     env:
       GI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     runs-on: ubuntu-24.04

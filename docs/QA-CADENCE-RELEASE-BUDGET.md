@@ -30,3 +30,9 @@ Kartą per savaitę: įvykdyti testai, nepraėję scenarijai, atvirų aukštos s
 - Papildoma DB migracija `20261123014500_gi_ai_weekly_audit_gate.sql` yra realiai įdiegta Supabase ir išbandoma privačiu SQL; įprastas `gi-feedback-filter-15min` lieka aktyvus.
 - Dėl ".github/workflows" ar dokumentacijos pakeitimų galime į GitHub sujungti PR su commit tekstu `[skip netlify]`. Netlify oficialiai palaiko tokį pranešimą, ir neturėtų kurti production deploy. Tai nepanaikina GitHub Actions testų ir nekeičia programėlės frontend failų.
 - GitHub Actions schedule veikia tik tada, kai workflow jau yra default/main šakoje; PR su pakeitimais nėra aktyvus grafikas iki sujungimo.
+
+## #62. Atrankinės ir galutinės patikros
+
+Kiekvienam PR vykdoma visa greitoji statinė ir vienetinių testų patikra. Juodraštyje, kuriame keičiasi tik dokumentacija arba sąraše aiškiai nurodyti žemėlapio ar prekės ženklo vienetiniai testai, integraciniai darbai rodomi kaip praleisti. Greitai vietinei pataisos patikrai galima paleisti konkretų failą, pvz. `node --test tests/compact-map-controls.test.mjs`. Pakeitus bet kokį bendrą įrankį, prieigos kontrolę, DB, originalų saugojimą ar nežinomą failą, vykdomi visi trys integraciniai darbai. Juodraščio apimtį parenka bazinės šakos klasifikatorius. Kai jo nėra, vykdoma visa patikra.
+
+Perkėlus PR iš juodraščio į peržiūrą, galutiniam integruotam kodui privalomi statiniai testai, naršyklės scenarijai, projektų priskyrimas ir izoliuotas atkūrimas. Prieš sujungimą reikia atverti darbų būsenas ir patikrinti galutinį SHA. Praleistas darbas nelaikomas įvykdytu testu. Esamos atsarginių kopijų patikros ir viešo diegimo patvirtinimas išlieka. Naršyklės darbo talpykloje saugomi tik nurodytos Playwright versijos dvejetainiai failai. Vietinė DB ir naršyklių profiliai kiekvieną kartą kuriami iš naujo.
