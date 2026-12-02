@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "phase": "ocr-concurrency-acceptance",
+  "status": "held",
+  "owner": "work-20261202-ci62",
+  "mode": "manual",
+  "phase": "ci62-measure-candidate",
   "checkpoint": {
     "main": "b431c025d7d8d0f9ddf293906f04c3233f44b66d",
     "active_issue": 93,
@@ -2728,11 +2728,12 @@
     },
     "manual_work": {
       "intent": {
-        "phase": "ocr-concurrency-acceptance",
-        "branch": "work/receipt-pilot-finite-20261202",
-        "expected_head": "ac55b2ac7ae8991ef5d4e80181d1bd2e53618c93",
-        "proposed_head": "32350e210a103e98410c569145457bd62aa6a415",
-        "side_effects": "staging branch only"
+        "phase": "ci62-measure-candidate",
+        "branch": "work/ci-impact-62-20261202",
+        "expected_base": "433185dd9d4e020654267ddef9dcd0324852de6b",
+        "proposed_head": "2edea83bbe4384cca0776905218d3890edb38efb",
+        "side_effects": "staging GitHub branch and pull request only",
+        "issue": 62
       },
       "phase": "ocr-concurrency-acceptance",
       "base": "433185dd9d4e020654267ddef9dcd0324852de6b",
@@ -2785,6 +2786,9 @@
     "requires_control_free": true,
     "force": false
   },
-  "started_at": null,
-  "target": null
+  "started_at": "2026-12-02T02:56:51.856Z",
+  "target": {
+    "issue": 62,
+    "branch": "work/ci-impact-62-20261202"
+  }
 }
