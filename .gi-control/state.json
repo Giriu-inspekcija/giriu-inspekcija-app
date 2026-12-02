@@ -18,7 +18,7 @@
     "no_go_30": true,
     "automatic_continuation": false,
     "intended_side_effects": "none",
-    "next": "Wait for exact-head checks; no automatic retry loop.",
+    "next": "Inspect exact d0d86979 CI results; merge only after four required gates pass, then verify public build and live compact map UI.",
     "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
     "pr": 124,
     "infra_retry": {
@@ -32,6 +32,33 @@
       "run": 46942247207,
       "reason": "GHCR EOF before tests",
       "retry_count": 1
-    }
+    },
+    "browser_proof": {
+      "run": 46942247140,
+      "job": 143679820051,
+      "head": "d0d86979b7ff3b040b8542ba2657be15a34f291e",
+      "conclusion": "success",
+      "mobile": [
+        "Android/Chromium",
+        "iPhone/WebKit"
+      ],
+      "marker": "PASS phone compact VMU/contact lines, protection summary, labeled panel toggle and stale contact clearing"
+    },
+    "static_check": {
+      "run": 46942247186,
+      "job": 143679819167,
+      "conclusion": "success"
+    },
+    "infrastructure_wait": {
+      "local_attribution_run": 46942247157,
+      "restore_run": 46942247207,
+      "state": "One retry requested per setup failure; both still queued at 2026-12-02T18:48:39Z.",
+      "provider_status_url": "https://www.githubstatus.com/",
+      "cause": "Observed GHCR EOF/503 before tests; GitHub also reports an ongoing Actions/Webhooks incident."
+    },
+    "coverage_limitations": [
+      "Regional-park WFS exact Intersects succeeded initially, later rejected current environment with HTTP 403; failures remain visible as incomplete checks.",
+      "VDA draustiniai/rezervatai do not establish all municipality and park-interior coverage; no unverified field mappings added."
+    ]
   }
 }
