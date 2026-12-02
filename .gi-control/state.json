@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-v410-vmu-2026-12-02T16-47-45-512Z-ci-start",
-  "mode": "manual",
-  "started_at": "2026-12-02T16:55:28.221Z",
-  "phase": "recover-missing-ci-event",
-  "target": "PR #123",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-ci-v410",
+  "target": null,
   "checkpoint": {
     "main": "f970b838fd429b5863293d47bab71add2b539e05",
     "base": "f970b838fd429b5863293d47bab71add2b539e05",
@@ -17,9 +17,11 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "intended_side_effects": "One close/reopen of PR 123 at unchanged SHA to recover absent CI events after six minutes; no source or production changes.",
-    "next": "Observe the four required CI runs; do not loop PR reopening.",
+    "intended_side_effects": "none",
+    "next": "Observe exact-head CI after one bounded event recovery; no further reopen loop.",
     "head": "194f41ee55359769fdbec989565ec5b0513e2b76",
-    "pr": 123
+    "pr": 123,
+    "pr_state": "open",
+    "ci_reopen_attempted": true
   }
 }
