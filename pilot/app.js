@@ -630,8 +630,9 @@
     const button=event.target.closest('[data-nav]');
     if(!button)return;
     if(button.dataset.nav==='feedback')feedbackOrigin=activePanel;
+    const previousPanel=activePanel;
     openPanel(button.dataset.nav);
-    if(activePanel==='realCases')realCases.open();
+    if(activePanel==='realCases'&&(previousPanel!==activePanel||!realCases.hasDraft?.()))realCases.open();
     if(button.dataset.nav==='feedback')$('feedbackContext').textContent='Pastaba apie: '+(panelTitles[feedbackOrigin]||'Programėlė');
   });
   $('captureIncident').addEventListener('click',()=>{

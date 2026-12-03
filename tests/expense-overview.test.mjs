@@ -42,7 +42,7 @@ const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 const row=(n,overrides={})=>({id:uuid(n),project_id:first,author_id:'other',purpose:'Synthetic expense '+n,
   amount_eur_cents:599,submitted_at:'2026-12-01T10:00:00Z',state:'submitted',receipt_filename:'synthetic.png',...overrides});
 
-async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,uid='reviewer'}={}){
+async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,invoke,uid='reviewer'}={}){
   const root=new Element('main');root._connected=true;
   const calls=[];let currentUser=uid;
   class FixedDate extends Date {constructor(...args){super(...(args.length?args:['2026-12-02T15:00:00Z']));}}
@@ -56,7 +56,7 @@ async function harness({rows=[],projects=[{project_id:first,label:'Synthetic pro
     if(name==='gi_real_project_expenses')data=rows.filter(x=>x.id>(args.p_after||'')).slice(0,25);
     return {data,error:null};
   },auth:{getSession:async()=>({data:{session:{user:{id:currentUser},access_token:'synthetic'}}})},
-  functions:{invoke:async()=>({data:{status:'not_claimed'}})}};
+  functions:{invoke:invoke??(async()=>({data:{status:'not_claimed'}}))}};
   const context={window:{},document:{createElement:tag=>new Element(tag),createTextNode:text=>{const el=new Element('#text');el.textContent=text;return el;}},
     Date:FixedDate,Intl,crypto:webcrypto,queueMicrotask,Event,Uint8Array,Blob,URL,btoa,atob,setTimeout,TextDecoder,TextEncoder};
   runInNewContext(source,context);
@@ -136,14 +136,14 @@ test('separate fuel route and purpose retain confirmation and exact stored journ
       if(name==='gi_real_workspace_receipt_journeys')return {data:[saved],error:null};
     }});
   change(field(h.root,'Kvito kategorija'),'fuel');await settle();
-  const route=field(h.root,'Maršrutas'),purpose=field(h.root,'Išlaidų paskirtis'),confirmed=field(h.root,'Patvirtinu šiuos kelionės duomenis');
-  edit(route,'New A – New B');edit(purpose,'Different purpose');confirmed.checked=true;
-  edit(route,'Revised A – B');assert.equal(confirmed.checked,false);
+  const route=field(h.root,'Maršrutas'),purpose=field(h.root,'Kelionės tikslas');
+  edit(route,'New A – New B');edit(purpose,'Different purpose');
+  edit(route,'Revised A – B');
   edit(field(h.root,'Išvykimo vieta'),'A');assert.equal(route.disabled,true);
   edit(field(h.root,'Išvykimo vieta'),'');assert.equal(route.disabled,false);
   change(field(h.root,'Patvirtinta kelionė'),saved.journey_id);
   assert.equal(route.value,saved.travel.route);assert.equal(purpose.value,saved.purpose);
-  assert.equal(route.readOnly,true);assert.equal(purpose.readOnly,true);assert.equal(confirmed.checked,false);
+  assert.equal(route.readOnly,true);assert.equal(purpose.readOnly,true);
   change(field(h.root,'Patvirtinta kelionė'),'');
   assert.equal(route.value,'');assert.equal(purpose.value,'');assert.equal(route.readOnly,false);
   assert.equal(h.calls.some(([name])=>name==='gi_real_submit_workspace_receipt'),false);
@@ -161,17 +161,15 @@ test('fuel submit keeps route separate, rejects blank route and reuses an ambigu
       }
     }});
   change(field(h.root,'Kvito kategorija'),'fuel');await settle();
-  edit(field(h.root,'Suma (EUR)'),'35,92');edit(field(h.root,'Išlaidų paskirtis'),'Synthetic field visit');
+  edit(field(h.root,'Suma (EUR)'),'35,92');edit(field(h.root,'Kelionės tikslas'),'Synthetic field visit');
   const bytes=new TextEncoder().encode('%PDF-1.4\nSynthetic receipt\n%%EOF\n');
   field(h.root,'Čekio nuotrauka arba PDF').files=[{name:'synthetic.pdf',type:'application/pdf',size:bytes.length,arrayBuffer:async()=>bytes.buffer}];
   edit(field(h.root,'Kvito data'),'2026-12-01');
-  const receiptConfirm=field(h.root,'Patvirtinu kvito datą');receiptConfirm.checked=true;receiptConfirm.dispatchEvent({type:'change'});
   edit(field(h.root,'Kuro kiekis (l)'),'35,420');
-  const confirmed=field(h.root,'Patvirtinu šiuos kelionės duomenis');confirmed.checked=true;
   const form=byClass(h.root,'expense-intake')[0].children.find(x=>x.tagName==='FORM');
   form.dispatchEvent({type:'submit',preventDefault(){}});await settle();
   assert.equal(h.calls.some(([name])=>name==='gi_real_submit_workspace_receipt'),false);
-  edit(field(h.root,'Maršrutas'),'Synthetic A – B – A');confirmed.checked=true;
+  edit(field(h.root,'Maršrutas'),'Synthetic A – B – A');
   form.dispatchEvent({type:'submit',preventDefault(){}});await settle();
   const firstWrite=h.calls.find(([name])=>name==='gi_real_submit_workspace_receipt')[1];
   assert.equal(firstWrite.p_purpose,'Synthetic field visit');assert.equal(firstWrite.p_travel.route,'Synthetic A – B – A');
@@ -190,8 +188,53 @@ test('switching project clears the separate trip route and purpose and invalidat
       if(name==='gi_real_workspace_receipt_vehicles')return {data:[{vehicle_id:car,label:'Synthetic car'}],error:null};
     }});
   change(field(h.root,'Projektas'),first);change(field(h.root,'Kvito kategorija'),'fuel');await settle();
-  edit(field(h.root,'Maršrutas'),'A – B');edit(field(h.root,'Išlaidų paskirtis'),'Field visit');
-  const confirm=field(h.root,'Patvirtinu šiuos kelionės duomenis');confirm.checked=true;
+  edit(field(h.root,'Maršrutas'),'A – B');edit(field(h.root,'Kelionės tikslas'),'Field visit');
   change(field(h.root,'Projektas'),second);await settle();
-  assert.equal(field(h.root,'Maršrutas').value,'');assert.equal(field(h.root,'Išlaidų paskirtis').value,'');assert.equal(confirm.checked,false);
+  assert.equal(field(h.root,'Maršrutas').value,'');assert.equal(field(h.root,'Kelionės tikslas').value,'');
+});
+
+test('intake is visible with one private file picker, and history waits for opening',async()=>{
+  const h=await harness({projects:[{project_id:first,label:'Synthetic',can_submit:true,can_review:true}]});
+  const intake=byClass(h.root,'expense-intake')[0],history=byClass(h.root,'expense-review')[0];
+  const form=intake.children.find(x=>x.tagName==='FORM');
+  assert.equal(intake.tagName,'DIV');
+  assert.equal(form.children[0].children[0].type,'file');
+  assert.equal(history.open,false);
+  assert.ok(!h.calls.some(([name])=>name==='gi_real_project_expenses'));
+  history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  assert.ok(h.calls.some(([name])=>name==='gi_real_project_expenses'));
+});
+
+test('one scan opt-in prefills editable non-fuel fields; compensation is optional and creates no trip',async()=>{
+  const events=[];
+  const h=await harness({uid:'submitter',projects:[{project_id:first,label:'Synthetic',can_submit:true}],
+    invoke:async(name,options)=>{
+      events.push([name,options]);
+      return name==='receipt-scan'?{data:{suggestions:{receipt_on:'2026-12-01',amount_eur_cents:599,
+        currency:'EUR',category:'non_fuel',item_summary:'Laidas'}}}:{data:{status:'drive_stored'}};
+    },rpc:(name,args)=>{
+      if(name==='gi_real_workspace_receipt_projects')return {data:[first],error:null};
+      if(name==='gi_real_submit_workspace_receipt')return {data:args.p_id,error:null};
+    }});
+  const bytes=new TextEncoder().encode('%PDF-1.4\nSynthetic receipt\n%%EOF\n');
+  const picker=field(h.root,'Čekio nuotrauka arba PDF');
+  picker.files=[{name:'synthetic.pdf',type:'application/pdf',size:bytes.length,arrayBuffer:async()=>bytes.buffer}];
+  picker.dispatchEvent({type:'change'});await settle();
+  assert.equal(events.length,0);
+  assert.equal(field(h.root,'Maršrutas').parentElement.parentElement.hidden,true);
+  button(h.root,'Sutinku siųsti „OpenAI“ ir nuskaityti').click();await settle();
+  assert.equal(events.length,1);assert.equal(events[0][0],'receipt-scan');
+  assert.equal(field(h.root,'Suma (EUR)').value,'5.99');
+  assert.equal(field(h.root,'Kvito data').value,'2026-12-01');
+  assert.equal(field(h.root,'Išlaidų paskirtis').value,'Laidas');
+  const compensation=field(h.root,'Prašau kompensacijos');
+  assert.equal(compensation.checked,false);compensation.checked=true;
+  edit(field(h.root,'Išlaidų paskirtis'),'Laidas įrangai');
+  byClass(h.root,'expense-intake')[0].children.find(x=>x.tagName==='FORM').dispatchEvent({type:'submit',preventDefault(){}});
+  await settle();
+  const [,args]=h.calls.find(([name])=>name==='gi_real_submit_workspace_receipt');
+  assert.equal(args.p_request_compensation,true);assert.equal(args.p_kind,'non_fuel');
+  assert.equal(args.p_purpose,'Laidas įrangai');assert.equal(args.p_travel.receipt_confirmed,true);
+  assert.equal(args.p_travel.travel_on,undefined);assert.equal(args.p_travel.vehicle_id,undefined);
+  assert.equal(events[1][0],'receipt-workspace');
 });

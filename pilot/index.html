@@ -453,6 +453,11 @@ body.map-lock{overflow:hidden}
 .expense-item-meta,.expense-item-state{grid-column:1;min-width:0;overflow-wrap:anywhere;font-size:.875rem;line-height:1.45;color:#526b5c}
 .expense-item-meta{display:flex;flex-wrap:wrap;gap:2px 8px}
 .expense-item-body{padding:0 12px 12px;border-top:1px solid var(--line)}
+.expense-intake h3{margin-top:0}.expense-intake form{max-width:38rem}
+.expense-intake input[type=file]{min-height:44px;width:100%}.expense-intake input::file-selector-button{min-height:36px;font:inherit}
+.expense-receipt-picker{font-weight:700}.expense-receipt-data{margin:10px 0}.expense-intake details>summary,.expense-review>summary{min-height:44px;padding-block:10px;box-sizing:border-box;cursor:pointer}
+.expense-intake fieldset{margin-inline:0;min-width:0}.expense-intake button{min-height:44px}
+.expense-intake input[type=checkbox]{width:1.2em;height:1.2em}.expense-intake [type=submit]{width:100%;margin-top:6px}
 .expense-item-body p{margin:8px 0}.receipt-scan-controls{padding:10px;border:1px solid var(--line);border-radius:10px;margin:10px 0}
 .feedback-image-field{font-size:.875rem}.feedback-image-field input[type=file]{font-size:.875rem;padding:10px}
 .feedback-image-hint{margin:0;font-size:.875rem;font-weight:400}
@@ -464,7 +469,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.1</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>

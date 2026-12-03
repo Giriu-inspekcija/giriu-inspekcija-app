@@ -131,7 +131,7 @@ def check_travel_form(page):
       return giRealCases({client,user:()=>({id:'synthetic'}),isStaff:()=>false,volunteers:()=>[],
         root:document.querySelector('#root')}).open();
     }""")
-    page.get_by_text("Pateikti kvitą", exact=True).click()
+    page.get_by_role("heading", name="Pateikti kvitą", exact=True).wait_for()
     form = page.locator("[data-receipt-intake]")
     field = lambda name: form.get_by_label(name, exact=True)
     field("Projektas").select_option(label="Test project 0")
@@ -139,31 +139,23 @@ def check_travel_form(page):
     assert field("Transporto priemonė").input_value().endswith("003")
     assert not field("Atstumas (km)").is_visible()
     field("Maršrutas").fill("Synthetic A – B")
-    confirmed = field("Patvirtinu šiuos kelionės duomenis")
-    confirmed.check()
     field("Maršrutas").fill("Synthetic A – B – A")
-    assert not confirmed.is_checked()
     field("Kvito data").fill("2026-01-03")
-    field("Patvirtinu kvito datą").check()
     assert field("Kelionės data").input_value() == "2026-01-03"
     field("Kelionės data").fill("2026-01-01")
     field("Kvito data").fill("2026-01-04")
-    field("Patvirtinu kvito datą").check()
     assert field("Kelionės data").input_value() == "2026-01-01"
     form.get_by_text("Papildomi kelionės duomenys", exact=True).click()
-    for label, value in [("Išlaidų paskirtis", "Synthetic purpose"), ("Išvykimo vieta", "Synthetic A"),
-                         ("Kelionės tikslas", "Synthetic B"), ("Atstumas (km)", "8"), ("Kelionės data", "2026-01-01")]:
+    for label, value in [("Kelionės tikslas", "Synthetic purpose"), ("Išvykimo vieta", "Synthetic A"),
+                         ("Atvykimo vieta", "Synthetic B"), ("Atstumas (km)", "8"), ("Kelionės data", "2026-01-01")]:
         field(label).fill(value)
     assert field("Maršrutas").is_disabled()
-    confirmed.check()
-    field("Išlaidų paskirtis").fill("Revised purpose")
-    assert not confirmed.is_checked()
-    confirmed.check()
+    field("Kelionės tikslas").fill("Revised purpose")
     field("Projektas").select_option(label="Test project 1")
     form.get_by_text("Šiam projektui neturite aktyvios transporto priemonės.", exact=False).wait_for()
-    assert not confirmed.is_checked() and field("Transporto priemonė").is_disabled()
+    assert field("Transporto priemonė").is_disabled()
     assert all(field(name).input_value() == "" for name in
-               ["Išlaidų paskirtis", "Maršrutas", "Išvykimo vieta", "Kelionės tikslas", "Atstumas (km)", "Kelionės data"])
+               ["Kelionės tikslas", "Maršrutas", "Išvykimo vieta", "Atvykimo vieta", "Atstumas (km)", "Kelionės data"])
     assert page.evaluate("""!tripCalls.some(([name,args])=>
         name==='gi_real_workspace_receipt_journeys' && args.p_project.endsWith('002'))""")
 
