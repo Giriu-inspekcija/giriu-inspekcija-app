@@ -1051,6 +1051,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       for(const row of projects)project.append(node('option',row.label,{value:row.project_id}));
       if(projects.length===1){project.value=projects[0].project_id;project.parentElement.hidden=true;}
       const kind=field('Išlaidos rūšis',node('select'));
+      kind.setAttribute('aria-label','Išlaidos rūšis');
+      project.setAttribute('aria-label','Projektas');
       kind.append(node('option','Kita išlaida',{value:'other'}),node('option','Kuras',{value:'fuel'}));
       const route=field('Maršrutas',node('input',null,{maxLength:500,placeholder:'Pvz., Vilnius – Ukmergė – Vilnius'}));
       const purpose=field('',node('textarea',null,{maxLength:500,rows:2,required:true}));

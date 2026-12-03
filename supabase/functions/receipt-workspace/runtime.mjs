@@ -60,6 +60,10 @@ export function configureFederation({federation, api, anonKey, googleEmail, fetc
   };
 }
 
+/** @param {{worker?: (args: any) => Promise<any>, supabaseUrl?: string, anonKey?: string,
+ * appOrigin?: string, routesJson?: string, googleEmail?: string, googleKey?: string,
+ * federation?: {audience?: string, subject?: string, email?: string, password?: string},
+ * fetcher?: typeof fetch, crypto?: Crypto}} [options] */
 export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, appOrigin, routesJson,
   googleEmail, googleKey, federation, fetcher = globalThis.fetch, crypto = globalThis.crypto} = {}) {
   const secureOrigin = raw => {
