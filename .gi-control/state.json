@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v412-inbox-stage-00ffd28a6d",
-  "mode": "manual",
-  "started_at": "2026-12-03T14:07:09.685Z",
-  "phase": "receipt-inbox-prep-pr",
-  "target": "feat/receipt-inbox-one-submit-20261203",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "receipt-inbox-awaits-ci",
+  "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -100,7 +100,10 @@
       "base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
       "head": "00ffd28a6d1c5f35b39dfd507ec36ac17cb61815",
       "branch": "feat/receipt-inbox-one-submit-20261203",
-      "scope": "staging only; no production changes"
+      "pr": 130,
+      "no_go_30": true,
+      "production_mutations": false,
+      "next": "Four exact checks; verify backup and worker packaging before closed-gate migration"
     }
   }
 }
