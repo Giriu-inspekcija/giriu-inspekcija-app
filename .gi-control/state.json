@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-expense-ci-fixture-retry-ea6b17bab33f",
-  "mode": "manual",
-  "started_at": "2026-12-03T13:14:33.084Z",
-  "phase": "expense-ci-fixture-revision",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "expense-candidate-awaits-ci",
   "target": "PR #129",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -85,7 +85,9 @@
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
       "branch": "fix/expense-receipt-first-20261203",
       "pr": 129,
-      "scope": "staging only, browser fixture synchronization"
+      "no_go_30": true,
+      "production_mutations": false,
+      "next": "Verify exact CI and release only after acceptance"
     }
   }
 }
