@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v411-public-verified",
-  "target": "PR #129",
+  "status": "held",
+  "owner": "laume-v412-inbox-stage-00ffd28a6d",
+  "mode": "manual",
+  "started_at": "2026-12-03T14:07:09.685Z",
+  "phase": "receipt-inbox-prep-pr",
+  "target": "feat/receipt-inbox-one-submit-20261203",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -95,6 +95,12 @@
       "checkpointComment": null,
       "recordError": null
     },
-    "scanner": 9
+    "scanner": 9,
+    "receipt_inbox": {
+      "base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
+      "head": "00ffd28a6d1c5f35b39dfd507ec36ac17cb61815",
+      "branch": "feat/receipt-inbox-one-submit-20261203",
+      "scope": "staging only; no production changes"
+    }
   }
 }
