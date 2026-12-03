@@ -1,5 +1,6 @@
 // Edge transport and durable receipt worker. No credentials or route data come from the request.
 import {deliverReceipt} from './workspace.mjs';
+import {processReceiptInbox} from './inbox.mjs';
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 const providerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -107,7 +108,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     if (!key && !federatedToken) return reply(503,'not_configured');
     const schedulerProof = request.headers.get('x-gi-receipt-recovery');
     const scheduled = schedulerProof !== null;
-    let token, job, input;
+    let token, job, input, recoveryRoute;
     if (scheduled) {
       if (callerOrigin !== null || request.headers.has('authorization')) return reply(403,'unauthorized');
       if (!recovery || !/^[a-f0-9]{64}$/.test(recovery.secret ?? '') ||
@@ -128,11 +129,13 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       const route = routes.get(input?.routeKey);
       if (!route || Object.keys(input).length !== 1) return reply(400,'invalid_request');
       try { job = await recovery.claimDue(route); } catch { return reply(502,'unconfirmed'); }
-      if (job == null) return reply(202,'not_claimed');
-      if (job.project_id !== route.projectId || job.owner_id !== route.ownerId ||
-          job.route_key !== route.routeKey || job.registry_external_id !== route.registryId ||
-          !uuid(job.receipt_id) || !uuid(job.lease_id)) return reply(502,'unconfirmed');
-      input = {projectId:job.project_id,receiptId:job.receipt_id};
+      recoveryRoute=route;
+      if(job!=null){
+        if (job.project_id !== route.projectId || job.owner_id !== route.ownerId ||
+            job.route_key !== route.routeKey || job.registry_external_id !== route.registryId ||
+            !uuid(job.receipt_id) || !uuid(job.lease_id)) return reply(502,'unconfirmed');
+        input = {projectId:job.project_id,receiptId:job.receipt_id};
+      }
     } else if (!uuid(input?.projectId) || !uuid(input?.receiptId) || Object.keys(input).length !== 2) {
       return reply(400,'invalid_request');
     }
@@ -149,6 +152,19 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
           !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(value.access_token)) throw new Error('Invalid Storage credential');
       return value.access_token;
     };
+    if (scheduled&&job==null) {
+      if(typeof recovery.inbox!=='function')return reply(202,'not_claimed');
+      try{
+        const result=await processReceiptInbox({route:recoveryRoute,work:recovery.inbox,scan:recovery.scanFor?.(recoveryRoute),crypto,
+          read:async(path,lease,signal,maxBytes)=>{
+            const response=await supabase(`/storage/v1/object/authenticated/gi-real-receipts/${path}`,{signal,
+              headers:{authorization:`Bearer ${await storageToken(signal)}`,'x-gi-receipt-lease':lease}});
+            if(!response.ok)throw Error('Private queued receipt unavailable');
+            return readBounded(response.body,maxBytes);
+          }});
+        return reply(result==='unconfirmed'?502:202,result);
+      }catch{return reply(502,'unconfirmed');}
+    }
     let tokenPromise;
     async function googleAccessToken(signal) {
       if (federatedToken) return federatedToken(signal);

@@ -128,8 +128,8 @@ export function createReceiptScanHandler({enabled = false, authenticate, authori
 // One privately approved pilot manifest. The existing permanent DB key includes
 // owner, project, original digest and attempt (0/1), so a restart or UTC date
 // change cannot replenish the four possible provider reservations.
-const PILOT_MODEL = 'gpt-5.4-nano-2026-03-17';
-function readPilot(value) {
+export const PILOT_MODEL = 'gpt-5.4-nano-2026-03-17';
+export function readPilot(value) {
   try {
     const pilot = JSON.parse(value);
     if (!UUID.test(pilot.owner) || !UUID.test(pilot.project) ||
