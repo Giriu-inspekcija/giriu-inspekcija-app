@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "expense-staging-blocked",
+  "status": "held",
+  "owner": "laume-expense-ci-fixture-retry-ea6b17bab33f",
+  "mode": "manual",
+  "started_at": "2026-12-03T13:14:33.084Z",
+  "phase": "expense-ci-fixture-revision",
   "target": "PR #129",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -82,12 +82,10 @@
     "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46983502420",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
-      "head": "66b6ea235c3582f91801a3bf00e6134821f2e14b",
+      "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
       "branch": "fix/expense-receipt-first-20261203",
       "pr": 129,
-      "no_go_30": true,
-      "production_mutations": false,
-      "next": "Error: base, owner or PR changed"
+      "scope": "staging only, browser fixture synchronization"
     }
   }
 }
