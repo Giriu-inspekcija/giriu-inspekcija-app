@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v412-approved-f23e2185ed92",
-  "mode": "manual",
-  "started_at": "2026-12-03T15:05:29.761Z",
-  "phase": "approved-closed-worker-deploy",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "approved-ocr-blocked-by-edge-gateway-review",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -109,12 +109,12 @@
       "backup": 47037129539,
       "main": null,
       "worker": 13,
-      "workerVerified": null,
+      "workerVerified": false,
       "migrationInstalled": true,
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Owner explicitly approved scoped receipt photo OCR and existing private GI Drive/fuel sheet destinations, with compact informed consent. Deploy same route-scoped worker while gates remain off.",
+      "next": "Owner approved OCR disclosure and approved existing private destinations. Direct worker deployment denied because platform JWT verification would remain disabled on public endpoint. No retry or alternate execution of denied action. Design gateway-authenticated receipt processing or a genuinely private worker, verify separately before release.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af"
     }
   }
