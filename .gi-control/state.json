@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v411-release-reconciled-ea6b17bab3",
-  "mode": "manual",
-  "started_at": "2026-12-03T13:23:13.141Z",
-  "phase": "expense-merge-and-scan-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "expense-release-awaits-public-verify",
   "target": "PR #129",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -84,15 +84,12 @@
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
       "pr": 129,
-      "scope": "merge reviewed v4.1.1 and deploy reviewed receipt-scan only",
-      "oldScanner": 8,
+      "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
+      "scanner": 9,
+      "rollbackScanner": 8,
+      "no_go_30": true,
       "production_mutations": true,
-      "ci": [
-        47113716536,
-        47113716430,
-        47113716610,
-        47113716445
-      ]
+      "next": "Verify exact public build and no-spend auth check; update #89"
     }
   }
 }
