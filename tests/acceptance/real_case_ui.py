@@ -16,6 +16,13 @@ from playwright.sync_api import sync_playwright
 
 JS=Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'
 
+def open_expense_history(page):
+    summary=page.locator('.expense-review > summary')
+    summary.wait_for()
+    if not summary.evaluate('(element) => element.parentElement.open'):
+        summary.click()
+
+
 def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token, project_id, revoke_review):
     """Use a fresh page and an empty disposable project. Revoke only review access."""
     from hashlib import sha256
@@ -176,8 +183,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert detail['id']==receipt_id and detail['receipt_storage_path']==path
     assert detail['receipt_filename']==original['p_filename'] and detail['receipt_mime']==original['p_mime']
     assert not {'receipt_base64','png_base64'}.intersection(detail)
-    if page.locator('.expense-review:not([open]) > summary').is_visible():
-        page.locator('.expense-review:not([open]) > summary').click()
+    open_expense_history(page)
     page.get_by_label('Rodyti išlaidas',exact=True).select_option(project_id)
     page.locator('.expense-item > summary').click()
     with page.expect_download() as downloaded:
@@ -530,8 +536,7 @@ def run_disposable_receipt_browser():
             # Reopen as the owner: the list must recover server delivery state,
             # not infer it from the expense decision or a prior submit response.
             page.evaluate('asReceiptSubmitter(true)')
-            if page.locator('.expense-review:not([open]) > summary').is_visible():
-                page.locator('.expense-review:not([open]) > summary').click()
+            open_expense_history(page)
             page.get_by_label('Rodyti išlaidas',exact=True).select_option(project)
             cards=page.locator('.expense-item')
             fuel_card=cards.filter(has=page.get_by_text('Kvito ID: '+rid,exact=True))
@@ -751,6 +756,7 @@ def run_disposable_receipt_browser():
             assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
             path=committed['receipt_storage_path']
             assert page.evaluate('start=>trace.slice(start).filter(([step])=>step===\'upload\')',trace_start)==[['upload',path]]
+            open_expense_history(page)
             field('Rodyti išlaidas').select_option(project)
             card=page.locator('.expense-item').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
             card.locator('summary').click()
@@ -1674,8 +1680,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                             'p_receipt_base64':b64encode(small_png).decode()}
 
         # Owners see their submission state but cannot review; lists never request bytes.
-        if page.locator('.expense-review:not([open]) > summary').is_visible():
-            page.locator('.expense-review:not([open]) > summary').click()
+        open_expense_history(page)
         list_project=expenses.get_by_label('Rodyti išlaidas',exact=True)
         pending=expenses.get_by_text('Pateikta',exact=True)
         assert list_project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
@@ -1685,6 +1690,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         downloads=[]
         page.on('download',lambda download:downloads.append(download.suggested_filename))
         page.evaluate("staff=true; uid='expense-reviewer'; ui.open()")
+        open_expense_history(page)
         list_project.select_option(project_id)
         pending.wait_for()
         assert page.evaluate("calls.filter(([n])=>n==='gi_real_project_expenses').every(([,a])=>a.p_id===null)")
@@ -1738,6 +1744,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert page.evaluate("calls.filter(([n,a])=>n==='gi_real_project_expenses'&&a.p_id!==null).at(-1)[1]")=={
             'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
+        open_expense_history(page)
         list_project.select_option(project_id)
         declined.wait_for()
         assert expenses.get_by_label('Sprendimas',exact=True).count()==0
@@ -1764,6 +1771,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
           }};
         }""",b64encode(png).decode())
         page.evaluate('ui.open()')
+        open_expense_history(page)
         list_project.select_option(project_id)
         expenses.locator('.expense-item').filter(has=page.get_by_text('Kvito failas: storage-original.png',exact=True)).locator('summary').click()
         expenses.get_by_text('Kvito failas: storage-original.png',exact=True).wait_for()
@@ -1790,8 +1798,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert expenses.count()==0
         page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
         page.get_by_role('heading',name='Išlaidos',exact=True).wait_for()
-        if page.locator('.expense-review:not([open]) > summary').is_visible():
-            page.locator('.expense-review:not([open]) > summary').click()
+        open_expense_history(page)
         page.get_by_role('heading',name='Išlaidų peržiūra',exact=True).wait_for()
         assert page.get_by_label('Projektas',exact=True).input_value()==project_id
         assert page.get_by_label('Rodyti išlaidas',exact=True).input_value()==project_id
