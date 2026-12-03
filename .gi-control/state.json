@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v411-public-verified",
-  "mode": "manual",
-  "started_at": "2026-12-03T13:27:07.606Z",
-  "phase": "expense-verified-record",
-  "target": "PR #129 / #89",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "v411-public-verified",
+  "target": "PR #129",
   "checkpoint": {
-    "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
-    "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
-    "head": "21e42f8ecf21ef95c6f3575c41a972672a74ba51",
+    "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
+    "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
+    "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
     "branch": "prep/feedback-ux-20261202-v4014",
-    "pr": 128,
-    "release": "4.1.0 live",
+    "pr": 129,
+    "release": "4.1.1 live",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -79,7 +79,7 @@
     ],
     "receipt_workspace_version": 13,
     "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65",
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/46983502420",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47115251607",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
@@ -89,9 +89,12 @@
       "rollbackScanner": 8,
       "no_go_30": true,
       "production_mutations": true,
-      "next": "Verify exact public build and no-spend auth check; update #89",
+      "next": "None for this release; physical receipt test and additional approved mappings are separate",
       "publicProof": 47115251607,
-      "scope": "record verified deployment, no production changes"
-    }
+      "verified": true,
+      "checkpointComment": null,
+      "recordError": null
+    },
+    "scanner": 9
   }
 }
