@@ -438,7 +438,7 @@ test('scheduled Edge delivery authenticates before claiming and reads only the s
   const route = {projectId,ownerId,routeKey:'fake-recovery-route',registryId:'fake-recovery-registry',
     driveId:deps.driveId,rootId:deps.rootId};
   const paths = [], claims = [], ops = [], allocations = new Map();
-  const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+  const recovery = {secret:'ab'.repeat(32),authUserId:'00000000-0000-4000-8000-000000000099',
     claimDue:async scope => {
       claims.push(scope);
       return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:leaseId,
@@ -469,12 +469,8 @@ test('scheduled Edge delivery authenticates before claiming and reads only the s
       paths.push(url.pathname);
       if (url.origin===api) {
         assert.equal(init.headers.apikey,'fake-anon');
-        if (url.pathname==='/auth/v1/token') {
-          assert.equal(url.search,'?grant_type=password');
-          assert.equal(init.method,'POST');
-          assert.equal(init.headers.authorization,undefined);
-          assert.deepEqual(JSON.parse(init.body),{email:recovery.storageEmail,password:recovery.storagePassword});
-          return Response.json({access_token:'fake.recovery.jwt'});
+        if (url.pathname==='/auth/v1/user') {
+          return Response.json({id:init.headers.authorization==='Bearer fake.recovery.jwt' ? recovery.authUserId : ownerId});
         }
         assert.equal(url.pathname,`/storage/v1/object/authenticated/gi-real-receipts/${object}`);
         assert.equal(init.method ?? 'GET','GET');
@@ -488,19 +484,25 @@ test('scheduled Edge delivery authenticates before claiming and reads only the s
       assert.equal(init.headers.authorization,'Bearer fake-google-access');
       return deps.transport(raw,init);
     }});
-  const request = proof => new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
-    headers:{'x-gi-receipt-recovery':proof},body:JSON.stringify({routeKey:route.routeKey})});
+  const request = (proof, token='fake.recovery.jwt', origin) => new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
+    headers:{'x-gi-receipt-recovery':proof,...(token?{authorization:`Bearer ${token}`}:{}),...(origin?{origin}:{})},
+    body:JSON.stringify({routeKey:route.routeKey})});
   const denied = await handler(request('cd'.repeat(32)),recovery);
   assert.equal(denied.status,403);
   assert.deepEqual(await denied.json(),{status:'unauthorized'});
+  assert.equal((await handler(request(recovery.secret,null),recovery)).status,401);
+  assert.equal((await handler(request(recovery.secret,'fake.recovery.jwt','https://pilot.example.test'),recovery)).status,403);
   assert.deepEqual([claims,ops,paths],[[],[],[]]);
+  assert.equal((await handler(request(recovery.secret,'fake.owner.jwt'),recovery)).status,403);
+  assert.deepEqual([claims,ops,paths],[[],[],['/auth/v1/user']]);
+  paths.length=0;
   const result = await handler(request(recovery.secret),recovery);
   assert.equal(result.status,200);
   assert.deepEqual(await result.json(),{status:'drive_stored'});
   assert.deepEqual(claims,[route]);
   assert.equal(ops[0],'pin');
   assert.equal(ops.at(-1),'finish');
-  assert.deepEqual(paths.slice(0,3),['/auth/v1/token',`/storage/v1/object/authenticated/gi-real-receipts/${object}`,'/token']);
+  assert.deepEqual(paths.slice(0,3),['/auth/v1/user',`/storage/v1/object/authenticated/gi-real-receipts/${object}`,'/token']);
   assert.equal(paths.filter(p=>p.startsWith('/storage/')).length,1);
   assert.equal(state.reads,1);
   assert.equal(state.uploads,1);
@@ -669,14 +671,18 @@ test('direct and scheduled Edge callers get operator attention, not a retry, on 
       assert.equal(p_op,'retry');
       return attempts === 5 ? 'operator_attention' : true;
     };
-    const recovery = {secret:'ab'.repeat(32),storageEmail:'recovery@example.test',storagePassword:'synthetic-only',
+    const recovery = {secret:'ab'.repeat(32),authUserId:'00000000-0000-4000-8000-000000000099',
       worker:work,claimDue:async scope=>{assert.deepEqual(scope,route);return claim();}};
     const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
       routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
       googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
       worker:scheduled ? async()=>assert.fail('Recovery must not use the direct worker') : work,
       fetcher:async (url,init)=>{
-        assert.equal(scheduled,false);
+        if (scheduled) {
+          assert.equal(url,`${api}/auth/v1/user`);
+          assert.equal(init.headers.authorization,'Bearer fake.recovery.jwt');
+          return Response.json({id:recovery.authUserId});
+        }
         assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
         if (url === `${api}/auth/v1/user`) return Response.json({id:ownerId});
         assert.equal(url,`${api}/rest/v1/rpc/gi_real_can_trigger_receipt`);
@@ -684,7 +690,7 @@ test('direct and scheduled Edge callers get operator attention, not a retry, on 
         return Response.json(true);
       }});
     const invoke = () => handler(new Request(`${api}/functions/v1/receipt-workspace`,{method:'POST',
-      headers:scheduled ? {'x-gi-receipt-recovery':recovery.secret} : {authorization:'Bearer fake.owner.jwt'},
+      headers:scheduled ? {'x-gi-receipt-recovery':recovery.secret,authorization:'Bearer fake.recovery.jwt'} : {authorization:'Bearer fake.owner.jwt'},
       body:JSON.stringify(scheduled ? {routeKey:route.routeKey} : {projectId,receiptId})}),recovery);
     for (let i=1;i<=5;i++) {
       const response = await invoke();

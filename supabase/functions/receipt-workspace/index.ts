@@ -42,7 +42,7 @@ const recovery = recoverySql && {
         ${id}::uuid,${lease}::uuid,${op}::text,${payload}::jsonb) AS result`;
       return row.result;
     }),
-  storageEmail:env('GI_RECEIPT_RECOVERY_STORAGE_EMAIL'), storagePassword:env('GI_RECEIPT_RECOVERY_STORAGE_PASSWORD'),
+  authUserId:env('GI_RECEIPT_RECOVERY_AUTH_USER_ID'),
   claimDue:({projectId,ownerId,routeKey,registryId}:{projectId:string;ownerId:string;routeKey:string;registryId:string}) =>
     recoverySql.begin(async tx => {
       await tx`SET LOCAL statement_timeout = '5s'`;
