@@ -16,6 +16,13 @@ from playwright.sync_api import sync_playwright
 
 JS=Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'
 
+def open_expense_history(page):
+    summary=page.locator('.expense-review > summary')
+    summary.wait_for()
+    if not summary.evaluate('(element) => element.parentElement.open'):
+        summary.click()
+
+
 def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token, project_id, revoke_review):
     """Use a fresh page and an empty disposable project. Revoke only review access."""
     from hashlib import sha256
@@ -117,7 +124,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
         invalid={**original,'p_project':project_id,'p_id':str(uuid4()),'p_size':size}
         result=page.evaluate("args=>realRpc('gi_real_reserve_receipt',args)",invalid)
         assert result['data'] is None and result['error']['code']=='23514'
-    page.get_by_text('Pateikti kvitą',exact=True).click()
+    page.get_by_role('heading',name='Pateikti kvitą',exact=True).wait_for()
     page.get_by_label('Projektas',exact=True).select_option(project_id)
     page.get_by_label('Suma (EUR)',exact=True).fill('12,30')
     page.get_by_label('Išlaidų paskirtis',exact=True).fill('Synthetic private receipt')
@@ -176,6 +183,7 @@ def run_real_receipt_storage(page, api_url, anon_key, submit_token, review_token
     assert detail['id']==receipt_id and detail['receipt_storage_path']==path
     assert detail['receipt_filename']==original['p_filename'] and detail['receipt_mime']==original['p_mime']
     assert not {'receipt_base64','png_base64'}.intersection(detail)
+    open_expense_history(page)
     page.get_by_label('Rodyti išlaidas',exact=True).select_option(project_id)
     page.locator('.expense-item > summary').click()
     with page.expect_download() as downloaded:
@@ -528,6 +536,7 @@ def run_disposable_receipt_browser():
             # Reopen as the owner: the list must recover server delivery state,
             # not infer it from the expense decision or a prior submit response.
             page.evaluate('asReceiptSubmitter(true)')
+            open_expense_history(page)
             page.get_by_label('Rodyti išlaidas',exact=True).select_option(project)
             cards=page.locator('.expense-item')
             fuel_card=cards.filter(has=page.get_by_text('Kvito ID: '+rid,exact=True))
@@ -659,7 +668,7 @@ def run_disposable_receipt_browser():
 
             page.evaluate('ids=>{window.workspaceMobile={...ids,writes:[],loseFuel:true};return asReceiptSubmitter(true)}',
                           {'submitter':submitter,'reviewer':reviewer})
-            page.get_by_text('Pateikti kvitą',exact=True).click()
+            page.get_by_role('heading',name='Pateikti kvitą',exact=True).wait_for()
             field=lambda title:page.get_by_label(title,exact=True)
             category=page.get_by_label('Kvito kategorija')
             send=page.get_by_role('button',name='Pateikti išlaidas',exact=True)
@@ -674,16 +683,12 @@ def run_disposable_receipt_browser():
                 field('Čekio nuotrauka arba PDF').set_input_files({
                     'name':'workspace.pdf','mimeType':'application/pdf','buffer':body})
                 date=field('Kvito data')
-                receipt_confirmation=field('Patvirtinu kvito datą')
-                date.fill('2026-01-04')
-                receipt_confirmation.check()
-                date.fill(common['p_travel']['receipt_on'])
-                assert not receipt_confirmation.is_checked()
+                date.fill('')
                 before_writes=writes()
                 send.click()
-                page.get_by_role('status').filter(has_text='Įveskite ir patvirtinkite kvito datą.').wait_for()
+                page.get_by_role('status').filter(has_text='Įveskite kvito datą.').wait_for()
                 assert writes()==before_writes
-                receipt_confirmation.check()
+                date.fill(common['p_travel']['receipt_on'])
                 if len(body)>65536:
                     category.select_option('fuel')
                     select=field('Transporto priemonė')
@@ -717,18 +722,16 @@ def run_disposable_receipt_browser():
             field('Kelionės data').fill(travel['travel_on'])
             page.get_by_text('Papildomi kelionės duomenys',exact=True).click()
             field('Išvykimo vieta').fill('  Synthetic A  ')
-            field('Kelionės tikslas').fill('  Synthetic B  ')
+            field('Atvykimo vieta').fill('  Synthetic B  ')
             distance=field('Atstumas (km)')
             distance.fill('12,001')
-            confirm=field('Patvirtinu šiuos kelionės duomenis')
-            confirm.check()
+            field('Atvykimo vieta').fill('')
             distance.fill('12,000')
-            assert not confirm.is_checked()
             trace_start=page.evaluate('trace.length')
             send.click()
-            page.get_by_role('status').filter(has_text='tada patvirtinkite duomenis').wait_for()
+            page.get_by_role('status').filter(has_text='Patikrinkite kelionės datą ir maršrutą.').wait_for()
             assert writes()==[ordinary_write] and page.evaluate('trace.length')==trace_start
-            confirm.check()
+            field('Atvykimo vieta').fill('  Synthetic B  ')
             send.click()
             retry=page.get_by_role('button',name='Pakartoti tą patį pateikimą',exact=True)
             retry.wait_for()
@@ -742,7 +745,7 @@ def run_disposable_receipt_browser():
                 'p_receipt_base64':None,'p_mime':None,'p_filename':None}]
             committed,=lookup(mobile_id)['data']
             assert committed['delivery']['state']=='submitted' and UUID(committed['delivery']['journey_id']).version==4
-            assert confirm.is_disabled() and category.is_disabled()
+            assert field('Maršrutas').is_disabled() and category.is_disabled()
             assert invocations==[inline_call], 'Unconfirmed intake must not trigger delivery, even after SQL commits'
             with page.expect_response(edge_url) as edge:
                 retry.click()
@@ -753,6 +756,7 @@ def run_disposable_receipt_browser():
             assert writes()==[ordinary_write,reserve,fuel_write,reserve,fuel_write]
             path=committed['receipt_storage_path']
             assert page.evaluate('start=>trace.slice(start).filter(([step])=>step===\'upload\')',trace_start)==[['upload',path]]
+            open_expense_history(page)
             field('Rodyti išlaidas').select_option(project)
             card=page.locator('.expense-item').filter(has=page.get_by_text('Kvito ID: '+mobile_id,exact=True))
             card.locator('summary').click()
@@ -787,18 +791,17 @@ def run_disposable_receipt_browser():
             second_original=b'%PDF-1.4\nDistinct synthetic fuel receipt\n%%EOF\n'
             fill_receipt(second_original)
             category.select_option('fuel')
-            field('Išlaidų paskirtis').fill('Replace with saved journey purpose')
+            field('Kelionės tikslas').fill('Replace with saved journey purpose')
+            page.get_by_text('Papildomi kelionės duomenys',exact=True).click()
             field('Patvirtinta kelionė').select_option(journey)
-            assert field('Išlaidų paskirtis').input_value()==common['p_purpose']
+            assert field('Kelionės tikslas').input_value()==common['p_purpose']
             for label,value in [('Kelionės data',travel['travel_on']),('Išvykimo vieta',travel['origin']),
-                                ('Kelionės tikslas',travel['destination']),('Atstumas (km)','12')]:
+                                ('Atvykimo vieta',travel['destination']),('Atstumas (km)','12')]:
                 assert field(label).input_value()==value and not field(label).is_editable()
             assert field('Transporto priemonė').input_value()==vehicle_id
-            assert field('Transporto priemonė').is_disabled() and not confirm.is_checked()
+            assert field('Transporto priemonė').is_disabled()
             field('Kvito data').fill('2026-02-01')
-            field('Patvirtinu kvito datą').check()
             field('Kuro kiekis (l)').fill('8,25')
-            confirm.check()
             page.route(edge_url,lambda route:route.fulfill(status=200,json={'status':'operator_attention'}),times=1)
             with page.expect_response(edge_url) as linked_edge:
                 send.click()
@@ -1530,7 +1533,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert page.get_by_text('Pateikti kvitą',exact=True).count()==0
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
         expenses=page.locator('section').filter(has=page.get_by_role('heading',name='Išlaidos',exact=True))
-        expenses.get_by_text('Pateikti kvitą',exact=True).click()
+        expenses.get_by_role('heading',name='Pateikti kvitą',exact=True).wait_for()
         project=expenses.get_by_label('Projektas',exact=True)
         project.and_(expenses.get_by_role('combobox',name='Projektas',exact=True)).wait_for()
         assert project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
@@ -1677,6 +1680,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                             'p_receipt_base64':b64encode(small_png).decode()}
 
         # Owners see their submission state but cannot review; lists never request bytes.
+        open_expense_history(page)
         list_project=expenses.get_by_label('Rodyti išlaidas',exact=True)
         pending=expenses.get_by_text('Pateikta',exact=True)
         assert list_project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
@@ -1686,6 +1690,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         downloads=[]
         page.on('download',lambda download:downloads.append(download.suggested_filename))
         page.evaluate("staff=true; uid='expense-reviewer'; ui.open()")
+        open_expense_history(page)
         list_project.select_option(project_id)
         pending.wait_for()
         assert page.evaluate("calls.filter(([n])=>n==='gi_real_project_expenses').every(([,a])=>a.p_id===null)")
@@ -1739,6 +1744,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert page.evaluate("calls.filter(([n,a])=>n==='gi_real_project_expenses'&&a.p_id!==null).at(-1)[1]")=={
             'p_project':project_id,'p_id':attempts[0]['p_id'],'p_after':None}
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
+        open_expense_history(page)
         list_project.select_option(project_id)
         declined.wait_for()
         assert expenses.get_by_label('Sprendimas',exact=True).count()==0
@@ -1765,6 +1771,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
           }};
         }""",b64encode(png).decode())
         page.evaluate('ui.open()')
+        open_expense_history(page)
         list_project.select_option(project_id)
         expenses.locator('.expense-item').filter(has=page.get_by_text('Kvito failas: storage-original.png',exact=True)).locator('summary').click()
         expenses.get_by_text('Kvito failas: storage-original.png',exact=True).wait_for()
@@ -1791,6 +1798,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert expenses.count()==0
         page.evaluate("calls=[]; uid='expense-volunteer'; staff=false; window.expenseOnly=true; ui.open()")
         page.get_by_role('heading',name='Išlaidos',exact=True).wait_for()
+        open_expense_history(page)
         page.get_by_role('heading',name='Išlaidų peržiūra',exact=True).wait_for()
         assert page.get_by_label('Projektas',exact=True).input_value()==project_id
         assert page.get_by_label('Rodyti išlaidas',exact=True).input_value()==project_id

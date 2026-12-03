@@ -791,13 +791,13 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         if(!projects.length){box.remove();return}
         const submissions=projects.filter(p=>p.can_submit===true);
         if(submissions.length)render(submissions);
-        renderLists(projects);loadStatus.remove();reload.remove();box.hidden=false;
+        renderLists(projects,submissions.length>0);loadStatus.remove();reload.remove();box.hidden=false;
       }catch{if(active()){loadStatus.textContent='Nepavyko įkelti išlaidų projektų.';box.hidden=false}}
       finally{reload.disabled=false}
     }
-    function renderLists(projects){
-      const reviewBox=node('div',null,{className:'card expense-review'});
-      reviewBox.append(node('h3','Išlaidų peržiūra'));
+    function renderLists(projects,hasIntake){
+      const reviewBox=node('details',null,{className:'card expense-review',open:!hasIntake});
+      reviewBox.append(node('summary','Istorija ir peržiūra'),node('h3','Išlaidų peržiūra'));
       const picker=node('select'),label=node('label','Rodyti išlaidas',{className:'field'}),view=node('div');
       picker.setAttribute('aria-label','Rodyti išlaidas');
       picker.append(node('option','Pasirinkite projektą',{value:''}));
@@ -846,9 +846,16 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       const changeFilter=()=>{dates.hidden=period.value!=='custom';filterView();};
       period.addEventListener('change',changeFilter);from.addEventListener('change',changeFilter);to.addEventListener('change',changeFilter);
       picker.addEventListener('change',show);
-      if(projects.length===1){picker.value=projects[0].project_id;show();}
+      if(projects.length===1)picker.value=projects[0].project_id;
+      let opened=false;
+      const loadHistory=()=>{
+        if(reviewBox.open&&!opened)show();
+      };
+      reviewBox.addEventListener('toggle',loadHistory);
+      loadHistory();
       function show(){
-        if(!active())return;
+        if(!active()||!reviewBox.open)return;
+        opened=true;
         view.replaceChildren();filterView=()=>{};
         const project=projects.find(p=>p.project_id===picker.value);
         if(!project)return;
@@ -985,6 +992,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           }
           const submit=node('button','Įrašyti sprendimą',{type:'submit'}),reviewStatus=node('p','',{role:'status'});
           form.append(submit,reviewStatus);body.append(form);
+          form.addEventListener('input',()=>{form.dataset.expenseReviewDraft='';});
+          form.addEventListener('change',()=>{form.dataset.expenseReviewDraft='';});
           let retry=null;
           form.addEventListener('submit',async e=>{
             e.preventDefault();if(!current()||submit.disabled)return;
@@ -1008,27 +1017,37 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       }
     }
     function render(projects){
-      const details=node('details',null,{className:'card expense-intake'}),form=node('form',null,{autocomplete:'off'});
+      const details=node('div',null,{className:'card expense-intake'}),form=node('form',null,{autocomplete:'off',noValidate:true});
       details.dataset.receiptIntake='';
       const field=(title,input)=>{const label=node('label',title,{className:'field'});label.append(input);form.append(label);return input};
+      const picker=field('Čekio nuotrauka arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf',required:true}));
+      picker.parentElement.className='field expense-receipt-picker';
       const project=field('Projektas',node('select',null,{required:true}));
       project.setAttribute('aria-label','Projektas');
       project.append(node('option','Pasirinkite projektą',{value:''}));
       for(const p of projects)project.append(node('option',p.label,{value:p.project_id}));
       if(projects.length===1){project.value=projects[0].project_id;project.options[1].defaultSelected=true;}
-      const picker=field('Čekio nuotrauka arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf'}));
-      message(form,'Pasirinkite nuotrauką, fotografuokite, jei įrenginys siūlo kamerą, arba pasirinkite PDF. Originalui pateikti – iki 10 MiB; automatiniam nuskaitymui – iki 5 MiB. Originalas nekeičiamas.');
-      const amount=field('Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));
-      const purpose=field('Išlaidų paskirtis',node('textarea',null,{required:true,maxLength:500,rows:2}));
+      const purpose=field('',node('textarea',null,{required:true,maxLength:500,rows:2}));
+      const purposeTitle=node('span','Išlaidų paskirtis');
+      purpose.parentElement.prepend(purposeTitle);
+      purpose.setAttribute('aria-label','Išlaidų paskirtis');
+      purpose.placeholder='Pvz., laidas įrangai';
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
-      message(form,'Jei mokėta organizacijos lėšomis, kompensacijos neprašykite.');
-      const title='Pateikti išlaidas',submit=node('button',title,{type:'submit'}),status=node('p','',{role:'status'});
-      form.append(submit,status);details.append(node('summary','Pateikti kvitą'),form);box.append(details);
+      const title='Pateikti išlaidas',submit=node('button',title,{type:'submit',className:'primary'}),status=node('p','',{role:'status'});
+      const reviewHint=node('p','Pateikdami patvirtinate kvito duomenis.',{className:'small'});
+      form.append(reviewHint,submit,status);details.append(node('h3','Pateikti kvitą'),form);box.append(details);
+      form.addEventListener('input',()=>{details.dataset.activeDraft='';});
+      form.addEventListener('change',()=>{details.dataset.activeDraft='';});
       const delivery=node('fieldset',null,{hidden:true}),travel=node('fieldset',null,{hidden:true,disabled:true});
-      delivery.append(node('legend','Čekio duomenys'));
-      message(delivery,'Patikrinkite ant čekio nurodytą datą. Pagal ją originalas bus rūšiuojamas Drive.');
-      travel.append(node('legend','Kelionės duomenys'));
-      form.insertBefore(delivery,submit);
+      delivery.append(node('legend','Išlaidų rūšis'));
+      travel.append(node('legend','Kelionė'));
+      form.insertBefore(delivery,purpose.parentElement);
+      const receiptData=node('details',null,{className:'expense-receipt-data',open:true});
+      const dataSummary=node('summary','Kvito duomenys');
+      receiptData.append(dataSummary);
+      form.insertBefore(receiptData,compensate.parentElement);
+      const routingStatus=node('p','',{className:'small',hidden:true});
+      form.insertBefore(routingStatus,reviewHint);
       const deliveryField=(parent,title,input)=>{
         const label=node('label',title,{className:'field'});
         if(input.tagName==='SELECT')input.setAttribute('aria-label',title);
@@ -1038,46 +1057,56 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       kind.append(node('option','Ne kuro išlaidos',{value:'non_fuel'}),node('option','Kuro išlaidos',{value:'fuel'}));
       delivery.append(travel);
       const route=deliveryField(travel,'Maršrutas',node('input',null,{maxLength:500,placeholder:'Pvz., Vilnius – Ukmergė – Vilnius'}));
-      const day=deliveryField(travel,'Kelionės data',node('input',null,{type:'date'}));
-      const origin=deliveryField(travel,'Išvykimo vieta',node('input',null,{maxLength:160}));
-      const destination=deliveryField(travel,'Kelionės tikslas',node('input',null,{maxLength:160}));
-      const distance=deliveryField(travel,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
+      const travelData=node('div');
+      travel.append(travelData);
+      const day=deliveryField(travelData,'Kelionės data',node('input',null,{type:'date'}));
+      const origin=deliveryField(travelData,'Išvykimo vieta',node('input',null,{maxLength:160}));
+      const destination=deliveryField(travelData,'Atvykimo vieta',node('input',null,{maxLength:160}));
+      const distance=deliveryField(travelData,'Atstumas (km)',node('input',null,{inputMode:'decimal'}));
       const extra=node('details');
       extra.append(node('summary','Papildomi kelionės duomenys'),origin.parentElement,destination.parentElement,distance.parentElement);
-      message(extra,'Pildant išvykimo ir atvykimo vietas, jos naudojamos vietoj trumpo maršruto. Kilometrai neprivalomi.');
-      travel.append(extra);
-      message(travel,'Maršrute nurodykite, kur važiavote. Išlaidų paskirtyje – kelionės tikslą.');
-      const confirm=deliveryField(travel,'Patvirtinu šiuos kelionės duomenis',node('input',null,{type:'checkbox'}));
-      const receiptDay=deliveryField(delivery,'Kvito data',node('input',null,{type:'date'}));
-      const receiptConfirm=deliveryField(delivery,'Patvirtinu kvito datą',node('input',null,{type:'checkbox'}));
-      delivery.insertBefore(receiptDay.parentElement,travel);
-      delivery.insertBefore(receiptConfirm.parentElement,travel);
-      const litres=deliveryField(travel,'Kuro kiekis (l)',node('input',null,{inputMode:'decimal'}));
-      const vehicle=deliveryField(travel,'Transporto priemonė',node('select'));
+      message(extra,'Abi vietos pakeičia trumpą maršrutą. Kilometrai neprivalomi.');
+      travelData.append(extra);
+      const receiptDay=deliveryField(receiptData,'Kvito data',node('input',null,{type:'date'}));
+      const amount=deliveryField(receiptData,'Suma (EUR)',node('input',null,{inputMode:'decimal',required:true}));
+      const litres=deliveryField(receiptData,'Kuro kiekis (l)',node('input',null,{inputMode:'decimal'}));
+      const vehicle=deliveryField(travelData,'Transporto priemonė',node('select'));
       const vehicleStatus=node('p','',{role:'status'});
-      travel.append(vehicleStatus);
-      const scanPrivacy=node('p','Paspaudus „Nuskaityti čekį“, pasirinktas čekis perduodamas „OpenAI“. Pagal standartines tiekėjo sąlygas turinys gali būti saugomas iki 30 dienų piktnaudžiavimo prevencijai; taikomos dokumentacijoje nurodytos išimtys. ',{className:'small'});
+      travelData.append(vehicleStatus);
+      const scanPrivacy=node('p','Pasirinktas čekis perduodamas „OpenAI“ tik jums sutikus. Įprastai duomenys gali būti saugomi iki 30 dienų piktnaudžiavimo prevencijai; taikomos tiekėjo išimtys. ',{className:'small'});
       scanPrivacy.append(node('a','„OpenAI“ duomenų tvarkymo sąlygos',{
         href:'https://developers.openai.com/api/docs/guides/your-data',target:'_blank',rel:'noopener noreferrer'
       }));
       const scanBox=node('fieldset',null,{className:'receipt-scan-controls',hidden:true});
       scanBox.append(node('legend','Nuskaitymas (pasirinktinai)'));
-      form.insertBefore(scanBox,amount.parentElement);
+      form.insertBefore(scanBox,delivery);
       const scanInfo=node('details');scanInfo.append(node('summary','Apie čekio nuskaitymą'),scanPrivacy);
-      const consent=deliveryField(delivery,'Sutinku šį čekį siųsti „OpenAI“ nuskaityti. Galiu duomenis įvesti ranka.',node('input',null,{type:'checkbox'}));
       const scanResult=node('p','',{role:'status'});
-      let scanRevision=0;
+      let scanRevision=0,consented=false,scanPending=false,scanApplied=false,autoPurpose='',autoKind='';
+      const autoValues=new Map();
+      const setSuggestion=(input,value)=>{
+        if(value!=null&&!input.value){
+          input.value=String(value);if(input.value)autoValues.set(input,input.value);
+        }
+      };
       const resetScan=()=>{
-        scanRevision++;consent.checked=false;scanResult.textContent='';scan.disabled=false;
-        receiptConfirm.checked=false;
+        scanRevision++;consented=false;scanPending=false;scanApplied=false;scanResult.textContent='';scan.disabled=false;
+        for(const [input,value] of autoValues)if(input.value===value)input.value='';
+        autoValues.clear();
+        if(autoPurpose&&purpose.value===autoPurpose)purpose.value='';
+        autoPurpose='';
+        if(autoKind&&kind.value===autoKind){kind.value='non_fuel';syncVehicles();}
+        autoKind='';
+        suggestReceiptDay();receiptData.open=true;syncCategory();
+        if(routed&&!busy)submit.disabled=false;
       };
       async function runScan(attempt){
         const file=picker.files[0],target=project.value,revision=scanRevision;
-        if(!active()||!routed?.has(target)||!consent.checked||!file||file.size>5*1024*1024){
-          scanResult.textContent='Pasirinkite iki 5 MiB čekį ir pažymėkite sutikimą arba įveskite duomenis ranka.';return;
+        if(!active()||!routed?.has(target)||!consented||!file||!file.size||file.size>5*1024*1024){
+          scanResult.textContent='Pasirinkite iki 5 MiB čekį arba įveskite duomenis ranka.';return;
         }
-        const current=()=>active()&&scanRevision===revision&&consent.checked&&project.value===target&&picker.files[0]===file;
-        scan.disabled=true;scanResult.textContent='Nuskaitoma…';
+        const current=()=>active()&&scanRevision===revision&&consented&&project.value===target&&picker.files[0]===file;
+        scan.disabled=true;scanPending=true;submit.disabled=true;scanResult.textContent='Nuskaitoma…';
         try{
           const {data:auth,error:authError}=await client.auth.getSession();
           if(!current())return;
@@ -1098,34 +1127,57 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             }
             throw Error();
           }
-          const summary=[['Pardavėjas',values.merchant],['Valiuta',values.currency],['Kvito numeris',values.receipt_number],
-            ['Data',values.receipt_on],['Suma (EUR)',Number.isSafeInteger(values.amount_eur_cents)?(values.amount_eur_cents/100).toFixed(2):null],
-            ['Kategorija',({fuel:'Kuras',non_fuel:'Ne kuras'})[values.category]],['Kuro litrai',values.fuel_litres]]
-            .map(([label,value])=>label+' – '+(value??'nenustatyta')).join('. ');
-          scanResult.textContent=(response.data.manual_fallback?'Yra neaiškių duomenų. ':'')+summary+'. Patikrinkite pagal originalą.';
-          const apply=button('Perkelti pasiūlymus į formą',()=>{
-            if(!current())return;
-            if(values.receipt_on){receiptDay.value=values.receipt_on;receiptDay.dispatchEvent(new Event('input'));}
-            if(values.currency==='EUR'&&Number.isSafeInteger(values.amount_eur_cents))amount.value=(values.amount_eur_cents/100).toFixed(2);
-            if(['fuel','non_fuel'].includes(values.category)){kind.value=values.category;kind.dispatchEvent(new Event('change'));}
-            if(values.category==='fuel'&&Number.isFinite(values.fuel_litres))litres.value=String(values.fuel_litres);
-            receiptConfirm.checked=false;confirm.checked=false;apply.remove();
-          });
-          scanResult.append(apply);
+          if(values.receipt_on)setSuggestion(receiptDay,values.receipt_on);
+          if(values.currency==='EUR'&&Number.isSafeInteger(values.amount_eur_cents)&&values.amount_eur_cents>0)
+            setSuggestion(amount,(values.amount_eur_cents/100).toFixed(2));
+          if(['fuel','non_fuel'].includes(values.category)&&!kindTouched&&kind.value!==values.category){
+            kind.value=values.category;autoKind=kind.value;syncVehicles();
+          }
+          if(kind.value==='fuel'&&values.category==='fuel'&&Number.isFinite(values.fuel_litres)&&values.fuel_litres>0)
+            setSuggestion(litres,values.fuel_litres);
+          if(kind.value==='non_fuel'&&values.category==='non_fuel'&&!purpose.value.trim()
+             &&typeof values.item_summary==='string'&&values.item_summary.trim()&&[...values.item_summary].length<=160
+             &&!/[\x00-\x1f\x7f-\x9f]/.test(values.item_summary)){
+            purpose.value=autoPurpose=values.item_summary.trim();
+          }
+          suggestReceiptDay();
+          scanApplied=true;updateReceiptSummary();
+          const complete=!!(receiptDay.value&&amount.value&&(kind.value!=='fuel'||litres.value));
+          receiptData.open=!complete;
+          scanResult.textContent=(complete?'Duomenys įrašyti. Patikrinkite prieš pateikdami.':'Papildykite trūkstamus kvito duomenis.')
+            +(response.data.manual_fallback?' Dalis duomenų nenustatyta.':'');
         }catch{if(current())scanResult.textContent='Čekio nuskaityti nepavyko. Duomenis galite įvesti ranka.';}
-        finally{if(scanRevision===revision)scan.disabled=false;}
+        finally{if(scanRevision===revision){scanPending=false;submit.disabled=!routed;scan.disabled=scanApplied;}}
       }
-      const scan=button('Nuskaityti čekį',()=>runScan(0));
-      scanBox.append(consent.parentElement,scan,scanResult,scanInfo);
-      picker.addEventListener('change',resetScan);project.addEventListener('change',resetScan);
-      consent.addEventListener('change',()=>{scanRevision++;scan.disabled=false;scanResult.textContent='';});
-      form.addEventListener('reset',resetScan);
-      let routed=null,vehicleLoad=0;
+      const scan=button('Sutinku siųsti „OpenAI“ ir nuskaityti',()=>{
+        if(!scan.disabled){consented=true;void runScan(0);}
+      });
+      scanBox.append(scan,scanResult,scanInfo);
+      picker.addEventListener('change',resetScan);
+      project.addEventListener('change',resetScan);
+      form.addEventListener('reset',()=>{kindTouched=false;resetScan();delete details.dataset.activeDraft;});
+      let routed=null,vehicleLoad=0,kindTouched=false;
       const vehicleIds=new Set();
+      function updateReceiptSummary(){
+        const parts=[amount.value&&amount.value+' €',!receiptDay.parentElement.hidden&&receiptDay.value,
+          kind.value==='fuel'&&litres.value&&litres.value+' l'].filter(Boolean);
+        dataSummary.textContent=parts.length?'Kvito duomenys · '+parts.join(' · '):'Kvito duomenys';
+      }
       const syncCategory=()=>{
-        delivery.hidden=!routed?.has(project.value);
-        scanBox.hidden=delivery.hidden;
-        travel.disabled=travel.hidden=delivery.hidden||kind.value!=='fuel';
+        const isRouted=routed?.has(project.value)===true,fuel=isRouted&&kind.value==='fuel';
+        delivery.hidden=!isRouted;
+        scanBox.hidden=!isRouted||!picker.files[0]||picker.files[0].size>5*1024*1024;
+        travel.disabled=travel.hidden=!fuel;
+        travelData.hidden=!fuel;
+        litres.disabled=litres.parentElement.hidden=!fuel;
+        receiptDay.disabled=receiptDay.parentElement.hidden=!isRouted;
+        purposeTitle.textContent=fuel?'Kelionės tikslas':'Išlaidų paskirtis';
+        purpose.setAttribute('aria-label',purposeTitle.textContent);
+        reviewHint.textContent=fuel?'Pateikdami patvirtinate kvito ir kelionės duomenis.':'Pateikdami patvirtinate kvito duomenis.';
+        purpose.placeholder=fuel?'Pvz., susitikimas su miško savininku':'Pvz., laidas įrangai';
+        routingStatus.hidden=!project.value||!routed||isRouted;
+        routingStatus.textContent=routingStatus.hidden?'':'Šiam projektui automatinis perdavimas į buhalterijos aplanką nenustatytas.';
+        updateReceiptSummary();
       };
       async function loadVehicles(){
         const seq=++vehicleLoad,target=project.value;
@@ -1148,8 +1200,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           vehicleStatus.textContent=vehicleIds.size?'':'Šiam projektui neturite aktyvios transporto priemonės. Paprašykite administratoriaus patikrinti automobilio ir kelionės lapo susiejimus.';
         }catch{if(current())vehicleStatus.textContent='Nepavyko įkelti transporto priemonių. Pasirinkite kvito kategoriją iš naujo.';}
       }
-      const journey=deliveryField(travel,'Patvirtinta kelionė',node('select'));
-      travel.insertBefore(journey.parentElement,route.parentElement);
+      const journey=deliveryField(extra,'Patvirtinta kelionė',node('select'));
       const journeyStatus=node('p','',{role:'status'}),journeys=new Map();
       const moreJourneys=button('Rodyti daugiau kelionių',()=>void loadJourneys(vehicleLoad,project.value));
       journey.parentElement.after(moreJourneys,journeyStatus);
@@ -1165,14 +1216,13 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           route.value=t?.route??'';
           day.value=t?.travel_on??'';origin.value=t?.origin??'';destination.value=t?.destination??'';
           distance.value=Number.isInteger(t?.distance_m)?String(t.distance_m/1000):'';
-          extra.open=!!t?.origin;
+          extra.open=!!saved;
           vehicle.value=saved?.vehicle_id??(vehicleIds.size===1?vehicleIds.values().next().value:'');
         }
         linked=saved;
         for(const input of [purpose,route,day,origin,destination,distance])input.readOnly=!!saved;
         syncRouteFields();
         vehicle.disabled=!!saved||!vehicleIds.size;
-        confirm.checked=false;
       }
       journey.addEventListener('change',()=>applyJourney(journeys.get(journey.value)??null));
       async function loadJourneys(seq,target){
@@ -1214,25 +1264,28 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         // A hand-entered trip belongs to the project in which it was entered.
         for(const input of [route,day,origin,destination,distance])input.value='';
         if(kind.value==='fuel')purpose.value='';
-        receiptConfirm.checked=false;suggestedDay='';extra.open=false;syncVehicles();
+        suggestedDay='';extra.open=false;syncVehicles();submit.disabled=!routed;
       });
       let suggestedDay='';
       function suggestReceiptDay(){
-        if(linked||kind.value!=='fuel'||!receiptConfirm.checked)return;
+        if(linked||kind.value!=='fuel')return;
         if(!day.value||day.value===suggestedDay){
           suggestedDay=receiptDay.value;
           day.value=suggestedDay;
-          confirm.checked=false;
         }
       }
-      message(travel,'Patvirtinus kvito datą ji pasiūloma kaip kelionės data. Jei važiavote kitą dieną, ją pataisykite.');
-      kind.addEventListener('change',()=>{syncVehicles();suggestReceiptDay();});
-      receiptConfirm.addEventListener('change',suggestReceiptDay);
+      day.title='Jei kelionės data skyrėsi nuo kvito datos, pataisykite ją.';
+      kind.addEventListener('change',()=>{
+        kindTouched=true;autoKind='';
+        if(autoPurpose&&purpose.value===autoPurpose)purpose.value='';
+        autoPurpose='';syncVehicles();suggestReceiptDay();
+      });
       day.addEventListener('input',()=>{suggestedDay='';});
-      receiptDay.addEventListener('input',()=>{receiptConfirm.checked=false;confirm.checked=false;});
-      for(const input of [purpose,route,day,origin,destination,distance,litres])input.addEventListener('input',()=>{confirm.checked=false;});
+      for(const input of [receiptDay,amount,litres])input.addEventListener('input',()=>{
+        autoValues.delete(input);suggestReceiptDay();updateReceiptSummary();
+      });
+      purpose.addEventListener('input',()=>{autoPurpose='';});
       for(const input of [origin,destination,distance])input.addEventListener('input',syncRouteFields);
-      vehicle.addEventListener('change',()=>{confirm.checked=false;});
       form.addEventListener('reset',()=>queueMicrotask(syncVehicles));
       submit.disabled=true;
       const retryRoute=button('Bandyti dar kartą',()=>void loadReceiptProjects());retryRoute.hidden=true;form.append(retryRoute);
@@ -1248,38 +1301,40 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
         finally{retryRoute.disabled=false;}
       }
       void loadReceiptProjects();
-      const inputs=[project,amount,purpose,picker,compensate,delivery,scanBox];
+      const inputs=[project,amount,purpose,picker,compensate,delivery,scanBox,receiptDay,litres];
       let busy=false,retry=null;
       form.addEventListener('submit',async e=>{
-        e.preventDefault();if(!active()||busy||!routed)return;
+        e.preventDefault();if(!active()||busy||scanPending||!routed)return;
         const match=amount.value.trim().match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
         const cents=match?Number(match[1])*100+Number((match[2]||'').padEnd(2,'0')):0;
         const description=purpose.value.trim(),file=picker.files[0];
-        if(!retry&&(cents<1||cents>10000000)){status.textContent='Įveskite nuo 0,01 iki 100 000,00 EUR, ne daugiau kaip du skaitmenis po kablelio.';return}
-        if(!retry&&(!description||!projects.some(p=>p.project_id===project.value))){status.textContent='Pasirinkite projektą ir įrašykite išlaidų paskirtį.';return}
+        if(!retry&&!file){status.textContent='Įkelkite čekio nuotrauką arba PDF.';return}
+        if(!retry&&(cents<1||cents>10000000)){receiptData.open=true;status.textContent='Įveskite nuo 0,01 iki 100 000,00 EUR, ne daugiau kaip du skaitmenis po kablelio.';return}
+        if(!retry&&!projects.some(p=>p.project_id===project.value)){status.textContent='Pasirinkite projektą.';return}
+        if(!retry&&(!description||[...description].length>500)){status.textContent=kind.value==='fuel'?'Trumpai įrašykite kelionės tikslą.':'Trumpai įrašykite, kas pirkta.';return}
         const fields={p_project:project.value,p_amount_eur_cents:cents,p_purpose:description,p_request_compensation:compensate.checked};
         let workspace=null;
         if(!retry&&routed.has(fields.p_project)){
           const isoDay=/^(?!0000)\d{4}-\d{2}-\d{2}$/;
-          if(!receiptConfirm.checked||!isoDay.test(receiptDay.value)){
-            status.textContent='Įveskite ir patvirtinkite kvito datą.';return;
+          if(!isoDay.test(receiptDay.value)){
+            receiptData.open=true;status.textContent='Įveskite kvito datą.';return;
           }
           const intake={receipt_confirmed:true,receipt_on:receiptDay.value};
           if(kind.value==='fuel'){
             const rawLitres=litres.value.trim();
             const fuelLitres=/^\d{1,4}(?:[.,]\d{1,3})?$/.test(rawLitres)?Number(rawLitres.replace(',','.')):0;
             if(fuelLitres<=0||!vehicleIds.has(vehicle.value)){
-              status.textContent='Įveskite teigiamą kuro kiekį (iki trijų skaitmenų po kablelio) ir pasirinkite transporto priemonę.';return;
+              receiptData.open=true;status.textContent='Įveskite teigiamą kuro kiekį (iki trijų skaitmenų po kablelio) ir patikrinkite transporto priemonę.';return;
             }
             const km=distance.value.trim().match(/^(\d{1,4})(?:[.,](\d{1,3}))?$/);
             const meters=km?Number(km[1])*1000+Number((km[2]||'').padEnd(3,'0')):0;
             const start=origin.value.trim(),end=destination.value.trim();
             const detailed=!!(start||end||distance.value.trim());
             const routeText=route.value.trim();
-            if(!confirm.checked||!isoDay.test(day.value)||(detailed&&(!start||!end))
+            if(!isoDay.test(day.value)||(detailed&&(!start||!end))
               ||(!detailed&&(!routeText||[...routeText].length>500||/[\x00-\x1f\x7f-\x9f]/.test(routeText)))
               ||(distance.value.trim()&&meters<=0)||[start,end].some(place=>[...place].length>160||/[\x00-\x1f\x7f-\x9f]/.test(place))){
-              status.textContent='Patikrinkite kelionės datą ir maršrutą, tada patvirtinkite duomenis. Pildydami papildomus laukus nurodykite abi vietas ir palikite atstumą tuščią arba įveskite teigiamą skaičių.';return;
+              status.textContent='Patikrinkite kelionės datą ir maršrutą. Jei pildote abi vietas atskirai, atstumas neprivalomas.';return;
             }
             Object.assign(intake,{fuel_litres:fuelLitres,vehicle_id:vehicle.value,
               confirmed:true,travel_on:day.value});
@@ -1315,7 +1370,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           if(id!==args.p_id)throw Error('unconfirmed');
           if(!active())return;
           retry=null;form.reset();
-          const submitted='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id;
+          const submitted='Išlaidos pateiktos serveryje. Pateikimo ID: '+args.p_id
+            +(request.workspace?'':' Automatinis perdavimas šiam projektui nenustatytas.');
           status.textContent=submitted;
           if(request.workspace)void (async()=>{
             // Intake is committed. A failed or interrupted trigger is handled by server recovery.
@@ -1346,6 +1402,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
           if(active()){
             submit.disabled=false;submit.textContent=retry?'Pakartoti tą patį pateikimą':title;
             for(const input of inputs)input.disabled=!!retry;
+            if(!retry)syncCategory();
           }
         }
       });
@@ -1388,7 +1445,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     form.addEventListener('submit',e=>{e.preventDefault();load(true)});
     await load(true);
   }
-  const hasDraft=()=>!!root.querySelector('details[data-receipt-intake][open]');
+  const hasDraft=()=>!!root.querySelector('[data-receipt-intake][data-active-draft],.expense-review[open] [data-expense-review-draft]');
   return {clear,gate:available,open,navigationLabel:()=>navLabel,hasDraft,refresh:()=>hasDraft()?Promise.resolve():selected?detail(selected):open()};
 };
 

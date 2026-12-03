@@ -7,7 +7,7 @@ const project = '00000000-0000-4000-8000-000000000001';
 const jwt = 'synthetic.jwt.only';
 const png = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 0);
 const pdf = new TextEncoder().encode('%PDF-1.7\nsynthetic');
-const valid = {receipt_on: '2024-02-29', amount_eur_cents: 1250, merchant: 'Synthetic shop',
+const valid = {receipt_on: '2024-02-29', amount_eur_cents: 1250, merchant: 'Synthetic shop', item_summary: 'Sintetinis laidas',
   currency: 'EUR', receipt_number: 'SYN-1', category: 'non_fuel', fuel_litres: null, uncertainty: false};
 function request({body = png, mime = 'image/png', headers = {}} = {}) {
   return new Request('https://example.invalid', {method: 'POST', body, duplex: 'half',
@@ -130,8 +130,8 @@ test('strict validation rejects impossible dates, currency conversion, extra fie
 });
 
 test('uncertainty and missing values require manual handling without inventing data', async () => {
-  for (const result of [{...valid, uncertainty: true}, {...valid, receipt_on: null, merchant: null},
-    {...valid, category: 'fuel', fuel_litres: null}, {...valid, category: 'unknown'}]) {
+  for (const result of [{...valid, uncertainty: true}, {...valid, receipt_on: null, merchant: null}, {...valid, item_summary: null},
+    {...valid, category: 'fuel', item_summary: null, fuel_litres: null}, {...valid, category: 'unknown', item_summary: null}]) {
     const response = await harness({scan: async () => result}).handler(request());
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {status: 'manual_required', manual_fallback: true, suggestions: result});

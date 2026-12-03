@@ -31,7 +31,7 @@ test('receipt screen recovery preserves file input while editing and fails close
  assert.match(app,/\$\('workspace'\)\.hidden=true;\n      savedMapSeq/);
  assert.match(app,/activePanel==='realCases'&&realCases.hasDraft\?\.\(\)/);
  assert.match(ui,/reader\.readAsArrayBuffer\(file\)/);
- assert.match(ui,/details\[data-receipt-intake\]\[open\]/);
+ assert.match(ui,/\[data-receipt-intake\]\[data-active-draft\]/);
  assert.match(ui,/retryRoute\.hidden=false/);
  assert.match(ui,/className:'card expense-review'/);
  assert.match(ui,/navigationLabel:\(\)=>navLabel/);
