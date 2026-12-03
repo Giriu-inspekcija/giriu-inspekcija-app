@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-expense-20261203-66b6ea235c35",
-  "mode": "manual",
-  "started_at": "2026-12-03T13:06:48.167Z",
-  "phase": "expense-prepare-staging-pr",
-  "target": "fix/expense-receipt-first-20261203",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "expense-candidate-awaits-ci",
+  "target": "PR #129",
   "checkpoint": {
     "main": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
     "base": "0812b34b68075cbc5d738a0acc030575845b7e65",
@@ -84,7 +84,11 @@
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "66b6ea235c3582f91801a3bf00e6134821f2e14b",
       "branch": "fix/expense-receipt-first-20261203",
-      "scope": "staging only, no production mutations"
+      "branchWritten": true,
+      "pr": 129,
+      "no_go_30": true,
+      "production_mutations": false,
+      "next": "Verify exact CI and release only after acceptance"
     }
   }
 }
