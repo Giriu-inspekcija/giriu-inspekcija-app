@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v412-release-f23e2185ed92",
-  "mode": "manual",
-  "started_at": "2026-12-03T14:19:37.613Z",
-  "phase": "receipt-inbox-closed-db-and-edge-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "receipt-inbox-closed-release-blocked",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -107,10 +107,14 @@
         47124455639
       ],
       "backup": 47037129539,
-      "scope": "additive disabled inbox migration, deploy compatible receipt worker, then merge; do not activate",
-      "migration": "gi_receipt_inbox",
-      "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
-      "rollbackWorker": 13
+      "main": null,
+      "worker": 13,
+      "workerVerified": null,
+      "migrationInstalled": true,
+      "inboxEnabled": false,
+      "rollbackWorker": 13,
+      "no_go_30": true,
+      "next": "Error: worker verification mismatch v13 [{\"type\":\"text\",\"text\":\"This action was rejected due to unacceptable risk.\\nReason: This immediately replaces a public Edge Function that can transmit uploaded receipt images to OpenAI and write data to Google Drive/Sheets; the user authorized automatic receipt processing but did not explicitly authorize that sensitive payload and destination, and JWT verification is disabled at the platform layer.\\nDo not bypass this rejection through a workaround or indirect execution. Continue with a safer al"
     }
   }
 }
