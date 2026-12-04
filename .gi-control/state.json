@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v414-await-verification",
+  "status": "held",
+  "owner": "work-receipts-v414-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T17:00:55.912Z",
+  "phase": "v414-close",
   "target": "GI 4.1.4 receipt batch and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -252,7 +252,7 @@
     "v414": {
       "base": "70f64ed73d202873cceba82bd8e2ecf1fe8a8c25",
       "branch": "feat/receipt-batch-named-review",
-      "intent": "Apply tested schema; deploy JWT-protected inbox Edge; merge exact head; set infinity on existing 100-slot batch and request one explicitly authorized review-only retry on the exact verified original for its already authorized reviewer. No registration/payment or new membership. Rollback closes OCR before restoring previous compatible bundle.",
+      "intent": "Record verified release and free coordination lock; no runtime or financial mutation.",
       "head": "ac2499783fe94b271eee01fb9cbb88d1386f0ae5",
       "pr": 133,
       "stage_error": null,
