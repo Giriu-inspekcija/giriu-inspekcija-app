@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from uuid import uuid4
 from pathlib import Path
+from subprocess import run
 from pilot import BASE, KEY, fixture, sql, rpc
 from real_case_ui import run_real_receipt_storage
 from playwright.sync_api import sync_playwright
@@ -120,6 +121,9 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     print('PASS one-submit receipts: real private originals, no uploader amounts/dates, review once, no extra scan reservations')
 
 def main():
+    scheduler = Path(__file__).resolve().parents[2] / 'ops' / 'receipt-scheduler'
+    run(['node', '--test', str(scheduler / 'worker.test.mjs')], check=True)
+    run(['node', str(scheduler / 'isolated-auth.mjs')], check=True)
     # pilot.py checks ALL endpoints are loopback before importing these helpers.
     assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled AND NOT expenses_enabled") == '1'
     submit_id, _, submit_token = fixture('receipt-browser-submit')
