@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v413-await-public-proof",
+  "status": "held",
+  "owner": "work-receipts-20261204-4b1e-v413",
+  "mode": "manual",
+  "started_at": "2026-12-04T15:37:26.868Z",
+  "phase": "v413-record-verified",
   "target": "GI receipt review v4.1.3",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -144,7 +144,7 @@
     "receipt_v413": {
       "base": "f5bd3c7f712274dfa7c193d89345cbaf8da98499",
       "branch": "fix/receipt-review-diagnostics-v413",
-      "intent": "Apply tested reason constraint and replace four existing functions retaining ACLs, update only verified JWT inbox Edge bundle, then merge exact head if all hashes match. No receipt, quota, membership or schedule changes. Prior client f5bd3c7f; previous Edge artifact dfeef529b5cc97e8f944f7ada90ef4fa0c04b03f523e7daa889c9d994433ecda.",
+      "intent": "Record completed release on #65/#89 and free coordination lock; no runtime changes",
       "head": "dc4519e5a6f961d7875d74fb2900b69107dc2427",
       "pr": 131,
       "stage_error": null,
@@ -191,7 +191,8 @@
       "migration_applied": {
         "version": "20261204153533",
         "name": "gi_receipt_review_diagnostics"
-      }
+      },
+      "public_run": 47366626363
     }
   }
 }
