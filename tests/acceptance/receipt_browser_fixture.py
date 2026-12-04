@@ -169,7 +169,10 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     open_as(submit_token,submit_id)
     leases=[]
     for name in ('batch-first','batch-final-a','batch-final-b'):
-        fill(name,'other',name)
+        if name=='batch-first':
+            fill(name,'fuel',name,'Synthetic route')
+        else:
+            fill(name,'other',name)
         with page.expect_response(lambda response:'/rpc/gi_receipt_inbox_submit' in response.url) as reply:
             page.get_by_role('button',name='Pateikti kvitą',exact=True).click()
         key="'"+reply.value.json()['id']+"'"
@@ -181,11 +184,50 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
         return worker(*job,'reserve')
     first,*last=leases
     assert reserve_job(first)=='reserved' and reserve_job(first)=='scan_limit'
-    sql("INSERT INTO receipt_scan_private.reservations(owner_id,project_id,file_hash,attempt,utc_day) "
-        f"SELECT '{submit_id}','{project}',md5(n::text)||md5(n::text),0,current_date-1 "
-        "FROM generate_series(1,98) n")
+    # All older reservations are charged to today in this synthetic stack.
+    # This crosses both former day limits while still enforcing the lifetime ceiling.
+    sql("UPDATE receipt_scan_private.reservations SET utc_day=current_date;"
+        "UPDATE private.gi_receipt_inbox_config SET scan_until='infinity';"
+        "INSERT INTO receipt_scan_private.reservations(owner_id,project_id,file_hash,attempt,utc_day) "
+        f"SELECT '{submit_id}','{project}',md5(n::text)||md5(n::text),0,current_date "
+        "FROM generate_series(1,97) n")
+    from json import dumps
+    as_json=lambda payload:"'"+dumps(payload)+"'::jsonb"
+    key,lease=first
+    assert worker(key,lease,'review',as_json({'reason':'unreadable'}))=='unreadable'
+    sql(f"UPDATE public.gi_profiles SET role='admin' WHERE id='{submit_id}';"
+        f"INSERT INTO private.gi_real_expense_members VALUES('{project}','{submit_id}','review')")
+    receipt_id=key.strip("'")
+    args={'p_project':project,'p_id':receipt_id,'p_date':'2026-11-16','p_cents':500,'p_litres':2}
+    assert rpc('gi_receipt_inbox_review',args,submit_token,{403})['code']=='42501'
+    sql(f"UPDATE private.gi_receipt_inbox SET review_owner=owner_id,retry_requested=true,"
+        f"previous_scan_reason=reason WHERE project_id='{project}' AND id={key}")
+    assert rpc('gi_receipt_inbox_review',args,review_token,{403})['code']=='42501'
+    claim=worker(key)
+    assert claim['named_review'] is True
+    second_lease="'"+claim['lease']+"'"
+    assert worker(key,second_lease,'verify')=='verified'
+    assert worker(key,second_lease,'reserve')=='reserved_batch'
+    assert worker(key,second_lease,'reserve')=='scan_limit'
+    assert worker(key,second_lease,'post',as_json({'category':'fuel','receipt_on':'2026-11-16',
+                  'amount_eur_cents':500,'fuel_litres':2})) is None
+    assert worker(key,second_lease,'suggest',as_json({'date':'2026-11-16','cents':500,'litres':2,'reason':None}))=='review'
+    assert sql(f"SELECT count(*) FROM private.gi_real_expenses WHERE project_id='{project}' AND id={key}")=='0'
+    page.evaluate("fragment=>{location.hash=fragment}",f'kvitas/{project}/{receipt_id}')
+    open_as(submit_token,submit_id)
+    card=page.locator('details.expense-item').filter(has_text='batch-first')
+    card.get_by_role('button',name='Patvirtinti kvito duomenis').wait_for()
+    assert card.evaluate('element=>element.open')
+    assert card.get_by_label('Data iš kvito').input_value()=='2026-11-16'
+    assert card.get_by_label('Suma iš kvito (EUR)').input_value()=='5,00'
+    assert card.get_by_label('Litrai iš kvito').input_value()=='2'
+    card.get_by_role('button',name='Patvirtinti kvito duomenis').click()
+    page.wait_for_function("()=>!document.querySelector('.expense-item[open] form')")
+    assert rpc('gi_receipt_inbox_review',args,submit_token)=='posted'
+    assert sql(f"SELECT confirmed_by='{submit_id}' AND confirmed_at IS NOT NULL AND "
+               f"previous_scan_reason='unreadable' FROM private.gi_receipt_inbox WHERE id={key}")=='t'
     with ThreadPoolExecutor(max_workers=2) as pool:
-        assert sorted(pool.map(reserve_job,last))==['reserved','scan_limit']
+        assert sorted(pool.map(reserve_job,last))==['reserved_batch','scan_limit']
     sql("UPDATE private.gi_receipt_inbox_config SET additional_scans=100 WHERE singleton")
     assert all(reserve_job(job)=='scan_limit' for job in last)
     assert sql("SELECT count(*) FROM receipt_scan_private.reservations")=='104'

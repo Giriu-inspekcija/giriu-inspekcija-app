@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {webcrypto,createHash} from 'node:crypto';
-import {processReceiptInbox} from '../supabase/functions/receipt-workspace/inbox.mjs';
+import {processReceiptInbox,createInboxScanSelector} from '../supabase/functions/receipt-workspace/inbox.mjs';
 const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const route={projectId:id(1),ownerId:id(2),routeKey:'synthetic',registryId:'synthetic-registry'};
 const original=Uint8Array.of(137,80,78,71,13,10,26,10,23);
@@ -15,7 +15,7 @@ function fixture({job={},data=suggestions,quota='reserved',bytes=original,failur
     assert.deepEqual(r,route);events.push([op,input]);
     if(op==='claim')return {...base,...job};
     assert.deepEqual([receipt,lease],[base.id,base.lease]);
-    return ({verify:'verified',reserve:quota,post:'posted',review:input?.reason})[op];
+    return ({verify:'verified',reserve:quota,post:'posted',suggest:'review',review:input?.reason})[op];
   },read:async(path,lease)=>{
     assert.equal(path,base.path);assert.equal(lease,base.lease);
     events.push(['download']);return bytes;
@@ -68,4 +68,23 @@ test('non-fuel receipt never supplies any fuel fields',async()=>{
   const {opts,events}=fixture({job:{kind:'non_fuel'},data:{...suggestions,category:'non_fuel',fuel_litres:null}});
   assert.equal(await processReceiptInbox(opts),'inbox_posted');
   assert.deepEqual(events.at(-1),['post',{category:'non_fuel',receipt_on:'2026-12-01',amount_eur_cents:3592,fuel_litres:null}]);
+});
+
+test('an authorized nonexpiring batch is still bound to the approved caller and permanent reservation',async()=>{
+  let calls=0;
+  const selector=createInboxScanSelector(async()=>++calls,{project:route.projectId,owner:route.ownerId,end:1},()=>2);
+  assert.equal(selector({...route,ownerId:id(10)}),undefined);
+  assert.equal(selector({...route,projectId:id(10)}),undefined);
+  const scanner=selector(route);
+  assert.throws(()=>scanner({},'reserved'),/pilot_expired/);
+  assert.throws(()=>scanner({},undefined),/pilot_expired/);
+  assert.equal(await scanner({},'reserved_batch'),1);
+});
+test('a named receipt can produce partial or complete suggestions, never an accounting post',async()=>{
+  for(const [data,reason,litres] of [[suggestions,null,35.42],[{...suggestions,fuel_litres:null},'missing_litres',null]]){
+    const {opts,events}=fixture({job:{named_review:true},data,quota:'reserved_batch'});
+    assert.equal(await processReceiptInbox(opts),'inbox_review');
+    assert.deepEqual(events.at(-1),['suggest',{reason,date:suggestions.receipt_on,cents:suggestions.amount_eur_cents,litres}]);
+    assert.ok(!events.some(([op])=>op==='post'));
+  }
 });

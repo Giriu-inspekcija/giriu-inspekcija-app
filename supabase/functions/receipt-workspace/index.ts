@@ -1,6 +1,7 @@
 import postgres from "npm:postgres@3.4.7";
 import { createReceiptEdgeHandler } from "./runtime.mjs";
 import { createSchedulerGate } from "./scheduler-gate.mjs";
+import { createInboxScanSelector } from "./inbox.mjs";
 import { createReceiptWorker } from "./database.mjs";
 import { createOpenAIReceiptScanner, readPilot, PILOT_MODEL } from "../receipt-scan/scan.mjs";
 
@@ -23,13 +24,7 @@ const pilot=readPilot(env('RECEIPT_SCAN_PILOT'));
 const scan=env('RECEIPT_SCAN_ENABLED')==='true'&&scannerKey&&scannerModel===PILOT_MODEL&&pilot
   ? createOpenAIReceiptScanner({apiKey:scannerKey,model:scannerModel,fetchImpl:globalThis.fetch.bind(globalThis)})
   : undefined;
-const scanFor=({projectId,ownerId}:{projectId:string;ownerId:string})=>{
-  if(!scan||!pilot||projectId!==pilot.project||ownerId!==pilot.owner||Date.now()>=pilot.end)return undefined;
-  return (input:Parameters<typeof scan>[0])=>{
-    if(Date.now()>=pilot.end)throw Error('pilot_expired');
-    return scan(input);
-  };
-};
+const scanFor=createInboxScanSelector(scan,pilot);
 
 const recovery = recoverySql && {
   secret:env('GI_RECEIPT_RECOVERY_SECRET'), worker:createReceiptWorker(recoverySql),
