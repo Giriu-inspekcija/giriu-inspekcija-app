@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v417-candidate-ci",
+  "status": "held",
+  "owner": "manual-gi-v417-20261204-2239",
+  "mode": "manual",
+  "started_at": "2026-12-04 23:06:32 UTC",
+  "phase": "gi-v417-production",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
@@ -19,16 +19,16 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "preparation_only": true,
-    "production_mutations": false,
-    "intended_side_effects": null,
+    "preparation_only": false,
+    "production_mutations": true,
+    "intended_side_effects": "Apply reviewed additive gi_navigation_counts_and_map_tasks migration, verify exact function hashes and unchanged authorization/OCR, squash merge PR136 at tested cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d. No other production writes.",
     "tests": {
-      "four_required": "pending"
+      "four_required": "success"
     },
     "files": 22,
     "verified": false,
     "error": null,
-    "next": "Verify all four checks for current candidate; declined mock fixtures explicitly test pending default and declined history.",
+    "next": "Apply reviewed migration, verify postconditions, merge exact tested candidate, release before public deployment wait.",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -357,7 +357,7 @@
       "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
       "branch": "fix/feedback-workspace-v417",
       "authorized_by_user": true,
-      "production_mutations": false,
+      "production_mutations": true,
       "migration": "20261204223400_gi_navigation_counts_and_map_tasks.sql",
       "migration_sha256": "ea9aaa3c948486951e2dea5058543d7fd87596448b8eb37ce9de33789b222dc7",
       "local_tests": {
@@ -365,7 +365,7 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Verify all four checks for current candidate; declined mock fixtures explicitly test pending default and declined history.",
+      "next": "Apply reviewed migration, verify postconditions, merge exact tested candidate, release before public deployment wait.",
       "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
       "pr": 136,
       "staging_revisions": 5,
@@ -379,7 +379,89 @@
       "corrected": "Standalone map no longer inherits cleared orthophoto readiness; incident basemap and period restored.",
       "browser_progress": "Real atomic map task and double-tap prevention passed; follow existing linked incident card to persisted coordinates.",
       "fixture_correction": "Declined rows are hidden by pending default; explicit declined history in owner and Storage fixtures.",
-      "fixture_local_checks": "Python compile and diff check passed; 28 targeted Node checks passed. Local Chromium unavailable; required CI browsers unchanged."
-    }
+      "fixture_local_checks": "Python compile and diff check passed; 28 targeted Node checks passed. Local Chromium unavailable; required CI browsers unchanged.",
+      "intended_side_effects": "Apply reviewed additive gi_navigation_counts_and_map_tasks migration, verify exact function hashes and unchanged authorization/OCR, squash merge PR136 at tested cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d. No other production writes.",
+      "ci": [
+        47443313258,
+        47443313216,
+        47443313303,
+        47443313209
+      ],
+      "backup_run": 47262382756,
+      "backup_artifact": 15806413216,
+      "migration_blob": "cc15a4bd90a1ffdea490f1a32a41ab29aa825189",
+      "expected_database": {
+        "ocr": {
+          "enabled": true,
+          "scan_until": "infinity",
+          "inbox_scans": 2,
+          "scan_budget": 1,
+          "config_sha256": "5e317c6d4fea0f0f6c84f7377bf6ec0c62f2dd8536123c15942b3f8dc9b0155e",
+          "inbox_ceiling": 101,
+          "inbox_retries": 1,
+          "global_ceiling": 104,
+          "additional_scans": 100,
+          "reservation_count": 6,
+          "retry_reservations": 2,
+          "reservations_sha256": "232a10fe69f9d92c5d4ad3995d98be437cdfe7261d40ea649ed1e66294438ca9",
+          "initial_reservations": 4,
+          "remaining_by_ceilings": 98
+        },
+        "case_gate": {
+          "expenses_enabled": true,
+          "case_gate_enabled": false
+        },
+        "observed_at_utc": "2026-12-04T23:06:37Z",
+        "expense_reviewers": {
+          "director_accounts": 1,
+          "eligible_accounts": 1,
+          "other_delegated_accounts": 0
+        },
+        "latest_migrations": [
+          {
+            "name": "gi_expense_volunteers_and_director",
+            "version": "20261204215802"
+          },
+          {
+            "name": "gi_receipt_named_review",
+            "version": "20261204165742"
+          },
+          {
+            "name": "gi_receipt_ocr_batch",
+            "version": "20261204160325"
+          },
+          {
+            "name": "gi_receipt_review_diagnostics",
+            "version": "20261204153533"
+          }
+        ],
+        "current_inbox_list": {
+          "acl": "{postgres=X/postgres,authenticated=X/postgres}",
+          "volatility": "s",
+          "search_path": [
+            "search_path=\"\""
+          ],
+          "anon_execute": false,
+          "security_definer": true,
+          "definition_sha256": "dc18d54dc168290101dd21561f76cc7ec8bfdbdad24e33d0121f0e5ae2c90cf1",
+          "service_role_execute": false,
+          "authenticated_execute": true
+        },
+        "new_function_presence": {
+          "public.gi_navigation_counts()": false,
+          "private.gi_navigation_counts()": false,
+          "private.gi_receipt_inbox_list(uuid)": false,
+          "public.gi_create_map_task(uuid,text,text,text,uuid,jsonb)": false,
+          "private.gi_create_map_task(uuid,text,text,text,uuid,jsonb)": false
+        },
+        "new_request_table_present": false
+      }
+    },
+    "checks": [
+      47443313258,
+      47443313216,
+      47443313303,
+      47443313209
+    ]
   }
 }
