@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-receipts-20261204-4b1e-v413",
-  "mode": "manual",
-  "started_at": "2026-12-04T15:28:57.861Z",
-  "phase": "v413-review-kickoff",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "v413-final-ci",
   "target": "GI receipt review v4.1.3",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -145,11 +145,11 @@
       "base": "f5bd3c7f712274dfa7c193d89345cbaf8da98499",
       "branch": "fix/receipt-review-diagnostics-v413",
       "intent": "CAS update PR #131 to start exact-ID delivery immediately after independent review; staging only.",
-      "head": "ef8bcaae166aa53fd41e7d8b31f9ffe2d57cb3cc",
+      "head": "dc4519e5a6f961d7875d74fb2900b69107dc2427",
       "pr": 131,
       "stage_error": null,
-      "next": "Verify four synthetic CI runs at exact head",
-      "updated_at": "2026-12-04T15:26:54.830Z"
+      "next": "Await exact-head acceptance; reconcile and release to production if green",
+      "updated_at": "2026-12-04T15:29:52.496Z"
     }
   }
 }
