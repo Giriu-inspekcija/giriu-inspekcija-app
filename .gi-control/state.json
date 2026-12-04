@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-gi-v417-20261204-2239",
-  "mode": "manual",
-  "started_at": "2026-12-04 23:06:32 UTC",
-  "phase": "gi-v417-production",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v417-public-verification",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
-    "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
+    "main": "86122d01de8285003376fd7de609ee61d0198979",
     "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
     "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
     "branch": "fix/feedback-workspace-v417",
     "pr": 136,
-    "release": "4.1.7 candidate",
+    "release": "4.1.7 merged, public verification pending",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Apply reviewed additive gi_navigation_counts_and_map_tasks migration, verify exact function hashes and unchanged authorization/OCR, squash merge PR136 at tested cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d. No other production writes.",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
     "files": 22,
     "verified": false,
     "error": null,
-    "next": "Apply reviewed migration, verify postconditions, merge exact tested candidate, release before public deployment wait.",
+    "next": "Verify exact public deployment, inspect live UI, resolve seven implemented feedback items.",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -72,7 +72,7 @@
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
-    "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65",
+    "rollback": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
     "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47433838905",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -365,7 +365,7 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Apply reviewed migration, verify postconditions, merge exact tested candidate, release before public deployment wait.",
+      "next": "Verify exact public deployment, inspect live UI, resolve seven implemented feedback items.",
       "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
       "pr": 136,
       "staging_revisions": 5,
@@ -380,7 +380,7 @@
       "browser_progress": "Real atomic map task and double-tap prevention passed; follow existing linked incident card to persisted coordinates.",
       "fixture_correction": "Declined rows are hidden by pending default; explicit declined history in owner and Storage fixtures.",
       "fixture_local_checks": "Python compile and diff check passed; 28 targeted Node checks passed. Local Chromium unavailable; required CI browsers unchanged.",
-      "intended_side_effects": "Apply reviewed additive gi_navigation_counts_and_map_tasks migration, verify exact function hashes and unchanged authorization/OCR, squash merge PR136 at tested cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d. No other production writes.",
+      "intended_side_effects": null,
       "ci": [
         47443313258,
         47443313216,
@@ -455,7 +455,24 @@
           "private.gi_create_map_task(uuid,text,text,text,uuid,jsonb)": false
         },
         "new_request_table_present": false
-      }
+      },
+      "main": "86122d01de8285003376fd7de609ee61d0198979",
+      "migration_applied": {
+        "name": "gi_navigation_counts_and_map_tasks",
+        "version": "20261204230718"
+      },
+      "postflight": {
+        "functions": true,
+        "request_table": true,
+        "invariants": {
+          "ocr_unchanged": true,
+          "gate_unchanged": true,
+          "reviewers_unchanged": true
+        },
+        "new_advisor_issues": 0
+      },
+      "merged": true,
+      "verified": false
     },
     "checks": [
       47443313258,
