@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHash, webcrypto} from "node:crypto";
 
-function fixture() {
+function fixture({myDrive=false}={}) {
+  const providerDrive=myDrive?null:'fake-drive';
   const folderMime = "application/vnd.google-apps.folder";
   const original = Buffer.concat([Buffer.from('%PDF-1.4\n'),Buffer.from([0,255]),Buffer.from('\n%%EOF\n')]);
-  const state = {drive:"fake-drive", loseUpload:false, reads:0, calls:0, uploads:0, folderWrites:0};
-  const folder = (id,name,parent,driveId="fake-drive") => ({id,name,parents:parent ? [parent] : [],driveId,mimeType:folderMime,trashed:false});
+  const state = {drive:providerDrive, loseUpload:false, reads:0, calls:0, uploads:0, folderWrites:0};
+  const folder = (id,name,parent,driveId=providerDrive) => ({id,name,parents:parent ? [parent] : [],driveId,mimeType:folderMime,trashed:false});
   const files = new Map([["fake-root",folder("fake-root","Root")],["fake-year",folder("fake-year"," 2025\u00a0  m. ","fake-root")]]);
   const media = new Map();
   const reservations = new Map();
@@ -18,7 +19,7 @@ function fixture() {
     readOriginal:async()=>{state.reads++; return original;}
   };
   const deps = {
-    driveId:"fake-drive", rootId:"fake-root", crypto:webcrypto,
+    driveId:providerDrive, rootId:"fake-root", crypto:webcrypto,
     loadAuthorizedReceipt:async id=>id === receipt.expenseId ? receipt : null,
     reserveDriveId:async(key,binding,generate)=>{
       if (!reservations.has(key)) {
@@ -36,8 +37,8 @@ function fixture() {
       if (pathname === "/drive/v3/files/generateIds") return Response.json({ids:[`fake-generated-${++sequence}`]});
       assert.equal(q.get("supportsAllDrives"),"true");
       if (pathname === "/drive/v3/files" && init.method !== "POST") {
-        assert.equal(q.get("corpora"),"drive");
-        assert.equal(q.get("driveId"),"fake-drive");
+        assert.equal(q.get("corpora"),myDrive?"user":"drive");
+        assert.equal(q.get("driveId"),providerDrive);
         assert.equal(q.get("includeItemsFromAllDrives"),"true");
         const parent = /^'([^']+)' in parents/.exec(q.get("q"))[1];
         return Response.json({files:[...files.values()].filter(f=>!f.trashed && f.parents[0] === parent && f.mimeType === folderMime)});
@@ -68,7 +69,7 @@ function fixture() {
         if (files.has(metadata.id)) return new Response(null,{status:409});
         const bytes = body.subarray(end+split.length,-suffix.length);
         assert.deepEqual(bytes,original);
-        files.set(metadata.id,{...metadata,driveId:"fake-drive",trashed:false,size:String(bytes.length)});
+        files.set(metadata.id,{...metadata,driveId:providerDrive,trashed:false,size:String(bytes.length)});
         media.set(metadata.id,bytes);
         if (state.loseUpload) {state.loseUpload=false; throw new Error("synthetic lost upload response");}
         return Response.json({id:metadata.id});
@@ -110,9 +111,20 @@ test("Drive rejects a wrong drive or root and whitespace-equivalent duplicate mo
       files.set("fake-month-a",folder("fake-month-a","03. kovas","fake-year"));
       files.set("fake-month-b",folder("fake-month-b"," 03.\u00a0 kovas ","fake-year"));
     }
-    await assert.rejects(deliverReceipt(deps,receipt.expenseId),scenario === "month" ? /Ambiguous Drive folder/ : /Wrong Shared Drive/);
+    await assert.rejects(deliverReceipt(deps,receipt.expenseId),scenario === "month" ? /Ambiguous Drive folder/ : /Wrong (?:Shared Drive|approved receipt root)/);
     assert.equal(state.uploads + state.folderWrites,0);
   }
+});
+test('a configured My Drive root stays scoped to that folder and preserves one original',async()=>{
+  const {deps,state,files,receipt}=fixture({myDrive:true});
+  const result=await deliverReceipt(deps,receipt.expenseId);
+  assert.equal(result.status,'drive_verified');
+  assert.deepEqual(await deliverReceipt(deps,receipt.expenseId),result);
+  assert.equal(state.uploads,1);
+  const file=files.get(result.driveFileId),month=files.get(file.parents[0]);
+  assert.equal(file.driveId,null);
+  assert.deepEqual(month.parents,['fake-year']);
+  assert.deepEqual(files.get('fake-year').parents,['fake-root']);
 });
 
 test("cross-user denial touches neither original nor Google; invalid date and changed source bytes also stop before Google",async()=>{
@@ -886,7 +898,9 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
 
 });
 
-test('single submission sends one scanned synthetic original to its accounting folder',async()=>{
+for (const dynamic of [false,true]) test(dynamic
+  ? 'a new project route archives an approved fuel original without invented travel data'
+  : 'single submission sends one scanned synthetic original to its accounting folder',async()=>{
   const {deps,state,receipt} = fixture();
   const [projectId,ownerId,receiptId,object,leaseId] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
   const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
@@ -894,31 +908,38 @@ test('single submission sends one scanned synthetic original to its accounting f
   const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
   const api = 'https://supabase.example.test';
   const route = {projectId,ownerId,routeKey:'fake-recovery-route',registryId:'fake-recovery-registry',
-    driveId:deps.driveId,rootId:deps.rootId};
+    driveId:deps.driveId,rootId:deps.rootId,...(dynamic?{scanAuthorized:true,pendingSince:null}:{})};
+  const kind=dynamic?'fuel':'non_fuel';
+  const template=dynamic?{...route,projectId:'00000000-0000-4000-8000-000000000011',
+    ownerId:'00000000-0000-4000-8000-000000000012',routeKey:'old-template'}:route;
   const paths = [], claims = [], ops = [], allocations = new Map();
   const inboxLease="00000000-0000-4000-8000-000000000098";
   let task, posted=false;
   const recovery = {secret:'ab'.repeat(32),authUserId:'00000000-0000-4000-8000-000000000099',
     storageEmail:'storage@example.test',storagePassword:'fixture-only',
+    ...(dynamic?{routes:async(project,owner)=>{
+      assert.deepEqual([project,owner],[projectId,ownerId]);
+      return [{...route,templateRouteKey:template.routeKey}];
+    }}:{}),
     claimDue:async()=>assert.fail('Must not claim an unrelated receipt'),
     scanFor:scope=>{assert.deepEqual(scope,route);return async({mime,bytes})=>{
       assert.equal(mime,receipt.mimeType);assert.deepEqual(Buffer.from(bytes),await receipt.readOriginal());
-      return {uncertainty:false,category:'non_fuel',currency:'EUR',receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null};
+      return {uncertainty:false,category:kind,currency:'EUR',receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null};
     };},
     inbox:async(scope,id,lease,op,data)=>{
       assert.deepEqual(scope,route);assert.equal(id,receiptId);
-      if(op==='claim'){assert.equal(lease,null);return {status:'leased',project_id:projectId,owner_id:ownerId,route_key:route.routeKey,registry_id:route.registryId,id,lease:inboxLease,path:object,kind:'non_fuel',bytes:receipt.size,allow_scan:true,mime:receipt.mimeType,sha256:receipt.sha256};}
+      if(op==='claim'){assert.equal(lease,null);return {status:'leased',project_id:projectId,owner_id:ownerId,route_key:route.routeKey,registry_id:route.registryId,id,lease:inboxLease,path:object,kind,auto_approve_own:true,requires_review:false,bytes:receipt.size,allow_scan:true,mime:receipt.mimeType,sha256:receipt.sha256};}
       assert.equal(lease,inboxLease);
       if(op==='verify')return 'verified';
-      if(op==='reserve')return 'reserved';
-      assert.equal(op,'post');assert.deepEqual(data,{category:'non_fuel',receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null});posted=true;return 'posted';
+      if(op==='reserve')return dynamic?'reserved_batch':'reserved';
+      assert.equal(op,'post');assert.deepEqual(data,{category:kind,receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null});posted=true;return 'posted';
     },worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data}) => {
       if(p_op==='claim'){
       assert.equal(posted,true);
       assert.deepEqual([p_project,p_receipt,p_owner,p_lease],[projectId,receiptId,ownerId,null]);
       claims.push(p_receipt);
       return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:leaseId,
-        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind,travel_ready:!dynamic,route_key:route.routeKey,
         registry_external_id:route.registryId,storage_bucket:'gi-real-receipts',storage_object:object,
         original_base64:null,receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
         size:receipt.size,sha256:receipt.sha256,drive_ref:null};
@@ -937,7 +958,7 @@ test('single submission sends one scanned synthetic original to its accounting f
       return true;
     }};
   const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
-    routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+    routesJson:JSON.stringify([template]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
     googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
     worker:async()=>assert.fail('Must not use the direct worker'),defer:p=>{task=p;},
     fetcher:async (raw,init) => {
@@ -966,7 +987,7 @@ test('single submission sends one scanned synthetic original to its accounting f
   const request=new Request(api+'/functions/v1/receipt-workspace-inbox',{method:'POST',
     headers:{origin:'https://pilot.example.test',authorization:'Bearer fake.owner.jwt'},
     body:JSON.stringify({inboxSubmit:{p_project:projectId,p_id:receiptId,p_purpose:'Synthetic cable',
-      p_route:null,p_compensation:false,p_allow_scan:true}})});
+      p_route:dynamic?'Synthetic A – B':null,p_compensation:false,p_allow_scan:true}})});
   const result=await handler(request,recovery);
   assert.deepEqual(await result.json(),{id:receiptId,state:'queued',duplicate:false});
   assert.ok(task);

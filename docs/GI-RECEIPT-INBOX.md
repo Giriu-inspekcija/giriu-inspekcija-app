@@ -1,14 +1,34 @@
 # GI receipt inbox (one-submit intake)
 
-The uploader enters only purchase purpose, or fuel route and trip purpose, and optionally requests reimbursement. The main button discloses the per-receipt provider transfer before authorizing it. An alternative button submits without OCR. Normal intake never asks for an amount, date, litres or a vehicle. If there are multiple authorized accounting projects, an explicit choice is required; the browser never picks an ambiguous route.
+## Current policy — v4.1.6
 
-The original is privately reserved and uploaded before the inbox transaction. A retry of the same request reuses the upload and receipt ID. A duplicate original for the same project and owner does not create another inbox or expense. Until valid data are found the inbox does not create a ledger entry; uncertain, denied or opted-out scans go to the project's existing finance reviewers. Finance can verify against the exact private original and enter missing values, without delegating the task back to the submitter. This only records the expense; no payment is started. Fuel uses the date printed on the receipt as the travel date and only an unambiguous active vehicle with an existing user-specific fuel sheet. Kilometres are not inferred.
+The uploader enters purchase purpose, or fuel route and trip purpose, and optionally requests reimbursement. There is one **Pateikti kvitą** button; it discloses the per-receipt provider transfer before authorizing it. Normal intake never asks for an amount, date, litres or a vehicle. General expenses are the configured default. Checking **Išlaida susijusi su projektu** permits an explicit choice among other authorized projects.
+
+Every active, approved volunteer, coordinator and administrator receives submission access, a private route and exact recovery-reader scope automatically. The configured director's own receipts are approved immediately. Other people's receipts require the director's approval. A coordinator receives review power only through an explicit project review membership; they cannot approve their own receipt. Pending, rejected and suspended accounts retain no active expense access.
+
+Approval and data completion are separate. Missing or uncertain OCR fields do not undo the director's approval; the director can correct their own receipt against the verified original. Volunteers' scanned values remain suggestions until reviewed. A real decline stores its reason, cancels the lease and prevents posting or restarting while retaining the original. Neither approval nor posting starts a payment.
+
+The original is privately reserved and uploaded before the inbox transaction. A lost response retries the same receipt ID and unchanged bytes. A duplicate original for the same project and owner does not create another inbox or expense. Reliable partial OCR fields are retained for review. Litres are optional. A fuel receipt without an unambiguous active vehicle, fuel sheet or litres is still archived as fuel with its true route, but creates no invented journey or sheet row. Fully configured fuel receipts retain the existing verified sheet path; kilometres are never inferred.
+
+Project identities, accounting destinations and reviewer IDs are private database configuration. Existing environment routes supply approved credential templates. `private.gi_receipt_routes` is executable only by the recovery role. A project may reuse the existing accounting root explicitly; its project association does not require relocating originals. New projects require an active registry mapping before submission.
+
+The approved additional OCR allocation remains a finite 100 reservations, without daily or time expiry for that authorized batch. It is shared by the configured approved routes. This release adds no credits, subscriptions, extra allocation or paid release tests. The original reservations and paid retry reservations remain in the lifetime ledger.
 
 ## One scheduler for all approved accounting assignments
 
-The scheduled authenticated request is `{"sweep":true}`. It checks a rotating set of up to four configured routes per 15-minute slot, at most two concurrently. The route is selected from the server configuration, not the scheduler's payload. Approval of a new accounting assignment still means adding the user's approved route and, for fuel, their sheet and existing recovery scope; it does not mean creating another recurring job. Each attempt retains the existing receipt-level lease, accounting destinations, idempotency and the narrow pilot OCR quota. A route failure does not stop the rest of the batch and produces a generic non-success status without identifiers. Single-route calls remain available to an authenticated operator for isolated verification.
+The scheduled authenticated request is `{"sweep":true}`. It checks up to four pending routes per 15-minute slot, at most two concurrently, rotating across them so blocked old work cannot starve a new receipt. The private database selects routes and approved destinations. Each attempt retains the receipt-level lease, exact original reader scope and downstream idempotency checks. New member approval provisions the route automatically; it does not create another recurring job. Normal submission kicks off the exact receipt in the background, and the single scheduler recovers missed starts.
 
-Before cutover, test all three existing routes in isolation with real test authentication, verify the consolidation with a simulated duplicate tick (no duplicate ledger or files), and verify that routes with opt-out or expired OCR still reach finance. Use only one authenticated recurring job in production after the controlled switch; do not pause or replace the old jobs until the authenticated endpoint and scheduler path are ready and a rollback window is arranged. Do not copy cryptographic material into the job config or logs.
+## v4.1.6 deployment and recovery
+
+Run the existing required CI checks on the candidate. Apply `gi_expense_volunteers_and_director` before deploying the complete `receipt-workspace-inbox` bundle, including `routes.mjs` and the imported `receipt-scan/scan.mjs`. Keep gateway `verify_jwt=true`, existing secret values, dedicated scheduler/recovery accounts and schedules. Verify that only the director currently holds review membership, all approved members have routes, and each enabled project's private target matches its intended accounting archive.
+
+Deploy the matching frontend. Verify own automatic approval, other-member review, real decline, exact-ID retries, original archival and optional project selection. Use synthetic isolated acceptance; do not create production test expenses or spend paid OCR for verification. A genuine existing receipt may be corrected only from its verified original and through the authorized review path.
+
+For recovery, retain queued originals, decisions and accounting records. If processing must be paused, disable inbox processing through private configuration and record pending originals. Do not remove the stricter accepted-decision delivery checks or restore the old self-review prohibition. Revert UI or worker code only after checking compatibility with the deployed schema and preserving authorization; never replenish the reservation ledger.
+
+## Historical initial rollout
+
+The notes below record the original restricted pilot rollout. The v4.1.6 policy above supersedes its former owner-only intake, distinct-reviewer requirement, alternate submit button and pilot quota/expiry restrictions.
 
 ## Release / rollback
 

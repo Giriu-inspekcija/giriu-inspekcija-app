@@ -18,8 +18,8 @@ test('separate official forest groups including IIA/IIB and unknown codes',()=>{
 });
 test('inspection cannot change incident coordinates and detail card remains optional',()=>{
   const choose=js.slice(js.indexOf('  function choose(p)'),js.indexOf('  function sync('));
-  assert.match(choose,/if\(viewer\|\|inspectMode\)\{inspected=p;showPointInfo\(p,[^;]+;render\(\);return;\}/);
-  assert.ok(choose.indexOf('if(viewer||inspectMode)')<choose.indexOf('writePoint(p,index)'));
+  assert.match(choose,/if\(viewer\|\|inspectMode\|\|!multi\)\{inspected=p;showPointInfo\(p,[^;]+;render\(\);return;\}/);
+  assert.ok(choose.indexOf('if(viewer||inspectMode||!multi)')<choose.indexOf('writePoint(p,index)'));
   const view=js.slice(js.indexOf('  function openView('),js.indexOf('  function closeView('));
   assert.match(view,/viewer=\{points,/);
   assert.doesNotMatch(view,/\b(?:input\.value|selected|extras)\s*=/);

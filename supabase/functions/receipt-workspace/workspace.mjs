@@ -15,7 +15,7 @@ const normalizeName = value => value.normalize("NFC").trim().replace(/\s+/gu, " 
 // {id,binding}, even across workers. It must never overwrite or expire a reservation.
 export async function deliverReceipt(deps, receiptId) {
   const {driveId, rootId, transport, loadAuthorizedReceipt, reserveDriveId, crypto = globalThis.crypto} = deps;
-  if (![driveId, rootId, receiptId].every(validId) ||
+  if (!(driveId === null || validId(driveId)) || ![rootId, receiptId].every(validId) ||
       ![transport, loadAuthorizedReceipt, reserveDriveId].every(fn => typeof fn === "function") || !crypto?.subtle) {
     throw new Error("Receipt Workspace integration not configured or invalid receipt ID");
   }
@@ -58,12 +58,14 @@ export async function deliverReceipt(deps, receiptId) {
     return reservation.id;
   }
   function inDestination(file, id, type, parent) {
-    return file?.id === id && file.driveId === driveId && file.mimeType === type && file.trashed === false &&
+    return file?.id === id && (file.driveId ?? null) === driveId && file.mimeType === type && file.trashed === false &&
       (!parent || (file.parents?.length === 1 && file.parents[0] === parent));
   }
-  const drive = await (await request(`/drive/v3/drives/${driveId}`, {fields:"id"})).json();
-  if (drive.id !== driveId) throw new Error("Wrong Shared Drive");
-  if (!inDestination(await getFile(rootId), rootId, folderMime)) throw new Error("Wrong Shared Drive root");
+  if (driveId !== null) {
+    const drive = await (await request(`/drive/v3/drives/${driveId}`, {fields:"id"})).json();
+    if (drive.id !== driveId) throw new Error("Wrong Shared Drive");
+  }
+  if (!inDestination(await getFile(rootId), rootId, folderMime)) throw new Error("Wrong approved receipt root");
 
   async function findFolder(parent, name) {
     const matches = new Set();
@@ -71,7 +73,8 @@ export async function deliverReceipt(deps, receiptId) {
     let pageToken;
     do {
       const page = await (await request("/drive/v3/files", {
-        ...shared, corpora:"drive", driveId, includeItemsFromAllDrives:"true", pageSize:"1000",
+        ...shared, ...(driveId === null ? {corpora:"user"} : {corpora:"drive",driveId}),
+        includeItemsFromAllDrives:"true", pageSize:"1000",
         q:`'${parent}' in parents and trashed = false and mimeType = '${folderMime}'`,
         fields:"nextPageToken,incompleteSearch,files(id,name)", ...(pageToken ? {pageToken} : {})
       })).json();

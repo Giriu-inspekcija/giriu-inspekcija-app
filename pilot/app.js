@@ -193,8 +193,11 @@
     el.hidden = false;
   }
   function recoverWorkspace(error){
-    const network=/load failed|failed to fetch|networkerror|timeout|fetch failed/i.test(error?.message||String(error));
-    notice(network?'Nutrūko ryšys. Pabandykite prisijungti prie interneto ir paspauskite „Bandyti dar kartą“.':'Nepavyko atnaujinti duomenų. Pabandykite dar kartą.',true);
+    const message=navigator.onLine===false
+      ?'Šiuo metu nėra interneto ryšio. Prisijunkite ir paspauskite „Bandyti dar kartą“.'
+      :error?.accessCheck===true?'Nepavyko patikrinti paskyros prieigos. Paspauskite „Bandyti dar kartą“.'
+      :'Duomenų paslauga laikinai neatsakė. Paspauskite „Bandyti dar kartą“.';
+    notice(message,true);
     $('workspaceRetry').hidden=false;
   }
   function toast(msg,error=false){
@@ -302,18 +305,35 @@
   }
 
   // Account access checks fail closed, including in acceptance tests.
+  function transientAccessFailure(response){
+    const error=response?.error,status=Number(response?.status||error?.status||0);
+    if(!error||expiredSession(error)||[401,403].includes(status))return false;
+    if(error.code&&!['PGRST000','PGRST001','PGRST002','PGRST003'].includes(error.code))return false;
+    return [408,502,503,504].includes(status)||['AbortError','TimeoutError'].includes(error.name)
+      ||/load failed|failed to fetch|networkerror|network request failed|timeout|fetch failed/i.test(error.message||'')
+      ||['PGRST000','PGRST001','PGRST002','PGRST003'].includes(error.code);
+  }
   async function checkAccessState(){
     const actor=currentUser?.id;
-    let state;try{state=await client.rpc('gi_my_access_state');}catch(error){state={error};}
+    let state;
+    for(let attempt=0;attempt<2;attempt++){
+      try{state=await client.rpc('gi_my_access_state');}catch(error){state={error};}
+      if(currentUser?.id!==actor)return false;
+      // This is a read, so one transport retry is safe. Confirmed denials and
+      // malformed responses never retry or keep a previously verified workspace.
+      if(attempt!==0||navigator.onLine===false||!transientAccessFailure(state))break;
+    }
     if(currentUser?.id!==actor)return false;
-    if(state.error || !['active','suspended','sign_in_required'].includes(state.data)){
+    if(state?.error || !['active','suspended','sign_in_required'].includes(state?.data)){
       $('workspace').hidden=true;
       savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
       teamHours.clear();
       clearFeedbackImage();
       feedbackSubmitEpoch++;
-      throw state.error||new Error('Nepavyko patikrinti paskyros prieigos.');
+      const error=state?.error||new Error('Nepavyko patikrinti paskyros prieigos.');
+      error.accessCheck=true;
+      throw error;
     }
     if(state.data==='active')return true;
     const message=state.data==='suspended'
@@ -421,12 +441,15 @@
     const uiState=captureWorkspaceUi();
     loading = true;
     const actor=currentUser.id;
+    const previousRole=profile?.role;
+    let accessVerified=false;
     let finish;
     refreshFinished=new Promise(resolve=>{finish=resolve;});
     try {
       if(!await checkAccessState())return false;
       await fetchProfile();
       if(currentUser?.id!==actor)return false;
+      accessVerified=true;
       if(!staff()){teamHours.clear();clearFeedbackImage();}
       if(!approved())feedbackSubmitEpoch++;
       $('greeting').textContent = 'Darbo vieta';
@@ -604,10 +627,12 @@
       return true;
     } catch(error) {
       if(currentUser?.id!==actor)return false;
-      teamHours.clear();
-      clearFeedbackImage();
       if(expiredSession(error)){endExpiredSession();return false;}
-      incidentLocation.closeView();
+      if(!accessVerified||profile?.role!==previousRole||!approved()){
+        $('workspace').hidden=true;
+        savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
+        thread.clear();teamHours.clear();clearFeedbackImage();
+      }
       recoverWorkspace(error);
       return false;
     } finally {loading=false;finish();}
@@ -643,11 +668,6 @@
     openPanel(button.dataset.nav);
     if(activePanel==='realCases'&&(previousPanel!==activePanel||!realCases.hasDraft?.()))realCases.open();
     if(button.dataset.nav==='feedback')$('feedbackContext').textContent='Pastaba apie: '+(panelTitles[feedbackOrigin]||'Programėlė');
-  });
-  $('captureIncident').addEventListener('click',()=>{
-    openPanel('incidents');$('incidentEditor').open=true;
-    $('incidentDescription').focus({preventScroll:true});
-    $('incidentForm').scrollIntoView({block:'nearest'});
   });
   function openQuickFeedback(){
     if(!approved()||!currentUser)return;

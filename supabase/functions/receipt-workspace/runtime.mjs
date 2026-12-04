@@ -2,6 +2,7 @@
 import {deliverReceipt} from './workspace.mjs';
 import {processReceiptInbox} from './inbox.mjs';
 import {commitReceiptThenKickoff} from './submit.mjs';
+import {resolveReceiptRoutes} from './routes.mjs';
 
 const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
 const providerId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
@@ -64,6 +65,16 @@ export function configureFederation({federation, api, anonKey, googleEmail, fetc
 // Each 15-minute recovery slot advances to the next bounded subset of the
 // approved map. The slot length must match the fallback cron cadence.
 export function receiptSweepRoutes(routes, now = Date.now()) {
+  const configured = [...routes.values()];
+  if (configured.some(route => route && Object.hasOwn(route,'pendingSince'))) {
+    const pending = configured.filter(route => route.pendingSince != null)
+      .sort((a,b) => Date.parse(a.pendingSince)-Date.parse(b.pendingSince) || a.routeKey.localeCompare(b.routeKey))
+      .map(route => route.routeKey);
+    // A blocked oldest route must never starve another volunteer's receipt.
+    if (pending.length <= 4) return pending;
+    const offset = (Math.floor(now / (15 * 60000)) * 4) % pending.length;
+    return Array.from({length:4}, (_, i) => pending[(offset+i)%pending.length]);
+  }
   const keys = [...routes.keys()].sort();
   const maxRoutes = 4;
   if (keys.length <= maxRoutes) return keys;
@@ -110,7 +121,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     }
   } catch { key = null; }
 
-  const handle = async (request, recovery, verifiedScheduler = false, exactReceipt = null, deliveryOnly = false) => {
+  const handle = async (request, recovery, verifiedScheduler = false, exactReceipt = null, deliveryOnly = false, resolvedRoutes = null) => {
     const headers = {'cache-control':'no-store','vary':'Origin'};
     const reply = (status, code) => Response.json({status:code},{status,headers});
     const callerOrigin = request.headers.get('origin');
@@ -127,6 +138,8 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     const supabase = (path,init = {}) => fetcher(`${api}${path}`,{signal:AbortSignal.timeout(8000),
       ...init,headers:{apikey:anonKey,authorization:`Bearer ${token}`,...init.headers},redirect:'error'});
     let job, input, recoveryRoute;
+    const trustedRoutes = async (projectId=null,ownerId=null) => typeof recovery?.routes === 'function'
+      ? resolveReceiptRoutes(routes, await recovery.routes(projectId,ownerId)) : routes;
     if (scheduled) {
       // The gateway requires a JWT. In addition, check the exact dedicated Auth
       // identity and private scheduler proof before accessing the job queue.
@@ -149,7 +162,8 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     try { input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,scheduled?512:8192))); }
     catch { return reply(400,'invalid_request'); }
     async function startExact(projectId,receiptId,ownerId,deliveryOnly) {
-      const allowed=[...routes.entries()].filter(([,scope])=>scope.projectId===projectId&&scope.ownerId===ownerId);
+      const currentRoutes=await trustedRoutes(projectId,ownerId);
+      const allowed=[...currentRoutes.entries()].filter(([,scope])=>scope.projectId===projectId&&scope.ownerId===ownerId);
       if(allowed.length!==1||!recovery?.storageEmail||!recovery.storagePassword||
         !uuid(recovery.authUserId)||!/^[a-f0-9]{64}$/.test(recovery.secret??''))return;
       const grant=await fetcher(api+'/auth/v1/token?grant_type=password',{method:'POST',redirect:'error',
@@ -164,7 +178,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
         if(session.user?.id!==recovery.authUserId)return;
         await handle(new Request(request.url,{method:'POST',
           headers:{...headers,'x-gi-receipt-recovery':recovery.secret},
-          body:JSON.stringify({routeKey:allowed[0][0]})}),recovery,false,receiptId,deliveryOnly);
+          body:JSON.stringify({routeKey:allowed[0][0]})}),recovery,false,receiptId,deliveryOnly,currentRoutes);
       } finally {
         await fetcher(api+'/auth/v1/logout?scope=local',{method:'POST',headers,
           redirect:'error',signal:AbortSignal.timeout(5000)}).catch(()=>undefined);
@@ -178,7 +192,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       try {
         const post=(path,body)=>supabase('/rest/v1/rpc/'+path,{method:'POST',
           headers:{'content-type':'application/json'},body:JSON.stringify(body)});
-        // This transaction enforces reviewer membership, independent approval and the stored original.
+        // The transaction enforces the configured director/delegated reviewer and original integrity.
         const decision=await post('gi_receipt_inbox_review',args);
         if ([401,403].includes(decision.status)) return reply(403,'unauthorized');
         if (!decision.ok) return reply(502,'unconfirmed');
@@ -222,6 +236,9 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       } catch {return reply(502,'unconfirmed');}
     }
     if (!key && !federatedToken) return reply(503,'not_configured');
+    let activeRoutes;
+    try { activeRoutes=resolvedRoutes ?? await trustedRoutes(scheduled?null:input?.projectId); }
+    catch { return reply(503,'not_configured'); }
     const runInbox=(route,receiptId=null)=>processReceiptInbox({
       route,receiptId,work:recovery.inbox,scan:recovery.scanFor?.(route),crypto,
       read:async(path,lease,signal,maxBytes)=>{
@@ -232,7 +249,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       }});
     if (scheduled) {
       if (!verifiedScheduler && input?.sweep === true && Object.keys(input).length === 1) {
-        const batch = receiptSweepRoutes(routes);
+        const batch = receiptSweepRoutes(activeRoutes);
         // Keep the worker pool bounded. Each route keeps the same owner,
         // registry, storage lease, and downstream idempotency checks.
         let errors = 0;
@@ -240,13 +257,13 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
           const results = await Promise.allSettled(batch.slice(i,i+2).map(routeKey =>
             handle(new Request(request.url, {method:'POST',
               headers:{authorization:`Bearer ${token}`,'x-gi-receipt-recovery':schedulerProof},
-              body:JSON.stringify({routeKey})}),recovery,true)));
+              body:JSON.stringify({routeKey})}),recovery,true,null,false,activeRoutes)));
           errors += results.filter(result=>result.status==='rejected' || !result.value.ok).length;
         }
         // Do not return path, owner or provider data in sweep responses.
         return reply(errors ? 502 : 202,errors ? 'sweep_incomplete' : 'sweep_checked');
       }
-      const route = routes.get(input?.routeKey);
+      const route = activeRoutes.get(input?.routeKey);
       if (!route || Object.keys(input).length !== 1) return reply(400,'invalid_request');
       try {
         if (exactReceipt!==null) {
@@ -295,7 +312,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     }
     // The scheduler already holds a lease. Its claim shim is local to this
     // request; all subsequent operations still go through scoped SQL checks.
-    const run = createOriginalReceiptRuntime({routes,crypto,
+    const run = createOriginalReceiptRuntime({routes:activeRoutes,crypto,
       worker:scheduled ? async args => {
         if (args.p_project !== job.project_id || args.p_receipt !== job.receipt_id || args.p_owner !== job.owner_id) return null;
         if (args.p_op === 'claim') return args.p_lease === null ? job : null;
@@ -372,7 +389,8 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
     try {
       const route = routes.get(job.route_key);
       if (route?.projectId !== projectId || route.ownerId !== owner ||
-          route.registryId !== job.registry_external_id || ![route.driveId,route.rootId].every(providerId)) {
+          route.registryId !== job.registry_external_id || !providerId(route.rootId) ||
+          !(route.driveId === null || providerId(route.driveId))) {
         throw new Error('No approved receipt route');
       }
       const {driveId,rootId} = route;
@@ -416,7 +434,7 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
           return call('reserve',{key,binding,id});
         }
       };
-      if (job.kind === 'fuel') {
+      if (job.kind === 'fuel' && job.travel_ready !== false) {
         const travel = job.travel;
         if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true) throw new Error('Invalid fuel snapshot');
         const shortRoute = Object.hasOwn(travel,'route');

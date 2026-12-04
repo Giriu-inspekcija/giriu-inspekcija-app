@@ -125,7 +125,6 @@ button:active:not(:disabled){filter:brightness(.77);transform:translateY(1px)}
 button[aria-busy="true"]{background:#dce3dd!important;color:#25382c!important;border-color:#829487!important;opacity:1;cursor:wait}
 button[aria-busy="true"]::before{content:"";display:inline-block;width:.85em;height:.85em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;margin-right:.5em;animation:gi-spin .7s linear infinite}
 @keyframes gi-spin{to{transform:rotate(360deg)}}
-.field-shortcut{display:flex;justify-content:flex-end;margin:.4rem 0}.field-shortcut button{min-height:44px}
 dialog{color:inherit;background:#fff;border:1px solid #c1cfc4;border-radius:16px;padding:22px;width:min(94vw,34rem);max-height:90dvh;overflow:auto}
 dialog::backdrop{background:rgb(15 35 24 / .54)}#threadDialog{width:min(96vw,45rem)}#threadDialog h2{overflow-wrap:anywhere}
 .thread-top,.log-head{display:flex;gap:12px;align-items:center;justify-content:space-between}
@@ -136,7 +135,7 @@ dialog::backdrop{background:rgb(15 35 24 / .54)}#threadDialog{width:min(96vw,45r
 .log-card{padding:12px 0;border-bottom:1px solid #cedbd1}.log-head strong{font-size:1.12rem;color:#244c35;white-space:nowrap}
 .review-panel{padding:16px;background:#f3f7f2;border:1px solid #ccd9cd;border-radius:12px;margin:10px 0}
 #threadStatus:not(:empty){padding:10px;background:#f2f5ed;border-radius:8px}.thread-title{font:inherit;color:#185438;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:540px){#threadDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:0;padding:16px}.field-shortcut button{width:100%}}
+@media(max-width:540px){#threadDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;margin:0;padding:16px}}
 @media(prefers-reduced-motion:reduce){button[aria-busy="true"]::before{animation:none}}
 /* Clear tap feedback and predictable mobile sheets; no native browser prompt UI. */
 button:active:not(:disabled){filter:brightness(.9);transform:translateY(1px)}
@@ -394,6 +393,14 @@ body.map-lock{overflow:hidden}
 .manual-coordinates{padding-top:5px;margin-top:5px}
 .manual-coordinates summary{font-size:12px}
 #incidentLocationClear{font-size:12px;min-height:44px;margin-top:6px}
+#mapPointsHost .location-advanced{margin:4px 0;padding:0 6px;border:1px solid #bdcfc0;border-radius:8px;background:#fff}
+#mapPointsHost .location-advanced[hidden]{display:none}
+#mapPointsHost #incidentPointList{max-height:160px;overflow:auto;overscroll-behavior:contain}
+.map-layer-legend{margin:4px 0 8px;padding-left:28px;font-size:12px}
+.map-layer-legend summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:#45604e}
+.map-layer-legend .legend-row{display:flex;align-items:center;gap:6px;padding:3px 0}
+.map-layer-legend img{width:24px;height:24px;object-fit:contain;flex:0 0 24px}
+.map-layer-legend p{margin:4px 0}
 .permit-filter-label{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:12px}.permit-filter-label select{min-height:32px;width:auto;max-width:100%;font-size:12px;padding:3px 6px}.incident-compact{margin:6px 0;padding:8px 12px}.incident-compact summary{display:flex;gap:8px;align-items:center;cursor:pointer;min-height:36px;list-style:none}.incident-compact summary::after{content:"⌄";margin-left:auto}.incident-compact[open] summary::after{content:"⌃"}.incident-preview{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}.incident-compact[open] .incident-preview{display:none}
 
 /* Compact map controls and readable release label. */
@@ -469,7 +476,7 @@ body.map-lock{overflow:hidden}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.5</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.6</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -561,7 +568,6 @@ body.map-lock{overflow:hidden}
  <div class="row"><div><h1 id="greeting">Mano darbo vieta</h1><p id="roleName" class="muted"></p></div><button id="logout" class="outline" hidden>Atsijungti</button></div>
  <div id="pendingView" class="card" hidden><h2 id="pendingHeading">Laukiama koordinatoriaus patvirtinimo</h2><p id="pendingDescription">Paskyra aktyvi. Kai koordinatorius patvirtins jūsų dalyvavimą, čia matysite jums priskirtas užduotis.</p><div class="actions"><button id="pendingRefresh" class="outline">Patikrinti būseną</button><button id="withdrawRegistration" class="outline" type="button">Atšaukti savo registraciją</button><button id="activateMaster" type="button" hidden>Aktyvuoti pagrindinio administratoriaus teises</button></div></div>
  <div id="workspace" hidden>
-  <div class="field-shortcut"><button type="button" id="captureIncident">＋ Fiksuoti įvykį</button></div>
   <nav id="workspaceNav" class="workspace-nav" aria-label="Darbo vietos skiltys">
     <button type="button" data-nav="tasks" aria-current="page">Darbai</button>
     <button type="button" data-nav="time">Valandos</button>
@@ -689,7 +695,7 @@ body.map-lock{overflow:hidden}
         <p id="incidentGpsStatus" role="status" class="small">Vieta nepasirinkta.</p><p id="incidentPointCount" class="small" aria-live="polite"></p>
         <div id="incidentMapPanel" hidden>
           <div class="map-frame">
-            <div id="incidentMap" tabindex="0" role="group" aria-label="Įvykio vietos žemėlapis. Rodyklėmis judėkite, plius ir minus keičia mastelį, Enter pasirinkite centrą."><div id="mapScene"><div id="mapTiles"></div><div id="mapOverlays" aria-hidden="true"></div><div id="mapGpsCircle" hidden aria-hidden="true"></div><div id="mapExtraPins" aria-hidden="true"></div><div id="mapGpsDot" hidden aria-hidden="true"></div><div id="mapPin" hidden aria-hidden="true">1</div><div id="mapInspectPin" hidden aria-hidden="true"></div></div></div>
+            <div id="incidentMap" tabindex="0" role="group" aria-label="Įvykio vietos žemėlapis. Palieskite vietą informacijai. Įjunkite Taškai, kad pažymėtumėte įvykį. Rodyklės judina, plius ir minus keičia mastelį, Enter pasirenka centrą."><div id="mapScene"><div id="mapTiles"></div><div id="mapOverlays" aria-hidden="true"></div><div id="mapGpsCircle" hidden aria-hidden="true"></div><div id="mapExtraPins" aria-hidden="true"></div><div id="mapGpsDot" hidden aria-hidden="true"></div><div id="mapPin" hidden aria-hidden="true">1</div><div id="mapInspectPin" hidden aria-hidden="true"></div></div></div>
             <div class="map-corner">
               <button type="button" class="map-icon" id="mapSearchToggle" aria-expanded="false" aria-controls="mapSearchPanel" aria-label="Rasti vietą" title="Rasti vietą"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button>
               <button type="button" class="map-icon" id="mapInspect" aria-label="Tirti vietą" title="Tirti vietą" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg></button>
@@ -705,7 +711,7 @@ body.map-lock{overflow:hidden}
           <div class="map-bottom">
             <button type="button" class="outline" id="mapBasemap" aria-label="Rodyti aktualiausią ortofoto" aria-pressed="false">Ortofoto</button>
             <button type="button" class="outline" id="mapLayersToggle" aria-expanded="false" aria-controls="mapLayerMenu">Sluoksniai</button>
-            <button type="button" class="outline" id="mapPointMode" aria-pressed="false">+ Taškai</button>
+            <button type="button" class="outline" id="mapPointMode" aria-pressed="false" aria-controls="incidentPointsDetails">Taškai</button>
             <button type="button" class="outline" id="mapAddGps" hidden>+ GPS taškas</button>
             <button type="button" id="mapDone">Baigti</button>
           </div>
@@ -715,11 +721,14 @@ body.map-lock{overflow:hidden}
             <label><input id="layer-old180" type="checkbox"><span class="map-legend-dot map-legend-ancient"></span> 180+ m.</label>
           </div>
           <div class="map-sheet">
+          <div id="mapPointsHost"></div>
           <label id="mapPeriodWrap" hidden>Ortofoto laikotarpis <select id="mapOrthoPeriod"><option value="recent">Aktualiausia</option><option value="2024-2026">2024–2026 m.</option><option value="2021-2023">2021–2023 m.</option><option value="2018-2020">2018–2020 m.</option><option value="2015-2017">2015–2017 m.</option><option value="2012-2013">2012–2013 m.</option><option value="2009-2010">2009–2010 m.</option><option value="2005-2006">2005–2006 m.</option><option value="1995-1999">1995–1999 m.</option></select></label>
           <div id="mapLayerMenu" hidden>
             <p class="small">120+ apima 180+. <span style="color:#c81e1e">●</span> Plyni / atvejiniai · <span style="color:#b86a15">●</span> kiti kirtimai.</p>
             <label><input id="layer-parcels" type="checkbox"> Miško kvartalai ir sklypai</label>
+            <details class="map-layer-legend" data-legend-layer="parcels"><summary>Spalvos ir žymėjimas</summary><div></div></details>
             <label><input id="layer-kmb" type="checkbox"> Kertinės miško buveinės</label>
+            <details class="map-layer-legend" data-legend-layer="kmb"><summary>Spalvos ir žymėjimas</summary><div></div></details>
             <details><summary>Miškų grupės</summary>
             <label><input id="layer-groups" type="checkbox"> Visos grupės</label>
             <div class="map-group-options">
@@ -730,15 +739,18 @@ body.map-lock{overflow:hidden}
             <label><input id="layer-group4" type="checkbox"><span class="map-legend-dot" style="background:#64748b"></span> IV · ūkiniai</label>
             </div></details>
             <label><input id="layer-state" type="checkbox"> Valstybinės reikšmės miškai</label>
+            <details class="map-layer-legend" data-legend-layer="state"><summary>Spalvos ir žymėjimas</summary><div></div></details>
             <label><input id="layer-habitats" type="checkbox"> Inventorizuotos EB buveinės (2011–2014 m.)</label>
+            <details class="map-layer-legend" data-legend-layer="habitats"><summary>Spalvos ir žymėjimas</summary><div></div></details>
             <label><input id="layer-restrictions" type="checkbox"> Natura 2000 miškų apribojimai (paramos duomenys)</label>
+            <details class="map-layer-legend" data-legend-layer="restrictions"><summary>Spalvos ir žymėjimas</summary><div></div></details>
 
             <button type="button" id="mapOverlayRetry" class="outline">Atnaujinti sluoksnius</button>
           </div>
           <p id="mapOverlayStatus" role="status"></p>
           <p id="mapBasemapStatus" role="status" class="small"></p>
           <p id="incidentMapStatus" role="status" class="small"></p>
-          <p id="mapInspectHint" hidden>Palieskite norimą vietą – įvykio taškai nesikeis.</p>
+          <p id="mapInspectHint" hidden>Palieskite vietą informacijai. Įvykio vietas žymėkite įjungę „Taškai“.</p>
           <div id="forestInfoInside"></div>
           
           </div></div></div>
@@ -776,11 +788,11 @@ body.map-lock{overflow:hidden}
             </details>
           </section>
         </div>
-        <details class="location-advanced" id="incidentPointsDetails"><summary>Taškai ir koordinatės <span id="incidentPointsSummary" class="small"></span></summary>
+        <div id="incidentPointsOutside"><details class="location-advanced" id="incidentPointsDetails"><summary>Taškai ir koordinatės <span id="incidentPointsSummary" class="small"></span></summary>
           <div id="incidentPointList"></div><p id="incidentNoPoints" class="small">Taškų dar nėra.</p>
           <details class="manual-coordinates"><summary>Įvesti pirmą tašką ranka</summary><label class="field">Platuma, ilguma <input id="incidentCoords" placeholder="55.000, 24.000" maxlength="60"></label></details>
           <button type="button" class="outline" id="incidentLocationClear" hidden>Išvalyti visus taškus</button>
-        </details>
+        </details></div>
       </fieldset>
       <label class="field">Nuotraukos <input id="incidentPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
       <p class="small">Iki 10 nuotraukų, po 5 MB.</p>

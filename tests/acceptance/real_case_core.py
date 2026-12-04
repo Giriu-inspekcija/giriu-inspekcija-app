@@ -534,11 +534,12 @@ def exercise_real_case_core(chief):
 
     def expense_projects(token):
         return rpc('gi_real_my_expense_projects',{},token)
-    project_a={'project_id':project,'label':'Synthetic Project A','can_submit':True,'can_review':False}
+    project_a={'project_id':project,'label':'Synthetic Project A','can_submit':True,'can_review':False,
+               'is_default':False,'auto_approve_own':False}
     assert expense_projects(fresh)==[project_a]
     assert expense_projects(other)==[dict(project_a,can_review=True)]
     assert expense_projects(outsider)==[{'project_id':unrelated,'label':'Synthetic Project B',
-                                        'can_submit':True,'can_review':False}]
+                                        'can_submit':True,'can_review':False,'is_default':False,'auto_approve_own':False}]
     for t in (chief,candidate,pending):
         assert expense_projects(t)==[]
     rpc('gi_real_my_expense_projects',{},None,{401,403,404})
@@ -850,6 +851,8 @@ def exercise_real_case_core(chief):
         rpc(workspace_submit,dict(fuel,p_travel=dict(fuel_fields,**changed)),fresh,{400})
         assert expenses(other,expense_id=fuel_id)==saved_fuel
     assert rpc(workspace_submit,fuel,fresh)==fuel_id and expenses(other,expense_id=fuel_id)==saved_fuel
+    assert sql(f"SELECT private.gi_real_claim_receipt_delivery('{project}','{fuel_id}') IS NULL")=='t'
+    assert rpc(review_expense,dict(decision,p_id=fuel_id),other) is True
     sql(f"DO $$ DECLARE job jsonb:=private.gi_real_claim_receipt_delivery('{project}','{fuel_id}'); BEGIN "
         f"IF job->>'owner_id' IS DISTINCT FROM '{author}' OR job->>'vehicle_id' IS DISTINCT FROM '{author_vehicle}' "
         "OR job->>'receipt_on' IS DISTINCT FROM '2026-01-03' OR job->'travel'->>'travel_on' IS DISTINCT FROM '2026-01-02' "
@@ -978,6 +981,7 @@ def exercise_real_case_core(chief):
     rpc(workspace_submit,dict(linked,p_travel=dict(linked['p_travel'],journey_id=standalone_journey)),fresh,{400})
     assert expenses(fresh,expense_id=linked_id)==[linked_row]
 
+    assert rpc(review_expense,dict(decision,p_id=linked_id),other) is True
     linked_worker=f"private.gi_real_run_original('{project}','{linked_id}','{author}'"
     sql(f"""BEGIN;
     DO $$
@@ -1005,6 +1009,7 @@ def exercise_real_case_core(chief):
     assert rpc(workspace_projects,{},fresh)==[project]
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
     assert rpc(workspace_submit,routed,fresh)==routed['p_id']
+    assert rpc(review_expense,dict(decision,p_id=routed['p_id']),other) is True
     queued,=expenses(other,expense_id=routed['p_id'])
     assert queued['delivery']['state']=='submitted'
     trigger={'p_project':project,'p_receipt':routed['p_id']}
@@ -1014,6 +1019,7 @@ def exercise_real_case_core(chief):
     assert rpc('gi_real_can_trigger_receipt',dict(trigger,p_project=unrelated),fresh) is False
     terminal_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=terminal_id),fresh)==terminal_id
+    assert rpc(review_expense,dict(decision,p_id=terminal_id),other) is True
     sql(f"""DO $$
     DECLARE j jsonb; l uuid; reserved jsonb; folder jsonb; b text;
       allocation text:='["receipt-workspace:v1","expense","{project}_{terminal_id}"]';
@@ -1077,6 +1083,7 @@ def exercise_real_case_core(chief):
     assert http.post(storage_base+bucket+recovery_path,headers=headers(fresh),data=original,timeout=10).ok
     stored_job=dict(routed,p_id=recovery_id,p_receipt_base64=None,p_mime=None,p_filename=None)
     assert rpc(workspace_submit,stored_job,fresh)==recovery_id
+    assert rpc(review_expense,dict(decision,p_id=recovery_id),other) is True
     scope_row=f"'{recovery_uid}','{project}','{author}','synthetic-registry-route'"
     sql(f"INSERT INTO private.gi_real_receipt_recovery_readers VALUES ({scope_row})")
     run_recovery=f"private.gi_real_run_original('{project}','{recovery_id}','{author}'"
@@ -1119,6 +1126,7 @@ def exercise_real_case_core(chief):
     print('PASS recovery Storage: exact leased bytes, wrong identity/object/lease, revocation, expiry, list and sign isolation',flush=True)
     leased_id=str(uuid.uuid4())
     assert rpc(workspace_submit,dict(routed,p_id=leased_id),fresh)==leased_id
+    assert rpc(review_expense,dict(decision,p_id=leased_id),other) is True
     claim='private.gi_real_claim_receipt_delivery'
     advance='private.gi_real_advance_receipt_delivery'
     expected_bytes=pdf_receipt['p_receipt_base64']

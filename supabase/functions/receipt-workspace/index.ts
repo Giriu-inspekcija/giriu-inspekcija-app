@@ -30,6 +30,11 @@ const scanFor=createInboxScanSelector(scan,pilot);
 const recovery = recoverySql && {
   secret:env('GI_RECEIPT_RECOVERY_SECRET'), worker:createReceiptWorker(recoverySql),
   scanFor,
+  routes: (projectId:string|null=null,ownerId:string|null=null) => recoverySql.begin(async tx => {
+    await tx`SET LOCAL statement_timeout = '5s'`;
+    const [row] = await tx`SELECT private.gi_receipt_routes(${projectId}::uuid,${ownerId}::uuid) AS result`;
+    return row.result;
+  }),
   inbox: (route:{projectId:string;ownerId:string;routeKey:string;registryId:string},id:string|null,lease:string|null,op:string,data:unknown) =>
     recoverySql.begin(async tx => {
       await tx`SET LOCAL statement_timeout = '5s'`;

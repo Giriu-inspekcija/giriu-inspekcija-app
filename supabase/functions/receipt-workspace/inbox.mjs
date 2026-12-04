@@ -7,10 +7,11 @@ const maxScanBytes=5*1024*1024;
 // A batch reservation comes only from the leased database worker. The old
 // scanner still uses the original manifest deadline for a legacy reservation.
 export function createInboxScanSelector(scan, pilot, now=Date.now) {
-  return ({projectId,ownerId})=>{
-    if(!scan||!pilot||projectId!==pilot.project||ownerId!==pilot.owner)return undefined;
+  return ({projectId,ownerId,scanAuthorized=false})=>{
+    const legacy=pilot&&projectId===pilot.project&&ownerId===pilot.owner;
+    if(!scan||(!legacy&&scanAuthorized!==true))return undefined;
     return (input,reservation)=>{
-      if(reservation!=='reserved_batch' && (reservation!=='reserved'||now()>=pilot.end))
+      if(reservation!=='reserved_batch' && (reservation!=='reserved'||!legacy||now()>=pilot.end))
         throw Error('pilot_expired');
       return scan(input);
     };
@@ -31,11 +32,10 @@ function reviewReason(data, kind) {
   if (data.category !== kind && ['fuel', 'non_fuel'].includes(data.category)) return 'classification';
   if (data.receipt_on == null) return 'missing_date';
   if (data.amount_eur_cents == null) return 'missing_amount';
-  if (kind === 'fuel' && data.fuel_litres == null) return 'missing_litres';
   if (data.uncertainty === true || data.category === 'unknown') return 'scan_uncertain';
   if (!isReceiptDate(data.receipt_on) || data.currency !== 'EUR' || !isAmount(data.amount_eur_cents) ||
       data.uncertainty !== false || data.category !== kind ||
-      (kind==='fuel' ? !isLitres(data.fuel_litres) : data.fuel_litres!==null)) return 'validation_failed';
+      (kind==='fuel' ? data.fuel_litres!==null&&!isLitres(data.fuel_litres) : data.fuel_litres!==null)) return 'validation_failed';
   return null;
 }
 // At most one job per existing authenticated recovery call. A crashed scan is
@@ -74,7 +74,7 @@ export async function processReceiptInbox({route, receiptId=null, work, read, sc
     return review(error?.message === 'pilot_expired' ? 'scan_limit' : 'scan_service');
   }
   const reason=reviewReason(data,job.kind);
-  if(job.named_review===true){
+  if(job.requires_review===true||job.named_review===true||reason){
     const sameKind=data?.category===job.kind;
     if(!sameKind||data.uncertainty!==false||reason==='validation_failed'||reason==='scan_response')
       return await run('suggest',{reason,date:null,cents:null,litres:null})==='review'?'inbox_review':'unconfirmed';
@@ -83,7 +83,6 @@ export async function processReceiptInbox({route, receiptId=null, work, read, sc
       litres:sameKind&&job.kind==='fuel'&&isLitres(data?.fuel_litres)?data.fuel_litres:null};
     return await run('suggest',draft)==='review'?'inbox_review':'unconfirmed';
   }
-  if(reason)return review(reason);
   const result=await run('post',{category:data.category,receipt_on:data.receipt_on,
     amount_eur_cents:data.amount_eur_cents,fuel_litres:data.fuel_litres});
   return result==='posted'?'inbox_posted':typeof result==='string'?'inbox_review':'unconfirmed';

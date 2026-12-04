@@ -13,7 +13,14 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
   async function gate(){try{return await rpc('gi_real_workspace_enabled')===true}catch{return false}}
   async function expenseGate(){try{return await rpc('gi_real_expense_workspace_enabled')===true}catch{return false}}
   let navLabel='Išlaidos';
-  async function available(){const cases=await gate(),expenses=await expenseGate();navLabel=cases?(expenses?'Atvejai ir išlaidos':'Atvejai'):'Išlaidos';return cases||expenses;}
+  async function available(){
+    // An unavailable permission check is not a confirmed removal of access.
+    // The app keeps an existing draft until this read succeeds; mutations and
+    // opening the module still use the fail-closed gates below.
+    const [cases,expenses]=await Promise.all([rpc('gi_real_workspace_enabled'),rpc('gi_real_expense_workspace_enabled')]);
+    if(typeof cases!=='boolean'||typeof expenses!=='boolean')throw Error('Expense access check unavailable');
+    navLabel=cases?(expenses?'Atvejai ir išlaidos':'Atvejai'):'Išlaidos';return cases||expenses;
+  }
   const sourceURL=x=>{
     const id=encodeURIComponent(x.external_id);
     if(!/^[A-Za-z0-9_-]{5,180}$/.test(x.external_id))return null;
@@ -745,7 +752,10 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       if(!crypto.subtle)throw Error('Norint įkelti kvito originalą, reikia saugaus ryšio.');
       const digest=await crypto.subtle.digest('SHA-256',bytes);
       const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
-      return {file,metadata:{...metadata,p_size:file.size,p_sha256:hash}};
+      // Upload the exact bytes just validated and hashed. Reopening an iCloud
+      // provider File here can fail on its second read even with a good network.
+      const original=new File([bytes],filename,{type:mime,lastModified:file.lastModified});
+      return {file:original,metadata:{...metadata,p_size:bytes.length,p_sha256:hash}};
     }
     let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
     return {metadata:{...metadata,p_receipt_base64:btoa(binary)}};
@@ -761,7 +771,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
         const outcome=await client.functions.invoke('receipt-workspace-inbox',{method:'POST',body:{inboxSubmit:args}});
         if(outcome.error)throw Error('unconfirmed');
         const result=outcome.data;
-        if(!result||!['queued','processing','review','posted'].includes(result.state)
+        if(!result||!['queued','processing','review','posted','declined'].includes(result.state)
           ||typeof result.duplicate!=='boolean'||(!result.duplicate&&result.id!==p_id))throw Error('unconfirmed');
         return result;
       }
@@ -872,6 +882,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       period.addEventListener('change',changeFilter);from.addEventListener('change',changeFilter);to.addEventListener('change',changeFilter);
       picker.addEventListener('change',show);
       if(linked)picker.value=target[1];
+      else if(projects.some(p=>p.is_default===true))picker.value=projects.find(p=>p.is_default===true).project_id;
       else if(projects.length===1)picker.value=projects[0].project_id;
       let opened=false;
       const loadHistory=()=>{
@@ -956,6 +967,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           if(x.delivery)meta.append(node('span',deliveryLabels[x.delivery.state]||'Pristatymo būsena neaiški'));
           summary.append(heading,meta);card.append(summary,body);
           message(body,x.purpose+(x.author_id===uid?' · Mano išlaidos':''));
+          if(x.author_id!==uid&&typeof x.submitter_name==='string'&&x.submitter_name.trim())message(body,'Pateikė: '+x.submitter_name);
           message(body,x.request_compensation?'Prašoma kompensacijos':'Kompensacijos neprašoma');
           showState(x.state,x.review_note);body.append(reviewNote);
           if(x.delivery){
@@ -1010,7 +1022,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             finally{if(current())receipt.disabled=false;}
           });
           body.append(receipt,receiptStatus);items.append(card);
-          if(!canReview||x.author_id===uid||x.state!=='submitted')return card;
+          if(!canReview||(x.author_id===uid&&project.auto_approve_own!==true)||x.state!=='submitted')return card;
           const form=node('form',null,{autocomplete:'off'}),decision=node('select',null,{required:true});
           decision.setAttribute('aria-label','Sprendimas');
           decision.append(node('option','Pasirinkite sprendimą',{value:''}),node('option','Priimti',{value:'accepted'}),node('option','Atmesti',{value:'declined'}));
@@ -1059,10 +1071,14 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       };
       const picker=field('Čekio nuotrauka arba PDF',node('input',null,{type:'file',accept:'image/jpeg,image/png,application/pdf',required:true}));
       picker.parentElement.className='field expense-receipt-picker';
+      const general=projects.find(row=>row.is_default===true)||(projects.length===1?projects[0]:null);
+      const namedProjects=projects.filter(row=>row!==general);
+      const related=field('Išlaida susijusi su projektu',node('input',null,{type:'checkbox'}));
+      related.parentElement.hidden=!general||namedProjects.length===0;
       const project=field('Projektas',node('select',null,{required:true}));
-      if(projects.length>1)project.append(node('option','Pasirinkite projektą',{value:''}));
+      project.append(node('option','Pasirinkite projektą',{value:''}));
       for(const row of projects)project.append(node('option',row.label,{value:row.project_id}));
-      if(projects.length===1){project.value=projects[0].project_id;project.parentElement.hidden=true;}
+      if(general)project.value=general.project_id;
       const kind=field('Išlaidos rūšis',node('select'));
       kind.setAttribute('aria-label','Išlaidos rūšis');
       project.setAttribute('aria-label','Projektas');
@@ -1072,39 +1088,50 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       const title=node('span','Pirkimo paskirtis');purpose.parentElement.prepend(title);
       const compensate=field('Prašau kompensacijos',node('input',null,{type:'checkbox'}));
       const status=node('p','',{role:'status'});
-      const notice=node('p','„Pateikti kvitą“ išsaugo kvitą ir leidžia jį perduoti „OpenAI“ nuskaityti. Jei nuskaityti negalima, kvitą patikrina buhalterija.',{className:'small'});
+      const notice=node('p','Pateikdami kvitą sutinkate, kad „OpenAI“ nuskaitytų jo duomenis. Kvitas išsaugomas ir nepavykus nuskaityti.',{className:'small'});
       const send=node('button','Pateikti kvitą',{type:'submit',className:'primary'});
-      const skip=button('Pateikti be automatinio nuskaitymo',()=>void submit(false));
-      form.append(notice,send,skip,status);card.append(node('h3','Pateikti kvitą'),form);box.append(card);
+      form.append(notice,send,status);card.append(node('h3','Pateikti kvitą'),form);box.append(card);
       let busy=false,retry=null,previousKind='other';
+      function syncProject(){
+        project.parentElement.hidden=!!general&&!related.checked;
+        project.disabled=project.parentElement.hidden;
+        if(general&&!related.checked)project.value=general.project_id;
+        for(const option of project.options)option.hidden=!!general&&related.checked&&option.value===general.project_id;
+      }
       function sync(){
         const fuel=kind.value==='fuel';
         route.disabled=route.parentElement.hidden=!fuel;
         title.textContent=fuel?'Kelionės tikslas':'Pirkimo paskirtis';
         purpose.setAttribute('aria-label',title.textContent);
         purpose.placeholder=fuel?'Pvz., susitikimas su miško savininku':'Pvz., laidas įrangai';
+        syncProject();
       }
+      related.addEventListener('change',()=>{
+        if(related.checked&&project.value===general?.project_id)project.value='';
+        syncProject();
+      });
       kind.addEventListener('change',()=>{
         if(kind.value!==previousKind){route.value='';purpose.value='';previousKind=kind.value;}
         sync();
       });
       form.addEventListener('change',()=>{card.dataset.activeDraft='';});
       form.addEventListener('input',()=>{card.dataset.activeDraft='';});
-      form.addEventListener('submit',event=>{event.preventDefault();void submit(true);});
+      form.addEventListener('submit',event=>{event.preventDefault();void submit();});
       sync();
-      async function submit(allow){
+      async function submit(){
         if(!active()||busy)return;
         const clean=value=>value.trim()&&[...value.trim()].length<=500&&!/[\x00-\x1f\x7f-\x9f]/.test(value.trim());
         if(!retry){
           if(!picker.files[0]){status.textContent='Įkelkite kvito nuotrauką arba PDF.';return;}
-          if(!projects.some(p=>p.project_id===project.value)){status.textContent='Pasirinkite projektą.';return;}
+          if(!projects.some(p=>p.project_id===project.value)||(related.checked&&project.value===general?.project_id)){
+            status.textContent='Pasirinkite projektą.';return;
+          }
           if(!clean(purpose.value)||(kind.value==='fuel'&&!clean(route.value))){
             status.textContent=kind.value==='fuel'?'Įrašykite maršrutą ir kelionės tikslą.':'Įrašykite pirkimo paskirtį.';return;
           }
         }
         busy=true;
-        const fields=[picker,project,kind,route,purpose,compensate,send,skip],file=picker.files[0];
-        const mode=retry?.args.p_allow_scan??allow;
+        const fields=[picker,related,project,kind,route,purpose,compensate,send],file=picker.files[0];
         for(const input of fields)input.disabled=true;
         status.textContent='Saugomas kvitas…';
         try{
@@ -1114,24 +1141,26 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             catch(error){if(active())status.textContent=error.message||'Nepavyko paruošti kvito.';return;}
             if(user()?.id!==uid)return;
             retry={inbox:true,receipt,args:{p_project:project.value,p_id:uuid(),p_purpose:purpose.value.trim(),
-              p_route:kind.value==='fuel'?route.value.trim():null,p_compensation:compensate.checked,p_allow_scan:mode}};
+              p_route:kind.value==='fuel'?route.value.trim():null,p_compensation:compensate.checked,p_allow_scan:true}};
           }
           if(user()?.id!==uid)return;
           const result=await storeExpenseReceipt(retry,()=>user()?.id===uid);
           if(!active())return;
-          retry=null;form.reset();previousKind='other';route.value='';purpose.value='';sync();
+          retry=null;form.reset();related.checked=false;previousKind='other';route.value='';purpose.value='';sync();
           delete card.dataset.activeDraft;
-          status.textContent=result.duplicate?'Šis kvitas jau pateiktas. Dublikato nekūrėme.'
+          status.textContent=result.state==='declined'?'Šis kvitas jau buvo atmestas. Priežastį rasite istorijoje.'
+            :result.duplicate?'Šis kvitas jau pateiktas. Dublikato nekūrėme.'
+            :result.approved===true?'Kvitas išsaugotas ir automatiškai patvirtintas. Duomenys tvarkomi apskaitai.'
             :result.state==='posted'?'Kvitas jau įrašytas apskaitai.'
-            :'Kvitas išsaugotas ir perduotas apdoroti. Būseną matysite istorijoje.';
+            :'Kvitas išsaugotas ir perduotas apdoroti. Jį patvirtins vadovas.';
         }catch{
           if(active())status.textContent='Pateikimo nepavyko patvirtinti. Pakartokite tą patį pateikimą.';
         }finally{
           busy=false;
           if(active()){
             for(const input of fields)input.disabled=!!retry;
-            send.disabled=false;skip.hidden=!!retry;send.textContent=retry?'Pakartoti tą patį pateikimą':'Pateikti kvitą';
-            if(!retry){skip.disabled=false;sync();}
+            send.disabled=false;send.textContent=retry?'Pakartoti tą patį pateikimą':'Pateikti kvitą';
+            if(!retry)sync();
           }
         }
       }
@@ -1144,11 +1173,15 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
         for(const row of rows){
           if(!modernId(row.id))continue;
           const card=node('details',null,{className:'card expense-item'});
-          const label=row.state==='review'?'Laukia buhalterijos patikros':'Laukia apdorojimo';
+          const label=row.state==='declined'?'Atmesta':row.approved===true
+            ?(row.state==='review'?'Patvirtinta · reikia papildyti duomenis':'Patvirtinta · apdorojama')
+            :(row.state==='review'?'Laukia patvirtinimo':'Apdorojama · laukia patvirtinimo');
           card.append(node('summary',(row.purpose||'Kvitas')+' · '+label));parent.append(card);
           if(row.id===targetId){card.open=true;card.scrollIntoView?.({block:'start'});}
+          if(row.own_submission!==true&&typeof row.submitter_name==='string'&&row.submitter_name.trim())message(card,'Pateikė: '+row.submitter_name);
           if(row.route)message(card,'Maršrutas: '+row.route);
           if(row.compensation)message(card,'Prašoma kompensacijos');
+          if(row.state==='declined'&&row.decline_note)message(card,'Atmetimo priežastis: '+row.decline_note);
           if(!project.can_review||row.state!=='review'||!modernId(row.path))continue;
           const info=node('p','',{role:'status'});
           const download=button('Atsisiųsti kvitą peržiūrai',async()=>{
@@ -1180,14 +1213,43 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             missing_date:'Kvito data nenuskaityta.',missing_amount:'Kvito suma nenuskaityta.',
             missing_litres:'Kuro kiekis litrais nenuskaitytas.',scan_uncertain:'Nuskaityti duomenys nepatikimi.',
             validation_failed:'Nuskaityti duomenys neatitiko apskaitos taisyklių.',
-            classification:'Nepatvirtinta kvito rūšis.',scan_limit:'OCR piloto limitas pasiektas arba baigėsi jo laikas.',
+            classification:'Nepatvirtinta kvito rūšis.',scan_limit:'Automatinio nuskaitymo limitas pasiektas. Kvitas išsaugotas.',
             not_scanned:'Kvitas pateiktas be automatinio nuskaitymo.',configuration:'Reikia patikrinti apdorojimo konfigūraciją.',
             interrupted:'Automatinis apdorojimas nutrūko.'
           };
           if(Object.hasOwn(reasons,row.reason))message(card,reasons[row.reason]);
-          if(row.can_confirm!==true && (row.can_confirm===false || row.own_submission!==false)){
-            message(card,'Šį kvitą gali patvirtinti kitas įgaliotas projekto peržiūrėtojas.');continue;
-          }
+          if(row.can_confirm!==true)continue;
+          let decisionPending=false;
+          const rejection=node('details'),rejectForm=node('form'),rejectTitle=node('summary','Atmesti kvitą');
+          const rejectNote=node('textarea',null,{required:true,maxLength:500,rows:2});
+          const rejectLabel=node('label','Atmetimo priežastis',{className:'field'});rejectLabel.append(rejectNote);
+          const reject=node('button','Atmesti kvitą',{type:'submit'}),rejectStatus=node('p','',{role:'status'});
+          const cancelRejection=button('Atšaukti',()=>{
+            if(reject.disabled)return;
+            if(rejectArgs){refresh();return;}
+            rejectNote.value='';rejectStatus.textContent='';delete rejectForm.dataset.expenseReviewDraft;
+            rejection.open=false;rejectTitle.focus();
+          });
+          rejectForm.append(rejectLabel,reject,cancelRejection,rejectStatus);rejection.append(rejectTitle,rejectForm);card.append(rejection);
+          rejectNote.addEventListener('input',()=>{rejectForm.dataset.expenseReviewDraft='';});
+          let rejectArgs=null;
+          rejectForm.addEventListener('submit',async event=>{
+            event.preventDefault();if(!current()||reject.disabled||decisionPending)return;
+            const note=rejectNote.value.trim();
+            if(!rejectArgs&&(!note||[...note].length>500)){rejectStatus.textContent='Trumpai parašykite atmetimo priežastį.';return;}
+            rejectArgs??={p_project:project.project_id,p_id:row.id,p_note:note};
+            decisionPending=true;reject.disabled=true;rejectNote.disabled=true;cancelRejection.disabled=true;
+            rejectStatus.textContent='Atmetama…';
+            try{
+              if(await rpc('gi_receipt_inbox_decline',rejectArgs)!==true)throw Error('unconfirmed');
+              if(current())refresh();
+            }catch{
+              if(current()){
+                rejectStatus.textContent='Atmetimo nepavyko patvirtinti. Pakartokite arba atnaujinkite sąrašą.';
+                reject.textContent='Pakartoti atmetimą';
+              }
+            }finally{decisionPending=false;if(current()){reject.disabled=false;cancelRejection.disabled=false;}}
+          });
           if(row.reason==='file_mismatch'){
             message(card,'Originalo vientisumas nepatvirtintas; neregistruokite kaip išlaidos.');continue;
           }
@@ -1207,14 +1269,14 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           const field=(text,input)=>{const label=node('label',text,{className:'field'});label.append(input);form.append(label);return input;};
           const date=field('Data iš kvito',node('input',null,{type:'date'}));
           const amount=field('Suma iš kvito (EUR)',node('input',null,{inputMode:'decimal'}));
-          const litres=row.route?field('Litrai iš kvito',node('input',null,{inputMode:'decimal'})):null;
+          const litres=row.route?field('Litrai iš kvito',node('input',null,{inputMode:'decimal',placeholder:'Neprivaloma'})):null;
           if(row.suggestion&&!['scan_uncertain','classification','validation_failed','scan_response'].includes(row.reason)){
             message(card,'Sutikrinkite pasiūlytus duomenis su kvito originalu ir papildykite trūkstamus laukus.');
             if(row.suggestion.date)date.value=row.suggestion.date;
             if(Number.isInteger(row.suggestion.cents))amount.value=(row.suggestion.cents/100).toFixed(2).replace('.',',');
             if(litres&&Number.isFinite(row.suggestion.litres))litres.value=String(row.suggestion.litres).replace('.',',');
           }
-          const submit=node('button','Patvirtinti kvito duomenis',{type:'submit'});
+          const submit=node('button',row.approved===true?'Išsaugoti kvito duomenis':'Patvirtinti kvito duomenis',{type:'submit'});
           const initial=[date.value,amount.value,litres?.value];
           const cancel=button('Atšaukti',()=>{
             if(submit.disabled)return;
@@ -1225,14 +1287,14 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           form.append(submit,cancel);card.append(form);
           for(const event of ['change','input'])form.addEventListener(event,()=>{form.dataset.expenseReviewDraft='';});
           form.addEventListener('submit',async e=>{
-            e.preventDefault();if(!current()||submit.disabled)return;
+            e.preventDefault();if(!current()||submit.disabled||decisionPending)return;
             const m=amount.value.trim().match(/^(\d{1,6})(?:[.,](\d{1,2}))?$/);
             const cents=m?Number(m[1])*100+Number((m[2]||'').padEnd(2,'0')):0;
-            const l=litres?( /^\d{1,4}(?:[.,]\d{1,3})?$/.test(litres.value.trim())?Number(litres.value.replace(',','.')):0):null;
-            if(!date.value||cents<1||cents>10000000||(litres&&!(l>0))){
-              info.textContent='Sutikrinkite datą, sumą ir, jei reikia, kuro litrus pagal originalą.';return;
+            const l=litres?.value.trim()?( /^\d{1,4}(?:[.,]\d{1,3})?$/.test(litres.value.trim())?Number(litres.value.replace(',','.')):0):null;
+            if(!date.value||cents<1||cents>10000000||(l!==null&&!(l>0))){
+              info.textContent='Sutikrinkite datą ir sumą. Litrus įrašykite tik jei jie nurodyti kvite.';return;
             }
-            submit.disabled=true;
+            decisionPending=true;submit.disabled=true;
             try{
               const response=await client.functions.invoke('receipt-workspace-inbox',{method:'POST',body:{inboxReview:{
                 p_project:project.project_id,p_id:row.id,p_date:date.value,p_cents:cents,p_litres:l}}});
@@ -1243,7 +1305,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
               info.textContent=result==='configuration'?'Trūksta patvirtinto apskaitos arba automobilio susiejimo.'
                 :result==='duplicate'?'Šis kvitas jau yra apskaitoje.':'Įrašyti nepavyko. Sutikrinkite originalą.';
             }catch{if(current())info.textContent='Nepavyko patvirtinti. Patikrinkite peržiūros teises ir kvito būseną.';}
-            finally{if(current())submit.disabled=false;}
+            finally{decisionPending=false;if(current())submit.disabled=false;}
           });
         }
       }catch{if(current())message(parent,'Nepavyko įkelti apdorojamų kvitų.');}

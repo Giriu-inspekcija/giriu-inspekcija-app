@@ -45,13 +45,14 @@ test('misclassification, missing amount, bad calendar date, or failed provider n
   for(const [fixtureOptions,reason] of [[{data:{...suggestions,category:'non_fuel',fuel_litres:null}},'classification'],
     [{data:{...suggestions,receipt_on:null,uncertainty:true}},'missing_date'],
     [{data:{...suggestions,amount_eur_cents:null}},'missing_amount'],
-    [{data:{...suggestions,fuel_litres:null,uncertainty:true}},'missing_litres'],
+    [{data:{...suggestions,fuel_litres:null,uncertainty:true}},'scan_uncertain'],
     [{data:{...suggestions,receipt_on:'2026-02-29'}},'validation_failed'],
     [{data:{...suggestions,uncertainty:true}},'scan_uncertain'],[{data:null},'scan_response'],
     [{data:{}},'scan_response'],[{failure:true},'scan_service']]){
     const {opts,events}=fixture(fixtureOptions);
     assert.equal(await processReceiptInbox(opts),'inbox_review');
-    assert.deepEqual(events.at(-1),['review',{reason}]);
+    assert.equal(events.at(-1)[0],fixtureOptions.failure?'review':'suggest');
+    assert.equal(events.at(-1)[1].reason,reason);
     assert.ok(!events.some(([op])=>op==='post'));
   }
 });
@@ -81,10 +82,30 @@ test('an authorized nonexpiring batch is still bound to the approved caller and 
   assert.equal(await scanner({},'reserved_batch'),1);
 });
 test('a named receipt can produce partial or complete suggestions, never an accounting post',async()=>{
-  for(const [data,reason,litres] of [[suggestions,null,35.42],[{...suggestions,fuel_litres:null},'missing_litres',null]]){
+  for(const [data,reason,litres] of [[suggestions,null,35.42],[{...suggestions,fuel_litres:null},null,null]]){
     const {opts,events}=fixture({job:{named_review:true},data,quota:'reserved_batch'});
     assert.equal(await processReceiptInbox(opts),'inbox_review');
     assert.deepEqual(events.at(-1),['suggest',{reason,date:suggestions.receipt_on,cents:suggestions.amount_eur_cents,litres}]);
     assert.ok(!events.some(([op])=>op==='post'));
   }
+});
+test('volunteer extraction waits for the director while their configured route may use the finite batch',async()=>{
+  const {opts,events}=fixture({job:{requires_review:true,auto_approve_own:false}});
+  assert.equal(await processReceiptInbox(opts),'inbox_review');
+  assert.deepEqual(events.at(-1),['suggest',{reason:null,date:suggestions.receipt_on,cents:suggestions.amount_eur_cents,litres:suggestions.fuel_litres}]);
+  assert.ok(!events.some(([op])=>op==='post'));
+  let scanned=0;
+  const selector=createInboxScanSelector(async()=>++scanned,{project:route.projectId,owner:route.ownerId,end:1},()=>2);
+  const scan=selector({...route,ownerId:id(50),scanAuthorized:true});
+  assert.equal(await scan({},'reserved_batch'),1);
+  assert.throws(()=>scan({},'reserved'),/pilot_expired/);
+  assert.equal(selector({...route,ownerId:id(50)}),undefined);
+});
+test('optional litres do not block an approved receipt; missing amount retains other reliable fields',async()=>{
+  const fuel=fixture({job:{auto_approve_own:true},data:{...suggestions,fuel_litres:null}});
+  assert.equal(await processReceiptInbox(fuel.opts),'inbox_posted');
+  assert.equal(fuel.events.at(-1)[1].fuel_litres,null);
+  const partial=fixture({job:{auto_approve_own:true},data:{...suggestions,amount_eur_cents:null}});
+  assert.equal(await processReceiptInbox(partial.opts),'inbox_review');
+  assert.deepEqual(partial.events.at(-1),['suggest',{reason:'missing_amount',date:suggestions.receipt_on,cents:null,litres:suggestions.fuel_litres}]);
 });
