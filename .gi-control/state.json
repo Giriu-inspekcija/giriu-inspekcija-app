@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-gi-v417-20261204-2239",
-  "mode": "manual",
-  "started_at": "2026-12-04 23:11:11 UTC",
-  "phase": "gi-v417-resolve-feedback",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v417-complete",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "86122d01de8285003376fd7de609ee61d0198979",
@@ -12,7 +12,7 @@
     "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
     "branch": "fix/feedback-workspace-v417",
     "pr": 136,
-    "release": "4.1.7 live verified",
+    "release": "4.1.7",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Resolve exactly seven newly implemented application feedback groups via signed-in director UI with v4.1.7 resolution notes.",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
     "files": 22,
-    "verified": false,
+    "verified": true,
     "error": null,
-    "next": "Record seven resolution notes and verify completed feedback, then release.",
+    "next": "Completed; no active continuation",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -365,7 +365,7 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Record seven resolution notes and verify completed feedback, then release.",
+      "next": "Completed; no active continuation",
       "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
       "pr": 136,
       "staging_revisions": 5,
@@ -380,7 +380,7 @@
       "browser_progress": "Real atomic map task and double-tap prevention passed; follow existing linked incident card to persisted coordinates.",
       "fixture_correction": "Declined rows are hidden by pending default; explicit declined history in owner and Storage fixtures.",
       "fixture_local_checks": "Python compile and diff check passed; 28 targeted Node checks passed. Local Chromium unavailable; required CI browsers unchanged.",
-      "intended_side_effects": "Resolve exactly seven newly implemented application feedback groups via signed-in director UI with v4.1.7 resolution notes.",
+      "intended_side_effects": null,
       "ci": [
         47443313258,
         47443313216,
@@ -472,7 +472,7 @@
         "new_advisor_issues": 0
       },
       "merged": true,
-      "verified": false,
+      "verified": true,
       "public_deployment": 47444188624,
       "main_static_run": 47444188616,
       "public_deployment_success": true,
@@ -499,13 +499,23 @@
           "feedback": 113
         },
         "new_feedback_open_groups": 53
-      }
+      },
+      "feedback_resolved": 7,
+      "additional_ocr_used_by_repair": 0,
+      "production_test_records_created": 0,
+      "feedback_remaining_in_loaded_queue": 46,
+      "feedback_resolved_in_loaded_queue": 14,
+      "navigation_feedback_count_after": 106,
+      "record_error": null
     },
     "checks": [
       47443313258,
       47443313216,
       47443313303,
       47443313209
-    ]
+    ],
+    "feedback_resolved": 7,
+    "ui": "Live director UI verified: pending and author filters, accepted receipt Sheets status, first/open time review, map info and collapsed points, successful empty permits hidden, ready navigation counts. Seven new feedback groups resolved.",
+    "record_error": null
   }
 }
