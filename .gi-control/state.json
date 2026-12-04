@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-receipts-100-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T15:57:04.078Z",
-  "phase": "stage-100",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "await-100-checks",
   "target": "GI 100 additional OCR reservations",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -211,7 +211,12 @@
     "receipt_ocr_100": {
       "base": "65c30f2f4829db51b2a33cbe6102806bc0a92b43",
       "branch": "feat/receipt-ocr-100-allocation",
-      "intent": "Create isolated PR for up to 100 additional reservations. No live changes."
+      "intent": "Create isolated PR for up to 100 additional reservations. No live changes.",
+      "head": "601b817d80047056b8ba64332dd652ec71634c39",
+      "pr": 132,
+      "stage_error": null,
+      "next": "Wait for exact-head synthetic acceptance",
+      "updated_at": "2026-12-04T15:58:02.175Z"
     }
   }
 }
