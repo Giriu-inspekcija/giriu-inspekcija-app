@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-cron-gate-sibling-v2-20261204",
-  "mode": "auto",
-  "started_at": "2026-12-04T11:23:56.533Z",
-  "phase": "cron-only-gate-closed-deploy",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "cron-only-gate-installed-closed",
   "target": "GI receipts PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -100,7 +100,12 @@
       "base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
       "head": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "pr": 130,
-      "ci": [],
+      "ci": [
+        47323232235,
+        47323232125,
+        47323232237,
+        47323232120
+      ],
       "backup": 47037129539,
       "main": null,
       "worker": 13,
@@ -109,13 +114,13 @@
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Verify exact CI, including two distinct real Auth accounts on disposable stack. Then configure only the new cron-only identity and proof; preserve old worker, accounts, credentials and schedules.",
+      "next": "Provision no-data cron-only identity and secrets in native dashboards; keep gate closed and legacy unchanged.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T11:13:28.626Z",
+      "checked_at": "2026-12-04T11:24:36.991Z",
       "cloudflare": "Pinned fa4945c1bd44635e36e72a445f8ba8165f825d84, build ae2dfc3d-8a1c-4fad-bf31-0510226538b8 succeeded, version 31a8343a-bc6a-4460-8a59-82c1c6f92cd7. No targets deployed. No cron or credentials set.",
       "event_kickoff": "No staging branch change.",
       "previous_green_head": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
@@ -126,18 +131,11 @@
         47313120310
       ],
       "sibling": {
-        "version": 1,
+        "version": 2,
         "verify_jwt": true,
-        "artifact": "3d119ff221ce2b0348c6b614780b0b3a460c97f39c818594f2d2528c85f3e9a4"
+        "artifact": "dfeef529b5cc97e8f944f7ada90ef4fa0c04b03f523e7daa889c9d994433ecda"
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
-  },
-  "transaction": {
-    "candidate": "39370d68a9a26bc726a556be1739ea74d4e6516a",
-    "expected_main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-    "production_mutations": true,
-    "rollback_sibling_artifact": "3d119ff221ce2b0348c6b614780b0b3a460c97f39c818594f2d2528c85f3e9a4",
-    "intended_side_effects": "Update only private JWT-on receipt-workspace-inbox sibling to isolated cron-auth gate. No credential provisioning, legacy changes, new cron, frontend, OCR or data mutation."
   }
 }
