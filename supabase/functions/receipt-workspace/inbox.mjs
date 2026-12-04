@@ -76,6 +76,8 @@ export async function processReceiptInbox({route, receiptId=null, work, read, sc
   const reason=reviewReason(data,job.kind);
   if(job.named_review===true){
     const sameKind=data?.category===job.kind;
+    if(!sameKind||data.uncertainty!==false||reason==='validation_failed'||reason==='scan_response')
+      return await run('suggest',{reason,date:null,cents:null,litres:null})==='review'?'inbox_review':'unconfirmed';
     const draft={reason,date:isReceiptDate(data?.receipt_on)?data.receipt_on:null,
       cents:data?.currency==='EUR'&&isAmount(data.amount_eur_cents)?data.amount_eur_cents:null,
       litres:sameKind&&job.kind==='fuel'&&isLitres(data?.fuel_litres)?data.fuel_litres:null};

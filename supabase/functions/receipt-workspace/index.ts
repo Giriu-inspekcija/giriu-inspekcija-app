@@ -1,3 +1,4 @@
+import * as reading from "./reading.mjs";
 import postgres from "npm:postgres@3.4.7";
 import { createReceiptEdgeHandler } from "./runtime.mjs";
 import { createSchedulerGate } from "./scheduler-gate.mjs";
@@ -22,7 +23,7 @@ const recoverySql = pool('GI_RECEIPT_RECOVERY_DSN');
 const scannerKey=env('RECEIPT_SCAN_OPENAI_API_KEY'), scannerModel=env('RECEIPT_SCAN_OPENAI_MODEL');
 const pilot=readPilot(env('RECEIPT_SCAN_PILOT'));
 const scan=env('RECEIPT_SCAN_ENABLED')==='true'&&scannerKey&&scannerModel===PILOT_MODEL&&pilot
-  ? createOpenAIReceiptScanner({apiKey:scannerKey,model:scannerModel,fetchImpl:globalThis.fetch.bind(globalThis)})
+  ? createOpenAIReceiptScanner({reading,apiKey:scannerKey,model:scannerModel,fetchImpl:globalThis.fetch.bind(globalThis)})
   : undefined;
 const scanFor=createInboxScanSelector(scan,pilot);
 
