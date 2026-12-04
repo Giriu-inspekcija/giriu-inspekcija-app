@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-v412-bounded-inbox-activation-20261204",
-  "mode": "auto",
-  "started_at": "2026-12-04T13:27:47.780Z",
-  "phase": "gi-v412-bounded-receipt-intake-live-activation",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v412-receipt-intake-activated",
   "target": "GI v4.1.2 receipt intake",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -111,16 +111,16 @@
       "worker": 13,
       "workerVerified": false,
       "migrationInstalled": true,
-      "inboxEnabled": false,
+      "inboxEnabled": true,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Verify exact public assets on the main commit and authenticate read-only capability before scoped inbox activation. Do not mix real receipts into tests.",
+      "next": "Confirm authenticated profile sees new intake flag on existing route without writing test data; track first genuine user submission separately. Legacy retained while monitoring clean cutover.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "a10b5f9849f44c32121163eac515a30dd6e22e16",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T13:24:40.256Z",
+      "checked_at": "2026-12-04T13:28:36.290Z",
       "cloudflare": "Pinned a10b5f9849f44c32121163eac515a30dd6e22e16 and successful private Cloudflare build f21bb312-e0e5-400e-81eb-699a6b9b2f48, version 71427ed0-1881-428a-8426-b5c1aec6c7b5 then Logs-only settings reapplied. Six encrypted binding labels verified after deployment, no targets, one cron next 13:15 UTC. Frontend and feature gate unchanged.",
       "event_kickoff": "No staging branch change.",
       "previous_green_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
@@ -136,14 +136,10 @@
         "artifact": "dfeef529b5cc97e8f944f7ada90ef4fa0c04b03f523e7daa889c9d994433ecda"
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd",
-      "firstCronVerified": "Cloudflare 13:15:24 Success; new cron account signed in 13:15:25. The verified sibling booted at 13:15:25 and Scope-local session logout was logged; 2xx sweep path yields 202. No receipts and budget untouched."
+      "firstCronVerified": "Cloudflare 13:15:24 Success; new cron account signed in 13:15:25. The verified sibling booted at 13:15:25 and Scope-local session logout was logged; 2xx sweep path yields 202. No receipts and budget untouched.",
+      "ocrBudget": 1,
+      "publicDeploymentRun": 47343482786,
+      "activatedRoutes": 3
     }
-  },
-  "transaction": {
-    "expected_main": "f5bd3c7f712274dfa7c193d89345cbaf8da98499",
-    "production_mutations": true,
-    "isolated_restore_run": 47338765843,
-    "public_deployment": 47343482786,
-    "intended_side_effects": "Enable previously authorized one-submit receipt inbox for the existing three mapped active submit routes. Permit at most the one remaining authorized OCR pilot reservation inside the existing shared total cap of four and no later than original expiry; no actual scans, new credits, scope expansion, or unrelated gates. Rollback by setting only inbox enabled=false,scan_budget=0, preserving files."
   }
 }
