@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {randomBytes, randomUUID} from 'node:crypto';
+import {createHash, randomBytes, randomUUID} from 'node:crypto';
+import {createSchedulerGate} from '../../supabase/functions/receipt-workspace/scheduler-gate.mjs';
 import {sweep} from './worker.mjs';
 
 // The CI harness obtains these from the disposable Supabase CLI stack only.
@@ -77,3 +78,44 @@ const reuse=await fetch(new URL('/auth/v1/token?grant_type=refresh_token',base),
 });
 assert.ok(reuse.status>=400 && reuse.status<500,'Worker refresh session should be revoked');
 console.log('PASS isolated scheduler: real Auth sign-in, verified identity, JWT gateway accepted the synthetic sweep, local session revoked');
+
+const storageEmail='storage-'+randomUUID()+'@example.invalid';
+const storagePassword=randomBytes(24).toString('base64url')+'Az!1';
+const storageFixture=await fetch(new URL('/auth/v1/admin/users',base),{
+  method:'POST',redirect:'error',
+  headers:{apikey:fixtureServiceKey,authorization:'Bearer '+fixtureServiceKey,'content-type':'application/json'},
+  body:JSON.stringify({email:storageEmail,password:storagePassword,email_confirm:true}),
+});
+assert.ok(storageFixture.ok,'Could not create separate disposable Storage identity');
+const storageId=(await storageFixture.json()).id;
+const internalProof=randomBytes(32).toString('hex');
+let workerEntered=0;
+const gate=createSchedulerGate({supabaseUrl:base.href,anonKey:publicKey,schedulerUserId:identity,
+  proofHash:createHash('sha256').update(proof).digest('hex'),
+  recovery:{authUserId:storageId,storageEmail,storagePassword,secret:internalProof},
+  handler:async(req)=>{
+    workerEntered++;
+    assert.ok(req.headers.get('x-gi-receipt-recovery')===internalProof,'External proof must not reach the worker');
+    const who=await fetch(new URL('/auth/v1/user',base),{redirect:'error',
+      headers:{apikey:publicKey,authorization:req.headers.get('authorization')}});
+    assert.ok(who.ok&&((await who.json()).id===storageId),'Worker must use the separate live Auth identity');
+    assert.deepEqual(await req.json(),{sweep:true});
+    return new Response(null,{status:204});
+  },
+});
+const cronResult=await sweep({
+  SUPABASE_ORIGIN:'https://synthetic.supabase.co',SUPABASE_PUBLIC_KEY:publicKey,
+  RECOVERY_ACCOUNT:account,RECOVERY_PASSWORD:password,RECOVERY_USER_ID:identity,RECOVERY_PROOF:proof,
+},async (url,init)=>{
+  const path=new URL(url).pathname+new URL(url).search;
+  if(path==='/functions/v1/receipt-workspace-inbox'){
+    const admitted=await fetch(edge,init);
+    assert.equal(admitted.status,204,'Disposable JWT gateway rejected the cron-only user');
+    return gate(new Request(new URL(path,base),init));
+  }
+  assert.ok(path==='/auth/v1/token?grant_type=password'||path==='/auth/v1/logout?scope=local');
+  return fetch(new URL(path,base),init);
+});
+assert.equal(cronResult,'ok');
+assert.equal(workerEntered,1);
+console.log('PASS isolated scheduler separation: real distinct Supabase Auth sessions for cron and private Storage worker');

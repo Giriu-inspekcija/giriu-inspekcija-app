@@ -1,5 +1,6 @@
 import postgres from "npm:postgres@3.4.7";
 import { createReceiptEdgeHandler } from "./runtime.mjs";
+import { createSchedulerGate } from "./scheduler-gate.mjs";
 import { createReceiptWorker } from "./database.mjs";
 import { createOpenAIReceiptScanner, readPilot, PILOT_MODEL } from "../receipt-scan/scan.mjs";
 
@@ -58,4 +59,5 @@ const handler = await createReceiptEdgeHandler({worker:createReceiptWorker(pool(
   defer:(p:Promise<unknown>)=>(globalThis as typeof globalThis & { EdgeRuntime?: { waitUntil: (p:Promise<unknown>)=>void } }).EdgeRuntime?.waitUntil(p),
   federation:{audience:env('GI_RECEIPT_WIF_AUDIENCE'), subject:env('GI_RECEIPT_WIF_SUBJECT'),
     email:env('GI_RECEIPT_WIF_EMAIL'), password:env('GI_RECEIPT_WIF_PASSWORD')}});
-Deno.serve((request:Request) => handler(request,recovery));
+Deno.serve(createSchedulerGate({handler,recovery,supabaseUrl:env('SUPABASE_URL'),anonKey:env('SUPABASE_ANON_KEY'),
+  schedulerUserId:env('GI_RECEIPT_CRON_UID'),proofHash:env('GI_RECEIPT_CRON_PROOF_SHA256')}));
