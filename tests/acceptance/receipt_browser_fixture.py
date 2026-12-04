@@ -2,6 +2,8 @@
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from uuid import uuid4
+from pathlib import Path
+from subprocess import run
 from pilot import BASE, KEY, fixture, sql, rpc
 from real_case_ui import run_real_receipt_storage
 from playwright.sync_api import sync_playwright
@@ -28,7 +30,109 @@ def verify_scan_reservations(project, submit_id, submit_token, review_token):
     assert sql(f"SELECT count(*) FROM receipt_scan_private.reservations WHERE owner_id='{submit_id}'") == '4'
     print('PASS receipt scan: four lifetime slots, concurrent replay denied, UTC rollover preserves duplicates')
 
+def check_receipt_inbox(page, project, submit_id, review_id, submit_token, review_token):
+    # Runs after the four prior synthetic reservations. No provider or Drive calls.
+    assert sql("SELECT scan_budget FROM private.gi_receipt_inbox_config WHERE singleton") == '0'
+    assert sql("SELECT has_function_privilege('authenticated',"
+               "'private.gi_receipt_inbox_worker(uuid,uuid,text,text,uuid,uuid,text,jsonb)','EXECUTE')") == 'f'
+    registry=f'synthetic-scan-{project}'
+    car=str(uuid4())
+    sql(f"INSERT INTO private.gi_real_expense_members VALUES('{project}','{review_id}','review') ON CONFLICT DO NOTHING;"
+        f"INSERT INTO private.gi_real_receipt_vehicles VALUES('{project}','{car}','{submit_id}','Synthetic car',true);"
+        f"INSERT INTO private.gi_real_receipt_fuel_sheets VALUES('{project}','{submit_id}','synthetic_scan',true,"
+        "'{\"spreadsheetId\":\"SyntheticSheet\"}');"
+        "UPDATE private.gi_receipt_inbox_config SET enabled=true;")
+    assert rpc('gi_receipt_inbox_enabled',{},submit_token) is True
+    landing=BASE.rstrip('/')+'/__gi_inbox_acceptance__'
+    page.set_viewport_size({'width':375,'height':667})
+    page.route(landing,lambda route:route.fulfill(content_type='text/html',body='<main id="root"></main>'))
+    page.goto(landing)
+    page.add_script_tag(path=str(Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'))
+    page.evaluate('''({key,token,uid})=>{
+      const headers={apikey:key,authorization:'Bearer '+token};
+      const user=()=>({id:uid});
+      const client={
+        rpc:async(name,args)=>{
+          const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',
+            headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(args??{})});
+          return r.ok?{data:await r.json()}:{error:await r.json()};
+        },
+        functions:{invoke:async(name,options)=>{
+          if(name!=='receipt-workspace-inbox'||!options?.body?.inboxSubmit)throw Error('Unexpected Edge request');
+          // This browser acceptance uses real DB/Auth for the durable transaction.
+          // Background Edge handling is tested separately with synthetic services.
+          return client.rpc('gi_receipt_inbox_submit',options.body.inboxSubmit);
+        }},
+        storage:{from:bucket=>({
+          upload:async(path,file,options)=>{
+            const data=new FormData();data.append('cacheControl','3600');data.append('',file);
+            const r=await fetch('/storage/v1/object/'+bucket+'/'+path,{method:'POST',
+               headers:{...headers,'x-upsert':String(options.upsert)},body:data});
+            return r.ok?{error:null}:{error:await r.json()};
+          }
+        })}
+      };
+      return giRealCases({client,user,root:document.querySelector('#root'),volunteers:()=>[],isStaff:()=>false}).open();
+    }''',{'key':KEY,'token':submit_token,'uid':submit_id})
+    page.get_by_role('heading',name='Pateikti kvitą',exact=True).wait_for()
+    def fill(name,kind,purpose,route=None):
+        page.get_by_label('Čekio nuotrauka arba PDF',exact=True).set_input_files({
+          'name':name+'.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n'+name.encode()+b'\n%%EOF\n'})
+        page.get_by_label('Išlaidos rūšis',exact=True).select_option(kind)
+        if route:
+            page.get_by_label('Maršrutas',exact=True).fill(route)
+        page.get_by_label('Kelionės tikslas' if route else 'Pirkimo paskirtis',exact=True).fill(purpose)
+    for old in ['Kvito data','Suma (EUR)','Transporto priemonė','Kuro kiekis (l)']:
+        assert page.get_by_label(old,exact=True).count()==0
+    fill('cable','other','Synthetic cable')
+    assert not page.get_by_label('Maršrutas',exact=True).is_visible()
+    page.get_by_role('button',name='Pateikti kvitą',exact=True).click()
+    page.get_by_text('Kvitas išsaugotas ir perduotas apdoroti.',exact=False).wait_for()
+    fill('fuel','fuel','Synthetic inspection','A – B')
+    page.get_by_label('Prašau kompensacijos',exact=True).check()
+    page.get_by_role('button',name='Pateikti be automatinio nuskaitymo',exact=True).click()
+    page.get_by_text('Kvitas išsaugotas ir perduotas apdoroti.',exact=False).wait_for()
+    rows=rpc('gi_receipt_inbox_list',{'p_project':project},submit_token)
+    assert len(rows)==2 and all(r['state']=='queued' and r['path'] is None for r in rows),rows
+    assert {r['purpose']:r['compensation'] for r in rows}=={'Synthetic cable':False,'Synthetic inspection':True}
+    assert sql(f"SELECT count(*) FROM private.gi_real_expenses WHERE project_id='{project}' "
+               "AND description IN ('Synthetic cable','Synthetic inspection')")=='0'
+    from json import loads
+    def worker(receipt='NULL',lease='NULL',op='claim',data='NULL'):
+        raw=sql(f"SELECT private.gi_receipt_inbox_worker('{project}','{submit_id}',"
+                f"'synthetic_scan','{registry}',{receipt},{lease},'{op}',{data})")
+        return loads(raw) if raw else None
+    ids={}
+    fuel_id=next(r['id'] for r in rows if r['purpose']=='Synthetic inspection')
+    assert worker("'"+str(uuid4())+"'") is None
+    for n in range(2):
+        claim=worker("'"+fuel_id+"'") if n==0 else worker()
+        assert claim['kind']==('fuel' if n==0 else 'non_fuel')
+        key="'"+str(claim['id'])+"'"
+        lease="'"+str(claim['lease'])+"'"
+        assert worker(key,lease,'verify')=='verified'
+        assert worker(key,lease,'reserve')=='scan_limit'
+        reason='scan_limit' if claim['allow_scan'] else 'not_scanned'
+        assert worker(key,lease,'review',"'{" + '"reason":"' + reason + '"}' + "'::jsonb")==reason
+        ids[claim['kind']]=claim['id']
+    seen=rpc('gi_receipt_inbox_list',{'p_project':project},review_token)
+    assert len(seen)==2 and all(r['state']=='review' and r['verified'] and r['path'] for r in seen),seen
+    for kind,receipt in ids.items():
+        args={'p_project':project,'p_id':receipt,'p_date':'2026-12-01',
+              'p_cents':3592 if kind=='fuel' else 599,'p_litres':35.42 if kind=='fuel' else None}
+        assert rpc('gi_receipt_inbox_review',args,review_token)=='posted'
+        assert rpc('gi_receipt_inbox_review',args,review_token)=='posted'
+    assert rpc('gi_receipt_inbox_list',{'p_project':project},submit_token)==[]
+    assert sql(f"SELECT count(*) FROM private.gi_real_receipt_delivery WHERE project_id='{project}' "
+               f"AND receipt_id IN ('{ids['fuel']}','{ids['non_fuel']}')")=='2'
+    assert sql(f"SELECT travel->>'route' FROM private.gi_real_receipt_delivery WHERE receipt_id='{ids['fuel']}'")=='A – B'
+    assert sql(f"SELECT count(*) FROM receipt_scan_private.reservations WHERE owner_id='{submit_id}'")=='4'
+    print('PASS one-submit receipts: real private originals, no uploader amounts/dates, review once, no extra scan reservations')
+
 def main():
+    scheduler = Path(__file__).resolve().parents[2] / 'ops' / 'receipt-scheduler'
+    run(['node', '--test', str(scheduler / 'worker.test.mjs')], check=True)
+    run(['node', str(scheduler / 'isolated-auth-gateway.mjs')], check=True, timeout=150)
     # pilot.py checks ALL endpoints are loopback before importing these helpers.
     assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled AND NOT expenses_enabled") == '1'
     submit_id, _, submit_token = fixture('receipt-browser-submit')
@@ -58,8 +162,15 @@ def main():
             finally:
                 browser.close()
         verify_scan_reservations(project, submit_id, submit_token, review_token)
+        with sync_playwright() as playwright:
+            browser=playwright.chromium.launch()
+            try:
+                check_receipt_inbox(browser.new_page(),project,submit_id,review_id,submit_token,review_token)
+            finally:
+                browser.close()
     finally:
-        sql("UPDATE private.gi_real_case_gate SET expenses_enabled=false WHERE singleton")
+        sql("UPDATE private.gi_receipt_inbox_config SET enabled=false WHERE singleton;"
+            "UPDATE private.gi_real_case_gate SET expenses_enabled=false WHERE singleton")
     assert rpc('gi_real_workspace_enabled',{},submit_token) is False
     assert rpc('gi_real_expense_workspace_enabled',{},submit_token) is False
     assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled AND NOT expenses_enabled") == '1'

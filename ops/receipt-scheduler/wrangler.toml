@@ -1,0 +1,6 @@
+name = "gi-receipt-scheduler"
+main = "worker.mjs"
+compatibility_date = "2026-12-04"
+workers_dev = false
+preview_urls = false
+# Intentionally no cron until the authenticated canary and cutover are verified.
