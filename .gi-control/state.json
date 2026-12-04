@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v420-ci-pending",
+  "status": "held",
+  "owner": "manual-laume-monthly-20261205-001",
+  "mode": "manual",
+  "started_at": "2026-12-04T23:44:49.578Z",
+  "phase": "gi-v420-production-deploy",
   "target": "Shared monthly travel logs and legacy Drive archive",
   "checkpoint": {
     "main": "86122d01de8285003376fd7de609ee61d0198979",
@@ -522,9 +522,9 @@
       "branch": "feat/monthly-shared-travel-v420",
       "release": "4.2.0",
       "authorized_by_user": true,
-      "production_mutations": false,
-      "preparation_only": true,
-      "intended_side_effects": null,
+      "production_mutations": true,
+      "preparation_only": false,
+      "intended_side_effects": "Apply exact reviewed migration; deploy 11-file JWT inbox Edge bundle; activate verified shared accounting scope and December seed for two existing projects; merge exact tested PR137; preserve old delivery rows, approvals, OCR budget and Google permissions",
       "local_tests": {
         "node_passed": 296,
         "node_live_skipped": 8,
@@ -532,9 +532,35 @@
         "database_groups_passed": 12
       },
       "no_go_30": true,
-      "next": "Wait for four required exact-head CI gates; then bounded production deployment",
+      "next": "Verify migration, Edge source and activation; merge exact candidate and verify public deployment",
       "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
-      "pr": 137
+      "pr": 137,
+      "ci": [
+        47448442825,
+        47448442696,
+        47448442695,
+        47448442698
+      ],
+      "verified_checks": true,
+      "backup_run": 47262382756,
+      "backup_artifact": 15806413216,
+      "migration": "20261204233306_gi_monthly_shared_travel.sql",
+      "migration_sha256": "841ccbc3b474359241ba06e9aeb34edc4afbf12790e433c7745937d2d787a33d",
+      "migration_blob": "bce4abae97f850d5ee75f27edc16b00f50195ae4",
+      "previous_edge": {
+        "version": 7,
+        "hash": "020bffaf8ed56ae0c00af31426c165c6d571c93f045b7162f39c378995bfba25"
+      },
+      "expected_database": {
+        "delivery_count": 4,
+        "nonterminal": 0,
+        "reviewers": 1,
+        "coordinator_reviewers": 0,
+        "ocr_reservations": 6,
+        "case_gate": false,
+        "legacy_delivery_hash": "2f645313f0bcb839a5e443e90e54748e",
+        "expense_hash": "8cad349cd692ef0b62e03d7ddb1be436"
+      }
     }
   }
 }
