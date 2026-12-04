@@ -1019,7 +1019,13 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             const field=node('label',title,{className:'field'});field.append(input);form.append(field);
           }
           const submit=node('button','Įrašyti sprendimą',{type:'submit'}),reviewStatus=node('p','',{role:'status'});
-          form.append(submit,reviewStatus);body.append(form);
+          const cancel=button('Atšaukti',()=>{
+            if(submit.disabled)return;
+            if(retry){refresh.click();return;}
+            decision.value='';note.value='';delete form.dataset.expenseReviewDraft;
+            reviewStatus.textContent='';card.open=false;summary.focus();
+          });
+          form.append(submit,cancel,reviewStatus);body.append(form);
           form.addEventListener('input',()=>{form.dataset.expenseReviewDraft='';});
           form.addEventListener('change',()=>{form.dataset.expenseReviewDraft='';});
           let retry=null;
@@ -1202,14 +1208,21 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           const date=field('Data iš kvito',node('input',null,{type:'date'}));
           const amount=field('Suma iš kvito (EUR)',node('input',null,{inputMode:'decimal'}));
           const litres=row.route?field('Litrai iš kvito',node('input',null,{inputMode:'decimal'})):null;
-          if(row.suggestion){
+          if(row.suggestion&&!['scan_uncertain','classification','validation_failed','scan_response'].includes(row.reason)){
             message(card,'Sutikrinkite pasiūlytus duomenis su kvito originalu ir papildykite trūkstamus laukus.');
             if(row.suggestion.date)date.value=row.suggestion.date;
             if(Number.isInteger(row.suggestion.cents))amount.value=(row.suggestion.cents/100).toFixed(2).replace('.',',');
             if(litres&&Number.isFinite(row.suggestion.litres))litres.value=String(row.suggestion.litres).replace('.',',');
           }
           const submit=node('button','Patvirtinti kvito duomenis',{type:'submit'});
-          form.append(submit);card.append(form);
+          const initial=[date.value,amount.value,litres?.value];
+          const cancel=button('Atšaukti',()=>{
+            if(submit.disabled)return;
+            date.value=initial[0];amount.value=initial[1];if(litres)litres.value=initial[2];
+            delete form.dataset.expenseReviewDraft;
+            info.textContent='';card.open=false;card.querySelector('summary')?.focus();
+          });
+          form.append(submit,cancel);card.append(form);
           for(const event of ['change','input'])form.addEventListener(event,()=>{form.dataset.expenseReviewDraft='';});
           form.addEventListener('submit',async e=>{
             e.preventDefault();if(!current()||submit.disabled)return;
