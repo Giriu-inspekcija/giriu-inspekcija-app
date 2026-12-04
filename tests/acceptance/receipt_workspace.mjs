@@ -740,3 +740,55 @@ test('Receipt federation exchanges only the dedicated subject and scopes the fin
   assert.equal(calls.length,1);
 });
 
+
+test('one verified scheduler sweeps approved routes with bounded concurrency', async()=>{
+  const {createReceiptEdgeHandler,receiptSweepRoutes}=await import('../../supabase/functions/receipt-workspace/runtime.mjs');
+  const U=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+  const api='https://supabase.example.test', appOrigin='https://pilot.example.test';
+  const routeList=[1,2,3].map(n=>({projectId:U(n+10),ownerId:U(n+20),routeKey:'route-'+n,
+    registryId:'registry-'+n,driveId:'synthetic-drive',rootId:'synthetic-root'}));
+  const map=new Map(Array.from({length:11},(_,n)=>['route-'+n,null]));
+  const sets=[16,17,18].map(minute=>receiptSweepRoutes(map,minute*60000));
+  assert.ok(sets.every(r=>r.length===4 && new Set(r).size===4));
+  assert.equal(new Set(sets.flat()).size,11);
+  const claims=[];let userChecks=0,active=0,peak=0,failing=false;
+  const recovery={secret:'ab'.repeat(32),authUserId:U(99),
+    claimDue:async route=>{
+      claims.push(route);peak=Math.max(peak,++active);
+      try {
+        await new Promise(resolve=>setImmediate(resolve));
+        if(failing && route.routeKey==='route-1')throw Error('Synthetic route failure');
+        return null;
+      } finally {active--;}
+    },worker:async()=>assert.fail('No delivery ready')};
+  const handler=await createReceiptEdgeHandler({worker:async()=>assert.fail('No user work'),
+    supabaseUrl:api,anonKey:'synthetic-key',appOrigin,routesJson:JSON.stringify(routeList),
+    googleEmail:'synthetic@fixture.iam.gserviceaccount.com',crypto:webcrypto,
+    federation:{audience:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/receipts/providers/supabase',
+      subject:U(81),email:'federation@example.test',password:'synthetic-only'},
+    fetcher:async(url,init)=>{
+      assert.equal(url,api+'/auth/v1/user');userChecks++;
+      return Response.json({id:init.headers.authorization==='Bearer fake.worker.jwt'?recovery.authUserId:U(50)});
+    }});
+  const request=({token='fake.worker.jwt',proof=recovery.secret,input={sweep:true}}={})=>
+    new Request(api+'/functions/v1/receipt-workspace',{method:'POST',
+      headers:{...(token?{authorization:'Bearer '+token}:{}),...(proof?{'x-gi-receipt-recovery':proof}:{})},
+      body:JSON.stringify(input)});
+  for(const [input,status] of [[{token:null},401],[{proof:null},400],[{proof:'af'.repeat(32)},403],
+    [{token:'fake.visitor.jwt'},403],[{input:{sweep:true,routeKey:'chosen'}},400]]){
+    assert.equal((await handler(request(input),recovery)).status,status);
+    assert.deepEqual(claims,[]);
+  }
+  userChecks=0;
+  let result=await handler(request(),recovery);
+  assert.equal(result.status,202);
+  assert.deepEqual(await result.json(),{status:'sweep_checked'});
+  assert.deepEqual(claims,routeList);
+  assert.equal(userChecks,1);
+  assert.equal(peak,2);
+  failing=true;claims.length=0;
+  result=await handler(request(),recovery);
+  assert.equal(result.status,502);
+  assert.deepEqual(await result.json(),{status:'sweep_incomplete'});
+  assert.deepEqual(claims,routeList);
+});

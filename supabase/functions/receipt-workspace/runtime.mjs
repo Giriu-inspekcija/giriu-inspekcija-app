@@ -60,6 +60,16 @@ export function configureFederation({federation, api, anonKey, googleEmail, fetc
   };
 }
 
+// A minute's rotating, bounded subset lets one recurring task service the whole
+// approved map without using any caller-supplied accounting destination.
+export function receiptSweepRoutes(routes, now = Date.now()) {
+  const keys = [...routes.keys()].sort();
+  const maxRoutes = 4;
+  if (keys.length <= maxRoutes) return keys;
+  const offset = (Math.floor(now / 60000) * maxRoutes) % keys.length;
+  return Array.from({length:maxRoutes}, (_, i) => keys[(offset+i)%keys.length]);
+}
+
 /** @param {{worker?: (args: any) => Promise<any>, supabaseUrl?: string, anonKey?: string,
  * appOrigin?: string, routesJson?: string, googleEmail?: string, googleKey?: string,
  * federation?: {audience?: string, subject?: string, email?: string, password?: string},
@@ -99,7 +109,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     }
   } catch { key = null; }
 
-  return async (request, recovery) => {
+  const handle = async (request, recovery, verifiedScheduler = false) => {
     const headers = {'cache-control':'no-store','vary':'Origin'};
     const reply = (status, code) => Response.json({status:code},{status,headers});
     const callerOrigin = request.headers.get('origin');
@@ -128,7 +138,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       let mismatch = 0;
       for (let i=0;i<64;i++) mismatch |= schedulerProof.charCodeAt(i) ^ recovery.secret.charCodeAt(i);
       if (mismatch) return reply(403,'unauthorized');
-      try {
+      if (!verifiedScheduler) try {
         const identity = await supabase('/auth/v1/user');
         if ([400,401,403].includes(identity.status)) return reply(403,'unauthorized');
         if (!identity.ok) return reply(502,'unconfirmed');
@@ -139,6 +149,21 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     try { input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,512))); }
     catch { return reply(400,'invalid_request'); }
     if (scheduled) {
+      if (!verifiedScheduler && input?.sweep === true && Object.keys(input).length === 1) {
+        const batch = receiptSweepRoutes(routes);
+        // Keep the worker pool bounded. Each route keeps the same owner,
+        // registry, storage lease, and downstream idempotency checks.
+        let errors = 0;
+        for (let i=0;i<batch.length;i+=2) {
+          const results = await Promise.allSettled(batch.slice(i,i+2).map(routeKey =>
+            handle(new Request(request.url, {method:'POST',
+              headers:{authorization:`Bearer ${token}`,'x-gi-receipt-recovery':schedulerProof},
+              body:JSON.stringify({routeKey})}),recovery,true)));
+          errors += results.filter(result=>result.status==='rejected' || !result.value.ok).length;
+        }
+        // Do not return path, owner or provider data in sweep responses.
+        return reply(errors ? 502 : 202,errors ? 'sweep_incomplete' : 'sweep_checked');
+      }
       const route = routes.get(input?.routeKey);
       if (!route || Object.keys(input).length !== 1) return reply(400,'invalid_request');
       try { job = await recovery.claimDue(route); } catch { return reply(502,'unconfirmed'); }
@@ -223,6 +248,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
         retry:202,not_claimed:202,drive_stored:200,sheets_recorded:200,operator_attention:200})[outcome] ?? 502,outcome);
     } catch { return reply(502,'unconfirmed'); }
   };
+  return (request, recovery) => handle(request, recovery);
 }
 
 // authorize must verify the JWT with Supabase Auth and ask the owner-check RPC
