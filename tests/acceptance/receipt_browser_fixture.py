@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from uuid import uuid4
 from pathlib import Path
-from subprocess import DEVNULL, Popen, TimeoutExpired, run
+from subprocess import run
 from pilot import BASE, KEY, fixture, sql, rpc
 from real_case_ui import run_real_receipt_storage
 from playwright.sync_api import sync_playwright
@@ -120,33 +120,10 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     assert sql(f"SELECT count(*) FROM receipt_scan_private.reservations WHERE owner_id='{submit_id}'")=='4'
     print('PASS one-submit receipts: real private originals, no uploader amounts/dates, review once, no extra scan reservations')
 
-def verify_scheduler_gateway(scheduler):
-    # The disposable stack only; no project link or production endpoint.
-    root = scheduler.parents[1]
-    fixture = root / 'supabase' / 'functions' / 'gi-ci-receipt-gateway-probe'
-    assert not fixture.exists()
-    fixture.mkdir(parents=True)
-    (fixture / 'index.ts').write_bytes((scheduler / 'gateway-probe.ts').read_bytes())
-    # Explicitly keep JWT verification enabled; never use --no-verify-jwt.
-    with (root / 'supabase' / 'config.toml').open('a') as config:
-        config.write('\\n[functions.gi-ci-receipt-gateway-probe]\\nverify_jwt = true\\n')
-    process = Popen(['supabase', 'functions', 'serve', 'gi-ci-receipt-gateway-probe'],
-                    cwd=root, stdout=DEVNULL, stderr=DEVNULL)
-    try:
-        run(['node', str(scheduler / 'isolated-auth-gateway.mjs')], check=True, timeout=150)
-    finally:
-        if process.poll() is None:
-            process.terminate()
-            try:
-                process.wait(timeout=8)
-            except TimeoutExpired:
-                process.kill()
-                process.wait(timeout=8)
-
 def main():
     scheduler = Path(__file__).resolve().parents[2] / 'ops' / 'receipt-scheduler'
     run(['node', '--test', str(scheduler / 'worker.test.mjs')], check=True)
-    verify_scheduler_gateway(scheduler)
+    run(['node', str(scheduler / 'isolated-auth-gateway.mjs')], check=True, timeout=150)
     # pilot.py checks ALL endpoints are loopback before importing these helpers.
     assert sql("SELECT count(*) FROM private.gi_real_case_gate WHERE singleton AND NOT enabled AND NOT expenses_enabled") == '1'
     submit_id, _, submit_token = fixture('receipt-browser-submit')

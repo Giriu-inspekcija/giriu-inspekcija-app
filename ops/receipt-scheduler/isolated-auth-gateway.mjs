@@ -23,6 +23,7 @@ const proof=randomBytes(32).toString('hex');
 let hits=0, refresh;
 const edge = new URL('/functions/v1/gi-ci-receipt-gateway-probe',base);
 let available=false;
+const statuses=new Set();
 for (let i=0;i<42;i++){
   try {
     const r=await fetch(edge,{
@@ -30,12 +31,13 @@ for (let i=0;i<42;i++){
       headers:{apikey:publicKey,'x-gi-receipt-recovery':proof,'content-type':'application/json'},
       body:JSON.stringify({sweep:true}),
     });
+    statuses.add(r.status);
     if(r.status===401){available=true;break;}
     assert.ok([404,502,503,504].includes(r.status),'Gateway must reject a proof without a bearer');
   } catch(e) { if(e.name!=='TimeoutError' && !(e instanceof TypeError)) throw e; }
   await new Promise(resolve=>setTimeout(resolve,1500));
 }
-assert.ok(available,'Active JWT gateway did not become ready');
+assert.ok(available,'Active JWT gateway did not become ready; received status codes: '+[...statuses].join(', '));
 const transport=async(url, init)=>{
   const target=new URL(url);
   assert.equal(target.origin,'https://synthetic.supabase.co');

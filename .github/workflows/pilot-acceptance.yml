@@ -46,7 +46,10 @@ jobs:
           section=section.replace('enable_confirmations = false','enable_confirmations = true',1)
           path.write_text(head+'[auth.email]'+section)
           PY
-          supabase start -x studio,vector,logflare,imgproxy,realtime,edge-runtime > "$RUNNER_TEMP/gi-stack-start.log" 2>&1 &
+          mkdir -p supabase/functions/gi-ci-receipt-gateway-probe
+          cp ops/receipt-scheduler/gateway-probe.ts supabase/functions/gi-ci-receipt-gateway-probe/index.ts
+          printf '\n[functions.gi-ci-receipt-gateway-probe]\nverify_jwt = true\n' >> supabase/config.toml
+          supabase start -x studio,vector,logflare,imgproxy,realtime > "$RUNNER_TEMP/gi-stack-start.log" 2>&1 &
           stack_pid=$!
 
           bash scripts/gi-ci-install-browsers.sh chromium webkit
