@@ -1,27 +1,27 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v416-live-confirmed",
-  "target": "GI 4.1.6 volunteer expenses and director receipt approval",
+  "status": "held",
+  "owner": "manual-gi-v417-20261204-2239",
+  "mode": "manual",
+  "started_at": "2026-12-04T22:39:27Z",
+  "phase": "gi-v417-publish-candidate",
+  "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "base": "3d8ffd23d666fc93376984085e9b70e051d9d6a3",
-    "head": "3d92e71404c1c93ad3e0252f0ec22b44364f9055",
-    "branch": "fix/volunteer-expenses-director-v416",
-    "pr": 135,
-    "release": "4.1.6 live",
+    "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
+    "head": null,
+    "branch": "fix/feedback-workspace-v417",
+    "pr": null,
+    "release": "4.1.7 candidate",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "preparation_only": false,
-    "production_mutations": true,
-    "intended_side_effects": null,
+    "preparation_only": true,
+    "production_mutations": false,
+    "intended_side_effects": "Publish reviewed isolated source/test branch and PR only; no main, migration, production or paid OCR changes.",
     "tests": {
       "four_required": "success",
       "runs": [
@@ -31,10 +31,10 @@
         47430000511
       ]
     },
-    "files": 26,
-    "verified": true,
+    "files": 22,
+    "verified": false,
     "error": null,
-    "next": "Completed; no active continuation",
+    "next": "Run four required checks on exact candidate head",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -70,7 +70,7 @@
         "public_deployment": 1
       }
     },
-    "candidate_version": "4.1.6",
+    "candidate_version": "4.1.7",
     "backup_run": 47262382756,
     "backup_artifact": 15806413216,
     "migrations": [
@@ -358,6 +358,20 @@
       "paid_scan_reservations_at_check": 6,
       "ui": "Live version and optional ALF choice verified. Director own receipt accepted and archived to Drive and Sheets. Seven newly addressed feedback items resolved with release notes.",
       "record_error": null
+    },
+    "v417": {
+      "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
+      "branch": "fix/feedback-workspace-v417",
+      "authorized_by_user": true,
+      "production_mutations": false,
+      "migration": "20261204223400_gi_navigation_counts_and_map_tasks.sql",
+      "migration_sha256": "ea9aaa3c948486951e2dea5058543d7fd87596448b8eb37ce9de33789b222dc7",
+      "local_tests": {
+        "passed": 282,
+        "skipped_external_live": 8,
+        "sql": "four groups passed on actual migrations in isolated PGlite"
+      },
+      "next": "Publish candidate and run required CI"
     }
   }
 }
