@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-monthly-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-04T23:44:49.578Z",
-  "phase": "gi-v420-production-deploy",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v420-deployed-public-verification",
   "target": "Shared monthly travel logs and legacy Drive archive",
   "checkpoint": {
-    "main": "86122d01de8285003376fd7de609ee61d0198979",
-    "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
-    "branch": "fix/feedback-workspace-v417",
-    "pr": 136,
-    "release": "4.1.7",
+    "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+    "base": "86122d01de8285003376fd7de609ee61d0198979",
+    "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
+    "branch": "feat/monthly-shared-travel-v420",
+    "pr": 137,
+    "release": "4.2.0",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -26,9 +26,9 @@
       "four_required": "success"
     },
     "files": 22,
-    "verified": true,
+    "verified": false,
     "error": null,
-    "next": "Completed; no active continuation",
+    "next": "Verify exact public main deployment and signed-in expense links",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -64,7 +64,7 @@
         "public_deployment": 1
       }
     },
-    "candidate_version": "4.1.7",
+    "candidate_version": "4.2.0",
     "backup_run": 47262382756,
     "backup_artifact": 15806413216,
     "migrations": [
@@ -524,7 +524,7 @@
       "authorized_by_user": true,
       "production_mutations": true,
       "preparation_only": false,
-      "intended_side_effects": "Apply exact reviewed migration; deploy 11-file JWT inbox Edge bundle; activate verified shared accounting scope and December seed for two existing projects; merge exact tested PR137; preserve old delivery rows, approvals, OCR budget and Google permissions",
+      "intended_side_effects": null,
       "local_tests": {
         "node_passed": 296,
         "node_live_skipped": 8,
@@ -532,7 +532,7 @@
         "database_groups_passed": 12
       },
       "no_go_30": true,
-      "next": "Verify migration, Edge source and activation; merge exact candidate and verify public deployment",
+      "next": "Verify exact public main deployment and signed-in expense links",
       "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
       "pr": 137,
       "ci": [
@@ -560,7 +560,33 @@
         "case_gate": false,
         "legacy_delivery_hash": "2f645313f0bcb839a5e443e90e54748e",
         "expense_hash": "8cad349cd692ef0b62e03d7ddb1be436"
-      }
+      },
+      "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+      "migration_applied": {
+        "name": "gi_monthly_shared_travel",
+        "sha256": "841ccbc3b474359241ba06e9aeb34edc4afbf12790e433c7745937d2d787a33d",
+        "version": "20261204234514",
+        "statement_count": 1
+      },
+      "edge": {
+        "version": 8,
+        "verify_jwt": true,
+        "hash": "7085f7c970f51ddb4aa9e1b4fd17b75b1a3aa2d6ec3958333a041c548830ca81",
+        "all_source_files_verified": true
+      },
+      "activated": true,
+      "archive_copied_and_verified": true,
+      "december_seed_verified": true,
+      "shared_projects": 2,
+      "postflight": {
+        "old_expenses_unchanged": true,
+        "old_deliveries_unchanged": true,
+        "approvals_unchanged": true,
+        "ocr_unchanged": true,
+        "new_advisor_issues": 0,
+        "case_gate_closed": true
+      },
+      "merged": true
     }
   }
 }
