@@ -268,6 +268,7 @@ def exercise(user,password):
                     expect(direct).to_have_count(0)
                     print('PASS browser archive, restore, selection, cancellation and historical time',flush=True)
                     test_forms(page)
+                    test_map_workspace(page,name)
                     page.route('**/rest/v1/gi_profiles?**',lambda route:route.fulfill(status=401,
                         content_type='application/json',body='{"message":"JWT expired"}'))
                     page.locator('[data-nav=tasks]').click()
@@ -285,6 +286,7 @@ def exercise(user,password):
                     print('PASS J double click, invalid date/email, disconnected API, simulated expired session and role denials')
                 else:
                     test_phone_permits(page)
+                    test_map_workspace(page,name)
                 browser.close()
     finally:
         server.shutdown()
@@ -418,9 +420,10 @@ def test_phone_permits(page):
     details=page.locator('#forestPermitDetails')
     summary=details.locator('summary')
     entries=details.locator('.forest-permit-entry')
-    expect(summary).to_contain_text('(0)')
+    expect(details).to_be_hidden()
+    page.locator('#mapPermitFilter').select_option('all')
+    expect(details).to_be_visible()
     summary.click()
-    details.locator('#forestPermitFilter').select_option('all')
     expect(entries).to_have_count(2)
     summary.click()
     expect(entries.first).to_be_hidden()
@@ -506,6 +509,7 @@ def test_phone_permits(page):
     previous_info=page.locator('#forestInfoCoords').inner_text()
     draft_point=page.locator('#incidentCoords').input_value()
     habitats.clear()
+    rows.clear()
     for dataset in (admin_layers,protected_layers,wfs_layers):
         for path in dataset:
             dataset[path]=[]
@@ -522,9 +526,149 @@ def test_phone_permits(page):
     expect(contact_list).to_be_empty()
     expect(page.locator('#forestInfoCard a[href="tel:+37068681083"]')).to_have_count(0)
     expect(protection).to_be_hidden()
+    expect(details).to_be_hidden()
     expect(page.locator('#forestHabitatSourceStatus')).to_have_text('Šiame taške registruotų buveinių nerasta.')
     page.unroute(gis,mock_gis)
     print('PASS phone compact VMU/contact lines, full forestry name, even row spacing, single source disclosure, protection summary, labeled panel toggle and stale contact clearing',flush=True)
+
+
+def test_map_workspace(page,device):
+    import re
+    gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt|services\.stvk\.lt)/')
+    def mock_gis(route):
+        headers={'access-control-allow-origin':'*'}
+        if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:
+            route.fulfill(headers=headers,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+        else:
+            route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
+    page.route(gis,mock_gis)
+    open_incident_editor(page)
+    if page.locator('#incidentMapPanel').is_visible():
+        page.locator('#mapDone').click()
+    draft_description='Nesiųstas įvykio juodraštis '+device
+    page.locator('#incidentDescription').fill(draft_description)
+    if not page.locator('#incidentPointsDetails').evaluate('element=>element.open'):
+        page.locator('#incidentPointsDetails > summary').click()
+    manual=page.locator('#incidentPointsDetails .manual-coordinates')
+    if not manual.evaluate('element=>element.open'):
+        manual.locator(':scope > summary').click()
+    page.locator('#incidentCoords').fill('55.123456, 24.654321')
+    page.locator('#incidentCoords').press('Tab')
+    original_point=page.locator('#incidentCoords').input_value()
+
+    # A previous incident may use orthophoto. Closing it clears image readiness;
+    # the independent map must still accept its very first information click.
+    page.locator('#incidentMapOpen').click()
+    if page.locator('#mapBasemap').get_attribute('aria-pressed')!='true':
+        page.locator('#mapBasemap').click()
+    page.locator('#mapOrthoPeriod').select_option('2021-2023')
+    page.locator('#mapDone').click()
+
+    page.locator('[data-nav=map]').click()
+    expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
+    expect(page.locator('#incidentMapPanel')).to_have_count(1)
+    expect(page.locator('#mapInspect')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('recent')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    map_area=page.locator('#incidentMap')
+    map_area.press('Enter')
+    expect(page.locator('#mapInspectPin')).to_be_visible()
+    expect(page.locator('#mapPin')).to_be_hidden()
+    page.locator('#mapPointMode').click()
+    map_area.press('Enter')
+    map_area.press('ArrowRight')
+    map_area.press('Enter')
+    expect(page.locator('#incidentPointList .point-row')).to_have_count(2)
+    assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open')
+    assert page.locator('#mapPointsHost').evaluate('element=>Boolean(document.querySelector("#forestInfoInside").compareDocumentPosition(element)&Node.DOCUMENT_POSITION_FOLLOWING)')
+    selected_points=page.locator('#incidentPointList .point-row > span').all_text_contents()
+    page.locator('#mapFullscreen').click()
+    expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
+    assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open'), 'Fullscreen must not expand the coordinate list'
+    page.locator('#mapDone').click()
+    expect(page.locator('#incidentMapPanel')).not_to_have_class('map-fullscreen')
+    expect(page.locator('#mapTaskPanel')).to_be_visible()
+    form=page.locator('#mapTaskForm')
+    expect(form).to_be_visible()
+    expect(page.locator('#mapTaskTitle')).to_have_value('Apžiūrėti mišką')
+    title='Žemėlapio apžiūra '+device
+    page.locator('#mapTaskTitle').fill(title)
+    page.locator('#mapTaskDetails').fill('Patikrinti pasirinktus du sintetinius miško taškus.')
+    page.locator('#mapTaskDestination').select_option('pool')
+
+    # Map planning must not overwrite an existing incident form and must survive
+    # an ordinary workspace refresh before the user submits it.
+    open_incident_editor(page)
+    expect(page.locator('#incidentCoords')).to_have_value(original_point)
+    expect(page.locator('#incidentDescription')).to_have_value(draft_description)
+    expect(page.locator('#incidentForm #incidentMapPanel')).to_have_count(1)
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')
+    page.locator('[data-nav=map]').click()
+    expect(page.locator('#incidentPointList .point-row > span')).to_have_text(selected_points)
+    if not form.is_visible():
+        page.locator('#mapDone').click()
+    expect(page.locator('#mapTaskTitle')).to_have_value(title)
+    page.evaluate('''() => {
+        window.__giMapRefreshCard=document.querySelector('#taskList article.task');
+        document.querySelector('#refresh').click();
+    }''')
+    page.wait_for_function("() => window.__giMapRefreshCard !== document.querySelector('#taskList article.task')",timeout=20000)
+    expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
+    expect(page.locator('#incidentPointList .point-row > span')).to_have_text(selected_points)
+    expect(page.locator('#mapTaskTitle')).to_have_value(title)
+
+    calls=[]
+    def track_request(request):
+        if '/rpc/gi_create_map_task' in request.url:
+            calls.append(request)
+    page.on('request',track_request)
+    with page.expect_response(re.compile(r'/rpc/gi_create_map_task$')) as response:
+        page.locator('#mapTaskSubmit').evaluate('(button)=>{button.click();button.click();}')
+    assert response.value.ok, response.value.text()
+    page.remove_listener('request',track_request)
+    assert len(calls)==1, 'A double click must create just one map task request'
+    expect(page.locator('#mapTaskResult')).to_contain_text('Apžiūros užduotis sukurta.')
+    expect(page.locator('#mapSection')).to_be_visible()
+    expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
+    expect(page.locator('#incidentPointList .point-row')).to_have_count(0)
+    expect(page.locator('#mapTaskTitle')).to_have_value('Apžiūrėti mišką')
+    # Follow the success link, then the task's related incident, where saved
+    # coordinates live. The viewer must give the shared map panel back on close.
+    result_link=page.locator('#mapTaskResult').get_by_role('link',name='Atverti užduotį',exact=True)
+    expect(result_link).to_have_count(1)
+    result_link.click()
+    thread=page.locator('#threadDialog')
+    expect(thread.locator('#threadTitle')).to_have_text(title)
+    thread.get_by_role('link',name='Susietas įvykis ↗',exact=True).click()
+    expect(thread.locator('#threadName')).to_have_text('Atvejo kortelė')
+    expect(thread.locator('#threadTitle')).to_have_text('Kita')
+    expect(thread.locator('.task-description')).to_contain_text(title)
+    thread.get_by_role('button',name='Atverti žemėlapį').click()
+    expect(page.locator('#savedMapDialog')).to_be_visible()
+    expect(page.locator('#savedMapPoint option')).to_have_count(2)
+    expect(page.locator('#savedMapPoint option')).to_have_text(selected_points)
+    expect(page.locator('#incidentMapPanel')).to_have_count(1)
+    page.locator('#savedMapClose').click()
+    expect(page.locator('#savedMapDialog')).to_be_hidden()
+    thread.get_by_role('button',name='Uždaryti',exact=True).click()
+    expect(thread).to_be_hidden()
+    expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
+    expect(page.locator('#incidentPointList .point-row')).to_have_count(0)
+    open_incident_editor(page)
+    expect(page.locator('#incidentCoords')).to_have_value(original_point)
+    expect(page.locator('#incidentDescription')).to_have_value(draft_description)
+    # End with the unsent form blank, through the actual existing clear action.
+    reset=page.locator('#incidentClear')
+    if not reset.is_visible():
+        page.locator('#incidentForm .incident-advanced > summary').click()
+    reset.click()
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#incidentDescription')).to_have_value('')
+    expect(page.locator('#incidentMapPanel')).to_be_hidden()
+    page.unroute(gis,mock_gis)
+    print('PASS standalone map '+device+' information, independent draft, refresh, real task, persisted points and incident restoration',flush=True)
 
 
 def test_forms(page):
@@ -876,9 +1020,12 @@ def test_forms(page):
     page.locator('#mapFullscreen').click()
     expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
     expect(page.locator('#incidentMapPanel #incidentPointsDetails')).to_be_visible()
+    assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open'), 'Coordinates must stay collapsed until requested'
+    assert page.locator('#mapPointsHost').evaluate('element=>Boolean(document.querySelector("#forestInfoInside").compareDocumentPosition(element)&Node.DOCUMENT_POSITION_FOLLOWING)'), 'Coordinates must follow the forest information'
     map_area.press('ArrowLeft')
     map_area.press('Enter')
     expect(page.locator('#incidentPointList .point-row')).to_have_count(3)
+    page.locator('#incidentPointsDetails > summary').click()
     page.locator('#incidentPointList .point-remove').first.click()
     expect(page.locator('#incidentPointList .point-row')).to_have_count(2)
     expect(page.locator('#incidentPointList .point-remove').first).to_have_attribute('aria-label','Pašalinti tašką 1')
@@ -947,7 +1094,10 @@ def test_forms(page):
 
 def test_time_report(page):
     page.locator('[data-nav=time]').click()
-    page.locator('#staffTimePanel > summary').click()
+    review=page.locator('#staffTimePanel')
+    expect(review).to_be_visible()
+    assert review.evaluate('element=>element.open'), 'Coordinator review opens by default'
+    assert review.evaluate('element=>element.parentElement.firstElementChild===element'), 'Pending time review comes first'
     page.get_by_text('Patvirtintų valandų ataskaita',exact=True).click()
     page.locator('#timeReportFrom').fill('2020-01-01')
     for scope, project in [('general',''),('project','ALF TEST')]:

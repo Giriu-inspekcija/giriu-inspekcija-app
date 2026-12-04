@@ -1683,10 +1683,12 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         # Owners see their submission state but cannot review; lists never request bytes.
         open_expense_history(page)
         list_project=expenses.get_by_label('Rodyti išlaidas',exact=True)
+        approval=expenses.get_by_label('Išlaidų būsena',exact=True)
         pending=expenses.get_by_text('Pateikta',exact=True)
         assert list_project.locator('option').all_text_contents()==['Pasirinkite projektą','Synthetic transit']
         list_project.select_option(project_id)
         pending.wait_for()
+        assert approval.input_value()=='pending'
         assert expenses.get_by_label('Sprendimas',exact=True).count()==0
         downloads=[]
         page.on('download',lambda download:downloads.append(download.suggested_filename))
@@ -1704,7 +1706,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         receipt.click()
         page.wait_for_function("typeof window.releaseReceipt==='function'")
         list_project.select_option('00000000-0000-4000-8000-000000000002')
-        expenses.get_by_text('Nėra prieinamų išlaidų.',exact=True).wait_for()
+        expenses.get_by_text('Nepatvirtintų išlaidų pagal pasirinktus filtrus nėra. Patvirtintas rasite pasirinkę „Patvirtintos“.',exact=True).wait_for()
         page.evaluate("async () => { releaseReceipt(); await new Promise(resolve=>setTimeout(resolve,0)); }")
         assert pending.count()==0 and receipt.count()==0 and not downloads
         list_project.select_option(project_id)
@@ -1732,6 +1734,11 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         assert decision.input_value()=='declined' and decision.is_disabled()
         expenses.get_by_role('button',name='Pakartoti tą patį sprendimą',exact=True).click()
         declined=expenses.get_by_text('Atmesta',exact=True)
+        declined.wait_for(state='attached')
+        # A confirmed decision removes the expense from the default pending view.
+        assert pending.count()==0 and approval.input_value()=='pending'
+        assert not declined.is_visible() and expenses.locator('.expense-item:visible').count()==0
+        approval.select_option('declined')
         declined.wait_for()
         expenses.get_by_text('Peržiūros pastaba: Synthetic receipt needs clarification',exact=True).wait_for()
         assert page.evaluate(review_calls)==[{'p_project':project_id,'p_id':attempts[0]['p_id'],
@@ -1747,6 +1754,9 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         page.evaluate("staff=false; uid='expense-volunteer'; ui.open()")
         open_expense_history(page)
         list_project.select_option(project_id)
+        declined.wait_for(state='attached')
+        assert approval.input_value()=='pending' and not declined.is_visible()
+        approval.select_option('declined')
         declined.wait_for()
         assert expenses.get_by_label('Sprendimas',exact=True).count()==0
 
@@ -1774,6 +1784,10 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         page.evaluate('ui.open()')
         open_expense_history(page)
         list_project.select_option(project_id)
+        declined.wait_for(state='attached')
+        assert approval.input_value()=='pending' and not declined.is_visible()
+        approval.select_option('declined')
+        declined.wait_for()
         expenses.locator('.expense-item').filter(has=page.get_by_text('Kvito failas: storage-original.png',exact=True)).locator('summary').click()
         expenses.get_by_text('Kvito failas: storage-original.png',exact=True).wait_for()
         assert page.evaluate('storageReceiptReads')==[]
