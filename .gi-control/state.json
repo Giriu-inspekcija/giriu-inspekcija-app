@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-gi-receipts-415-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T17:56:38.734Z",
-  "phase": "gi-v415-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v415-release-checkpoint",
   "target": "GI 4.1.5 receipt reading and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -300,7 +300,11 @@
       ],
       "backup_run": 47262382756,
       "backup_artifact": 15806413216,
-      "previous_edge": "778eab3aea415782bfeceac3174c926752cec4cbab130b552ebfe65b2dd34483"
+      "previous_edge": "778eab3aea415782bfeceac3174c926752cec4cbab130b552ebfe65b2dd34483",
+      "edge_version": 6,
+      "edge_hash": "71e7a6d2f31cfe9181c4aaf2f1fcb043b8b04343b5282a96c012e200aaf151da",
+      "main": "3d8ffd23d666fc93376984085e9b70e051d9d6a3",
+      "draft_corrected": true
     }
   }
 }
