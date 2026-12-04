@@ -634,20 +634,26 @@ def test_map_workspace(page,device):
     expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
     expect(page.locator('#incidentPointList .point-row')).to_have_count(0)
     expect(page.locator('#mapTaskTitle')).to_have_value('Apžiūrėti mišką')
-    # Follow the success link while staying on the map tab. The saved viewer
-    # borrows the same panel and must give it back when the dialogs close.
+    # Follow the success link, then the task's related incident, where saved
+    # coordinates live. The viewer must give the shared map panel back on close.
     result_link=page.locator('#mapTaskResult').get_by_role('link',name='Atverti užduotį',exact=True)
     expect(result_link).to_have_count(1)
     result_link.click()
     thread=page.locator('#threadDialog')
     expect(thread.locator('#threadTitle')).to_have_text(title)
+    thread.get_by_role('link',name='Susietas įvykis ↗',exact=True).click()
+    expect(thread.locator('#threadName')).to_have_text('Atvejo kortelė')
+    expect(thread.locator('#threadTitle')).to_have_text('Kita')
+    expect(thread.locator('.task-description')).to_contain_text(title)
     thread.get_by_role('button',name='Atverti žemėlapį').click()
     expect(page.locator('#savedMapDialog')).to_be_visible()
     expect(page.locator('#savedMapPoint option')).to_have_count(2)
+    expect(page.locator('#savedMapPoint option')).to_have_text(selected_points)
     expect(page.locator('#incidentMapPanel')).to_have_count(1)
     page.locator('#savedMapClose').click()
     expect(page.locator('#savedMapDialog')).to_be_hidden()
     thread.get_by_role('button',name='Uždaryti',exact=True).click()
+    expect(thread).to_be_hidden()
     expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
     expect(page.locator('#incidentPointList .point-row')).to_have_count(0)
     open_incident_editor(page)
@@ -658,6 +664,9 @@ def test_map_workspace(page,device):
     if not reset.is_visible():
         page.locator('#incidentForm .incident-advanced > summary').click()
     reset.click()
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#incidentDescription')).to_have_value('')
+    expect(page.locator('#incidentMapPanel')).to_be_hidden()
     page.unroute(gis,mock_gis)
     print('PASS standalone map '+device+' information, independent draft, refresh, real task, persisted points and incident restoration',flush=True)
 
