@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-auth-preflight-20261204-0821",
-  "mode": "auto",
-  "started_at": "2026-12-04T08:19:46.019Z",
-  "phase": "receipt-scheduler-isolated-auth-staging",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "receipt-scheduler-disposable-auth-ci",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -112,7 +112,10 @@
       "next": "Exact CI and Google Cloud access pending. Test one authenticated scheduled job using existing approved scopes in isolation. No production changes.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
-      "localTests": "231 Node and 23 targeted passed"
+      "localTests": "231 Node and 23 targeted passed",
+      "staged_ci_head": "94d4025f9ad93f540051165e6c0166f4bbd378f1",
+      "worker_isolated_auth": "Mock tests passed locally; true Auth fixture pending PR checks. No cloud worker or production changed.",
+      "checked_at": "2026-12-04T08:20:48.495Z"
     }
   }
 }
