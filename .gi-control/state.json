@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-cron-credentials-provisioned-inactive",
+  "status": "occupied",
+  "owner": "laume-gi-cron-first-live-check-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T11:39:10.834Z",
+  "phase": "cron-only-live-empty-queue-check",
   "target": "GI receipt v4.1.2",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -137,5 +137,10 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
+  },
+  "transaction": {
+    "expected_sibling": 2,
+    "production_mutations": true,
+    "intended_side_effects": "Enable a single */15 * * * * Cloudflare recovery trigger against the already authenticated sibling. Empty inbox, OCR disabled and no pending legacy delivery at preflight. Existing three GCP schedules unchanged, no feature flag or quota updates."
   }
 }
