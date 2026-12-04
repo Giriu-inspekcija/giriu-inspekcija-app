@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "cloudflare-private-worker-upload-submitted",
+  "status": "occupied",
+  "owner": "laume-receipt-event-20261204-0940",
+  "mode": "auto",
+  "started_at": "2026-12-04T09:45:05.714Z",
+  "phase": "receipt-event-intake-staging",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
