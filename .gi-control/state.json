@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-v412-closed-frontend-release-20261204",
-  "mode": "auto",
-  "started_at": "2026-12-04T13:23:55.833Z",
-  "phase": "gi-v412-merge-with-inbox-closed",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v412-public-deploy-awaiting-verification",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -107,20 +107,20 @@
         47338765787
       ],
       "backup": 47037129539,
-      "main": null,
+      "main": "f5bd3c7f712274dfa7c193d89345cbaf8da98499",
       "worker": 13,
       "workerVerified": false,
       "migrationInstalled": true,
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Verify real 13:15 UTC scheduled worker and Supabase 202, then merge exact green PR under lock with inbox initially disabled. Check production result and activate only approved bounded configuration.",
+      "next": "Verify exact public assets on the main commit and authenticate read-only capability before scoped inbox activation. Do not mix real receipts into tests.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "a10b5f9849f44c32121163eac515a30dd6e22e16",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T13:07:23.870Z",
+      "checked_at": "2026-12-04T13:24:40.256Z",
       "cloudflare": "Pinned a10b5f9849f44c32121163eac515a30dd6e22e16 and successful private Cloudflare build f21bb312-e0e5-400e-81eb-699a6b9b2f48, version 71427ed0-1881-428a-8426-b5c1aec6c7b5 then Logs-only settings reapplied. Six encrypted binding labels verified after deployment, no targets, one cron next 13:15 UTC. Frontend and feature gate unchanged.",
       "event_kickoff": "No staging branch change.",
       "previous_green_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
@@ -135,15 +135,8 @@
         "verify_jwt": true,
         "artifact": "dfeef529b5cc97e8f944f7ada90ef4fa0c04b03f523e7daa889c9d994433ecda"
       },
-      "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
+      "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd",
+      "firstCronVerified": "Cloudflare 13:15:24 Success; new cron account signed in 13:15:25. The verified sibling booted at 13:15:25 and Scope-local session logout was logged; 2xx sweep path yields 202. No receipts and budget untouched."
     }
-  },
-  "transaction": {
-    "candidate": "a10b5f9849f44c32121163eac515a30dd6e22e16",
-    "expected_main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-    "production_mutations": true,
-    "isolated_restore_run": 47338765843,
-    "first_cron_success": "13:15:24 UTC CF success, Auth at 13:15:25, sibling boot at 13:15:25, runtime 2xx sweep path only 202",
-    "intended_side_effects": "Merge green v4.1.2 frontend to main and trigger normal public build with inbox feature disabled and OCR budget zero. No live receipt or configuration changes."
   }
 }
