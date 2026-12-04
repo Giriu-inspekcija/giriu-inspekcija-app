@@ -237,7 +237,9 @@ export function createOpenAIReceiptScanner({apiKey, model, fetchImpl}) {
       }),
     });
     if (!response.ok) throw new Error('provider_unavailable');
-    const payload = await boundedJson(response);
+    let payload;
+    try { payload = await boundedJson(response); } catch { return null; }
+    if (payload?.status === 'failed') throw new Error('provider_unavailable');
     if (payload?.status !== 'completed' || !Array.isArray(payload.output)) return null;
     const messages = payload.output.filter(item => item?.type === 'message');
     if (messages.length !== 1 || messages[0].role !== 'assistant' || messages[0].status !== 'completed') return null;

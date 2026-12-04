@@ -301,6 +301,20 @@ test("fuel retries after Drive succeeds and appends kilometres once across two r
     {numberValue:42.75},{numberValue:16.5}]]);
 });
 
+test("December intake of a confirmed November fuel receipt uses November and the mapped sheet once",async()=>{
+  const {deps,receipt,journey,files,rows,sheets,state}=fuelFixture();
+  receipt.submitted_at="2025-12-04T15:05:54Z";
+  receipt.confirmedReceiptDate=journey.actualDate="2025-11-16";
+  journey.actualKm=null;
+  const result=await deliverFuelReceipt(deps,receipt.expenseId);
+  await deliverFuelReceipt(deps,receipt.expenseId);
+  assert.equal(files.get(files.get(result.driveFileId).parents[0]).name,"11. lapkritis");
+  assert.equal(state.uploads,1);
+  assert.equal(sheets.writes,1);
+  assert.deepEqual(rows.at(-1),[{stringValue:"2025-11-16"},
+    {stringValue:journey.purpose+" · "+journey.route},undefined,{numberValue:receipt.fuelLitres}]);
+});
+
 test("unrecorded distance leaves cell C blank, keeps litres in D and replays without another row",async()=>{
   const {deps,receipt,journey,rows,sheets,history}=fuelFixture();
   Object.assign(journey,{actualKm:null,routeIncludesPurpose:true,route:"Synthetic route via B"});

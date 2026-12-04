@@ -43,8 +43,12 @@ test('refused consent or exhausted quota stores review status without calling th
 });
 test('misclassification, missing amount, bad calendar date, or failed provider never posts',async()=>{
   for(const [fixtureOptions,reason] of [[{data:{...suggestions,category:'non_fuel',fuel_litres:null}},'classification'],
-    [{data:{...suggestions,amount_eur_cents:null}},'unreadable'],[{data:{...suggestions,receipt_on:'2026-02-29'}},'unreadable'],
-    [{failure:true},'unreadable']]){
+    [{data:{...suggestions,receipt_on:null,uncertainty:true}},'missing_date'],
+    [{data:{...suggestions,amount_eur_cents:null}},'missing_amount'],
+    [{data:{...suggestions,fuel_litres:null,uncertainty:true}},'missing_litres'],
+    [{data:{...suggestions,receipt_on:'2026-02-29'}},'validation_failed'],
+    [{data:{...suggestions,uncertainty:true}},'scan_uncertain'],[{data:null},'scan_response'],
+    [{data:{}},'scan_response'],[{failure:true},'scan_service']]){
     const {opts,events}=fixture(fixtureOptions);
     assert.equal(await processReceiptInbox(opts),'inbox_review');
     assert.deepEqual(events.at(-1),['review',{reason}]);

@@ -48,10 +48,12 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     page.route(landing,lambda route:route.fulfill(content_type='text/html',body='<main id="root"></main>'))
     page.goto(landing)
     page.add_script_tag(path=str(Path(__file__).resolve().parents[2]/'pilot'/'scoped-cases.js'))
-    page.evaluate('''({key,token,uid})=>{
+    def open_as(token, uid):
+        page.evaluate('''({key,token,uid})=>{
       const headers={apikey:key,authorization:'Bearer '+token};
       const user=()=>({id:uid});
       const client={
+        auth:{getSession:async()=>({data:{session:{user:{id:uid},access_token:token}}})},
         rpc:async(name,args)=>{
           const r=await fetch('/rest/v1/rpc/'+name,{method:'POST',
             headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(args??{})});
@@ -72,8 +74,10 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
           }
         })}
       };
-      return giRealCases({client,user,root:document.querySelector('#root'),volunteers:()=>[],isStaff:()=>false}).open();
-    }''',{'key':KEY,'token':submit_token,'uid':submit_id})
+      document.querySelector('#root').replaceChildren();
+      return giRealCases({client,apiUrl:location.origin,publishableKey:key,user,root:document.querySelector('#root'),volunteers:()=>[],isStaff:()=>false}).open();
+    }''',{'key':KEY,'token':token,'uid':uid})
+    open_as(submit_token,submit_id)
     page.get_by_role('heading',name='Pateikti kvitą',exact=True).wait_for()
     def fill(name,kind,purpose,route=None):
         page.get_by_label('Čekio nuotrauka arba PDF',exact=True).set_input_files({
@@ -97,6 +101,11 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     assert {r['purpose']:r['compensation'] for r in rows}=={'Synthetic cable':False,'Synthetic inspection':True}
     assert sql(f"SELECT count(*) FROM private.gi_real_expenses WHERE project_id='{project}' "
                "AND description IN ('Synthetic cable','Synthetic inspection')")=='0'
+    # Repeat the very same request after a simulated lost response.
+    fuel=next(r for r in rows if r['route'])
+    replay=rpc('gi_receipt_inbox_submit',{'p_project':project,'p_id':fuel['id'],'p_purpose':fuel['purpose'],
+               'p_route':fuel['route'],'p_compensation':True,'p_allow_scan':False},submit_token)
+    assert replay=={'id':fuel['id'],'duplicate':True,'state':'queued'}
     from json import loads
     def worker(receipt='NULL',lease='NULL',op='claim',data='NULL'):
         raw=sql(f"SELECT private.gi_receipt_inbox_worker('{project}','{submit_id}',"
@@ -117,11 +126,21 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
         ids[claim['kind']]=claim['id']
     seen=rpc('gi_receipt_inbox_list',{'p_project':project},review_token)
     assert len(seen)==2 and all(r['state']=='review' and r['verified'] and r['path'] for r in seen),seen
+    assert all(r['own_submission'] is False for r in seen)
+    open_as(review_token,review_id)
+    card=page.locator('details.expense-item').filter(has_text='Synthetic inspection')
+    card.locator('summary').click()
+    with page.expect_download() as downloaded:
+        card.get_by_role('button',name='Atsisiųsti kvitą peržiūrai').click()
+    assert Path(downloaded.value.path()).read_bytes()==b'%PDF-1.4\nfuel\n%%EOF\n'
+    assert all(r['own_submission'] for r in rpc('gi_receipt_inbox_list',{'p_project':project},submit_token))
     for kind,receipt in ids.items():
-        args={'p_project':project,'p_id':receipt,'p_date':'2026-12-01',
+        args={'p_project':project,'p_id':receipt,'p_date':'2026-11-16',
               'p_cents':3592 if kind=='fuel' else 599,'p_litres':35.42 if kind=='fuel' else None}
         assert rpc('gi_receipt_inbox_review',args,review_token)=='posted'
         assert rpc('gi_receipt_inbox_review',args,review_token)=='posted'
+    assert sql(f"SELECT count(*) FROM private.gi_real_receipt_delivery WHERE project_id='{project}' "
+               f"AND receipt_id IN ('{ids['fuel']}','{ids['non_fuel']}') AND receipt_on=DATE '2026-11-16'")=='2'
     assert rpc('gi_receipt_inbox_list',{'p_project':project},submit_token)==[]
     assert sql(f"SELECT count(*) FROM private.gi_real_receipt_delivery WHERE project_id='{project}' "
                f"AND receipt_id IN ('{ids['fuel']}','{ids['non_fuel']}')")=='2'

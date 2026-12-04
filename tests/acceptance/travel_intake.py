@@ -121,6 +121,7 @@ def check_travel_form(page):
         let data=[];
         if(name==='gi_real_workspace_enabled')data=false;
         if(name==='gi_real_expense_workspace_enabled')data=true;
+        if(name==='gi_receipt_inbox_enabled')data=false;
         if(name==='gi_real_my_expense_projects')data=[first,other].map((project_id,i)=>
           ({project_id,label:'Test project '+i,can_submit:true,can_review:false}));
         if(name==='gi_real_workspace_receipt_projects')data=[first,other];

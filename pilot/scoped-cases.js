@@ -1,6 +1,6 @@
 // II.C: scoped cases workspace; never stores real case content locally.
 'use strict';
-window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>false, pickMap=()=>false, closeMap=()=>{}}) => {
+window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers, root, showMap=()=>false, pickMap=()=>false, closeMap=()=>{}}) => {
   const categories=[['description','Aprašymas / vieta'],['photos','Nuotraukos'],['documents','Dokumentai'],['tasks','Užduotys'],['emails','Laiškai'],['history','Istorija'],['contacts','Kontaktai']];
   let epoch=0, selected=null, cursor=null, query='', enabled=false, writing=false;
   const node=(tag,text,props={})=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;Object.assign(el,props);return el};
@@ -796,7 +796,8 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
       reload.disabled=true;
       try{
         const [available,inbox]=await Promise.all([rpc('gi_real_my_expense_projects'),
-          rpc('gi_receipt_inbox_enabled').catch(()=>false)]);
+          rpc('gi_receipt_inbox_enabled')]);
+        if(typeof inbox!=='boolean')throw Error('Invalid receipt intake status');
         const projects=available.filter(p=>p.can_submit===true||p.can_review===true);
         if(!active())return;
         if(!projects.length){box.remove();return}
@@ -1143,16 +1144,39 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
             if(!current()||download.disabled)return;
             download.disabled=true;
             try{
-              const response=await client.storage.from('gi-real-receipts').download(row.path);
+              const {data,error}=await client.auth.getSession();
               if(!current())return;
-              if(response.error||!response.data)throw Error();
-              const url=URL.createObjectURL(response.data);
+              if(error||data?.session?.user?.id!==user()?.id||!data?.session?.access_token)throw Error();
+              // The inbox policy allows the authenticated exact-object route.
+              const response=await fetch(apiUrl+'/storage/v1/object/authenticated/gi-real-receipts/'+row.path,{
+                headers:{apikey:publishableKey,Authorization:'Bearer '+data.session.access_token},
+                cache:'no-store',redirect:'error',signal:AbortSignal.timeout(30000)});
+              if(!response.ok)throw Error();
+              const original=await response.blob();
+              if(!current())return;
+              const url=URL.createObjectURL(original);
               const link=node('a',null,{href:url,download:'kvito-originalas',hidden:true});card.append(link);link.click();link.remove();
               setTimeout(()=>URL.revokeObjectURL(url),1000);
             }catch{if(current())info.textContent='Nepavyko gauti kvito.';}
             finally{if(current())download.disabled=false;}
           });
           card.append(download,info);
+          const reasons={
+            unreadable:'Ankstesnis nuskaitymas nepavyko. Tikslesnė priežastis neišsaugota.',
+            scan_service:'Nuskaitymo paslauga neatsakė arba grąžino klaidą.',
+            scan_response:'Paslauga negrąžino tinkamo nuskaitymo rezultato.',
+            scan_size:'Failas viršija automatinio nuskaitymo dydžio ribą.',
+            missing_date:'Kvito data nenuskaityta.',missing_amount:'Kvito suma nenuskaityta.',
+            missing_litres:'Kuro kiekis litrais nenuskaitytas.',scan_uncertain:'Nuskaityti duomenys nepatikimi.',
+            validation_failed:'Nuskaityti duomenys neatitiko apskaitos taisyklių.',
+            classification:'Nepatvirtinta kvito rūšis.',scan_limit:'OCR piloto limitas pasiektas arba baigėsi jo laikas.',
+            not_scanned:'Kvitas pateiktas be automatinio nuskaitymo.',configuration:'Reikia patikrinti apdorojimo konfigūraciją.',
+            interrupted:'Automatinis apdorojimas nutrūko.'
+          };
+          if(Object.hasOwn(reasons,row.reason))message(card,reasons[row.reason]);
+          if(row.own_submission!==false){
+            message(card,'Šį kvitą gali patvirtinti kitas įgaliotas projekto peržiūrėtojas.');continue;
+          }
           if(row.reason==='file_mismatch'){
             message(card,'Originalo vientisumas nepatvirtintas; neregistruokite kaip išlaidos.');continue;
           }

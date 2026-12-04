@@ -4,13 +4,27 @@ const signatures = new Map([
   ['application/pdf', [37, 80, 68, 70, 45]],
 ]);
 const maxScanBytes=5*1024*1024;
-function complete(v,kind) {
-  if(!v || v.uncertainty!==false || v.category!==kind || v.currency!=='EUR' ||
-     !Number.isInteger(v.amount_eur_cents) || v.amount_eur_cents<1 || v.amount_eur_cents>10000000 ||
-     typeof v.receipt_on!=='string' || !/^(?!0000)\d{4}-\d{2}-\d{2}$/.test(v.receipt_on))return false;
-  const date=new Date(v.receipt_on);
-  return Number.isFinite(+date)&&date.toISOString().slice(0,10)===v.receipt_on&&
-    (kind==='fuel'?/^\d{1,4}(?:\.\d{1,3})?$/.test(String(v.fuel_litres))&&typeof v.fuel_litres==='number'&&v.fuel_litres>0:v.fuel_litres===null);
+// Only fixed, content-free reason codes can leave this boundary.
+function reviewReason(data, kind) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return 'scan_response';
+  if (!['category','receipt_on','amount_eur_cents','fuel_litres','currency','uncertainty']
+    .every(field => Object.hasOwn(data,field))) return 'scan_response';
+  if (data.category !== kind && ['fuel', 'non_fuel'].includes(data.category)) return 'classification';
+  if (data.receipt_on == null) return 'missing_date';
+  if (data.amount_eur_cents == null) return 'missing_amount';
+  if (kind === 'fuel' && data.fuel_litres == null) return 'missing_litres';
+  if (data.uncertainty === true || data.category === 'unknown') return 'scan_uncertain';
+  const date = typeof data.receipt_on === 'string' && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(data.receipt_on)
+    ? new Date(data.receipt_on) : null;
+  if (!date || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== data.receipt_on ||
+      data.currency !== 'EUR' || !Number.isInteger(data.amount_eur_cents) ||
+      data.amount_eur_cents < 1 || data.amount_eur_cents > 10000000 ||
+      data.uncertainty !== false || data.category !== kind) return 'validation_failed';
+  if (kind === 'fuel') {
+    if (typeof data.fuel_litres !== 'number' || data.fuel_litres <= 0 ||
+        !/^\d{1,4}(?:\.\d{1,3})?$/.test(String(data.fuel_litres))) return 'validation_failed';
+  } else if (data.fuel_litres !== null) return 'validation_failed';
+  return null;
 }
 // At most one job per existing authenticated recovery call. A crashed scan is
 // routed to accounting after lease expiry; it is not silently paid for twice.
@@ -37,14 +51,18 @@ export async function processReceiptInbox({route, receiptId=null, work, read, sc
   if(job.mime==='application/pdf'&&!/^%PDF-[12]\.\d[\r\n]$/.test(new TextDecoder().decode(original.subarray(0,9))))return review('file_mismatch');
   if(await run('verify',null)!=='verified')return 'unconfirmed';
   if(!job.allow_scan)return review('not_scanned');
-  if(job.bytes>maxScanBytes)return review('unreadable');
+  if(job.bytes>maxScanBytes)return review('scan_size');
   if(typeof scan!=='function')return review('configuration');
   const reserved=await run('reserve',null);
   if(reserved!=='reserved')return reserved==='scan_limit'?review('scan_limit'):'unconfirmed';
   let data;
-  try {data=await scan({mime:job.mime,bytes:original});}catch {return review('unreadable');}
-  if(data?.category!==job.kind&&['fuel','non_fuel'].includes(data?.category))return review('classification');
-  if(!complete(data,job.kind))return review('unreadable');
+  try {
+    data=await scan({mime:job.mime,bytes:original});
+  } catch (error) {
+    return review(error?.message === 'pilot_expired' ? 'scan_limit' : 'scan_service');
+  }
+  const reason=reviewReason(data,job.kind);
+  if(reason)return review(reason);
   const result=await run('post',{category:data.category,receipt_on:data.receipt_on,
     amount_eur_cents:data.amount_eur_cents,fuel_litres:data.fuel_litres});
   return result==='posted'?'inbox_posted':typeof result==='string'?'inbox_review':'unconfirmed';
