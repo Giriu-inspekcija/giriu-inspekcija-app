@@ -3,6 +3,12 @@
   const URL = 'https://mkhxokzuietqgjdpkcqq.supabase.co';
   const KEY = 'sb_publishable_VndeTSWHdWbtJXzNEBZDPg_KGX6eru1';
   const $ = id => document.getElementById(id);
+  let pendingReceiptLink=location.hash.startsWith('#kvitas/');
+  window.addEventListener('hashchange',()=>{
+    if(!location.hash.startsWith('#kvitas/'))return;
+    if(currentUser && approved() && !$('realCasesNav').hidden){openPanel('realCases');void realCases.open();}
+    else pendingReceiptLink=true;
+  });
   const statusNames = {
     proposed:'Laukia patvirtinimo', pool:'Užduočių fonde', assigned:'Paskirta',
     accepted:'Priimta', in_progress:'Vykdoma', submitted:'Rezultatas pateiktas',
@@ -440,7 +446,10 @@
       const moduleLabel=realCases.navigationLabel?.()||'Išlaidos';
       $('realCasesNav').textContent=moduleLabel;$('realCasesSection').setAttribute('aria-label',moduleLabel);panelTitles.realCases=moduleLabel;
       if($('realCasesNav').hidden)realCases.clear();
-      openPanel(activePanel);
+      if(pendingReceiptLink && approved() && !$('realCasesNav').hidden){
+        pendingReceiptLink=false;
+        openPanel('realCases');
+      }else openPanel(activePanel);
       $('activateMaster').hidden = true;
       if(!approved()){
         const candidate=await client.rpc('gi_is_bootstrap_candidate');

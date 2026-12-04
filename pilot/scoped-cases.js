@@ -818,7 +818,10 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       finally{reload.disabled=false}
     }
     function renderLists(projects,hasIntake){
-      const reviewBox=node('details',null,{className:'card expense-review',open:!hasIntake});
+      const target=window.location?.hash?.slice(1).split('/');
+      const linked=target?.length===3 && target[0]==='kvitas' && modernId(target[2]) &&
+        projects.some(p=>p.project_id===target[1]);
+      const reviewBox=node('details',null,{className:'card expense-review',open:!hasIntake||linked});
       reviewBox.append(node('summary','Istorija ir peržiūra'),node('h3','Išlaidų peržiūra'));
       const picker=node('select'),label=node('label','Rodyti išlaidas',{className:'field'}),view=node('div');
       picker.setAttribute('aria-label','Rodyti išlaidas');
@@ -868,7 +871,8 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
       const changeFilter=()=>{dates.hidden=period.value!=='custom';filterView();};
       period.addEventListener('change',changeFilter);from.addEventListener('change',changeFilter);to.addEventListener('change',changeFilter);
       picker.addEventListener('change',show);
-      if(projects.length===1)picker.value=projects[0].project_id;
+      if(linked)picker.value=target[1];
+      else if(projects.length===1)picker.value=projects[0].project_id;
       let opened=false;
       const loadHistory=()=>{
         if(reviewBox.open&&!opened)show();
@@ -891,7 +895,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
         const loaded=new Map();
         message(pane,canReview?'Projekto išlaidos. Sprendimas neatlieka mokėjimo.':'Mano pateiktos išlaidos');
         pane.append(refresh,items,more,status);view.append(pane);
-        if(inboxEnabled)void renderInboxHistory(queue,project,current,show);
+        if(inboxEnabled)void renderInboxHistory(queue,project,current,show,linked&&picker.value===target[1]?target[2]:null);
         const applyFilter=()=>{
           if(!current())return false;
           const [start,end]=range(),invalid=(start&&!validDay(start))||(end&&!validDay(end))||(start&&end&&start>end);
@@ -1126,7 +1130,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
         }
       }
     }
-    async function renderInboxHistory(parent,project,current,refresh){
+    async function renderInboxHistory(parent,project,current,refresh,targetId){
       try{
         const rows=await rpc('gi_receipt_inbox_list',{p_project:project.project_id});
         if(!current()||!Array.isArray(rows)||!rows.length)return;
@@ -1136,6 +1140,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           const card=node('details',null,{className:'card expense-item'});
           const label=row.state==='review'?'Laukia buhalterijos patikros':'Laukia apdorojimo';
           card.append(node('summary',(row.purpose||'Kvitas')+' · '+label));parent.append(card);
+          if(row.id===targetId){card.open=true;card.scrollIntoView?.({block:'start'});}
           if(row.route)message(card,'Maršrutas: '+row.route);
           if(row.compensation)message(card,'Prašoma kompensacijos');
           if(!project.can_review||row.state!=='review'||!modernId(row.path))continue;
@@ -1174,7 +1179,7 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             interrupted:'Automatinis apdorojimas nutrūko.'
           };
           if(Object.hasOwn(reasons,row.reason))message(card,reasons[row.reason]);
-          if(row.own_submission!==false){
+          if(row.can_confirm!==true && (row.can_confirm===false || row.own_submission!==false)){
             message(card,'Šį kvitą gali patvirtinti kitas įgaliotas projekto peržiūrėtojas.');continue;
           }
           if(row.reason==='file_mismatch'){
@@ -1197,6 +1202,12 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
           const date=field('Data iš kvito',node('input',null,{type:'date'}));
           const amount=field('Suma iš kvito (EUR)',node('input',null,{inputMode:'decimal'}));
           const litres=row.route?field('Litrai iš kvito',node('input',null,{inputMode:'decimal'})):null;
+          if(row.suggestion){
+            message(card,'Sutikrinkite pasiūlytus duomenis su kvito originalu ir papildykite trūkstamus laukus.');
+            if(row.suggestion.date)date.value=row.suggestion.date;
+            if(Number.isInteger(row.suggestion.cents))amount.value=(row.suggestion.cents/100).toFixed(2).replace('.',',');
+            if(litres&&Number.isFinite(row.suggestion.litres))litres.value=String(row.suggestion.litres).replace('.',',');
+          }
           const submit=node('button','Patvirtinti kvito duomenis',{type:'submit'});
           form.append(submit);card.append(form);
           for(const event of ['change','input'])form.addEventListener(event,()=>{form.dataset.expenseReviewDraft='';});
