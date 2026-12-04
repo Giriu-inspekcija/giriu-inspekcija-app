@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-monthly-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-04T23:49:06.910Z",
-  "phase": "gi-v420-record-live-completion",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v420-complete",
   "target": "Shared monthly travel logs and legacy Drive archive",
   "checkpoint": {
     "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Record verified public deployment and signed-in UI evidence; release immediately.",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
-    "files": 22,
-    "verified": false,
+    "files": 12,
+    "verified": true,
     "error": null,
-    "next": "Verify exact public main deployment and signed-in expense links",
+    "next": "Completed; no active continuation",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -72,8 +72,8 @@
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
-    "rollback": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47444188624",
+    "rollback": "86122d01de8285003376fd7de609ee61d0198979",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47449353447",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
@@ -509,13 +509,13 @@
       "record_error": null
     },
     "checks": [
-      47443313258,
-      47443313216,
-      47443313303,
-      47443313209
+      47448442825,
+      47448442696,
+      47448442695,
+      47448442698
     ],
     "feedback_resolved": 7,
-    "ui": "Live director UI verified: pending and author filters, accepted receipt Sheets status, first/open time review, map info and collapsed points, successful empty permits hidden, ready navigation counts. Seven new feedback groups resolved.",
+    "ui": "Live v4.2.0 build 466a7f15 verified with existing director session; receipt and travel links visible and own receipt automatically approved.",
     "record_error": null,
     "v420": {
       "base": "86122d01de8285003376fd7de609ee61d0198979",
@@ -532,7 +532,7 @@
         "database_groups_passed": 12
       },
       "no_go_30": true,
-      "next": "Verify exact public main deployment and signed-in expense links",
+      "next": "Completed; no active continuation",
       "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
       "pr": 137,
       "ci": [
@@ -586,7 +586,25 @@
         "new_advisor_issues": 0,
         "case_gate_closed": true
       },
-      "merged": true
+      "merged": true,
+      "public_deployment": 47449353447,
+      "main_static_run": 47449353352,
+      "main_static_success": true,
+      "public_deployment_success": true,
+      "live_verified": true,
+      "verified": true,
+      "ui": {
+        "version": "v4.2.0",
+        "build": "466a7f15",
+        "signed_in_role": "Administratorius",
+        "direct_receipt_link": true,
+        "direct_travel_link": true,
+        "own_autoapproval_verified": true
+      },
+      "additional_ocr_used_by_repair": 0,
+      "production_test_records_created": 0,
+      "record_error": null,
+      "updated_at": "2026-12-04T23:49:34.705Z"
     }
   }
 }
