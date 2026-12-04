@@ -158,6 +158,39 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     assert sql(f"SELECT count(*) FROM receipt_scan_private.reservations WHERE owner_id='{submit_id}'")=='4'
     print('PASS one-submit receipts: real private originals, no uploader amounts/dates, review once, no extra scan reservations')
 
+    # Exercise the production reservation function, with two distinct consented
+    # originals competing for the final slot. No request goes to an OCR service.
+    assert sql("SELECT additional_scans FROM private.gi_receipt_inbox_config")=='0'
+    assert sql("SELECT count(*) FROM receipt_scan_private.reservations")=='4'
+    sql("UPDATE private.gi_receipt_inbox_config SET scan_budget=1,additional_scans=100,"
+        "scan_until=now()+interval '1 day' WHERE singleton")
+    legacy={'p_project':project,'p_hash':sha256(b'legacy cannot spend a new slot').hexdigest(),'p_attempt':0}
+    assert rpc('receipt_scan_reserve',legacy,submit_token)=='quota_exhausted'
+    open_as(submit_token,submit_id)
+    leases=[]
+    for name in ('batch-first','batch-final-a','batch-final-b'):
+        fill(name,'other',name)
+        with page.expect_response(lambda response:'/rpc/gi_receipt_inbox_submit' in response.url) as reply:
+            page.get_by_role('button',name='Pateikti kvitą',exact=True).click()
+        key="'"+reply.value.json()['id']+"'"
+        claim=worker(key)
+        lease="'"+claim['lease']+"'"
+        assert worker(key,lease,'verify')=='verified'
+        leases.append((key,lease))
+    def reserve_job(job):
+        return worker(*job,'reserve')
+    first,*last=leases
+    assert reserve_job(first)=='reserved' and reserve_job(first)=='scan_limit'
+    sql("INSERT INTO receipt_scan_private.reservations(owner_id,project_id,file_hash,attempt,utc_day) "
+        f"SELECT '{submit_id}','{project}',md5(n::text)||md5(n::text),0,current_date-1 "
+        "FROM generate_series(1,98) n")
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        assert sorted(pool.map(reserve_job,last))==['reserved','scan_limit']
+    sql("UPDATE private.gi_receipt_inbox_config SET additional_scans=100 WHERE singleton")
+    assert all(reserve_job(job)=='scan_limit' for job in last)
+    assert sql("SELECT count(*) FROM receipt_scan_private.reservations")=='104'
+    print('PASS 100 additional slots: existing four retained, legacy isolated, last slot serialized, reactivation idempotent')
+
 def main():
     scheduler = Path(__file__).resolve().parents[2] / 'ops' / 'receipt-scheduler'
     run(['node', '--test', str(scheduler / 'worker.test.mjs')], check=True)
