@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v417-public-verification",
+  "status": "held",
+  "owner": "manual-gi-v417-20261204-2239",
+  "mode": "manual",
+  "started_at": "2026-12-04 23:11:11 UTC",
+  "phase": "gi-v417-resolve-feedback",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "86122d01de8285003376fd7de609ee61d0198979",
@@ -12,7 +12,7 @@
     "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
     "branch": "fix/feedback-workspace-v417",
     "pr": 136,
-    "release": "4.1.7 merged, public verification pending",
+    "release": "4.1.7 live verified",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": null,
+    "intended_side_effects": "Resolve exactly seven newly implemented application feedback groups via signed-in director UI with v4.1.7 resolution notes.",
     "tests": {
       "four_required": "success"
     },
     "files": 22,
     "verified": false,
     "error": null,
-    "next": "Verify exact public deployment, inspect live UI, resolve seven implemented feedback items.",
+    "next": "Record seven resolution notes and verify completed feedback, then release.",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -73,7 +73,7 @@
     ],
     "receipt_workspace_version": 13,
     "rollback": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47433838905",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47444188624",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
@@ -365,7 +365,7 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Verify exact public deployment, inspect live UI, resolve seven implemented feedback items.",
+      "next": "Record seven resolution notes and verify completed feedback, then release.",
       "head": "cebc8f3239a1ef9198448c2ba8e7fe3577bbb09d",
       "pr": 136,
       "staging_revisions": 5,
@@ -380,7 +380,7 @@
       "browser_progress": "Real atomic map task and double-tap prevention passed; follow existing linked incident card to persisted coordinates.",
       "fixture_correction": "Declined rows are hidden by pending default; explicit declined history in owner and Storage fixtures.",
       "fixture_local_checks": "Python compile and diff check passed; 28 targeted Node checks passed. Local Chromium unavailable; required CI browsers unchanged.",
-      "intended_side_effects": null,
+      "intended_side_effects": "Resolve exactly seven newly implemented application feedback groups via signed-in director UI with v4.1.7 resolution notes.",
       "ci": [
         47443313258,
         47443313216,
@@ -472,7 +472,34 @@
         "new_advisor_issues": 0
       },
       "merged": true,
-      "verified": false
+      "verified": false,
+      "public_deployment": 47444188624,
+      "main_static_run": 47444188616,
+      "public_deployment_success": true,
+      "live_verified": true,
+      "ui": {
+        "version": "v4.1.7",
+        "signed_in_role": "Administratorius",
+        "expense_pending_default": true,
+        "expense_accepted_and_author_filters": true,
+        "own_receipt_status": "Priimta; Įrašyta Sheets",
+        "time_review_first_and_open": true,
+        "map_information_first": true,
+        "map_points_collapsed_after_information": true,
+        "map_empty_permits_hidden_with_successful_empty_result": true,
+        "map_empty_task_submit_disabled": true,
+        "navigation_counts_ready": true,
+        "counts": {
+          "tasks": 14,
+          "time": 0,
+          "incidents": 4,
+          "expenses": 0,
+          "documents": 0,
+          "team": 3,
+          "feedback": 113
+        },
+        "new_feedback_open_groups": 53
+      }
     },
     "checks": [
       47443313258,
