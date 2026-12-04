@@ -27,5 +27,4 @@ test('phone feedback sheet cannot be covered by floating button and controls are
   assert.match(html,/body:has\(dialog\[open\]\) \.feedback-fast\{visibility:hidden/);
   assert.match(html,/main button,dialog button\{min-height:44px/);
   assert.match(html,/\.action-toast\{bottom:calc\(70px/);
-  assert.match(app,/focus\(\{preventScroll:true\}\);\n    \$\('incidentForm'\)\.scrollIntoView\(\{block:'nearest'\}\)/);
 });

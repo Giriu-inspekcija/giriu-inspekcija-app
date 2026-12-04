@@ -42,7 +42,7 @@ const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 const row=(n,overrides={})=>({id:uuid(n),project_id:first,author_id:'other',purpose:'Synthetic expense '+n,
   amount_eur_cents:599,submitted_at:'2026-12-01T10:00:00Z',state:'submitted',receipt_filename:'synthetic.png',...overrides});
 
-async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,invoke,uid='reviewer'}={}){
+async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,invoke,storage,uid='reviewer'}={}){
   const root=new Element('main');root._connected=true;
   const calls=[];let currentUser=uid;
   class FixedDate extends Date {constructor(...args){super(...(args.length?args:['2026-12-02T15:00:00Z']));}}
@@ -57,9 +57,9 @@ async function harness({rows=[],projects=[{project_id:first,label:'Synthetic pro
     if(name==='gi_real_project_expenses')data=rows.filter(x=>x.id>(args.p_after||'')).slice(0,25);
     return {data,error:null};
   },auth:{getSession:async()=>({data:{session:{user:{id:currentUser},access_token:'synthetic'}}})},
-  functions:{invoke:invoke??(async()=>({data:{status:'not_claimed'}}))}};
+  functions:{invoke:invoke??(async()=>({data:{status:'not_claimed'}}))},storage};
   const context={window:{},document:{createElement:tag=>new Element(tag),createTextNode:text=>{const el=new Element('#text');el.textContent=text;return el;}},
-    Date:FixedDate,Intl,crypto:webcrypto,queueMicrotask,Event,Uint8Array,Blob,URL,btoa,atob,setTimeout,TextDecoder,TextEncoder};
+    Date:FixedDate,Intl,crypto:webcrypto,queueMicrotask,Event,Uint8Array,Blob,File,URL,btoa,atob,setTimeout,TextDecoder,TextEncoder};
   runInNewContext(source,context);
   const ui=context.window.giRealCases({client,user:()=>({id:currentUser}),isStaff:()=>true,volunteers:()=>[],root});
   await ui.open();await settle();
@@ -238,4 +238,160 @@ test('one scan opt-in prefills editable non-fuel fields; compensation is optiona
   assert.equal(args.p_purpose,'Laidas įrangai');assert.equal(args.p_travel.receipt_confirmed,true);
   assert.equal(args.p_travel.travel_on,undefined);assert.equal(args.p_travel.vehicle_id,undefined);
   assert.equal(events[1][0],'receipt-workspace');
+});
+
+const inboxProjects=[
+  {project_id:first,label:'Synthetic general',can_submit:true,can_review:true,is_default:true,auto_approve_own:true},
+  {project_id:second,label:'Synthetic project',can_submit:true,can_review:true,is_default:false,auto_approve_own:true}
+];
+const inboxRpc=(name,args)=>{
+  if(name==='gi_receipt_inbox_enabled')return {data:true,error:null};
+  if(name==='gi_real_workspace_receipt_projects')return {data:[first,second],error:null};
+  if(name==='gi_real_reserve_receipt')return {data:args.p_id,error:null};
+};
+const tick=async()=>{await new Promise(resolve=>setImmediate(resolve));await settle();};
+const until=async(predicate)=>{for(let i=0;i<100&&!predicate();i++)await tick();assert.ok(predicate(),'operation completed');};
+const receiptFile=()=>new File(['%PDF-1.4\nSynthetic receipt\n%%EOF\n'],'synthetic.pdf',{type:'application/pdf'});
+const submitForm=root=>byClass(root,'expense-intake')[0].children.find(x=>x.tagName==='FORM').dispatchEvent({type:'submit',preventDefault(){}});
+
+test('one receipt action defaults to general expenses and makes project assignment optional',async()=>{
+  const writes=[],uploads=[];
+  const h=await harness({projects:inboxProjects,rpc:inboxRpc,
+    storage:{from:bucket=>({upload:async(path,file,options)=>{uploads.push({bucket,path,file,options});return {error:null};}})},
+    invoke:async(name,options)=>{writes.push(options.body.inboxSubmit);return {data:{id:options.body.inboxSubmit.p_id,state:'queued',duplicate:false,approved:false,approval_state:'pending'}};}});
+  const project=field(h.root,'Projektas'),related=field(h.root,'Išlaida susijusi su projektu');
+  assert.equal(related.checked,false);assert.equal(project.value,first);assert.equal(project.parentElement.hidden,true);
+  assert.equal(button(h.root,'Pateikti be automatinio nuskaitymo'),undefined);
+  assert.equal(field(h.root,'Suma (EUR)'),undefined);assert.equal(field(h.root,'Kvito data'),undefined);
+  related.checked=true;related.dispatchEvent({type:'change'});
+  assert.equal(project.parentElement.hidden,false);assert.equal(project.value,'');
+  const original=receiptFile();field(h.root,'Čekio nuotrauka arba PDF').files=[original];
+  edit(field(h.root,'Pirkimo paskirtis'),'Synthetic equipment');
+  submitForm(h.root);await settle();assert.equal(writes.length,0);assert.match(h.root.textContent,/Pasirinkite projektą/);
+  change(project,second);submitForm(h.root);
+  await until(()=>writes.length===1&&button(h.root,'Pateikti kvitą')?.disabled===false);
+  assert.equal(writes[0].p_project,second);assert.equal(writes[0].p_allow_scan,true);
+  assert.equal(writes[0].p_purpose,'Synthetic equipment');assert.equal(writes[0].p_route,null);
+  assert.equal(uploads.length,1);assert.notEqual(uploads[0].file,original);assert.equal(uploads[0].options.upsert,false);
+  assert.deepEqual(await uploads[0].file.arrayBuffer(),await original.arrayBuffer());
+  assert.equal(uploads[0].file.name,original.name);assert.equal(uploads[0].file.type,original.type);
+  assert.equal(related.checked,false);assert.equal(project.value,first);assert.equal(project.parentElement.hidden,true);
+  assert.match(h.root.textContent,/Jį patvirtins vadovas/);
+});
+
+test('lost inbox reply retries the same stored original and shows server-confirmed director approval',async()=>{
+  const writes=[],uploads=[];let lost=true;
+  const h=await harness({projects:inboxProjects,rpc:inboxRpc,
+    storage:{from:bucket=>({upload:async(path,file)=>{uploads.push({bucket,path,file});return {error:null};}})},
+    invoke:async(name,options)=>{
+      writes.push(options.body.inboxSubmit);
+      if(lost){lost=false;return {error:Error('Synthetic lost reply')};}
+      return {data:{id:options.body.inboxSubmit.p_id,state:'queued',duplicate:false,approved:true,approval_state:'approved'}};
+    }});
+  field(h.root,'Čekio nuotrauka arba PDF').files=[receiptFile()];edit(field(h.root,'Pirkimo paskirtis'),'Synthetic purchase');
+  submitForm(h.root);await until(()=>!!button(h.root,'Pakartoti tą patį pateikimą'));
+  assert.equal(field(h.root,'Išlaida susijusi su projektu').disabled,true);
+  assert.equal(field(h.root,'Pirkimo paskirtis').disabled,true);
+  submitForm(h.root);await until(()=>writes.length===2&&!!button(h.root,'Pateikti kvitą'));
+  assert.deepEqual(writes[0],writes[1]);assert.equal(uploads.length,1);
+  assert.match(h.root.textContent,/automatiškai patvirtintas/);
+  assert.doesNotMatch(h.root.textContent,/Jį patvirtins vadovas/);
+});
+
+test('mobile original is read once and upload receives the same verified bytes',async()=>{
+  const bytes=new TextEncoder().encode('%PDF-1.4\nSynthetic mobile original\n%%EOF\n');
+  let reads=0,uploaded=null;
+  const h=await harness({projects:inboxProjects,rpc:inboxRpc,
+    storage:{from:()=>({upload:async(path,file)=>{uploaded=new Uint8Array(await file.arrayBuffer());return {error:null};}})},
+    invoke:async(name,options)=>({data:{id:options.body.inboxSubmit.p_id,state:'queued',duplicate:false,approved:true}})});
+  field(h.root,'Čekio nuotrauka arba PDF').files=[{name:'synthetic-mobile.pdf',type:'application/pdf',size:bytes.length,
+    arrayBuffer:async()=>{if(++reads>1)throw Error('Provider no longer readable');return bytes.buffer;}}];
+  edit(field(h.root,'Pirkimo paskirtis'),'Synthetic mobile purchase');submitForm(h.root);
+  await until(()=>!!uploaded&&button(h.root,'Pateikti kvitą')?.disabled===false);
+  assert.equal(reads,1);assert.deepEqual(uploaded,bytes);
+  assert.match(h.root.textContent,/automatiškai patvirtintas/);
+});
+
+test('unavailable module permission read does not become a false permission or discard an expense draft',async()=>{
+  let unavailable=false;
+  const h=await harness({projects:inboxProjects,rpc:(name,args)=>{
+    if(unavailable&&name==='gi_real_expense_workspace_enabled')return {error:{message:'Load failed'}};
+    return inboxRpc(name,args);
+  }});
+  const purpose=field(h.root,'Pirkimo paskirtis');edit(purpose,'Synthetic unfinished purchase');
+  unavailable=true;await assert.rejects(h.ui.gate());
+  assert.equal(field(h.root,'Pirkimo paskirtis'),purpose);assert.equal(purpose.value,'Synthetic unfinished purchase');
+});
+
+test('director own receipt data can be repaired while approval remains clearly complete',async()=>{
+  const h=await harness({projects:[inboxProjects[0]],rpc:(name,args)=>{
+    if(name==='gi_receipt_inbox_list')return {data:[{id:uuid(71),purpose:'Synthetic own receipt',state:'review',
+      path:uuid(72),verified:true,own_submission:true,can_confirm:true,approved:true,approval_state:'approved',
+      suggestion:{date:'2026-12-01',cents:599,litres:null},reason:'missing_litres'}],error:null};
+    return inboxRpc(name,args);
+  }});
+  const history=byClass(h.root,'expense-review')[0];history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  assert.match(h.root.textContent,/Patvirtinta · reikia papildyti duomenis/);
+  assert.ok(button(h.root,'Išsaugoti kvito duomenis'));
+  assert.ok(button(h.root,'Atšaukti'));
+  assert.equal(field(h.root,'Suma iš kvito (EUR)').value,'5,99');
+  assert.doesNotMatch(h.root.textContent,/kitas įgaliotas projekto peržiūrėtojas/);
+});
+
+test('review controls require explicit server permission even for a staff-looking client',async()=>{
+  const h=await harness({projects:[inboxProjects[0]],rpc:(name,args)=>{
+    if(name==='gi_receipt_inbox_list')return {data:[{id:uuid(71),purpose:'Synthetic restricted receipt',state:'review',
+      path:uuid(72),verified:true,own_submission:true,can_confirm:false,approved:false,approval_state:'pending'}],error:null};
+    return inboxRpc(name,args);
+  }});
+  const history=byClass(h.root,'expense-review')[0];history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  assert.match(h.root.textContent,/Laukia patvirtinimo/);
+  assert.equal(button(h.root,'Patvirtinti kvito duomenis'),undefined);
+  assert.equal(button(h.root,'Išsaugoti kvito duomenis'),undefined);
+  assert.equal(button(h.root,'Atmesti kvitą'),undefined);
+});
+
+test('rejecting an inbox receipt keeps the reason through an ambiguous response and ends review',async()=>{
+  let declined=false,lost=true;
+  const h=await harness({projects:[inboxProjects[0]],rpc:(name,args)=>{
+    if(name==='gi_receipt_inbox_list')return {data:[{id:uuid(71),purpose:'Synthetic rejected receipt',state:declined?'declined':'review',
+      path:uuid(72),verified:true,own_submission:false,submitter_name:'Synthetic volunteer',can_confirm:!declined,approved:false,approval_state:declined?'declined':'pending',
+      decline_note:declined?'Synthetic wrong purchase':null}],error:null};
+    if(name==='gi_receipt_inbox_decline'){
+      if(lost){lost=false;return {error:Error('Synthetic lost rejection reply')};}
+      declined=true;return {data:true,error:null};
+    }
+    return inboxRpc(name,args);
+  }});
+  const history=byClass(h.root,'expense-review')[0];history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  assert.match(h.root.textContent,/Pateikė: Synthetic volunteer/);
+  const reject=button(h.root,'Atmesti kvitą'),rejectForm=reject.parentElement;
+  rejectForm.dispatchEvent({type:'submit',preventDefault(){}});await settle();
+  assert.equal(h.calls.filter(([name])=>name==='gi_receipt_inbox_decline').length,0);
+  edit(field(h.root,'Atmetimo priežastis'),'Synthetic wrong purchase');
+  rejectForm.dispatchEvent({type:'submit',preventDefault(){}});await settle();
+  assert.ok(button(h.root,'Pakartoti atmetimą'));assert.equal(field(h.root,'Atmetimo priežastis').disabled,true);
+  rejectForm.dispatchEvent({type:'submit',preventDefault(){}});await settle();
+  const calls=h.calls.filter(([name])=>name==='gi_receipt_inbox_decline');
+  assert.equal(calls.length,2);assert.deepEqual(calls[0][1],calls[1][1]);
+  assert.equal(button(h.root,'Patvirtinti kvito duomenis'),undefined);
+  assert.equal(button(h.root,'Atmesti kvitą'),undefined);
+  assert.match(h.root.textContent,/Atmetimo priežastis: Synthetic wrong purchase/);
+});
+
+test('fuel receipt review accepts an absent optional litre value',async()=>{
+  const decisions=[];
+  const h=await harness({projects:[inboxProjects[0]],invoke:async(name,options)=>{
+    decisions.push(options.body.inboxReview);return {data:{status:'posted'}};
+  },rpc:(name,args)=>{
+    if(name==='gi_receipt_inbox_list')return {data:decisions.length?[]:[{id:uuid(71),purpose:'Synthetic fuel',state:'review',route:'Synthetic A – B',
+      path:uuid(72),verified:true,own_submission:false,can_confirm:true,approved:false,approval_state:'pending',
+      suggestion:{date:'2026-12-01',cents:599,litres:null}}],error:null};
+    return inboxRpc(name,args);
+  }});
+  const history=byClass(h.root,'expense-review')[0];history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  assert.equal(field(h.root,'Litrai iš kvito').placeholder,'Neprivaloma');
+  button(h.root,'Patvirtinti kvito duomenis').parentElement.dispatchEvent({type:'submit',preventDefault(){}});await settle();
+  assert.equal(decisions.length,1);assert.equal(decisions[0].p_litres,null);
+  assert.equal(decisions[0].p_cents,599);assert.equal(decisions[0].p_date,'2026-12-01');
 });

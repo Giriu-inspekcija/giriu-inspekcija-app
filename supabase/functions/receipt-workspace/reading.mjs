@@ -35,7 +35,7 @@ export function receiptViews({mime,bytes}){
 }
 
 export const evidenceFields=Object.fromEntries(['printed_date','printed_payable','printed_fuel'].map(key=>[key,{type:['string','null']}]));
-export const evidenceInstructions=' Read the receipt upright. If supplied with rotated views, they are the same receipt: use the upright view. First transcribe exact short printed lines for the transaction date, final payable amount with its label, and the fuel multiplication with its units. Use null if absent. Never substitute VAT, subtotal, change, receipt numbers or a guessed reading. Compare every normalized field to those printed lines. If mixed items, discounts or ambiguous print prevent reconciliation, flag uncertainty.';
+export const evidenceInstructions=' Read the receipt upright. If supplied with rotated views, they are the same receipt: use the upright view. First transcribe exact short printed lines for the transaction date, final payable amount with its label (for example Mokėti, Iš viso, or Atsiskaitymo suma), and the fuel multiplication with its units. Use the single final amount line, excluding unrelated tax rows and card transaction numbers. Repeated matching receipt and card-payment totals are the same transaction, not extra purchases. Use null if absent. Never substitute VAT, subtotal, change, receipt numbers or a guessed reading. Compare every normalized field to those printed lines. If mixed items, discounts or ambiguous print prevent reconciliation, flag uncertainty. Fuel litres are optional; leave them null when absent without guessing.';
 
 export function checkEvidence(result){
   if(!result||typeof result!=='object')return null;
@@ -43,11 +43,12 @@ export function checkEvidence(result){
   const line=v=>typeof v==='string'&&v.length<=160?v.trim():'';
   const date=line(printed_date).match(/\b(\d{4})[-./](\d{2})[-./](\d{2})\b|\b(\d{2})[-./](\d{2})[-./](\d{4})\b/);
   const iso=date&&(date[1]?[date[1],date[2],date[3]]:[date[6],date[5],date[4]]).join('-');
-  const payable=line(printed_payable);
+  const payable=line(printed_payable).replace(/\u00a0/g,' ');
   const values=payable.match(/(?<![\d.,])\d+[.,]\d{2}(?![\d.,])/g)||[];
   if(!iso||iso!==data.receipt_on)data.receipt_on=null;
-  if(!/^(?:mokėti|moketina|mokėtina(?: suma)?|iš viso|iš viso mokėti|suma mokėti|total(?: due)?|amount due)\s*[:\s]/iu.test(payable)||
-    values.length!==1||Number(values[0].replace(/[,.]/,''))!==data.amount_eur_cents)data.amount_eur_cents=null;
+  const totals=new Set(values.map(value=>Number(value.replace(/[,.]/,''))));
+  if(!/^(?:mokėti|moketi|moketina|mokėtina(?: suma)?|iš viso(?: mokėti)?|is viso(?: moketi)?|suma mokėti|atsiskaitymo suma|mokėta banko kortele|mokėta banko kortelė|total(?: due)?|amount due)\s*[:\s]/iu.test(payable)||
+    totals.size!==1||!totals.has(data.amount_eur_cents))data.amount_eur_cents=null;
   if(data.category==='fuel'){
     const fuel=line(printed_fuel).replaceAll(',','.');
     const first=fuel.match(/(?:^|\s)(\d+(?:\.\d{1,3})?)\s*(?:€\/l|EUR\/l)?\s*[x×*]\s*(\d+(?:\.\d{1,3})?)\s*l\b/i);

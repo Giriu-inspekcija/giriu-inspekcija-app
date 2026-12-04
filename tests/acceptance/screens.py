@@ -25,6 +25,11 @@ class App(SimpleHTTPRequestHandler):
     def log_message(self,*args):
         pass
 
+def open_incident_editor(page):
+    page.locator('#workspaceNav [data-nav="incidents"]').click()
+    if not page.locator('#incidentEditor').evaluate('element=>element.open'):
+        page.locator('#incidentEditor > summary').click()
+
 def exercise(user,password):
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(App,directory=os.getcwd()))
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -356,10 +361,13 @@ def test_phone_permits(page):
 
     page.route(gis,mock_gis)
     assert page.evaluate('innerWidth <= 540')
-    page.locator('#captureIncident').click()
+    open_incident_editor(page)
     page.locator('#incidentMapOpen').click()
     map_area=page.locator('#incidentMap')
     map_area.press('Enter')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#mapPin')).to_be_hidden()
+    expect(page.locator('#mapInspectPin')).to_be_visible()
     main=page.locator('#forestMainDetails')
     compact_admin=page.locator('#forestCompactAdmin')
     expect(compact_admin).to_be_visible()
@@ -537,7 +545,7 @@ def test_forms(page):
         page.locator('#batchImport').click()
         expect(page.locator('#notice')).to_contain_text('Užduotys jau yra fonde.')
         expect(page.locator('#taskList h3').filter(has_text='Palyginti išvykos schemas')).to_have_count(1)
-    page.locator('#captureIncident').click()
+    open_incident_editor(page)
     page.locator('#incidentDescription').fill('Naršyklės demonstracinė patikra')
     # Simulated public test point, improving GPS accuracy, then explicit selection.
     page.evaluate("""() => {
@@ -572,7 +580,8 @@ def test_forms(page):
     page.mouse.up()
     expect(page.locator('#incidentCoords')).to_have_value('54.123456, 25.123456')
     page.locator('#incidentMap').click(position={'x':50,'y':50})
-    assert page.locator('#incidentCoords').input_value()!='54.123456, 25.123456'
+    expect(page.locator('#incidentCoords')).to_have_value('54.123456, 25.123456')
+    expect(page.locator('#mapInspectPin')).to_be_visible()
     manual=page.locator('#incidentCoords').input_value()
     page.locator('#mapMyLocation').click()
     expect(page.locator('#incidentCoords')).to_have_value(manual)
@@ -607,7 +616,7 @@ def test_forms(page):
     page.unroute('https://www.geoportal.lt/mapproxy/elasticsearch_service?**')
     page.locator('#mapInspect').click()
     page.locator('#mapMyLocation').click()
-    expect(page.locator('#mapInspect')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#mapInspect')).to_have_attribute('aria-pressed','true')
     page.locator('#mapFullscreen').click()
     expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
     page.locator('#mapFullscreen').click()
@@ -632,7 +641,8 @@ def test_forms(page):
     expect(page.locator('#incidentMap')).to_be_hidden()
     expect(page.locator('#incidentMapOpen')).to_be_visible()
     expect(page.locator('#incidentPointsSummary')).to_have_text('(2)')
-    page.locator('#incidentPointsDetails > summary').click()
+    if not page.locator('#incidentPointsDetails').evaluate('element=>element.open'):
+        page.locator('#incidentPointsDetails > summary').click()
     expect(page.locator('#incidentPointList .point-row')).to_have_count(2)
     remove=page.locator('#incidentPointList .point-remove').first
     expect(remove).to_be_visible()
@@ -847,7 +857,7 @@ def test_forms(page):
         else:
             route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
     page.route(gis,mock_gis)
-    page.locator('#captureIncident').click()
+    open_incident_editor(page)
     page.evaluate("""() => Object.defineProperty(navigator,'geolocation',{configurable:true,value:{
       watchPosition: callback=>{window.__giClearFix=callback;return 73;},
       clearWatch: id=>{window.__giClearedWatch=id;}
@@ -855,11 +865,24 @@ def test_forms(page):
     page.locator('#incidentMapOpen').click()
     map_area=page.locator('#incidentMap')
     map_area.press('Enter')
+    expect(page.locator('#incidentCoords')).to_have_value('')
+    expect(page.locator('#mapInspectPin')).to_be_visible()
     page.locator('#mapPointMode').click()
+    map_area.press('Enter')
     page.locator('#mapAddGps').click()
     page.evaluate('window.__giClearFix({coords:{latitude:54.1,longitude:25.1,accuracy:40}})')
     expect(page.locator('#mapExtraPins span')).to_have_count(1)
     expect(page.locator('#mapGpsDot')).to_be_visible()
+    page.locator('#mapFullscreen').click()
+    expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
+    expect(page.locator('#incidentMapPanel #incidentPointsDetails')).to_be_visible()
+    map_area.press('ArrowLeft')
+    map_area.press('Enter')
+    expect(page.locator('#incidentPointList .point-row')).to_have_count(3)
+    page.locator('#incidentPointList .point-remove').first.click()
+    expect(page.locator('#incidentPointList .point-row')).to_have_count(2)
+    expect(page.locator('#incidentPointList .point-remove').first).to_have_attribute('aria-label','Pašalinti tašką 1')
+    expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
     map_area.press('ArrowRight')
     map_area.press('=')
     page.locator('#layer-old120').check()
@@ -879,6 +902,7 @@ def test_forms(page):
     for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
         expect(page.locator(marker)).to_be_hidden()
     expect(map_area).to_be_visible()
+    expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
     expect(page.locator('#layer-old120')).to_be_checked()
     expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
     expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')

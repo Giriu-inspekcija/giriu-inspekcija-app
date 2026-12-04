@@ -1,6 +1,6 @@
 const uuid = value => typeof value === 'string' &&
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
-const states = new Set(['queued','processing','review','posted']);
+const states = new Set(['queued','processing','review','posted','declined']);
 
 /** Intake RPC owns authorization, idempotency, confirmation and durable persistence.
  *  Called only after the Edge route has verified the submitting user's session. */
@@ -24,5 +24,8 @@ export async function commitReceiptThenKickoff({ input, submit, defer, kickoff }
       defer(Promise.resolve().then(() => kickoff({projectId:input.p_project, receiptId:result.id})).catch(() => undefined));
     } catch { /* The private queue remains the source of truth for recovery. */ }
   }
-  return {status:200,result:{id:result.id,state:result.state,duplicate:result.duplicate}};
+  const response={id:result.id,state:result.state,duplicate:result.duplicate};
+  if(typeof result.approved==='boolean')response.approved=result.approved;
+  if(['approved','pending','declined'].includes(result.approval_state))response.approval_state=result.approval_state;
+  return {status:200,result:response};
 }
