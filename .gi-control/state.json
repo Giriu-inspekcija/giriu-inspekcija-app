@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-gi-receipts-415-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T17:52:01.034Z",
-  "phase": "gi-v415-stage",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v415-staging-checkpoint",
   "target": "GI 4.1.5 receipt reading and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -289,7 +289,9 @@
     "v415": {
       "base": "1d089177e06fb3b11a80cfc59d5ca931c7b9f524",
       "branch": "fix/receipt-reading-and-cancel",
-      "intent": "Publish tested receipt reading and reversible review controls; staging only"
+      "intent": "Publish tested receipt reading and reversible review controls; staging only",
+      "sha": "a20800f55122e58682ee7ffe681bad5f00571691",
+      "pr": 134
     }
   }
 }
