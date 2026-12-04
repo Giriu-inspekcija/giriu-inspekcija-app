@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "work-receipts-v414-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T17:00:55.912Z",
-  "phase": "v414-close",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v414-live-confirmed",
   "target": "GI 4.1.4 receipt batch and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -252,12 +252,12 @@
     "v414": {
       "base": "70f64ed73d202873cceba82bd8e2ecf1fe8a8c25",
       "branch": "feat/receipt-batch-named-review",
-      "intent": "Record verified release and free coordination lock; no runtime or financial mutation.",
+      "intent": null,
       "head": "ac2499783fe94b271eee01fb9cbb88d1386f0ae5",
       "pr": 133,
       "stage_error": null,
-      "next": "Await existing scheduled review-only retry, verify public deployment and receipt outcomes",
-      "updated_at": "2026-12-04T16:58:59.717Z",
+      "next": "The named reviewer can verify the prefilled original and confirm in the signed-in app.",
+      "updated_at": "2026-12-04T17:01:52.914Z",
       "backup_run": 47262382756,
       "backup_artifact": 15806413216,
       "migration": {
@@ -277,7 +277,14 @@
         "version": 5,
         "hash": "778eab3aea415782bfeceac3174c926752cec4cbab130b552ebfe65b2dd34483"
       },
-      "activated": true
+      "activated": true,
+      "public_deployment": 47381859142,
+      "verified": true,
+      "additional": 100,
+      "remaining_at_check": 99,
+      "deadline": null,
+      "daily_limit": null,
+      "record_error": null
     }
   }
 }
