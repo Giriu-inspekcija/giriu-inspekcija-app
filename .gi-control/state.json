@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "cron-only-identity-ci",
-  "target": "GI receipt v4.1.2 / PR #130",
+  "status": "occupied",
+  "owner": "laume-gi-cron-gate-sibling-v2-20261204",
+  "mode": "auto",
+  "started_at": "2026-12-04T11:23:56.533Z",
+  "phase": "cron-only-gate-closed-deploy",
+  "target": "GI receipts PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -132,5 +132,12 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
+  },
+  "transaction": {
+    "candidate": "39370d68a9a26bc726a556be1739ea74d4e6516a",
+    "expected_main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
+    "production_mutations": true,
+    "rollback_sibling_artifact": "3d119ff221ce2b0348c6b614780b0b3a460c97f39c818594f2d2528c85f3e9a4",
+    "intended_side_effects": "Update only private JWT-on receipt-workspace-inbox sibling to isolated cron-auth gate. No credential provisioning, legacy changes, new cron, frontend, OCR or data mutation."
   }
 }
