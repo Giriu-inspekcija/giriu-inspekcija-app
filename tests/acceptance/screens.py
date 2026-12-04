@@ -1072,7 +1072,10 @@ def test_forms(page):
 
 def test_time_report(page):
     page.locator('[data-nav=time]').click()
-    page.locator('#staffTimePanel > summary').click()
+    review=page.locator('#staffTimePanel')
+    expect(review).to_be_visible()
+    assert review.evaluate('element=>element.open'), 'Coordinator review opens by default'
+    assert review.evaluate('element=>element.parentElement.firstElementChild===element'), 'Pending time review comes first'
     page.get_by_text('Patvirtintų valandų ataskaita',exact=True).click()
     page.locator('#timeReportFrom').fill('2020-01-01')
     for scope, project in [('general',''),('project','ALF TEST')]:
