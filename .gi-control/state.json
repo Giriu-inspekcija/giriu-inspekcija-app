@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v413-receipts-live-verified",
-  "target": "GI receipt review v4.1.3",
+  "status": "held",
+  "owner": "work-receipts-100-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T15:57:04.078Z",
+  "phase": "stage-100",
+  "target": "GI 100 additional OCR reservations",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -207,6 +207,11 @@
         null
       ],
       "record_error": null
+    },
+    "receipt_ocr_100": {
+      "base": "65c30f2f4829db51b2a33cbe6102806bc0a92b43",
+      "branch": "feat/receipt-ocr-100-allocation",
+      "intent": "Create isolated PR for up to 100 additional reservations. No live changes."
     }
   }
 }
