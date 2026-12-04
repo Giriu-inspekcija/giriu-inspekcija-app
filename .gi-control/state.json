@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-private-cloudflare-worker-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T09:22:04.025Z",
-  "phase": "cloudflare-private-worker-upload",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "cloudflare-private-worker-upload-submitted",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -115,7 +115,8 @@
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "c86858b3ce31fe6dbec8b7211afc2e402be2079b",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T08:35:29.447Z"
+      "checked_at": "2026-12-04T09:23:00.080Z",
+      "cloudflare": "Requested Git builds deployment of private gi-receipt-scheduler using pinned code, no cron. Provider shows Deploy loading; verify outcome before retry. UI auto-created build token requested with user’s specific approval. GI app and Google jobs unchanged."
     }
   }
 }
