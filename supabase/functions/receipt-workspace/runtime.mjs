@@ -394,6 +394,13 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
         throw new Error('No approved receipt route');
       }
       const {driveId,rootId} = route;
+      const monthlyFacts = job.travel_mode === 'monthly_v2' ? job.monthly : null;
+      if (job.travel_mode === 'monthly_v2' && (job.kind !== 'fuel' || !monthlyFacts ||
+          monthlyFacts.template !== 'fuel-monthly-a-e-v2' || monthlyFacts.driveId !== driveId ||
+          monthlyFacts.rootId !== rootId || monthlyFacts.date !== job.receipt_on ||
+          monthlyFacts.monthKey !== job.receipt_on?.slice(0,7))) {
+        throw new Error('Monthly travel destination or snapshot changed');
+      }
       signal();
       if (await call('pin',[driveId,rootId]) !== true) throw new Error('Receipt destination changed');
       // The expense UUID is unique only within a project.
@@ -434,6 +441,33 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
           return call('reserve',{key,binding,id});
         }
       };
+      if (monthlyFacts) {
+        let marker;
+        const {deliverMonthlyFuelReceipt} = await import('./monthly.mjs');
+        await deliverMonthlyFuelReceipt({...deps,
+          loadMonthlyFacts:async (o,id) => o === owner && id === expenseId ? {
+            receiptDate:monthlyFacts.date,fullName:monthlyFacts.fullName,
+            route:monthlyFacts.route,purpose:monthlyFacts.purpose,litres:monthlyFacts.litres
+          } : null,
+          monthly:async (op,data) => {
+            await check();
+            return call(`monthly_${op}`,data);
+          },
+          reserveSheetMarker:async (key,book,binding) => {
+            if (key !== JSON.stringify(['fuel-receipt-monthly:v2',expenseId])) return null;
+            await check();
+            return marker = await call('monthly_reserve_sheet',{book,binding});
+          },
+          onDriveVerified:async ({driveFileId:id}) => {
+            await check();
+            if ((job.drive_ref !== null && job.drive_ref !== id) || await call('checkpoint_drive',{id}) !== true) {
+              throw new Error('Drive checkpoint not confirmed');
+            }
+          }
+        },expenseId);
+        await check();
+        return await call('monthly_finish_sheets',{id:marker.id,binding:marker.binding}) === true ? 'sheets_recorded' : 'unconfirmed';
+      }
       if (job.kind === 'fuel' && job.travel_ready !== false) {
         const travel = job.travel;
         if (!uuid(job.journey_id) || !uuid(job.vehicle_id) || travel?.confirmed !== true) throw new Error('Invalid fuel snapshot');
@@ -482,8 +516,9 @@ export function createOriginalReceiptRuntime({authorize, worker, routes, storage
       if (job.drive_ref !== null && job.drive_ref !== result.driveFileId) throw new Error('Drive checkpoint mismatch');
       if (await call('finish',{id:result.driveFileId}) === true) return 'drive_stored';
       return 'unconfirmed';
-    } catch {
+    } catch (error) {
       // Neither provider response bodies nor receipt contents leave this boundary.
+      if (error?.code === 'MONTHLY_BUSY' && await call('defer_monthly').catch(()=>false) === true) return 'retry';
       const failure = await call('retry').catch(()=>null);
       if (failure === 'operator_attention') return failure;
       if (failure === true) return 'retry';
