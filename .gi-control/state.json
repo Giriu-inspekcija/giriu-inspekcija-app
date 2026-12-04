@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-cron-workerd-redirect-fix-20261204",
-  "mode": "auto",
-  "started_at": "2026-12-04T12:54:41.919Z",
-  "phase": "cron-runtime-compatibility-staging",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "cron-workerd-redirect-fix-ci",
   "target": "GI receipts PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -100,12 +100,7 @@
       "base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
       "head": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "pr": 130,
-      "ci": [
-        47323232235,
-        47323232125,
-        47323232237,
-        47323232120
-      ],
+      "ci": [],
       "backup": 47037129539,
       "main": null,
       "worker": 13,
@@ -114,16 +109,16 @@
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Retrieve fixed error category on the next persisted cron event and correct specific stage without modifying legacy; gate closed.",
+      "next": "After exact CI green, pin Cloudflare Worker to this candidate and retry build without changing existing encrypted bindings, visibility or one schedule; verify hosted Auth + 202 sweep before app activation.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
-      "staged_ci_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
+      "staged_ci_head": "a10b5f9849f44c32121163eac515a30dd6e22e16",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T12:33:19.643Z",
-      "cloudflare": "Cron at 12:00 and 12:15 ran Error. No matching Supabase endpoint invocation; cron-only Auth account has no successful login. Live log paused/started but delivered no earlier events. Enabled free native Logs only on isolated private Worker; Traces and export off, save verified. No auth, worker code, production app, records or schedule changes.",
+      "checked_at": "2026-12-04T12:55:21.429Z",
+      "cloudflare": "Persistent Logs at 12:45:24 confirmed request_failed. Local Workerd reproduced TypeError: unsupported redirect:error without opt-in before any outbound request. Manual redirect mode reached all three local Auth/sweep/logout operations exactly once; real Workerd mock 307 stopped after one call, no follow. Ten targeted tests passed. No live change.",
       "event_kickoff": "No staging branch change.",
-      "previous_green_head": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
+      "previous_green_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
       "previous_green_runs": [
         47313120283,
         47313120285,
@@ -137,12 +132,5 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
-  },
-  "transaction": {
-    "candidate": "a10b5f9849f44c32121163eac515a30dd6e22e16",
-    "expected_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
-    "expected_base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-    "production_mutations": false,
-    "intended_side_effects": "Advance only the current PR to the Worker-only compatible redirect mode and regression tests; production untouched."
   }
 }
