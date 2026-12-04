@@ -893,6 +893,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
                 data=on;
               }
               if(name==='gi_real_expense_workspace_enabled')data=(on||window.expenseOnly===true)&&['expense-reviewer','expense-volunteer'].includes(uid);
+              if(name==='gi_receipt_inbox_enabled')data=false;
               if(name==='gi_real_my_expense_projects'&&(on||window.expenseOnly===true)){
                 if(uid==='expense-reviewer'&&staff)data=[
                   {project_id:'00000000-0000-4000-8000-000000000001',label:'Synthetic transit',can_submit:false,can_review:true},

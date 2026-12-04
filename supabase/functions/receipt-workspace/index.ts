@@ -26,7 +26,7 @@ const scan=env('RECEIPT_SCAN_ENABLED')==='true'&&scannerKey&&scannerModel===PILO
 const scanFor=({projectId,ownerId}:{projectId:string;ownerId:string})=>{
   if(!scan||!pilot||projectId!==pilot.project||ownerId!==pilot.owner||Date.now()>=pilot.end)return undefined;
   return (input:Parameters<typeof scan>[0])=>{
-    if(Date.now()>=pilot.end)throw Error('Receipt pilot expired');
+    if(Date.now()>=pilot.end)throw Error('pilot_expired');
     return scan(input);
   };
 };

@@ -52,6 +52,7 @@ async function harness({rows=[],projects=[{project_id:first,label:'Synthetic pro
     let data=[];
     if(name==='gi_real_workspace_enabled')data=false;
     if(name==='gi_real_expense_workspace_enabled')data=true;
+    if(name==='gi_receipt_inbox_enabled')data=false;
     if(name==='gi_real_my_expense_projects')data=projects;
     if(name==='gi_real_project_expenses')data=rows.filter(x=>x.id>(args.p_after||'')).slice(0,25);
     return {data,error:null};
