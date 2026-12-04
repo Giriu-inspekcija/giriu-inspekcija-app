@@ -21,7 +21,7 @@ export async function sweep(env, send = fetch) {
   let outcome = 'identity_mismatch';
   try {
     if (session.user?.id === RECOVERY_USER_ID) {
-      const result = await send(SUPABASE_ORIGIN + '/functions/v1/receipt-workspace', {
+      const result = await send(SUPABASE_ORIGIN + '/functions/v1/receipt-workspace-inbox', {
         ...opts, headers:{apikey, authorization, 'content-type':'application/json', 'x-gi-receipt-recovery':RECOVERY_PROOF},
         body:JSON.stringify({sweep:true}), signal:AbortSignal.timeout(50000),
       });

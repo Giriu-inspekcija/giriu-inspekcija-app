@@ -748,7 +748,7 @@ test('one verified scheduler sweeps approved routes with bounded concurrency', a
   const routeList=[1,2,3].map(n=>({projectId:U(n+10),ownerId:U(n+20),routeKey:'route-'+n,
     registryId:'registry-'+n,driveId:'synthetic-drive',rootId:'synthetic-root'}));
   const map=new Map(Array.from({length:11},(_,n)=>['route-'+n,null]));
-  const sets=[16,17,18].map(minute=>receiptSweepRoutes(map,minute*60000));
+  const sets=[16,17,18].map(slot=>receiptSweepRoutes(map,slot*15*60000));
   assert.ok(sets.every(r=>r.length===4 && new Set(r).size===4));
   assert.equal(new Set(sets.flat()).size,11);
   const claims=[];let userChecks=0,active=0,peak=0,failing=false;
@@ -834,7 +834,7 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
       assert.equal(init.headers.authorization,'Bearer fake.worker.jwt');
       calls.push('logout');return new Response(null,{status:204});
     }});
-  const submit=()=>handler(new Request(api+'/functions/v1/receipt-workspace',{method:'POST',
+  const submit=()=>handler(new Request(api+'/functions/v1/receipt-workspace-inbox',{method:'POST',
     headers:{origin:appOrigin,authorization:'Bearer fake.owner.jwt'},
     body:JSON.stringify({inboxSubmit:args})}),recovery);
   assert.deepEqual(await (await submit()).json(),{id:args.p_id,state:'queued',duplicate:false});
@@ -847,4 +847,97 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
   denied=false;duplicate=false;wrongWorker=true;task=undefined;
   assert.equal((await submit()).status,200);await task;
   assert.deepEqual(calls,['commit','signin','logout']);
+});
+
+test('single submission sends one scanned synthetic original to its accounting folder',async()=>{
+  const {deps,state,receipt} = fixture();
+  const [projectId,ownerId,receiptId,object,leaseId] = [1,2,3,4,5].map(n=>`00000000-0000-4000-8000-00000000000${n}`);
+  const {privateKey} = await webcrypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',hash:'SHA-256',
+    modulusLength:2048,publicExponent:new Uint8Array([1,0,1])},true,['sign','verify']);
+  const pem = Buffer.from(await webcrypto.subtle.exportKey('pkcs8',privateKey)).toString('base64');
+  const api = 'https://supabase.example.test';
+  const route = {projectId,ownerId,routeKey:'fake-recovery-route',registryId:'fake-recovery-registry',
+    driveId:deps.driveId,rootId:deps.rootId};
+  const paths = [], claims = [], ops = [], allocations = new Map();
+  const inboxLease="00000000-0000-4000-8000-000000000098";
+  let task, posted=false;
+  const recovery = {secret:'ab'.repeat(32),authUserId:'00000000-0000-4000-8000-000000000099',
+    storageEmail:'storage@example.test',storagePassword:'fixture-only',
+    claimDue:async()=>assert.fail('Must not claim an unrelated receipt'),
+    scanFor:scope=>{assert.deepEqual(scope,route);return async({mime,bytes})=>{
+      assert.equal(mime,receipt.mimeType);assert.deepEqual(Buffer.from(bytes),await receipt.readOriginal());
+      return {uncertainty:false,category:'non_fuel',currency:'EUR',receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null};
+    };},
+    inbox:async(scope,id,lease,op,data)=>{
+      assert.deepEqual(scope,route);assert.equal(id,receiptId);
+      if(op==='claim'){assert.equal(lease,null);return {status:'leased',project_id:projectId,owner_id:ownerId,route_key:route.routeKey,registry_id:route.registryId,id,lease:inboxLease,path:object,kind:'non_fuel',bytes:receipt.size,allow_scan:true,mime:receipt.mimeType,sha256:receipt.sha256};}
+      assert.equal(lease,inboxLease);
+      if(op==='verify')return 'verified';
+      if(op==='reserve')return 'reserved';
+      assert.equal(op,'post');assert.deepEqual(data,{category:'non_fuel',receipt_on:receipt.confirmedReceiptDate,amount_eur_cents:599,fuel_litres:null});posted=true;return 'posted';
+    },worker:async ({p_project,p_receipt,p_owner,p_lease,p_op,p_data}) => {
+      if(p_op==='claim'){
+      assert.equal(posted,true);
+      assert.deepEqual([p_project,p_receipt,p_owner,p_lease],[projectId,receiptId,ownerId,null]);
+      claims.push(p_receipt);
+      return {project_id:projectId,owner_id:ownerId,receipt_id:receiptId,lease_id:leaseId,
+        lease_until:new Date(Date.now()+60000).toISOString(),kind:'non_fuel',route_key:route.routeKey,
+        registry_external_id:route.registryId,storage_bucket:'gi-real-receipts',storage_object:object,
+        original_base64:null,receipt_on:receipt.confirmedReceiptDate,mime:receipt.mimeType,
+        size:receipt.size,sha256:receipt.sha256,drive_ref:null};
+    }
+      assert.deepEqual([p_project,p_receipt,p_owner,p_lease],[projectId,receiptId,ownerId,leaseId]);
+      ops.push(p_op);
+      if (p_op==='pin') { assert.deepEqual(p_data,[route.driveId,route.rootId]); return true; }
+      if (p_op==='check') return true;
+      if (p_op==='reserve') {
+        const {key,binding,id}=p_data;
+        if (id) allocations.set(key,{id,binding});
+        return allocations.get(key) ?? null;
+      }
+      assert.equal(p_op,'finish');
+      assert.equal(p_data.id,allocations.get(JSON.stringify(['receipt-workspace:v1','expense',`${projectId}_${receiptId}`])).id);
+      return true;
+    }};
+  const handler = await createReceiptEdgeHandler({supabaseUrl:api,anonKey:'fake-anon',appOrigin:'https://pilot.example.test',
+    routesJson:JSON.stringify([route]),googleEmail:'synthetic@fixture.iam.gserviceaccount.com',
+    googleKey:`-----BEGIN PRIVATE KEY-----\n${pem}\n-----END PRIVATE KEY-----`,crypto:webcrypto,
+    worker:async()=>assert.fail('Must not use the direct worker'),defer:p=>{task=p;},
+    fetcher:async (raw,init) => {
+      const url=new URL(raw);
+      paths.push(url.pathname);
+      if (url.origin===api) {
+        assert.equal(init.headers.apikey,'fake-anon');
+        if(url.pathname.endsWith('/gi_receipt_inbox_submit')) return Response.json({id:receiptId,state:'queued',duplicate:false});
+        if(url.pathname==='/auth/v1/token') return Response.json({access_token:'fake.recovery.jwt',user:{id:recovery.authUserId}});
+        if(url.pathname==='/auth/v1/logout') return new Response(null,{status:204});
+        if (url.pathname==='/auth/v1/user') {
+          return Response.json({id:init.headers.authorization==='Bearer fake.recovery.jwt' ? recovery.authUserId : ownerId});
+        }
+        assert.equal(url.pathname,`/storage/v1/object/authenticated/gi-real-receipts/${object}`);
+        assert.equal(init.method ?? 'GET','GET');
+        assert.equal(init.headers.authorization,'Bearer fake.recovery.jwt');
+        assert.equal(init.headers['x-gi-receipt-lease'],posted?leaseId:inboxLease);
+        return new Response(await receipt.readOriginal());
+      }
+      if (raw==='https://oauth2.googleapis.com/token') {
+        return Response.json({token_type:'Bearer',access_token:'fake-google-access',expires_in:3600});
+      }
+      assert.equal(init.headers.authorization,'Bearer fake-google-access');
+      return deps.transport(raw,init);
+    }});
+  const request=new Request(api+'/functions/v1/receipt-workspace-inbox',{method:'POST',
+    headers:{origin:'https://pilot.example.test',authorization:'Bearer fake.owner.jwt'},
+    body:JSON.stringify({inboxSubmit:{p_project:projectId,p_id:receiptId,p_purpose:'Synthetic cable',
+      p_route:null,p_compensation:false,p_allow_scan:true}})});
+  const result=await handler(request,recovery);
+  assert.deepEqual(await result.json(),{id:receiptId,state:'queued',duplicate:false});
+  assert.ok(task);
+  await task;
+  assert.equal(posted,true);
+  assert.deepEqual(claims,[receiptId]);
+  assert.equal(ops.at(-1),'finish');
+  assert.equal(state.uploads,1);
+  assert.equal(paths.filter(p=>p.startsWith('/storage/')).length,2);
+  assert.equal(paths.at(-1),'/auth/v1/logout');
 });

@@ -27,7 +27,7 @@ const transport=async(url, init)=>{
   const path=target.pathname+target.search;
   assert.equal(init.redirect,'error');
   assert.equal(init.headers.apikey,publicKey);
-  if (path === '/functions/v1/receipt-workspace') {
+  if (path === '/functions/v1/receipt-workspace-inbox') {
     // Only the receipt endpoint is simulated. Auth signs and verifies a real
     // short-lived bearer on the disposable stack. No receipt/provider requests.
     hits++;

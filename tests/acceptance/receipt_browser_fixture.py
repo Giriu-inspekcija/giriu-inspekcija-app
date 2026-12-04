@@ -58,7 +58,7 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
           return r.ok?{data:await r.json()}:{error:await r.json()};
         },
         functions:{invoke:async(name,options)=>{
-          if(name!=='receipt-workspace'||!options?.body?.inboxSubmit)throw Error('Unexpected Edge request');
+          if(name!=='receipt-workspace-inbox'||!options?.body?.inboxSubmit)throw Error('Unexpected Edge request');
           // This browser acceptance uses real DB/Auth for the durable transaction.
           // Background Edge handling is tested separately with synthetic services.
           return client.rpc('gi_receipt_inbox_submit',options.body.inboxSubmit);

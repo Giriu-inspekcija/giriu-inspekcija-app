@@ -61,13 +61,13 @@ export function configureFederation({federation, api, anonKey, googleEmail, fetc
   };
 }
 
-// A minute's rotating, bounded subset lets one recurring task service the whole
-// approved map without using any caller-supplied accounting destination.
+// Each 15-minute recovery slot advances to the next bounded subset of the
+// approved map. The slot length must match the fallback cron cadence.
 export function receiptSweepRoutes(routes, now = Date.now()) {
   const keys = [...routes.keys()].sort();
   const maxRoutes = 4;
   if (keys.length <= maxRoutes) return keys;
-  const offset = (Math.floor(now / 60000) * maxRoutes) % keys.length;
+  const offset = (Math.floor(now / (15 * 60000)) * maxRoutes) % keys.length;
   return Array.from({length:maxRoutes}, (_, i) => keys[(offset+i)%keys.length]);
 }
 

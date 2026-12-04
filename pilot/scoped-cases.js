@@ -758,7 +758,7 @@ window.giRealCases = ({client, user, isStaff, volunteers, root, showMap=()=>fals
     if(typeof path!=='string'||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(path))throw Error('Invalid reservation');
     const finalize=async()=>{
       if(request.inbox){
-        const outcome=await client.functions.invoke('receipt-workspace',{method:'POST',body:{inboxSubmit:args}});
+        const outcome=await client.functions.invoke('receipt-workspace-inbox',{method:'POST',body:{inboxSubmit:args}});
         if(outcome.error)throw Error('unconfirmed');
         const result=outcome.data;
         if(!result||!['queued','processing','review','posted'].includes(result.state)
