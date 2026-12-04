@@ -1,17 +1,17 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-gi-v417-20261204-2239",
-  "mode": "manual",
-  "started_at": "2026-12-04T22:39:27Z",
-  "phase": "gi-v417-publish-candidate",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v417-candidate-ci",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
     "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "head": null,
+    "head": "6819ffc872c6dd4048f28eff56213f70e2aef4a2",
     "branch": "fix/feedback-workspace-v417",
-    "pr": null,
+    "pr": 136,
     "release": "4.1.7 candidate",
     "agent_paused": true,
     "girius_v2": {
@@ -21,20 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": true,
     "production_mutations": false,
-    "intended_side_effects": "Publish reviewed isolated source/test branch and PR only; no main, migration, production or paid OCR changes.",
+    "intended_side_effects": null,
     "tests": {
-      "four_required": "success",
-      "runs": [
-        47430000474,
-        47430000515,
-        47430000493,
-        47430000511
-      ]
+      "four_required": "pending"
     },
     "files": 22,
     "verified": false,
     "error": null,
-    "next": "Run four required checks on exact candidate head",
+    "next": "Wait for all four required checks on exact v4.1.7 candidate; production unchanged",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -371,7 +365,9 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Publish candidate and run required CI"
+      "next": "Wait for all four required checks on exact v4.1.7 candidate; production unchanged",
+      "head": "6819ffc872c6dd4048f28eff56213f70e2aef4a2",
+      "pr": 136
     }
   }
 }
