@@ -49,6 +49,7 @@ jobs:
           npm install --no-save --ignore-scripts --package-lock=false postgres@3.4.7
           python3 scripts/gi-ci-diagnostics.py -- node --test tests/acceptance/receipt_database.mjs
           python3 scripts/gi-ci-diagnostics.py -- node tests/acceptance/receipt_policy_database.mjs
+          python3 scripts/gi-ci-diagnostics.py -- node tests/acceptance/navigation_database.mjs
       - name: Publish bounded synthetic failure diagnostic
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4

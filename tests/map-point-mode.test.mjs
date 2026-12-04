@@ -30,12 +30,91 @@ test('map inspection preserves a draft until Points is explicitly enabled, then 
   assert.deepEqual(inspections.at(-1),[55.1,24.1]);
   handlers.get('mapPointMode:click')();ctx.choosePoint([55.2,24.2]);
   assert.deepEqual(points,[[55,24],[55.2,24.2]]);
-  assert.equal(el('incidentPointsDetails').open,true);
+  assert.equal(el('incidentPointsDetails').open,false,'point entry must not expand the coordinate list over forest information');
   handlers.get('mapPointMode:click')();ctx.choosePoint([55.3,24.3]);
   assert.deepEqual(points,[[55,24],[55.2,24.2]],'turning Points off restores inspection');
   assert.equal(ctx.inspectMode,true);
   ctx.inspectMode=false;ctx.choosePoint([55.4,24.4]);
   assert.equal(points.length,2,'a stale inspect flag alone must not grant editing mode');
+});
+
+test('standalone map borrows one panel and restores the existing incident draft',()=>{
+  const elements=new Map();
+  const el=id=>{
+    if(!elements.has(id))elements.set(id,{id,hidden:false,open:true,textContent:'',attributes:{},
+      setAttribute(k,v){this.attributes[k]=v;},append(node){node.parent=this;},insertBefore(node){node.parent=this;}});
+    return elements.get(id);
+  };
+  const panel=el('panel'),mapHome=el('home'),host=el('workspace'),input={value:'55.100, 24.100'},changes=[];
+  panel.parent=mapHome;
+  const ctx={el,panel,mapHome,input,map:el('map'),infoCard:{hidden:false},selected:[55.1,24.1],extras:[[55.2,24.2]],
+    center:[55.15,24.15],zoom:13,best:{point:[55.16,24.16],accuracy:12},multi:true,inspectMode:false,inspected:[55.17,24.17],workspace:null,
+    gpsStatus:{textContent:'Existing incident GPS'},status:{textContent:''},closeView(){},stop(){},cancelInfo(){},
+    render(){},setSheetCollapsed(){},closeMap(){panel.hidden=true;},setInspectMode(on){ctx.multi=!on;ctx.inspectMode=on;},
+    openMapAt(){panel.hidden=false;},fitSaved(){},format:p=>p.join(', '),
+    allPoints:()=>ctx.selected?[ctx.selected,...ctx.extras]:[],
+    updatePoints(){ctx.workspace?.onChange?.(ctx.allPoints().map(p=>[...p]));}};
+  vm.runInNewContext(code('  function getWorkspacePoints(', '  return {reset,')+
+    ';this.open=openWorkspace;this.close=closeWorkspace;this.points=getWorkspacePoints;',ctx);
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  assert.equal(ctx.open(host,{points:[[54.8,23.9]],onChange:p=>changes.push(plain(p))}),true);
+  assert.equal(panel.parent,host);
+  assert.equal(panel.hidden,false);
+  assert.equal(ctx.multi,false,'a fresh workspace begins in information mode');
+  assert.equal(el('incidentPointsDetails').open,false);
+  const snapshot=ctx.points();snapshot[0][0]=0;
+  assert.deepEqual(plain(ctx.points()),[[54.8,23.9]],'consumer changes cannot alter the map draft');
+  ctx.extras.push([54.9,24]);ctx.updatePoints();
+  assert.deepEqual(changes.at(-1),[[54.8,23.9],[54.9,24]]);
+  assert.deepEqual(plain(ctx.close()),[[54.8,23.9],[54.9,24]]);
+  assert.equal(panel.parent,mapHome);
+  assert.equal(panel.hidden,true);
+  assert.equal(input.value,'55.100, 24.100');
+  assert.deepEqual(plain(ctx.allPoints()),[[55.1,24.1],[55.2,24.2]]);
+  assert.equal(ctx.gpsStatus.textContent,'Existing incident GPS');
+  assert.equal(ctx.zoom,13);
+  assert.equal(ctx.multi,true);
+  assert.equal(ctx.inspectMode,false);
+  assert.deepEqual(plain(ctx.inspected),[55.17,24.17]);
+  assert.deepEqual(plain(ctx.points()),[]);
+  assert.deepEqual(plain(ctx.close()),[],'repeated cleanup does not erase the incident draft');
+});
+
+test('verified empty permit filters hide the warning card but failures and changed filters remain visible',()=>{
+  const elements=new Map();
+  const make=()=>({hidden:false,textContent:'',children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;}});
+  const el=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id);};
+  const ctx={el,document:{createElement:make},permitRows:[],permitFailed:false,permitFilter:'active',
+    permitMatches:(r,f)=>f==='all'||r.state===f,permitPreview:r=>r.id,permitFacts:r=>[['Nr.',r.id]],majorCut:()=>false};
+  vm.runInNewContext(code('  function paintPermits(', '  function describeStand(')+
+    ';this.paint=paintPermits;',ctx);
+  ctx.paint([]);assert.equal(el('forestPermitDetails').hidden,true);
+  ctx.paint([],true);assert.equal(el('forestPermitDetails').hidden,false);
+  assert.match(el('forestPermitList').textContent,/Nepavyko patikrinti/);
+  ctx.paint([{id:'Old permit',state:'expired'}]);assert.equal(el('forestPermitDetails').hidden,true);
+  ctx.permitFilter='all';ctx.paint(ctx.permitRows);
+  assert.equal(el('forestPermitDetails').hidden,false);
+  assert.equal(el('forestPermitList').children.length,1);
+  ctx.paint([]);assert.equal(el('forestPermitDetails').hidden,true,'moving to a verified empty point clears the prior card');
+});
+
+test('protection results hide a verified empty card and preserve failed-source status',()=>{
+  const elements=new Map();
+  const make=()=>({hidden:false,textContent:'',children:[],append(...nodes){this.children.push(...nodes);},replaceChildren(...nodes){this.children=nodes;}});
+  const el=id=>{if(!elements.has(id))elements.set(id,make());return elements.get(id);};
+  const ctx={el,document:{createElement:make},setInfo:(id,value)=>{el(id).textContent=value;},protectionText:(_kind,row)=>row.label||''};
+  vm.runInNewContext(code('  function paintProtection(', '  async function loadProtection(')+';this.paint=paintProtection;',ctx);
+  const def={kind:'stvk_habitat',label:'STVK buveinė'};
+  ctx.paint([[def,{status:'fulfilled',value:[{}]}]]);
+  assert.equal(el('forestProtectionDetails').hidden,true,'a metadata-only WMS feature must not create an empty finding');
+  ctx.paint([[def,{status:'rejected',reason:'Network error'}]]);
+  assert.equal(el('forestProtectionDetails').hidden,false);
+  assert.match(el('forestProtectionStatus').textContent,/Nepavyko patikrinti: STVK buveinė/);
+  ctx.paint([[def,{status:'fulfilled',value:[{label:'Registruota buveinė'}]}]]);
+  assert.equal(el('forestProtectionList').children.length,1);
+  ctx.paint([[def,{status:'fulfilled',value:[]}]]);
+  assert.equal(el('forestProtectionDetails').hidden,true);
+  assert.equal(el('forestProtectionList').children.length,0);
 });
 
 test('provider legends select exact layers and accept bounded PNG symbols only',()=>{

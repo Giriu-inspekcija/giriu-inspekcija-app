@@ -1704,7 +1704,7 @@ with (sync_playwright() if __name__=='__main__' else nullcontext()) as p:
         receipt.click()
         page.wait_for_function("typeof window.releaseReceipt==='function'")
         list_project.select_option('00000000-0000-4000-8000-000000000002')
-        expenses.get_by_text('Nėra prieinamų išlaidų.',exact=True).wait_for()
+        expenses.get_by_text('Nepatvirtintų išlaidų pagal pasirinktus filtrus nėra. Patvirtintas rasite pasirinkę „Patvirtintos“.',exact=True).wait_for()
         page.evaluate("async () => { releaseReceipt(); await new Promise(resolve=>setTimeout(resolve,0)); }")
         assert pending.count()==0 and receipt.count()==0 and not downloads
         list_project.select_option(project_id)

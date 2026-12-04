@@ -42,7 +42,7 @@ const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
 const row=(n,overrides={})=>({id:uuid(n),project_id:first,author_id:'other',purpose:'Synthetic expense '+n,
   amount_eur_cents:599,submitted_at:'2026-12-01T10:00:00Z',state:'submitted',receipt_filename:'synthetic.png',...overrides});
 
-async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,invoke,storage,uid='reviewer'}={}){
+async function harness({rows=[],projects=[{project_id:first,label:'Synthetic project',can_review:true}],rpc:custom,invoke,storage,uid='reviewer',people=[],onExpensesChanged=()=>{}}={}){
   const root=new Element('main');root._connected=true;
   const calls=[];let currentUser=uid;
   class FixedDate extends Date {constructor(...args){super(...(args.length?args:['2026-12-02T15:00:00Z']));}}
@@ -61,7 +61,7 @@ async function harness({rows=[],projects=[{project_id:first,label:'Synthetic pro
   const context={window:{},document:{createElement:tag=>new Element(tag),createTextNode:text=>{const el=new Element('#text');el.textContent=text;return el;}},
     Date:FixedDate,Intl,crypto:webcrypto,queueMicrotask,Event,Uint8Array,Blob,File,URL,btoa,atob,setTimeout,TextDecoder,TextEncoder};
   runInNewContext(source,context);
-  const ui=context.window.giRealCases({client,user:()=>({id:currentUser}),isStaff:()=>true,volunteers:()=>[],root});
+  const ui=context.window.giRealCases({client,user:()=>({id:currentUser}),isStaff:()=>true,volunteers:()=>people,onExpensesChanged,root});
   await ui.open();await settle();
   return {root,ui,calls,setUser:id=>{currentUser=id;}};
 }
@@ -95,15 +95,17 @@ test('submission date filtering uses Lithuania midnight, Monday week and inclusi
 });
 
 test('filtered UUID pages continue past empty matches and disclose bounded incomplete coverage',async()=>{
-  const rows=Array.from({length:180},(_,i)=>row(i+1,{submitted_at:i===160?'2026-12-02T12:00:00Z':'2026-11-20T12:00:00Z'}));
+  const rows=Array.from({length:400},(_,i)=>row(i+1,{submitted_at:i===360?'2026-12-02T12:00:00Z':'2026-11-20T12:00:00Z'}));
   const h=await harness({rows});
-  assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,1);
+  assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,5);
   change(field(h.root,'Pateikimo laikotarpis'),'month');await settle();
-  assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,6);
+  assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,10);
   assert.equal(byClass(h.root,'expense-item').filter(x=>!x.hidden).length,0);
   assert.match(h.root.textContent,/Sąrašas dar ne visas/);
   button(h.root,'Ieškoti daugiau šiuo laikotarpiu').click();await settle();
   assert.equal(byClass(h.root,'expense-item').filter(x=>!x.hidden).length,1);
+  assert.match(h.root.textContent,/Sąrašas dar ne visas/);
+  button(h.root,'Ieškoti daugiau šiuo laikotarpiu').click();await settle();
   assert.match(h.root.textContent,/Rodoma išlaidų: 1\./);
   assert.equal(button(h.root,'Ieškoti daugiau šiuo laikotarpiu').hidden,true);
 });
@@ -122,8 +124,9 @@ test('late expense responses after a project or user switch never render',async(
 test('repeated server cursor stops the batch and does not create duplicate cards',async()=>{
   const repeated=Array.from({length:25},(_,i)=>row(i+1));
   const h=await harness({rpc:(name)=>name==='gi_real_project_expenses'?{data:repeated,error:null}:undefined});
-  change(field(h.root,'Pateikimo laikotarpis'),'month');await settle();
   assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,2);
+  change(field(h.root,'Pateikimo laikotarpis'),'month');await settle();
+  assert.equal(h.calls.filter(([n])=>n==='gi_real_project_expenses').length,3);
   assert.equal(byClass(h.root,'expense-item').length,25);
   assert.match(h.root.textContent,/Nepavyko įkelti viso sąrašo/);
 });
@@ -394,4 +397,52 @@ test('fuel receipt review accepts an absent optional litre value',async()=>{
   button(h.root,'Patvirtinti kvito duomenis').parentElement.dispatchEvent({type:'submit',preventDefault(){}});await settle();
   assert.equal(decisions.length,1);assert.equal(decisions[0].p_litres,null);
   assert.equal(decisions[0].p_cents,599);assert.equal(decisions[0].p_date,'2026-12-01');
+});
+
+
+test('approval and volunteer filters include inbox and posted expenses without hiding pending entries',async()=>{
+  const alpha=uuid(90),beta=uuid(91);
+  const pendingInbox={id:uuid(72),author_id:beta,submitter_name:'Synthetic beta',purpose:'Pending inbox',state:'review',
+    own_submission:false,can_confirm:false,approved:false,approval_state:'pending',submitted_at:'2026-12-01T09:00:00Z'};
+  const approvedInbox={...pendingInbox,id:uuid(73),author_id:alpha,submitter_name:'Synthetic alpha',purpose:'Approved inbox',approved:true,approval_state:'approved'};
+  const h=await harness({projects:[{...inboxProjects[0],can_submit:false}],rows:[
+    row(1,{author_id:alpha,submitter_name:'Synthetic alpha',purpose:'Pending alpha'}),
+    row(2,{author_id:beta,submitter_name:'Synthetic beta',purpose:'Approved beta',state:'accepted',submitted_at:'2026-12-02T12:00:00Z'}),
+    row(3,{author_id:alpha,submitter_name:'Synthetic alpha',purpose:'Rejected alpha',state:'declined'})
+  ],rpc:(name,args)=>name==='gi_receipt_inbox_list'?{data:[approvedInbox,pendingInbox],error:null}:inboxRpc(name,args)});
+  const visible=()=>byClass(h.root,'expense-item').filter(x=>!x.hidden).map(x=>x.children[0].textContent);
+  const approval=field(h.root,'Išlaidų būsena'),person=field(h.root,'Savanoris');
+  assert.equal(approval.value,'pending');assert.equal(person.parentElement.hidden,false);
+  assert.deepEqual(visible().map(x=>x.startsWith('Pending')), [true,true]);
+  assert.equal(visible().length,2);
+  assert.doesNotMatch(h.root.textContent,/Projekto išlaidos\. Sprendimas neatlieka mokėjimo/);
+  change(person,beta);assert.equal(visible().length,1);assert.match(visible()[0],/Pending inbox/);
+  change(approval,'accepted');assert.equal(visible().length,1);assert.match(visible()[0],/Approved beta/);
+  change(person,alpha);assert.equal(visible().length,1);assert.match(visible()[0],/Approved inbox/);
+  change(approval,'declined');assert.equal(visible().length,1);assert.match(visible()[0],/Rejected alpha/);
+  change(approval,'all');change(person,'');
+  assert.equal(visible().length,5);assert.ok(visible()[0].startsWith('Pending'));assert.ok(visible()[1].startsWith('Pending'));
+  change(person,alpha);button(h.root,'Atnaujinti sąrašą').click();await settle();
+  assert.equal(field(h.root,'Savanoris').value,alpha);assert.equal(visible().length,3);
+});
+
+test('a confirmed decision leaves the pending list and notifies navigation exactly once',async()=>{
+  let changed=0;
+  const h=await harness({rows:[row(1)],onExpensesChanged:()=>{changed++;},rpc:(name)=>
+    name==='gi_real_review_expense'?{data:true,error:null}:undefined});
+  const item=byClass(h.root,'expense-item')[0];
+  change(field(item,'Sprendimas'),'accepted');edit(field(item,'Peržiūros pastaba'),'Synthetic approval');
+  button(item,'Įrašyti sprendimą').parentElement.dispatchEvent({type:'submit',preventDefault(){}});await settle();
+  assert.equal(item.hidden,true);assert.equal(changed,1);
+  change(field(h.root,'Išlaidų būsena'),'accepted');assert.equal(item.hidden,false);
+  assert.match(item.children[0].textContent,/Priimta/);assert.equal(button(item,'Įrašyti sprendimą'),undefined);
+});
+
+test('ordinary submitters cannot filter other volunteers or reveal their expenses',async()=>{
+  const h=await harness({uid:'submitter',projects:[{project_id:first,label:'Synthetic',can_submit:true,can_review:false}],
+    rows:[row(1,{author_id:'submitter',state:'accepted'}),row(2,{author_id:'other'})]});
+  const history=byClass(h.root,'expense-review')[0];history.open=true;history.dispatchEvent({type:'toggle'});await settle();
+  const person=field(h.root,'Savanoris');assert.equal(person.disabled,true);assert.equal(person.parentElement.hidden,true);
+  assert.equal(byClass(h.root,'expense-item').length,1);assert.equal(byClass(h.root,'expense-item')[0].hidden,true);
+  change(field(h.root,'Išlaidų būsena'),'accepted');assert.equal(byClass(h.root,'expense-item')[0].hidden,false);
 });

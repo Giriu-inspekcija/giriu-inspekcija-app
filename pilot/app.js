@@ -223,9 +223,12 @@
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
     categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
+  const navigation=window.giWorkspaceNavigation({client,root:$('workspaceNav'),user:()=>currentUser,
+    role:()=>profile?.role,isApproved:approved});
+  let mapWorkspacePoints=[],mapTaskRequest=null;
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
-    ?window.giRealCases({client,apiUrl:URL,publishableKey:KEY,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),pickMap:(points,done)=>incidentLocation.openPicker(points,done),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>{
+    ?window.giRealCases({client,apiUrl:URL,publishableKey:KEY,user:()=>currentUser,isStaff:staff,volunteers:()=>members.filter(p=>p.role==='volunteer'&&memberAssignable(p.id)),root:$('realCasesSection'),onExpensesChanged:()=>navigation.refresh(),pickMap:(points,done)=>incidentLocation.openPicker(points,done),showMap:(points,title)=>incidentLocation.openView(points,title),closeMap:()=>{
       // Case-panel cleanup must not dismiss a viewer owned by the open thread.
       if(!incidentLocation.isThreadView())incidentLocation.closeView();
     }})
@@ -268,6 +271,7 @@
     ?'<button type="button" class="outline feedback-image-open" data-feedback-image="'+escapeHTML(path)+'">Rodyti paveikslėlį</button>':'';
   function showLoggedOut() {
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
+    navigation.clear();resetMapWorkspace();
     teamHours.clear();
     feedbackSubmitEpoch++;
     clearFeedbackImage();feedbackAttachmentAvailable=false;feedbackAttachmentOwner=null;
@@ -326,6 +330,7 @@
     if(currentUser?.id!==actor)return false;
     if(state?.error || !['active','suspended','sign_in_required'].includes(state?.data)){
       $('workspace').hidden=true;
+      navigation.clear();closeMapWorkspace();
       savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
       thread.clear();
       teamHours.clear();
@@ -449,6 +454,7 @@
       if(!await checkAccessState())return false;
       await fetchProfile();
       if(currentUser?.id!==actor)return false;
+      if(previousRole!==profile?.role){navigation.clear();closeMapWorkspace();}
       accessVerified=true;
       if(!staff()){teamHours.clear();clearFeedbackImage();}
       if(!approved())feedbackSubmitEpoch++;
@@ -467,7 +473,9 @@
       $('realCasesNav').hidden=!(await realCases.gate());
       if(currentUser?.id!==actor)return false;
       const moduleLabel=realCases.navigationLabel?.()||'Išlaidos';
-      $('realCasesNav').textContent=moduleLabel;$('realCasesSection').setAttribute('aria-label',moduleLabel);panelTitles.realCases=moduleLabel;
+      $('realCasesNav').querySelector('[data-nav-label]').textContent=moduleLabel;
+      $('realCasesNav').setAttribute('aria-label',moduleLabel);
+      $('realCasesSection').setAttribute('aria-label',moduleLabel);panelTitles.realCases=moduleLabel;
       if($('realCasesNav').hidden)realCases.clear();
       if(pendingReceiptLink && approved() && !$('realCasesNav').hidden){
         pendingReceiptLink=false;
@@ -478,7 +486,7 @@
         const candidate=await client.rpc('gi_is_bootstrap_candidate');
         if(!candidate.error && candidate.data===true && regState==='active') $('activateMaster').hidden=false;
       }
-      if(!approved()){$('workspace').hidden=true;thread.clear();}
+      if(!approved()){$('workspace').hidden=true;thread.clear();navigation.clear();resetMapWorkspace();}
       $('staffPanel').hidden = !staff();
       $('ownAdminProjectField').hidden=!admin();
       if(!admin())$('timeProject').value='';
@@ -490,6 +498,7 @@
       $('memberSearchPanel').hidden = !staff();
 
       if(!approved()) return true;
+      void navigation.refresh();
       const pageArgs={
         p_before_created_at:appendTasks && taskCursor ? taskCursor.created_at : null,
         p_before_id:appendTasks && taskCursor ? taskCursor.id : null,
@@ -612,6 +621,7 @@
       renderDocuments();
       renderNewTaskAssignees();
       renderIncidentDestination();
+      renderMapTaskForm();
       renderAiProposals();
       renderTasks();
       renderWorkLogs();
@@ -621,6 +631,7 @@
       teamHours.invalidate();
       if(activePanel==='time')void teamHours.open();
       $('workspace').hidden=false;
+      if(activePanel==='map')openMapWorkspace();
       restoreWorkspaceUi(uiState);thread.restore();
       if(activePanel==='realCases')await realCases.refresh();
       if(!$('workspaceRetry').hidden)notice('');
@@ -630,6 +641,7 @@
       if(expiredSession(error)){endExpiredSession();return false;}
       if(!accessVerified||profile?.role!==previousRole||!approved()){
         $('workspace').hidden=true;
+        navigation.clear();closeMapWorkspace();
         savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
         thread.clear();teamHours.clear();clearFeedbackImage();
       }
@@ -638,20 +650,21 @@
     } finally {loading=false;finish();}
   }
 
-  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',realCases:'Išlaidos',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
+  const panelTitles={tasks:'Darbai',time:'Valandos',incidents:'Įvykiai',map:'Žemėlapis',realCases:'Išlaidos',documents:'Dokumentai',team:'Komanda',feedback:'Pastabos'};
   let feedbackOrigin='feedback', feedbackVisibleCount=4, feedbackShowResolved=false, feedbackQuickOrigin='tasks';
   function openPanel(name) {
-    if(!['tasks','time','incidents','realCases','documents','team','feedback'].includes(name))name='tasks';
+    if(!Object.hasOwn(panelTitles,name))name='tasks';
     if(name==='realCases'&&$('realCasesNav').hidden)name='tasks';
     if(activePanel==='realCases'&&name!=='realCases')realCases.clear();
     if(name==='documents'&&!canWriteDocuments())name='tasks';
     if(name==='team'&&!staff())name='tasks';
+    if(activePanel==='map'&&name!=='map')closeMapWorkspace();
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
     activePanel=name;
     if(name==='time'&&!loading)void teamHours.open();
     $('quickFeedback').hidden=!approved();
-    for(const panel of ['tasks','time','incidents','realCases','documents','team','feedback']){
+    for(const panel of Object.keys(panelTitles)){
       $(panel+'Section').hidden=panel!==name;
       const button=document.querySelector('[data-nav="'+panel+'"]');
       if(button) {
@@ -659,7 +672,81 @@
         else button.removeAttribute('aria-current');
       }
     }
+    if(name==='map')openMapWorkspace();
   }
+  function renderMapTaskForm(){
+    $('mapTaskPanel').hidden=!staff();
+    if(!staff()){$('mapTaskResult').replaceChildren();mapTaskRequest=null;}
+    const select=$('mapTaskAssignee'),previous=select.value;
+    select.innerHTML=incidentPeopleOptions();
+    if([...select.options].some(option=>option.value===previous))select.value=previous;
+    const assigned=$('mapTaskDestination').value==='assigned';
+    $('mapTaskAssigneeWrap').hidden=!assigned;select.required=assigned;
+    $('mapTaskSubmit').disabled=!staff()||!mapWorkspacePoints.length||mutationInFlight;
+    $('mapWorkspaceSummary').textContent=mapWorkspacePoints.length
+      ?'Pažymėta apžiūros vietų: '+mapWorkspacePoints.length+'.'
+      :'Palieskite vietą informacijai. Apžiūros vietas pažymėkite įjungę „Taškai“.';
+  }
+  function openMapWorkspace(){
+    if($('workspace').hidden||!approved()||incidentLocation.isThreadView())return;
+    incidentLocation.openWorkspace($('mapWorkspaceHost'),{
+      points:mapWorkspacePoints,
+      onChange(points){mapWorkspacePoints=points;renderMapTaskForm();},
+      onDone:staff()?(points)=>{
+        mapWorkspacePoints=points;renderMapTaskForm();
+        if(!points.length){toast('Įjunkite „Taškai“ ir pažymėkite bent vieną apžiūros vietą.',true);return;}
+        $('mapWorkspaceHost').classList.add('map-planning');
+        $('mapTaskPanel').open=true;
+        $('mapTaskPanel').scrollIntoView({behavior:'smooth',block:'start'});
+      }:undefined
+    });
+    renderMapTaskForm();
+  }
+  function closeMapWorkspace(){
+    if($('mapWorkspaceHost').contains($('incidentMapPanel')))
+      mapWorkspacePoints=incidentLocation.closeWorkspace();
+  }
+  function resetMapWorkspace(){
+    closeMapWorkspace();mapWorkspacePoints=[];mapTaskRequest=null;
+    $('mapTaskForm').reset();$('mapTaskPanel').open=false;
+    $('mapTaskResult').replaceChildren();$('mapWorkspaceHost').classList.remove('map-planning');
+    $('mapWorkspaceHost').inert=false;
+  }
+  $('mapTaskDestination').addEventListener('change',renderMapTaskForm);
+  $('savedMapDialog').addEventListener('close',()=>{
+    if(activePanel==='map'&&currentUser&&approved())openMapWorkspace();
+  });
+  $('mapTaskForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!staff()||mutationInFlight||!mapWorkspacePoints.length)return;
+    const destination=$('mapTaskDestination').value,volunteer=$('mapTaskAssignee').value;
+    if(!['pool','assigned','proposed'].includes(destination))return;
+    if(destination==='assigned'&&(!memberAssignable(volunteer)||memberEmails[volunteer]?.verified!==true))
+      return toast('Pasirinkite patvirtintą savanorį.',true);
+    if(!mapTaskRequest)mapTaskRequest=crypto.randomUUID();
+    const actor=currentUser.id,form=event.currentTarget;
+    const payload={p_request:mapTaskRequest,p_title:$('mapTaskTitle').value.trim(),
+      p_details:$('mapTaskDetails').value.trim(),p_destination:destination,
+      p_volunteer:destination==='assigned'?volunteer:null,p_points:mapWorkspacePoints.map(p=>[...p])};
+    const controls=[...form.elements].filter(control=>!control.disabled);
+    controls.forEach(control=>control.disabled=true);$('mapWorkspaceHost').inert=true;
+    try{
+      await run(async()=>{
+        const result=await client.rpc('gi_create_map_task',payload);
+        if(result.error)return result;
+        if(currentUser?.id===actor){
+          resetMapWorkspace();
+          $('mapTaskResult').innerHTML='Apžiūros užduotis sukurta. '+thread.link('task',result.data.task_id,'Atverti užduotį');
+          if(activePanel==='map')openMapWorkspace();
+        }
+        return result;
+      },destination==='assigned'?'Apžiūros užduotis sukurta ir paskirta savanoriui.'
+        :destination==='pool'?'Apžiūros užduotis sukurta bendrame fonde.':'Apžiūros užduoties pasiūlymas išsaugotas.');
+    }finally{
+      controls.forEach(control=>control.disabled=false);$('mapWorkspaceHost').inert=false;
+      if(currentUser?.id===actor)renderMapTaskForm();
+    }
+  });
   $('workspaceNav').addEventListener('click',event=>{
     const button=event.target.closest('[data-nav]');
     if(!button)return;

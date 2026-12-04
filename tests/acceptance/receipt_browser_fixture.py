@@ -175,6 +175,9 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     open_as(review_token,review_id)
     open_expense_history(page)
     card=page.locator('details.expense-item').filter(has_text='Synthetic inspection')
+    card.locator(':scope > summary').wait_for()
+    assert page.get_by_label('Išlaidų būsena',exact=True).input_value()=='pending'
+    page.get_by_label('Savanoris',exact=True).select_option(submit_id)
     card.locator(':scope > summary').click()
     with page.expect_download() as downloaded:
         card.get_by_role('button',name='Atsisiųsti kvitą peržiūrai').click()
@@ -214,6 +217,21 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     assert sql(f"SELECT decision='accepted' AND reviewer_id=author_id AND auto_approved "
                f"FROM private.gi_real_expenses WHERE project_id='{project}' AND id='{own_id}'")=='t'
     print('PASS director receipt approved on submission and posted automatically without another reviewer')
+    open_expense_history(page)
+    status_filter=page.get_by_label('Išlaidų būsena',exact=True)
+    assert status_filter.input_value()=='pending'
+    status_filter.select_option('accepted')
+    own_card=page.locator('details.expense-item').filter(has_text='Synthetic director automatic')
+    own_card.locator(':scope > summary').wait_for()
+    page.get_by_label('Savanoris',exact=True).select_option(review_id)
+    assert own_card.is_visible()
+    status_filter.select_option('pending')
+    assert not own_card.is_visible()
+    status_filter.select_option('accepted')
+    page.get_by_label('Savanoris',exact=True).select_option(submit_id)
+    assert not own_card.is_visible()
+    assert page.locator('details.expense-item').filter(has_text='Synthetic inspection').is_visible()
+    print('PASS pending-first expense view; approved entries require selection; author filter uses real authenticated IDs')
 
     fill('director-repair','fuel','Synthetic director repair','Synthetic route')
     repair_id=submit(approved=True)

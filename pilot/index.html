@@ -473,10 +473,27 @@ body.map-lock{overflow:hidden}
 .feedback-image-dialog .thread-top{align-items:flex-start}.feedback-image-dialog h2{margin:0}
 .feedback-image-dialog button{min-height:44px}.feedback-image-open{min-height:44px;margin:4px 0;font-size:.875rem}
 @media(max-width:540px){.team-hours-filters .field{order:-1;flex-basis:100%}.team-hours-filters button{flex:1 1 auto;padding-inline:8px}.team-hours-person>summary{gap:4px 8px}.team-hours-name{flex-basis:calc(100% - 25px)}.team-hours-person-total{order:2;flex-basis:100%}.team-hours-person>summary::after{order:1}.expense-item-purpose{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}.expense-item-heading{align-items:flex-start}.feedback-image-dialog{padding:14px}}
+
+/* Pending work is visible without opening or filtering each section. */
+.workspace-nav button{position:relative}
+.workspace-nav button:has(.nav-badge:not([hidden])){padding-right:22px}
+.nav-badge{position:absolute;top:3px;right:3px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;box-sizing:border-box;border-radius:20px;background:#b42325;color:#fff;font-size:10px;font-weight:800;line-height:1;box-shadow:0 0 0 2px #fff}
+.nav-badge[hidden]{display:none}
+#staffTimePanel{margin:0 0 16px}
+#mapSection>h2{font-size:1.15rem;margin:4px 0 10px}
+#mapWorkspaceHost #incidentMapPanel:not(.map-fullscreen) #incidentMap{height:min(58dvh,520px);max-height:none;min-height:260px}
+#mapWorkspaceHost.map-planning #incidentMapPanel:not(.map-fullscreen) #incidentMap{height:220px;min-height:220px}
+#mapTaskPanel>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#mapTaskResult:empty{display:none}
+.map-task-result{padding:10px 12px;border:1px solid #bdd6c1;border-radius:10px;background:#eef7ef}
+.map-task-result a{font-weight:700}
+.expense-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
+.expense-filters>.field{min-width:0;margin:0}
+.expense-date-range{grid-column:1/-1}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.6</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.1.7</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -569,13 +586,14 @@ body.map-lock{overflow:hidden}
  <div id="pendingView" class="card" hidden><h2 id="pendingHeading">Laukiama koordinatoriaus patvirtinimo</h2><p id="pendingDescription">Paskyra aktyvi. Kai koordinatorius patvirtins jūsų dalyvavimą, čia matysite jums priskirtas užduotis.</p><div class="actions"><button id="pendingRefresh" class="outline">Patikrinti būseną</button><button id="withdrawRegistration" class="outline" type="button">Atšaukti savo registraciją</button><button id="activateMaster" type="button" hidden>Aktyvuoti pagrindinio administratoriaus teises</button></div></div>
  <div id="workspace" hidden>
   <nav id="workspaceNav" class="workspace-nav" aria-label="Darbo vietos skiltys">
-    <button type="button" data-nav="tasks" aria-current="page">Darbai</button>
-    <button type="button" data-nav="time">Valandos</button>
-    <button type="button" data-nav="incidents">Įvykiai</button>
-    <button type="button" data-nav="realCases" id="realCasesNav" hidden>Išlaidos</button>
-    <button type="button" data-nav="documents" id="documentsNav" hidden>Dokumentai</button>
-    <button type="button" data-nav="team" id="teamNav" hidden>Komanda</button>
-    <button type="button" data-nav="feedback">Pastabos</button>
+    <button type="button" data-nav="tasks" aria-current="page" aria-label="Darbai" aria-describedby="navDescriptionTasks"><span data-nav-label>Darbai</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionTasks"></span></button>
+    <button type="button" data-nav="time" aria-label="Valandos" aria-describedby="navDescriptionTime"><span data-nav-label>Valandos</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionTime"></span></button>
+    <button type="button" data-nav="incidents" aria-label="Įvykiai" aria-describedby="navDescriptionIncidents"><span data-nav-label>Įvykiai</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionIncidents"></span></button>
+    <button type="button" data-nav="map" aria-label="Žemėlapis"><span data-nav-label>Žemėlapis</span></button>
+    <button type="button" data-nav="realCases" id="realCasesNav" aria-label="Išlaidos" aria-describedby="navDescriptionExpenses" hidden><span data-nav-label>Išlaidos</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionExpenses"></span></button>
+    <button type="button" data-nav="documents" id="documentsNav" aria-label="Dokumentai" aria-describedby="navDescriptionDocuments" hidden><span data-nav-label>Dokumentai</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionDocuments"></span></button>
+    <button type="button" data-nav="team" id="teamNav" aria-label="Komanda" aria-describedby="navDescriptionTeam" hidden><span data-nav-label>Komanda</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionTeam"></span></button>
+    <button type="button" data-nav="feedback" aria-label="Pastabos" aria-describedby="navDescriptionFeedback"><span data-nav-label>Pastabos</span><span class="nav-badge" data-nav-count hidden aria-hidden="true"></span><span class="visually-hidden" data-nav-description id="navDescriptionFeedback"></span></button>
   </nav>
   <section id="tasksSection" class="workspace-section">
   <div class="row"><h2 id="tasksHeading">Mano užduotys</h2><button id="refresh" class="outline" aria-label="Atnaujinti" title="Atnaujinti">↻</button></div>
@@ -632,6 +650,18 @@ body.map-lock{overflow:hidden}
   <div class="actions"><button type="button" id="taskLoadMore" class="outline" hidden>Rodyti dar 50 užduočių</button><span id="taskPageInfo" class="small"></span></div>
   </section>
   <section id="timeSection" class="workspace-section" hidden>
+    <details id="staffTimePanel" class="review-panel" open hidden><summary><b>Koordinatoriaus peržiūra · <span id="reviewCount" class="tag"></span> laiko įrašų</b></summary>
+      <div id="staffTimeLogs"></div>
+      <details><summary><b>Patvirtintų valandų ataskaita</b></summary>
+        <form id="timeReportForm">
+          <div class="grid"><label class="field">Nuo <input id="timeReportFrom" type="date" required></label>
+            <label class="field">Iki <input id="timeReportTo" type="date" required></label></div>
+          <label class="field">Veiklos<select id="timeReportScope"><option value="all">Visos</option><option value="general">Bendra savanorystė</option><option value="project">Konkretaus projekto</option></select></label>
+          <label class="field" id="timeReportProjectField" hidden>Projekto kodas ar pavadinimo dalis<input id="timeReportProject" maxlength="120" placeholder="Pvz., ALF 0025"></label>
+          <p class="small">Tik patvirtinti įrašai pasirinktomis darbo datomis. CSV yra vidinė suvestinė, ne automatiškai užpildyta projekto ataskaita. Prieš pateikiant finansuotojui sutikrinkite veiklos kodus, įrodymus ir tinkamumą.</p>
+          <button type="submit" id="timeReportDownload">Atsisiųsti CSV</button>
+        </form>
+      </details></details>
     <div class="row time-header"><h2>Mano valandos</h2><button type="button" id="addHoursQuick">＋ Pridėti laiką</button></div>
     <div id="myTimeSummary" class="card"></div>
     <details class="card" id="timeEntryPanel"><summary><b>Įrašyti darbo laiką</b></summary><form id="manualTimeForm">
@@ -662,18 +692,7 @@ body.map-lock{overflow:hidden}
     <details class="card" id="timeHistoryPanel"><summary><b>Mano ankstesni laiko įrašai</b></summary>
       <div id="workLogsList"></div></details>
     <section id="teamHoursPanel" class="card" aria-label="Savanorių savaitės valandos" hidden></section>
-    <details id="staffTimePanel" class="review-panel" hidden><summary><b>Koordinatoriaus peržiūra · <span id="reviewCount" class="tag"></span> laiko įrašų</b></summary>
-      <div id="staffTimeLogs"></div>
-      <details><summary><b>Patvirtintų valandų ataskaita</b></summary>
-        <form id="timeReportForm">
-          <div class="grid"><label class="field">Nuo <input id="timeReportFrom" type="date" required></label>
-            <label class="field">Iki <input id="timeReportTo" type="date" required></label></div>
-          <label class="field">Veiklos<select id="timeReportScope"><option value="all">Visos</option><option value="general">Bendra savanorystė</option><option value="project">Konkretaus projekto</option></select></label>
-          <label class="field" id="timeReportProjectField" hidden>Projekto kodas ar pavadinimo dalis<input id="timeReportProject" maxlength="120" placeholder="Pvz., ALF 0025"></label>
-          <p class="small">Tik patvirtinti įrašai pasirinktomis darbo datomis. CSV yra vidinė suvestinė, ne automatiškai užpildyta projekto ataskaita. Prieš pateikiant finansuotojui sutikrinkite veiklos kodus, įrodymus ir tinkamumą.</p>
-          <button type="submit" id="timeReportDownload">Atsisiųsti CSV</button>
-        </form>
-      </details></details>
+
 
   </section>
   <section id="incidentsSection" class="workspace-section" hidden>
@@ -721,7 +740,6 @@ body.map-lock{overflow:hidden}
             <label><input id="layer-old180" type="checkbox"><span class="map-legend-dot map-legend-ancient"></span> 180+ m.</label>
           </div>
           <div class="map-sheet">
-          <div id="mapPointsHost"></div>
           <label id="mapPeriodWrap" hidden>Ortofoto laikotarpis <select id="mapOrthoPeriod"><option value="recent">Aktualiausia</option><option value="2024-2026">2024–2026 m.</option><option value="2021-2023">2021–2023 m.</option><option value="2018-2020">2018–2020 m.</option><option value="2015-2017">2015–2017 m.</option><option value="2012-2013">2012–2013 m.</option><option value="2009-2010">2009–2010 m.</option><option value="2005-2006">2005–2006 m.</option><option value="1995-1999">1995–1999 m.</option></select></label>
           <div id="mapLayerMenu" hidden>
             <p class="small">120+ apima 180+. <span style="color:#c81e1e">●</span> Plyni / atvejiniai · <span style="color:#b86a15">●</span> kiti kirtimai.</p>
@@ -752,6 +770,7 @@ body.map-lock{overflow:hidden}
           <p id="incidentMapStatus" role="status" class="small"></p>
           <p id="mapInspectHint" hidden>Palieskite vietą informacijai. Įvykio vietas žymėkite įjungę „Taškai“.</p>
           <div id="forestInfoInside"></div>
+          <div id="mapPointsHost"></div>
           
           </div></div></div>
         </div>
@@ -812,6 +831,22 @@ body.map-lock{overflow:hidden}
       <p role="status" id="incidentProgress" class="small"></p>
     </form>
     </details><h3>Pranešimų sąrašas</h3><div id="incidentsList"></div>
+  </section>
+  <section id="mapSection" class="workspace-section" hidden aria-label="Žemėlapis">
+    <h2>Miškų žemėlapis</h2>
+    <div id="mapWorkspaceHost"></div>
+    <p id="mapWorkspaceSummary" class="small" role="status">Palieskite vietą informacijai. Apžiūros vietas pažymėkite įjungę „Taškai“.</p>
+    <details id="mapTaskPanel" class="card" hidden>
+      <summary><b>Sukurti apžiūros užduotį</b></summary>
+      <form id="mapTaskForm">
+        <label class="field">Užduoties pavadinimas<input id="mapTaskTitle" value="Apžiūrėti mišką" required minlength="3" maxlength="140"></label>
+        <label class="field">Ką reikia apžiūrėti? (nebūtina)<textarea id="mapTaskDetails" maxlength="6000" placeholder="Trumpai aprašykite, ką patikrinti pažymėtose vietose"></textarea></label>
+        <label class="field">Kur išsiųsti užduotį?<select id="mapTaskDestination"><option value="pool">Į bendrą užduočių fondą</option><option value="assigned">Paskirti savanoriui</option><option value="proposed">Išsaugoti pasiūlymą</option></select></label>
+        <label class="field" id="mapTaskAssigneeWrap" hidden>Kam paskirti?<select id="mapTaskAssignee"><option value="">Pasirinkite savanorį</option></select></label>
+        <button type="submit" id="mapTaskSubmit">Sukurti apžiūros užduotį</button>
+      </form>
+    </details>
+    <p id="mapTaskResult" class="map-task-result" role="status"></p>
   </section>
   <section id="realCasesSection" class="workspace-section" hidden aria-label="Išlaidos"></section>
   <section id="documentsSection" class="workspace-section" hidden>
@@ -911,6 +946,7 @@ body.map-lock{overflow:hidden}
 <script defer src="./incident-location.js"></script>
 <script defer src="./scoped-cases.js"></script>
 <script defer src="./team-hours.js"></script>
+<script defer src="./workspace-navigation.js"></script>
 <script defer src="./feedback-attachments.js"></script>
 <script defer src="./app.js"></script>
 <script>

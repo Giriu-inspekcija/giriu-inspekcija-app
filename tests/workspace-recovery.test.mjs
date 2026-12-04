@@ -13,11 +13,13 @@ const refresh=section('  async function refreshWorkspace','  const panelTitles='
 function harness(responses,{online=true}={}){
   const elements=new Map(),events=[];
   const $=id=>{
-    if(!elements.has(id))elements.set(id,{hidden:false,setAttribute(){}});
+    if(!elements.has(id))elements.set(id,{hidden:false,setAttribute(){},querySelector(){return {textContent:''};}});
     return elements.get(id);
   };
   let requests=0;
   const context={$,navigator:{onLine:online},currentUser:{id:'synthetic-director'},savedMapSeq:0,feedbackSubmitEpoch:0,
+    navigation:{clear:()=>events.push('counts cleared'),refresh:async()=>{}},
+    closeMapWorkspace:()=>events.push('map workspace cleared'),
     incidentLocation:{closeView:()=>events.push('map cleared')},
     realCases:{clear:()=>events.push('receipt draft cleared')},thread:{clear:()=>events.push('thread cleared')},
     teamHours:{clear:()=>events.push('hours cleared')},clearFeedbackImage:()=>events.push('image cleared'),
@@ -53,6 +55,7 @@ test('invalid states, forbidden responses and expired tokens fail closed without
     const h=harness([response,{data:'active'}]);
     await assert.rejects(h.context.check());assert.equal(h.requests(),1);
     assert.equal(h.$('workspace').hidden,true);assert.ok(h.events.includes('receipt draft cleared'));
+    assert.ok(h.events.includes('counts cleared'));assert.ok(h.events.includes('map workspace cleared'));
   }
 });
 
