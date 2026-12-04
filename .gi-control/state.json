@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v417-complete",
-  "target": "GI 4.1.7 feedback, expense filters and map workspace",
+  "status": "held",
+  "owner": "manual-laume-monthly-20261205-001",
+  "mode": "manual",
+  "started_at": "2026-12-04T23:38:11.940Z",
+  "phase": "gi-v420-publish-candidate",
+  "target": "Shared monthly travel logs and legacy Drive archive",
   "checkpoint": {
     "main": "86122d01de8285003376fd7de609ee61d0198979",
     "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
@@ -516,6 +516,23 @@
     ],
     "feedback_resolved": 7,
     "ui": "Live director UI verified: pending and author filters, accepted receipt Sheets status, first/open time review, map info and collapsed points, successful empty permits hidden, ready navigation counts. Seven new feedback groups resolved.",
-    "record_error": null
+    "record_error": null,
+    "v420": {
+      "base": "86122d01de8285003376fd7de609ee61d0198979",
+      "branch": "feat/monthly-shared-travel-v420",
+      "release": "4.2.0",
+      "authorized_by_user": true,
+      "production_mutations": false,
+      "preparation_only": true,
+      "intended_side_effects": "Publish reviewed 12-file candidate and create PR; no production writes",
+      "local_tests": {
+        "node_passed": 296,
+        "node_live_skipped": 8,
+        "monthly_js_passed": 14,
+        "database_groups_passed": 12
+      },
+      "no_go_30": true,
+      "next": "Four mandatory exact-head CI gates"
+    }
   }
 }
