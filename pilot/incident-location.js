@@ -1266,11 +1266,14 @@ window.giIncidentLocation=function(){
     if(workspace?.host===host){render();return true;}
     closeWorkspace();closeView();stop();
     const saved={selected:selected&&[...selected],extras:extras.map(p=>[...p]),input:input.value,
-      center:[...center],zoom,best,multi,inspectMode,inspected:inspected&&[...inspected],gpsStatus:gpsStatus.textContent};
+      center:[...center],zoom,best,multi,inspectMode,basemap,orthoPeriod,inspected:inspected&&[...inspected],gpsStatus:gpsStatus.textContent};
     closeMap();cancelInfo();infoCard.hidden=true;
     const clean=(Array.isArray(points)?points:[]).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180).slice(0,20).map(p=>[...p]);
     workspace={host,saved,onChange:typeof onChange==='function'?onChange:null,onDone:typeof onDone==='function'?onDone:null};
     selected=clean[0]||null;extras=clean.slice(1);input.value=selected?format(selected):'';best=null;
+    // A new planning view starts on the ordinary map instead of inheriting an
+    // incident's not-yet-loaded orthophoto. Keep that incident preference intact.
+    basemap='street';orthoPeriod='recent';updateBasemap();
     host.append(panel);setInspectMode(true);el('incidentPointsDetails').open=false;
     el('mapDone').textContent=workspace.onDone?'Planuoti apžiūrą':'Sumažinti žemėlapį';
     map.setAttribute('aria-label','Miškų žemėlapis. Palieskite vietą informacijai. Įjunkite Taškai, kad pasirinktumėte apžiūros vietas.');
@@ -1282,6 +1285,7 @@ window.giIncidentLocation=function(){
     const points=getWorkspacePoints(),saved=workspace.saved;workspace=null;stop();closeMap();cancelInfo();infoCard.hidden=true;
     mapHome.insertBefore(panel,el('forestInfoOutside'));
     selected=saved.selected;extras=saved.extras;input.value=saved.input;center=saved.center;zoom=saved.zoom;best=saved.best;
+    basemap=saved.basemap;orthoPeriod=saved.orthoPeriod;updateBasemap();
     setInspectMode(saved.inspectMode);multi=saved.multi;inspected=saved.inspected;cancelInfo();infoCard.hidden=true;
     gpsStatus.textContent=saved.gpsStatus;status.textContent='';el('incidentPointsDetails').open=false;
     el('mapDone').textContent='Baigti';

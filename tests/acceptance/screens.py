@@ -556,10 +556,20 @@ def test_map_workspace(page,device):
     page.locator('#incidentCoords').press('Tab')
     original_point=page.locator('#incidentCoords').input_value()
 
+    # A previous incident may use orthophoto. Closing it clears image readiness;
+    # the independent map must still accept its very first information click.
+    page.locator('#incidentMapOpen').click()
+    if page.locator('#mapBasemap').get_attribute('aria-pressed')!='true':
+        page.locator('#mapBasemap').click()
+    page.locator('#mapOrthoPeriod').select_option('2021-2023')
+    page.locator('#mapDone').click()
+
     page.locator('[data-nav=map]').click()
     expect(page.locator('#mapWorkspaceHost #incidentMapPanel')).to_be_visible()
     expect(page.locator('#incidentMapPanel')).to_have_count(1)
     expect(page.locator('#mapInspect')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','false')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('recent')
     expect(page.locator('#incidentCoords')).to_have_value('')
     map_area=page.locator('#incidentMap')
     map_area.press('Enter')
@@ -575,6 +585,7 @@ def test_map_workspace(page,device):
     selected_points=page.locator('#incidentPointList .point-row > span').all_text_contents()
     page.locator('#mapFullscreen').click()
     expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
+    assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open'), 'Fullscreen must not expand the coordinate list'
     page.locator('#mapDone').click()
     expect(page.locator('#incidentMapPanel')).not_to_have_class('map-fullscreen')
     expect(page.locator('#mapTaskPanel')).to_be_visible()
@@ -592,6 +603,8 @@ def test_map_workspace(page,device):
     expect(page.locator('#incidentCoords')).to_have_value(original_point)
     expect(page.locator('#incidentDescription')).to_have_value(draft_description)
     expect(page.locator('#incidentForm #incidentMapPanel')).to_have_count(1)
+    expect(page.locator('#mapBasemap')).to_have_attribute('aria-pressed','true')
+    expect(page.locator('#mapOrthoPeriod')).to_have_value('2021-2023')
     page.locator('[data-nav=map]').click()
     expect(page.locator('#incidentPointList .point-row > span')).to_have_text(selected_points)
     if not form.is_visible():

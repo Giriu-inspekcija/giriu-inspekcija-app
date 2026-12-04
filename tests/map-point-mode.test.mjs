@@ -49,6 +49,7 @@ test('standalone map borrows one panel and restores the existing incident draft'
   panel.parent=mapHome;
   const ctx={el,panel,mapHome,input,map:el('map'),infoCard:{hidden:false},selected:[55.1,24.1],extras:[[55.2,24.2]],
     center:[55.15,24.15],zoom:13,best:{point:[55.16,24.16],accuracy:12},multi:true,inspectMode:false,inspected:[55.17,24.17],workspace:null,
+    basemap:'ortho',orthoPeriod:'2021-2023',updateBasemap(){},
     gpsStatus:{textContent:'Existing incident GPS'},status:{textContent:''},closeView(){},stop(){},cancelInfo(){},
     render(){},setSheetCollapsed(){},closeMap(){panel.hidden=true;},setInspectMode(on){ctx.multi=!on;ctx.inspectMode=on;},
     openMapAt(){panel.hidden=false;},fitSaved(){},format:p=>p.join(', '),
@@ -61,10 +62,13 @@ test('standalone map borrows one panel and restores the existing incident draft'
   assert.equal(panel.parent,host);
   assert.equal(panel.hidden,false);
   assert.equal(ctx.multi,false,'a fresh workspace begins in information mode');
+  assert.equal(ctx.basemap,'street','new planning must not inherit an unloaded incident orthophoto');
+  assert.equal(ctx.orthoPeriod,'recent');
   assert.equal(el('incidentPointsDetails').open,false);
   const snapshot=ctx.points();snapshot[0][0]=0;
   assert.deepEqual(plain(ctx.points()),[[54.8,23.9]],'consumer changes cannot alter the map draft');
   ctx.extras.push([54.9,24]);ctx.updatePoints();
+  ctx.basemap='ortho';ctx.orthoPeriod='2018-2020';
   assert.deepEqual(changes.at(-1),[[54.8,23.9],[54.9,24]]);
   assert.deepEqual(plain(ctx.close()),[[54.8,23.9],[54.9,24]]);
   assert.equal(panel.parent,mapHome);
@@ -73,6 +77,8 @@ test('standalone map borrows one panel and restores the existing incident draft'
   assert.deepEqual(plain(ctx.allPoints()),[[55.1,24.1],[55.2,24.2]]);
   assert.equal(ctx.gpsStatus.textContent,'Existing incident GPS');
   assert.equal(ctx.zoom,13);
+  assert.equal(ctx.basemap,'ortho');
+  assert.equal(ctx.orthoPeriod,'2021-2023','the incident keeps its own selected orthophoto cycle');
   assert.equal(ctx.multi,true);
   assert.equal(ctx.inspectMode,false);
   assert.deepEqual(plain(ctx.inspected),[55.17,24.17]);
