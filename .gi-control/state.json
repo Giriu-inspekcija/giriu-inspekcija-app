@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-receipt-submit-integration-20261204-0948",
-  "mode": "auto",
-  "started_at": "2026-12-04T09:49:14.815Z",
-  "phase": "receipt-event-path-integration",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "receipt-event-integration-ci",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -113,11 +113,11 @@
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
-      "staged_ci_head": "3ad2490a6d94fbe23d7b422eae1be73ad1fa6ffd",
+      "staged_ci_head": "f5dcec3293b8964a55b4e2f525e712fb46d051d7",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
       "checked_at": "2026-12-04T09:23:00.080Z",
       "cloudflare": "Requested Git builds deployment of private gi-receipt-scheduler using pinned code, no cron. Provider shows Deploy loading; verify outcome before retry. UI auto-created build token requested with user’s specific approval. GI app and Google jobs unchanged.",
-      "event_kickoff": "Selected existing durable queue plus server kickoff; helper has local tests, not yet integrated with Edge handler, exact private claim and UI; no production changes."
+      "event_kickoff": "Staged authenticated submit, post-commit exact inbox lease, background receipt OCR and scoped Drive/Sheets dispatch. 19 local synthetic runtime checks passed; migration/browser and other checks pending. Nothing deployed."
     }
   }
 }
