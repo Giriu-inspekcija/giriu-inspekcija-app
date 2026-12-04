@@ -14,14 +14,15 @@ function complete(v,kind) {
 }
 // At most one job per existing authenticated recovery call. A crashed scan is
 // routed to accounting after lease expiry; it is not silently paid for twice.
-export async function processReceiptInbox({route, work, read, scan, crypto=globalThis.crypto}) {
+export async function processReceiptInbox({route, receiptId=null, work, read, scan, crypto=globalThis.crypto}) {
   if(typeof work!=='function')return 'not_claimed';
-  const job=await work(route,null,null,'claim',null);
+  if(receiptId!==null&&!id(receiptId))return 'unconfirmed';
+  const job=await work(route,receiptId,null,'claim',null);
   if(!job)return 'not_claimed';
   if(job.status==='review')return 'inbox_review';
   if(job.status!=='leased'||job.project_id!==route.projectId||job.owner_id!==route.ownerId||
      job.route_key!==route.routeKey||job.registry_id!==route.registryId||
-     ![job.id,job.lease,job.path].every(id)||!['fuel','non_fuel'].includes(job.kind)||
+     (receiptId!==null&&job.id!==receiptId)||![job.id,job.lease,job.path].every(id)||!['fuel','non_fuel'].includes(job.kind)||
      !Number.isInteger(job.bytes)||job.bytes<1||job.bytes>10485760||
      typeof job.allow_scan!=='boolean'||!signatures.has(job.mime)||!/^[0-9a-f]{64}$/.test(job.sha256??''))return 'unconfirmed';
   const run=(op,payload)=>work(route,job.id,job.lease,op,payload);

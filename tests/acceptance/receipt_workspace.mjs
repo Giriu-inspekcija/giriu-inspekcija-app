@@ -792,3 +792,59 @@ test('one verified scheduler sweeps approved routes with bounded concurrency', a
   assert.deepEqual(await result.json(),{status:'sweep_incomplete'});
   assert.deepEqual(claims,routeList);
 });
+
+
+test('authenticated inbox submit commits once and defers the exact receipt without reusing the uploader session',async()=>{
+  const {createReceiptEdgeHandler}=await import('../../supabase/functions/receipt-workspace/runtime.mjs');
+  const U=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
+  const api='https://supabase.example.test', appOrigin='https://pilot.example.test';
+  const route={projectId:U(10),ownerId:U(20),routeKey:'receipt-route',
+    registryId:'synthetic-registry',driveId:'synthetic-drive',rootId:'synthetic-root'};
+  const args={p_project:route.projectId,p_id:U(30),p_purpose:'Synthetic purchase',
+    p_route:null,p_compensation:false,p_allow_scan:true};
+  const calls=[];let task,duplicate=false,committed=false,denied=false,wrongWorker=false;
+  const recovery={secret:'ab'.repeat(32),authUserId:U(99),storageEmail:'recovery@example.test',
+    storagePassword:'synthetic-only',worker:async()=>assert.fail('Unscanned receipt must not post'),
+    claimDue:async()=>assert.fail('Exact wake must not claim any other receipt'),
+    inbox:async(scope,id,lease,op)=>{
+      assert.equal(committed,true);assert.deepEqual(scope,route);assert.equal(id,args.p_id);
+      assert.equal(lease,null);assert.equal(op,'claim');calls.push('exact');return null;
+    }};
+  const handler=await createReceiptEdgeHandler({worker:async()=>assert.fail('No legacy call'),
+    supabaseUrl:api,anonKey:'synthetic-key',appOrigin,routesJson:JSON.stringify([route]),
+    googleEmail:'synthetic@fixture.iam.gserviceaccount.com',crypto:webcrypto,defer:p=>{task=p;},
+    federation:{audience:'//iam.googleapis.com/projects/123/locations/global/workloadIdentityPools/receipts/providers/supabase',
+      subject:U(81),email:'federation@example.test',password:'synthetic-only'},
+    fetcher:async(url,init)=>{
+      assert.ok(url.startsWith(api+'/'));
+      if(url.endsWith('/auth/v1/user')){
+        const recoveryCall=init.headers.authorization==='Bearer fake.worker.jwt';
+        return denied&&!recoveryCall ? Response.json({}, {status:403}):Response.json({id:recoveryCall?recovery.authUserId:route.ownerId});
+      }
+      if(url.endsWith('/rpc/gi_receipt_inbox_submit')){
+        assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
+        assert.deepEqual(JSON.parse(init.body),args);committed=true;calls.push('commit');
+        return Response.json({id:args.p_id,state:'queued',duplicate});
+      }
+      if(url.endsWith('grant_type=password')){
+        assert.equal(committed,true);calls.push('signin');
+        return Response.json({access_token:'fake.worker.jwt',user:{id:wrongWorker?U(50):recovery.authUserId}});
+      }
+      assert.equal(url,api+'/auth/v1/logout?scope=local');
+      assert.equal(init.headers.authorization,'Bearer fake.worker.jwt');
+      calls.push('logout');return new Response(null,{status:204});
+    }});
+  const submit=()=>handler(new Request(api+'/functions/v1/receipt-workspace',{method:'POST',
+    headers:{origin:appOrigin,authorization:'Bearer fake.owner.jwt'},
+    body:JSON.stringify({inboxSubmit:args})}),recovery);
+  assert.deepEqual(await (await submit()).json(),{id:args.p_id,state:'queued',duplicate:false});
+  await task;
+  assert.deepEqual(calls,['commit','signin','exact','logout']);
+  calls.length=0;task=undefined;duplicate=true;
+  assert.equal((await submit()).status,200);assert.equal(task,undefined);assert.deepEqual(calls,['commit']);
+  calls.length=0;denied=true;
+  assert.equal((await submit()).status,403);assert.deepEqual(calls,[]);
+  denied=false;duplicate=false;wrongWorker=true;task=undefined;
+  assert.equal((await submit()).status,200);await task;
+  assert.deepEqual(calls,['commit','signin','logout']);
+});

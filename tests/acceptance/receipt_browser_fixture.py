@@ -57,6 +57,12 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
             headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify(args??{})});
           return r.ok?{data:await r.json()}:{error:await r.json()};
         },
+        functions:{invoke:async(name,options)=>{
+          if(name!=='receipt-workspace'||!options?.body?.inboxSubmit)throw Error('Unexpected Edge request');
+          // This browser acceptance uses real DB/Auth for the durable transaction.
+          // Background Edge handling is tested separately with synthetic services.
+          return client.rpc('gi_receipt_inbox_submit',options.body.inboxSubmit);
+        }},
         storage:{from:bucket=>({
           upload:async(path,file,options)=>{
             const data=new FormData();data.append('cacheControl','3600');data.append('',file);
@@ -97,8 +103,11 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
                 f"'synthetic_scan','{registry}',{receipt},{lease},'{op}',{data})")
         return loads(raw) if raw else None
     ids={}
-    for _ in range(2):
-        claim=worker()
+    fuel_id=next(r['id'] for r in rows if r['purpose']=='Synthetic inspection')
+    assert worker("'"+str(uuid4())+"'") is None
+    for n in range(2):
+        claim=worker("'"+fuel_id+"'") if n==0 else worker()
+        assert claim['kind']==('fuel' if n==0 else 'non_fuel')
         key="'"+str(claim['id'])+"'"
         lease="'"+str(claim['lease'])+"'"
         assert worker(key,lease,'verify')=='verified'
