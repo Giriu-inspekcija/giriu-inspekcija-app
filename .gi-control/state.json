@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v417-candidate-ci",
+  "status": "held",
+  "owner": "manual-gi-v417-20261204-2239",
+  "mode": "manual",
+  "started_at": "2026-12-04 23:00:58 UTC",
+  "phase": "gi-v417-publish-fixture",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": true,
     "production_mutations": false,
-    "intended_side_effects": null,
+    "intended_side_effects": "Update PR136 test fixture to explicitly select declined expense filter; no production changes.",
     "tests": {
       "four_required": "pending"
     },
