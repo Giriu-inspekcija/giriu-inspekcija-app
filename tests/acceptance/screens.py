@@ -918,6 +918,11 @@ def test_forms(page):
     expect(page.locator('#mapExtraPins span')).to_have_count(0)
     for marker in ('#mapPin','#mapGpsDot','#mapGpsCircle'):
         expect(page.locator(marker)).to_be_hidden()
+    # Full draft reset belongs to the form behind the fullscreen map. Leave
+    # fullscreen through its real control before interacting with that form.
+    page.locator('#mapFullscreen').click()
+    expect(page.locator('#incidentMapPanel')).not_to_have_class('map-fullscreen')
+    expect(map_area).to_be_visible()
     reset=page.locator('#incidentClear')
     if not reset.is_visible():
         page.locator('#incidentForm .incident-advanced > summary').click()
