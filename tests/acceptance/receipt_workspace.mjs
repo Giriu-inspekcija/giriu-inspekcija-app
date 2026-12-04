@@ -818,7 +818,10 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
     p_route:null,p_compensation:false,p_allow_scan:true};
   const calls=[];let task,duplicate=false,committed=false,denied=false,wrongWorker=false;
   const recovery={secret:'ab'.repeat(32),authUserId:U(99),storageEmail:'recovery@example.test',
-    storagePassword:'synthetic-only',worker:async()=>assert.fail('Unscanned receipt must not post'),
+    storagePassword:'synthetic-only',worker:async job=>{
+      assert.equal(job.p_owner,route.ownerId);assert.equal(job.p_receipt,args.p_id);
+      assert.equal(job.p_op,'claim');calls.push('deliver-approved');return null;
+    },
     claimDue:async()=>assert.fail('Exact wake must not claim any other receipt'),
     inbox:async(scope,id,lease,op)=>{
       assert.equal(committed,true);assert.deepEqual(scope,route);assert.equal(id,args.p_id);
@@ -839,6 +842,16 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
         assert.equal(init.headers.authorization,'Bearer fake.owner.jwt');
         assert.deepEqual(JSON.parse(init.body),args);committed=true;calls.push('commit');
         return Response.json({id:args.p_id,state:'queued',duplicate});
+      }
+      if(url.endsWith('/rpc/gi_receipt_inbox_review')){
+        assert.equal(init.headers.authorization,'Bearer fake.reviewer.jwt');
+        assert.equal(JSON.parse(init.body).p_id,args.p_id);calls.push('review');
+        return denied ? Response.json({}, {status:403}) : Response.json('posted');
+      }
+      if(url.endsWith('/rpc/gi_real_project_expenses')){
+        assert.deepEqual(JSON.parse(init.body),{p_id:args.p_id,p_project:route.projectId,p_after:null});
+        return Response.json([{id:args.p_id,project_id:route.projectId,author_id:route.ownerId,
+          delivery:{state:'submitted'}}]);
       }
       if(url.endsWith('grant_type=password')){
         assert.equal(committed,true);calls.push('signin');
@@ -861,6 +874,16 @@ test('authenticated inbox submit commits once and defers the exact receipt witho
   denied=false;duplicate=false;wrongWorker=true;task=undefined;
   assert.equal((await submit()).status,200);await task;
   assert.deepEqual(calls,['commit','signin','logout']);
+  calls.length=0;wrongWorker=false;denied=true;task=undefined;
+  const review=()=>handler(new Request(api+'/functions/v1/receipt-workspace-inbox',{method:'POST',
+    headers:{origin:appOrigin,authorization:'Bearer fake.reviewer.jwt'},body:JSON.stringify({inboxReview:{
+      p_project:route.projectId,p_id:args.p_id,p_date:'2026-11-16',p_cents:599,p_litres:null}})}),recovery);
+  assert.equal((await review()).status,403);assert.equal(task,undefined);assert.deepEqual(calls,['review']);
+  calls.length=0;denied=false;
+  assert.deepEqual(await (await review()).json(),{status:'posted'});
+  await task;
+  assert.deepEqual(calls,['review','signin','deliver-approved','logout']);
+
 });
 
 test('single submission sends one scanned synthetic original to its accounting folder',async()=>{

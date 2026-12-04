@@ -60,7 +60,12 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
           return r.ok?{data:await r.json()}:{error:await r.json()};
         },
         functions:{invoke:async(name,options)=>{
-          if(name!=='receipt-workspace-inbox'||!options?.body?.inboxSubmit)throw Error('Unexpected Edge request');
+          if(name!=='receipt-workspace-inbox')throw Error('Unexpected Edge request');
+          if(options.body.inboxReview){
+            const r=await client.rpc('gi_receipt_inbox_review',options.body.inboxReview);
+            return r.error?r:{data:{status:r.data}};
+          }
+          if(!options.body.inboxSubmit)throw Error('Unexpected command');
           // This browser acceptance uses real DB/Auth for the durable transaction.
           // Background Edge handling is tested separately with synthetic services.
           return client.rpc('gi_receipt_inbox_submit',options.body.inboxSubmit);
@@ -133,6 +138,11 @@ def check_receipt_inbox(page, project, submit_id, review_id, submit_token, revie
     with page.expect_download() as downloaded:
         card.get_by_role('button',name='Atsisiųsti kvitą peržiūrai').click()
     assert Path(downloaded.value.path()).read_bytes()==b'%PDF-1.4\nfuel\n%%EOF\n'
+    card.get_by_label('Data iš kvito').fill('2026-11-16')
+    card.get_by_label('Suma iš kvito (EUR)').fill('35,92')
+    card.get_by_label('Litrai iš kvito').fill('35,42')
+    card.get_by_role('button',name='Patvirtinti kvito duomenis').click()
+    page.get_by_role('button',name='Patvirtinti kvito duomenis').first.wait_for(state='hidden')
     assert all(r['own_submission'] for r in rpc('gi_receipt_inbox_list',{'p_project':project},submit_token))
     for kind,receipt in ids.items():
         args={'p_project':project,'p_id':receipt,'p_date':'2026-11-16',

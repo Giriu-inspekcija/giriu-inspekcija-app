@@ -110,7 +110,7 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     }
   } catch { key = null; }
 
-  const handle = async (request, recovery, verifiedScheduler = false, exactReceipt = null) => {
+  const handle = async (request, recovery, verifiedScheduler = false, exactReceipt = null, deliveryOnly = false) => {
     const headers = {'cache-control':'no-store','vary':'Origin'};
     const reply = (status, code) => Response.json({status:code},{status,headers});
     const callerOrigin = request.headers.get('origin');
@@ -148,6 +148,59 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
     }
     try { input = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(request.body,scheduled?512:8192))); }
     catch { return reply(400,'invalid_request'); }
+    async function startExact(projectId,receiptId,ownerId,deliveryOnly) {
+      const allowed=[...routes.entries()].filter(([,scope])=>scope.projectId===projectId&&scope.ownerId===ownerId);
+      if(allowed.length!==1||!recovery?.storageEmail||!recovery.storagePassword||
+        !uuid(recovery.authUserId)||!/^[a-f0-9]{64}$/.test(recovery.secret??''))return;
+      const grant=await fetcher(api+'/auth/v1/token?grant_type=password',{method:'POST',redirect:'error',
+        signal:AbortSignal.timeout(8000),headers:{apikey:anonKey,'content-type':'application/json'},
+        body:JSON.stringify({email:recovery.storageEmail,password:recovery.storagePassword})});
+      if(!grant.ok)return;
+      const session=JSON.parse(new TextDecoder().decode(await readBounded(grant.body,65536)));
+      if(typeof session.access_token!=='string'||session.access_token.length>8192||
+        !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(session.access_token))return;
+      const headers={apikey:anonKey,authorization:'Bearer '+session.access_token};
+      try {
+        if(session.user?.id!==recovery.authUserId)return;
+        await handle(new Request(request.url,{method:'POST',
+          headers:{...headers,'x-gi-receipt-recovery':recovery.secret},
+          body:JSON.stringify({routeKey:allowed[0][0]})}),recovery,false,receiptId,deliveryOnly);
+      } finally {
+        await fetcher(api+'/auth/v1/logout?scope=local',{method:'POST',headers,
+          redirect:'error',signal:AbortSignal.timeout(5000)}).catch(()=>undefined);
+      }
+    }
+    if (!scheduled && input && Object.hasOwn(input,'inboxReview')) {
+      const args=input.inboxReview;
+      if (Object.keys(input).length!==1 || !args || Object.keys(args).length!==5 ||
+          !['p_project','p_id','p_date','p_cents','p_litres'].every(k=>Object.hasOwn(args,k)) ||
+          !uuid(args.p_project) || !uuid(args.p_id)) return reply(400,'invalid_request');
+      try {
+        const post=(path,body)=>supabase('/rest/v1/rpc/'+path,{method:'POST',
+          headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+        // This transaction enforces reviewer membership, independent approval and the stored original.
+        const decision=await post('gi_receipt_inbox_review',args);
+        if ([401,403].includes(decision.status)) return reply(403,'unauthorized');
+        if (!decision.ok) return reply(502,'unconfirmed');
+        const result=await decision.json();
+        if (result!=='posted') return reply(200,['configuration','duplicate','validation_failed',
+          'classification','file_mismatch'].includes(result)?result:'unconfirmed');
+        if (typeof defer==='function') {
+          const deliver=async()=>{
+            const detail=await post('gi_real_project_expenses',{p_project:args.p_project,p_id:args.p_id,p_after:null});
+            if (!detail.ok) return;
+            const rows=await detail.json();
+            if (Array.isArray(rows) && rows.length===1 && rows[0].id===args.p_id &&
+                rows[0].project_id===args.p_project && uuid(rows[0].author_id) &&
+                rows[0].delivery?.state==='submitted') {
+              await startExact(args.p_project,args.p_id,rows[0].author_id,true);
+            }
+          };
+          try { defer(deliver().catch(()=>undefined)); } catch { /* Recovery retains the posted job. */ }
+        }
+        return reply(200,'posted');
+      } catch {return reply(502,'unconfirmed');}
+    }
     if (!scheduled && input && Object.hasOwn(input,'inboxSubmit')) {
       if (Object.keys(input).length!==1) return reply(400,'invalid_request');
       try {
@@ -163,30 +216,8 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
             if ([401,403].includes(result.status)) return null;
             if (!result.ok) throw Error('Receipt submission not confirmed');
             return result.json();
-          },kickoff:async({projectId,receiptId})=>{
-            // Nothing is sent to Cloudflare, and the original uploader's session
-            // is not reused to read files after the acknowledgement.
-            const allowed=[...routes.entries()].filter(([,scope])=>scope.projectId===projectId&&scope.ownerId===ownerId);
-            if(allowed.length!==1||!recovery?.storageEmail||!recovery.storagePassword||
-              !uuid(recovery.authUserId)||!/^[a-f0-9]{64}$/.test(recovery.secret??''))return;
-            const grant=await fetcher(api+'/auth/v1/token?grant_type=password',{method:'POST',redirect:'error',
-              signal:AbortSignal.timeout(8000),headers:{apikey:anonKey,'content-type':'application/json'},
-              body:JSON.stringify({email:recovery.storageEmail,password:recovery.storagePassword})});
-            if(!grant.ok)return;
-            const session=JSON.parse(new TextDecoder().decode(await readBounded(grant.body,65536)));
-            if(typeof session.access_token!=='string'||session.access_token.length>8192||
-              !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(session.access_token))return;
-            const headers={apikey:anonKey,authorization:'Bearer '+session.access_token};
-            try {
-              if(session.user?.id!==recovery.authUserId)return;
-              await handle(new Request(request.url,{method:'POST',
-                headers:{...headers,'x-gi-receipt-recovery':recovery.secret},
-                body:JSON.stringify({routeKey:allowed[0][0]})}),recovery,false,receiptId);
-            } finally {
-              await fetcher(api+'/auth/v1/logout?scope=local',{method:'POST',headers,
-                redirect:'error',signal:AbortSignal.timeout(5000)}).catch(()=>undefined);
-            }
-          }});
+          },kickoff:ids=>startExact(ids.projectId,ids.receiptId,ownerId,false)
+        });
         return Response.json(outcome.result,{status:outcome.status,headers});
       } catch {return reply(502,'unconfirmed');}
     }
@@ -220,8 +251,10 @@ export async function createReceiptEdgeHandler({worker, supabaseUrl, anonKey, ap
       try {
         if (exactReceipt!==null) {
           if (!uuid(exactReceipt)||typeof recovery.inbox!=='function')return reply(400,'invalid_request');
-          const result=await runInbox(route,exactReceipt);
-          if(result!=='inbox_posted')return reply(result==='unconfirmed'?502:202,result);
+          if (!deliveryOnly) {
+            const result=await runInbox(route,exactReceipt);
+            if(result!=='inbox_posted')return reply(result==='unconfirmed'?502:202,result);
+          }
           job=await recovery.worker({p_project:route.projectId,p_owner:route.ownerId,p_receipt:exactReceipt,
             p_lease:null,p_op:'claim',p_data:null});
           if(!job)return reply(202,'inbox_posted');

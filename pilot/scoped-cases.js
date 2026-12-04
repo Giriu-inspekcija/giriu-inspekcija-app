@@ -1210,7 +1210,10 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             }
             submit.disabled=true;
             try{
-              const result=await rpc('gi_receipt_inbox_review',{p_project:project.project_id,p_id:row.id,p_date:date.value,p_cents:cents,p_litres:l});
+              const response=await client.functions.invoke('receipt-workspace-inbox',{method:'POST',body:{inboxReview:{
+                p_project:project.project_id,p_id:row.id,p_date:date.value,p_cents:cents,p_litres:l}}});
+              if(response.error)throw Error();
+              const result=response.data?.status;
               if(!current())return;
               if(result==='posted'){refresh();return;}
               info.textContent=result==='configuration'?'Trūksta patvirtinto apskaitos arba automobilio susiejimo.'
