@@ -1,9 +1,9 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gateway-preflight-20261204-0833",
-  "mode": "auto",
-  "started_at": "2026-12-04T08:34:52.839Z",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
   "phase": "receipt-scheduler-jwt-gateway-ci",
   "target": "PR #130",
   "checkpoint": {
@@ -113,9 +113,9 @@
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
-      "staged_ci_head": "94d4025f9ad93f540051165e6c0166f4bbd378f1",
-      "worker_isolated_auth": "Mock tests passed locally; true Auth fixture pending PR checks. No cloud worker or production changed.",
-      "checked_at": "2026-12-04T08:20:48.495Z"
+      "staged_ci_head": "5386b24dbd1057d6205d49c7f4930d6cb92a4b06",
+      "worker_isolated_auth": "Previous exact head demonstrated real disposable Auth. New candidate verifies the JWT gateway too. No production changes.",
+      "checked_at": "2026-12-04T08:35:29.447Z"
     }
   }
 }
