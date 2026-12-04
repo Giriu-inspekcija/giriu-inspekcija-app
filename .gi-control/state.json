@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "one-gi-cron-trigger-persisted",
+  "status": "occupied",
+  "owner": "laume-gi-cron-private-diagnostics-20261204",
+  "mode": "auto",
+  "started_at": "2026-12-04T12:32:16.664Z",
+  "phase": "cron-private-diagnostics",
   "target": "GI receipt v4.1.2",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -137,5 +137,10 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
+  },
+  "transaction": {
+    "expected_sibling": 2,
+    "production_mutations": true,
+    "intended_side_effects": "Enable temporary single-worker free native Logs without Traces or export. This worker has no public URLs, sends no receipt data, and emits only fixed error categories. No other changes."
   }
 }
