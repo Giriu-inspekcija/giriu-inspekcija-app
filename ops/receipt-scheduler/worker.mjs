@@ -6,7 +6,9 @@ export async function sweep(env, send = fetch) {
       !UUID.test(RECOVERY_USER_ID ?? '') || !/^[a-f0-9]{64}$/.test(RECOVERY_PROOF ?? '')) {
     return 'invalid_configuration';
   }
-  const opts = { method:'POST', redirect:'error', cache:'no-store' };
+  // Workerd does not enable redirect:'error' by default. Manual mode never
+  // follows redirects, and every non-2xx response below is rejected.
+  const opts = { method:'POST', redirect:'manual', cache:'no-store' };
   const apikey = SUPABASE_PUBLIC_KEY;
   const grant = await send(SUPABASE_ORIGIN + '/auth/v1/token?grant_type=password', {
     ...opts, headers:{apikey, 'content-type':'application/json'},

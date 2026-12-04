@@ -21,7 +21,7 @@ test('one tick signs in, sends only the shared authenticated sweep, then revokes
   assert.deepEqual(JSON.parse(calls[1].data.body),{sweep:true});
   assert.equal(calls[1].data.headers.authorization,'Bearer abc.def.ghi');
   assert.equal(calls[1].data.headers['x-gi-receipt-recovery'],env.RECOVERY_PROOF);
-  assert.ok(calls.every(({data})=>data.redirect==='error'));
+  assert.ok(calls.every(({data})=>data.redirect==='manual'));
   assert.ok(calls[2].url.endsWith('logout?scope=local'));
   assert.equal(worker.fetch,undefined);
 });
@@ -51,4 +51,17 @@ test('transport exception still revokes the session',async()=>{
   const {calls,send}=records({throwSweep:true});
   await assert.rejects(sweep(env,send));
   assert.ok(calls[2].url.includes('/logout?'));
+});
+
+test('a provider redirect is never followed or treated as a successful response',async()=>{
+  for(const [settings,expected,n] of [[{auth:302},'login_failed',1],[{sweep:307},'sweep_failed',3]]){
+    const {calls,send}=records(settings);
+    assert.equal(await sweep(env,send),expected);
+    assert.equal(calls.length,n);
+    assert.ok(calls.every(({url,data})=>new URL(url).origin===env.SUPABASE_ORIGIN&&data.redirect==='manual'));
+  }
+  const {calls,send}=records({logout:307});
+  await assert.rejects(sweep(env,send),/session_cleanup_failed/);
+  assert.equal(calls.length,3);
+  assert.equal(calls.at(-1).data.redirect,'manual');
 });

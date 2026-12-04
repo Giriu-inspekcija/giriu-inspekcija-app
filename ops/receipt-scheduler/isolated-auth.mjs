@@ -25,7 +25,7 @@ const transport=async(url, init)=>{
   const target=new URL(url);
   assert.equal(target.origin,'https://synthetic.supabase.co');
   const path=target.pathname+target.search;
-  assert.equal(init.redirect,'error');
+  assert.equal(init.redirect,'manual');
   assert.equal(init.headers.apikey,publicKey);
   if (path === '/functions/v1/receipt-workspace-inbox') {
     // Only the receipt endpoint is simulated. Auth signs and verifies a real
