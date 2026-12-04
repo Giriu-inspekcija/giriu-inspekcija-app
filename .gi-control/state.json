@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "closed-exact-inbox-migration-verified",
+  "status": "occupied",
+  "owner": "laume-gi-cloudflare-private-build-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T11:02:27.523Z",
+  "phase": "gi-private-cloudflare-build",
   "target": "GI receipt v4.1.2 / PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -137,5 +137,11 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
+  },
+  "transaction": {
+    "staging_only": false,
+    "production_mutations": true,
+    "head": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
+    "intended_side_effects": "Update the build pin on existing private gi-receipt-scheduler to the reviewed SHA and redeploy its idle code. No triggers, routes, bindings, new credentials, data writes, budget or application changes."
   }
 }
