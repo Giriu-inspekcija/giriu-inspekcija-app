@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-gi-v417-20261204-2239",
-  "mode": "manual",
-  "started_at": "2026-12-04 22:47:52 UTC",
-  "phase": "gi-v417-map-initialization-fix",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v417-candidate-ci",
   "target": "GI 4.1.7 feedback, expense filters and map workspace",
   "checkpoint": {
     "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
     "base": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
-    "head": "162e45b2d042a98d724d86b6abe85ceac210514e",
+    "head": "b96d57f951117067d328adbcc545e96c0c922630",
     "branch": "fix/feedback-workspace-v417",
     "pr": 136,
     "release": "4.1.7 candidate",
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": true,
     "production_mutations": false,
-    "intended_side_effects": "Fix confirmed standalone map orthophoto initialization and add restoration regression checks; isolated PR branch only",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "pending"
     },
     "files": 22,
     "verified": false,
     "error": null,
-    "next": "Required checks running on revised browser test; production unchanged",
+    "next": "Required checks running on corrected standalone map candidate; production unchanged",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -365,11 +365,18 @@
         "skipped_external_live": 8,
         "sql": "four groups passed on actual migrations in isolated PGlite"
       },
-      "next": "Required checks running on revised browser test; production unchanged",
-      "head": "162e45b2d042a98d724d86b6abe85ceac210514e",
+      "next": "Required checks running on corrected standalone map candidate; production unchanged",
+      "head": "b96d57f951117067d328adbcc545e96c0c922630",
       "pr": 136,
-      "staging_revisions": 2,
-      "previous_static_success": 47440359112
+      "staging_revisions": 3,
+      "previous_static_success": 47440359112,
+      "previous_checks": {
+        "static": 47440635079,
+        "attribution": 47440635043,
+        "restore": 47440635007,
+        "pilot_failed": 47440635004
+      },
+      "corrected": "Standalone map no longer inherits cleared orthophoto readiness; incident basemap and period restored."
     }
   }
 }
