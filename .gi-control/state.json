@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-cron-first-live-check-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T11:39:10.834Z",
-  "phase": "cron-only-live-empty-queue-check",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-cron-first-run-awaiting-verification",
   "target": "GI receipt v4.1.2",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -114,14 +114,14 @@
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Authorize one */15 Cloudflare cron while inbox and OCR remain closed. Verify hosted call succeeds and no data touched; if failure remove or temporarily pause new trigger; preserve existing legacy schedules and roll back only new trigger.",
+      "next": "Verify first hosted tick and Supabase 202 sweep_checked plus unchanged counts/no user data. Do not pause old GCP jobs until controlled verified cutover. If 503 check secret names/Storage and JWT only; no widening.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "39370d68a9a26bc726a556be1739ea74d4e6516a",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T11:38:34.455Z",
-      "cloudflare": "Private build ae2dfc3d, six new encrypted settings verified; no cron. Supabase new technical identity verified confirmed, no expense memberships, no Storage reader grants or preapprovals. Existing reader credentials untouched; only its already registered user ID was bound, plus new cron user ID and new proof hash. No old credentials copied. Inbox closed and legacy pending delivery count zero.",
+      "checked_at": "2026-12-04T11:41:05.973Z",
+      "cloudflare": "One encrypted private Worker and one */15 Cloudflare trigger saved; first scheduled event 2026-12-04 11:45 UTC. No public routes. CI-green sibling v2 requires JWT + distinct proof. Inbox off/budget 0. No pending legacy delivery at preflight.",
       "event_kickoff": "No staging branch change.",
       "previous_green_head": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
       "previous_green_runs": [
@@ -137,10 +137,5 @@
       },
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
-  },
-  "transaction": {
-    "expected_sibling": 2,
-    "production_mutations": true,
-    "intended_side_effects": "Enable a single */15 * * * * Cloudflare recovery trigger against the already authenticated sibling. Empty inbox, OCR disabled and no pending legacy delivery at preflight. Existing three GCP schedules unchanged, no feature flag or quota updates."
   }
 }
