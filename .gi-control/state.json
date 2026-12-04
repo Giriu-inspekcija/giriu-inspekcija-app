@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v412-sweep-0aa4cc4167",
-  "mode": "manual",
-  "started_at": "2026-12-04T07:21:04.502Z",
-  "phase": "stage-only-shared-receipt-scheduler",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "single-receipt-scheduler-staged",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -98,14 +98,9 @@
     "scanner": 9,
     "receipt_inbox": {
       "base": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-      "head": "f23e2185ed92694626dc81b3753e610c0b097090",
+      "head": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "pr": 130,
-      "ci": [
-        47124455572,
-        47124455463,
-        47124455556,
-        47124455639
-      ],
+      "ci": [],
       "backup": 47037129539,
       "main": null,
       "worker": 13,
@@ -114,10 +109,10 @@
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Publish staged single authenticated scheduler candidate on PR #130 only. Leave existing production scheduler jobs, data, and privileges unchanged.",
+      "next": "Exact CI and Google Cloud access pending. Test one authenticated scheduled job using existing approved scopes in isolation. No production changes.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
-      "localTests": "231 node + 22 targeted + Deno typecheck passed"
+      "localTests": "231 Node and 23 targeted passed"
     }
   }
 }
