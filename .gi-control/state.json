@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v412-public-deploy-awaiting-verification",
-  "target": "PR #130",
+  "status": "occupied",
+  "owner": "laume-gi-v412-bounded-inbox-activation-20261204",
+  "mode": "auto",
+  "started_at": "2026-12-04T13:27:47.780Z",
+  "phase": "gi-v412-bounded-receipt-intake-live-activation",
+  "target": "GI v4.1.2 receipt intake",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -138,5 +138,12 @@
       "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd",
       "firstCronVerified": "Cloudflare 13:15:24 Success; new cron account signed in 13:15:25. The verified sibling booted at 13:15:25 and Scope-local session logout was logged; 2xx sweep path yields 202. No receipts and budget untouched."
     }
+  },
+  "transaction": {
+    "expected_main": "f5bd3c7f712274dfa7c193d89345cbaf8da98499",
+    "production_mutations": true,
+    "isolated_restore_run": 47338765843,
+    "public_deployment": 47343482786,
+    "intended_side_effects": "Enable previously authorized one-submit receipt inbox for the existing three mapped active submit routes. Permit at most the one remaining authorized OCR pilot reservation inside the existing shared total cap of four and no later than original expiry; no actual scans, new credits, scope expansion, or unrelated gates. Rollback by setting only inbox enabled=false,scan_budget=0, preserving files."
   }
 }
