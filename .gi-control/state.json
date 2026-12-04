@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "locked",
-  "owner": "work-gi-receipts-415-20261204",
-  "mode": "manual",
-  "started_at": "2026-12-04T17:58:15.785Z",
-  "phase": "gi-v415-record-live",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v415-live-confirmed",
   "target": "GI 4.1.5 receipt reading and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -289,7 +289,7 @@
     "v415": {
       "base": "1d089177e06fb3b11a80cfc59d5ca931c7b9f524",
       "branch": "fix/receipt-reading-and-cancel",
-      "intent": "Record verified public deployment in #65 and #89",
+      "intent": null,
       "sha": "a20800f55122e58682ee7ffe681bad5f00571691",
       "pr": 134,
       "ci": [
@@ -305,7 +305,10 @@
       "edge_hash": "71e7a6d2f31cfe9181c4aaf2f1fcb043b8b04343b5282a96c012e200aaf151da",
       "main": "3d8ffd23d666fc93376984085e9b70e051d9d6a3",
       "draft_corrected": true,
-      "public_deployment": 47392547737
+      "public_deployment": 47392547737,
+      "issue65": true,
+      "issue89": true,
+      "live_verified": true
     }
   }
 }
