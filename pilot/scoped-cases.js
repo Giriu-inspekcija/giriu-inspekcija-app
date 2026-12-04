@@ -1030,6 +1030,15 @@ window.giRealCases = ({client, apiUrl, publishableKey, user, isStaff, volunteers
             ]);
             const delivery=node('div');delivery.style.overflowWrap='anywhere';body.append(delivery);
             message(delivery,'Kvito pristatymas: '+(labels.get(d.state)||'Nežinoma būsena'));
+            const providerId=value=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(value);
+            if(providerId(d.drive_file_id)||providerId(d.travel_sheet_id)){
+              const links=node('p',null,{className:'actions'});
+              if(providerId(d.drive_file_id))links.append(node('a','Čekis „Drive“',{
+                href:'https://drive.google.com/file/d/'+d.drive_file_id+'/view',target:'_blank',rel:'noopener noreferrer'}));
+              if(providerId(d.travel_sheet_id))links.append(node('a',d.travel_mode==='monthly_v2'?'Bendras kelionių lapas':'Kelionės lapas',{
+                href:'https://docs.google.com/spreadsheets/d/'+d.travel_sheet_id+'/edit',target:'_blank',rel:'noopener noreferrer'}));
+              delivery.append(links);
+            }
             message(delivery,'Kvito ID: '+x.id);
             if(d.kind==='fuel'&&d.journey_id)message(delivery,'Kelionės ID: '+d.journey_id);
             if(d.state==='retry'||d.state==='operator_attention'){

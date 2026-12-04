@@ -1,4 +1,4 @@
-// Staged server integration candidate. Not configured and not deployed.
+// Server-side receipt archive and the legacy personal travel-sheet adapter.
 // Google requests must be injectable for synthetic tests. Never embed actual credentials,
 // Drive IDs, user IDs, sheet IDs, or trust client-supplied identity or destination.
 // Existing authorized receipt ID must determine the source and user mapping server-side.
@@ -130,7 +130,7 @@ export async function deliverReceipt(deps, receiptId) {
   const stored = await request(`/drive/v3/files/${id}`, {...shared, alt:"media"});
   const downloaded = await stored.arrayBuffer();
   if (downloaded.byteLength !== size || await hash(downloaded) !== sha256) throw new Error("Drive original byte integrity mismatch");
-  return {expenseId:receiptId, driveFileId:id, status:"drive_verified"};
+  return {expenseId:receiptId, driveFileId:id, monthFolderId:month, monthKey:date.slice(0,7), status:"drive_verified"};
 }
 
 // Internal event consumer. authenticateConfirmation verifies a server-issued

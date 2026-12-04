@@ -71,7 +71,7 @@ async function scanned(item) {
 }
 const extracted={category:'non_fuel',receipt_on:'2026-11-16',amount_eur_cents:599,fuel_litres:null};
 try {
- await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE gi_receipt_recovery;
+ await db.exec(`CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE ROLE gi_receipt_recovery; CREATE ROLE gi_receipt_worker;
  CREATE SCHEMA auth; CREATE SCHEMA private; CREATE SCHEMA storage;
  CREATE TABLE auth.users(id uuid PRIMARY KEY,email_confirmed_at timestamptz);
  CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid,created_at timestamptz);
@@ -111,6 +111,9 @@ try {
  await sql("INSERT INTO private.gi_real_receipt_recovery_readers VALUES($1,$2,$3,'synthetic-chief')",[worker,project,chief]);
  await db.exec("UPDATE private.gi_receipt_inbox_config SET enabled=true,scan_until='infinity',scan_budget=1,additional_scans=100");
  await db.exec(await migration('20261204205159_gi_expense_volunteers_and_director.sql'));
+ await db.exec(await migration('20261204233306_gi_monthly_shared_travel.sql'));
+ await db.exec(`GRANT USAGE ON SCHEMA private TO gi_receipt_worker;
+ GRANT EXECUTE ON FUNCTION private.gi_real_run_original(uuid,uuid,uuid,uuid,text,jsonb) TO gi_receipt_worker;`);
  assert.equal(await one('SELECT director_id FROM private.gi_expense_policy'),chief);
  assert.equal(await one("SELECT count(*)::int FROM private.gi_real_expense_members WHERE permission='submit'"),3);
  assert.equal(await one('SELECT count(*)::int FROM private.gi_real_receipt_recovery_readers'),3);
@@ -270,4 +273,182 @@ try {
  await asUser(suspended);
  assert.equal(await one('SELECT public.gi_real_expense_workspace_enabled()'),true);
  console.log('PASS later coordinator delegation is scoped, denies own approvals, and restored volunteers are provisioned');
+
+ // New accounting policy is explicit and shared by both projects. Every earlier
+ // assertion ran with the v2 migration installed but the policy unconfigured.
+ await admin();
+ const oldTerminal=await one('SELECT to_jsonb(d) FROM private.gi_real_receipt_delivery d WHERE receipt_id=$1',[fuel.id]);
+ const scope=uid(30),drive='SyntheticAccountingDrive',root='SyntheticAccountingRoot';
+ const headers=['Data','Vardas ir pavardė','Maršrutas','Kelionės tikslas','Kuro litrai'];
+ await sql('INSERT INTO private.gi_monthly_travel_policy(id,drive_id,root_id) VALUES($1,$2,$3)',[scope,drive,root]);
+ await sql('UPDATE private.gi_expense_project_config SET monthly_policy_id=$1,drive_id=$2,root_id=$3',[scope,drive,root]);
+ await sql('INSERT INTO private.gi_receipt_full_names(owner_id,full_name) VALUES($1,$2)',[chief,'Synthetic Chief Surname']);
+ await sql("UPDATE public.gi_profiles SET display_name='Synthetic Volunteer Surname' WHERE id=$1",[volunteer]);
+ await sql('UPDATE private.gi_monthly_travel_policy SET enabled=true WHERE id=$1',[scope]);
+ async function monthlyPost(user,number,{proj=project,date='2026-11-16',litres=null}={}) {
+   const item={...await submit(user,number,{fuel:true,proj}),number};
+   const job=await scanned(item);
+   if(user===chief) assert.equal(await work(item,'post',{...extracted,category:'fuel',receipt_on:date,fuel_litres:litres},job.lease),'posted');
+   else {
+     assert.equal(await work(item,'suggest',{date,cents:599,litres,reason:null},job.lease),'review');
+     await asUser(chief);
+     assert.equal(await one('SELECT public.gi_receipt_inbox_review($1,$2,$3,$4,$5)',[proj,item.id,date,599,litres]),'posted');
+     await admin();
+   }
+   return item;
+ }
+ async function original(item,lease,op,data=null,owner=item.user) {
+   await admin();await db.exec('SET ROLE gi_receipt_worker');
+   try {return await one('SELECT private.gi_real_run_original($1,$2,$3,$4,$5,$6)',[item.proj,item.id,owner,lease,op,data]);}
+   finally {await admin();}
+ }
+ async function checkpoint(item,job,folder) {
+   assert.equal(await original(item,job.lease_id,'pin',[drive,root]),true);
+   const id='SyntheticDriveReceipt'+item.number;
+   const allocation=await original(item,job.lease_id,'reserve',{id,
+     key:JSON.stringify(['receipt-workspace:v1','expense',`${item.proj}_${item.id}`]),
+     binding:JSON.stringify([drive,root,folder,job.receipt_on,'image/jpeg',9,
+       createHash('sha256').update('synthetic-'+item.number).digest('hex')])});
+   assert.equal(allocation.id,id);
+   assert.equal(await original(item,job.lease_id,'checkpoint_drive',{id:'AnotherReceipt'}),null);
+   assert.equal(await original(item,job.lease_id,'checkpoint_drive',{id}),true);
+ }
+ async function dueAgain(item) {
+   await sql("UPDATE private.gi_real_receipt_delivery SET retry_after=clock_timestamp()-interval '1 second' WHERE receipt_id=$1 AND state='retry'",[item.id]);
+   return original(item,null,'claim');
+ }
+ const first=await monthlyPost(chief,200);
+ const second=await monthlyPost(volunteer,201,{proj:otherProject,litres:11.7});
+ let firstJob=await original(first,null,'claim');
+ assert.deepEqual(firstJob.monthly,{template:'fuel-monthly-a-e-v2',scopeId:scope,driveId:drive,rootId:root,
+   monthKey:'2026-11',date:'2026-11-16',fullName:'Synthetic Chief Surname',route:'A – B',purpose:'Synthetic purchase',litres:null});
+ assert.equal(firstJob.travel_mode,'monthly_v2');assert.equal(firstJob.travel_ready,false);
+ assert.equal(firstJob.vehicle_id,null);assert.equal(firstJob.journey_id,null);
+ const secondJob=await original(second,null,'claim');
+ assert.equal(secondJob.monthly.fullName,'Synthetic Volunteer Surname');assert.equal(secondJob.monthly.litres,11.7);
+ assert.equal(await original(first,firstJob.lease_id,'check',null,volunteer),null,'different owner is denied');
+ assert.equal(await original(first,firstJob.lease_id,'pin',['OtherDrive','OtherRoot']),null,'monthly original destination is pinned');
+ assert.equal(await original(first,firstJob.lease_id,'finish',{id:'anything'}),null,'old runtime cannot complete v2 as archive-only');
+ assert.equal(await original(first,firstJob.lease_id,'monthly_acquire',{monthFolderId:'SyntheticNovember',monthKey:'2026-11'}),null,'original must be checkpointed first');
+ await sql("UPDATE public.gi_profiles SET display_name='Changed later' WHERE id=$1",[volunteer]);
+ assert.equal(await one("SELECT monthly_snapshot->>'fullName' FROM private.gi_real_receipt_delivery WHERE receipt_id=$1",[second.id]),'Synthetic Volunteer Surname');
+ await assert.rejects(()=>sql("UPDATE private.gi_real_receipt_delivery SET monthly_snapshot=jsonb_set(monthly_snapshot,'{litres}','99') WHERE receipt_id=$1",[first.id]),/immutable/);
+ await assert.rejects(()=>sql("UPDATE private.gi_real_receipt_delivery SET travel_mode='legacy',monthly_policy_id=NULL,monthly_snapshot=NULL WHERE receipt_id=$1",[first.id]),/immutable/);
+ await assert.rejects(()=>sql("UPDATE private.gi_monthly_travel_policy SET root_id='DifferentRoot' WHERE id=$1",[scope]),/immutable/);
+ await checkpoint(first,firstJob,'SyntheticNovember');await checkpoint(second,secondJob,'SyntheticNovember');
+ const november={monthFolderId:'SyntheticNovember',monthKey:'2026-11'};
+ assert.equal(await original(first,firstJob.lease_id,'monthly_acquire',{...november,monthFolderId:'OtherMonthFolder'}),null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_acquire',{...november,monthKey:'2026-12'}),null);
+ let preparation=await original(first,firstJob.lease_id,'monthly_acquire',november);
+ assert.equal(preparation.status,'prepare');assert.equal(preparation.creationStarted,false);
+ assert.equal(preparation.spreadsheetId,null);
+ const token=preparation.creationToken;
+ assert.match(token,/^[a-f0-9-]{36}$/);
+ assert.deepEqual(await original(second,secondJob.lease_id,'monthly_acquire',november),{status:'busy'});
+ assert.equal(await original(first,firstJob.lease_id,'defer_monthly'),null,'creator cannot refund its own attempt');
+ assert.equal(await original(second,secondJob.lease_id,'defer_monthly'),true);
+ assert.equal(await original(second,secondJob.lease_id,'defer_monthly'),null,'one receipt lease cannot be refunded twice');
+ assert.equal(await one('SELECT attempt_count FROM private.gi_real_receipt_delivery WHERE receipt_id=$1',[second.id]),0);
+ const secondWaiting=await dueAgain(second);
+ assert.deepEqual(await original(second,secondWaiting.lease_id,'monthly_acquire',november),{status:'busy'});
+ assert.equal(await original(second,secondWaiting.lease_id,'defer_monthly'),true);
+ assert.equal(await one('SELECT attempt_count FROM private.gi_real_receipt_delivery WHERE receipt_id=$1',[second.id]),0);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_register',{...november,spreadsheetId:'SyntheticNovemberSheet',sheetId:null}),null,'cannot register before a durable creation intent');
+ assert.equal(await original(first,firstJob.lease_id,'monthly_start_create',november),true);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_start_create',november),false);
+ console.log('PASS monthly snapshots, exact archive/month pin, all-volunteer two-project sharing, and non-consuming busy deferral');
+
+ // A lost native-Sheets create acknowledgement must never authorize another POST.
+ assert.equal(await original(first,firstJob.lease_id,'retry'),true);
+ firstJob=await dueAgain(first);
+ preparation=await original(first,firstJob.lease_id,'monthly_acquire',november);
+ assert.equal(preparation.creationToken,token);assert.equal(preparation.creationStarted,true);
+ assert.equal(preparation.spreadsheetId,null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_start_create',november),false);
+ await assert.rejects(()=>sql('UPDATE private.gi_monthly_travel_books SET creation_started_at=NULL WHERE policy_id=$1 AND month_key=$2',[scope,'2026-11']),/immutable/);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_register',{...november,spreadsheetId:'SyntheticNovemberSheet',sheetId:null}),true);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_register',{...november,spreadsheetId:'ReplacementSheet',sheetId:0}),null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_register',{...november,spreadsheetId:'SyntheticNovemberSheet',sheetId:0}),true);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_register',{...november,spreadsheetId:'SyntheticNovemberSheet',sheetId:1}),null);
+ const target={...november,spreadsheetId:'SyntheticNovemberSheet',sheetId:0,title:'Kelionės',headerRow:1,headers,
+   templateFingerprint:createHash('sha256').update(JSON.stringify(['fuel-monthly-a-e-v2','SyntheticNovemberSheet',0,'Kelionės',1,headers])).digest('hex')};
+ assert.equal(await original(first,firstJob.lease_id,'monthly_ready',{...target,headers:['Data','Wrong','Route','Purpose','Litres']}),null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_ready',target),true);
+ const ready=await original(first,firstJob.lease_id,'monthly_acquire',november);
+ assert.equal(ready.status,'ready');assert.equal(ready.creationToken,token);
+ assert.deepEqual(ready.headers,headers);assert.equal(ready.template,'fuel-monthly-a-e-v2');
+ await assert.rejects(()=>sql("UPDATE private.gi_monthly_travel_books SET spreadsheet_id='ReplacementSheet' WHERE policy_id=$1 AND month_key=$2",[scope,'2026-11']),/immutable/);
+ await assert.rejects(()=>sql("UPDATE private.gi_real_receipt_delivery SET workspace_sheet_target='{}' WHERE receipt_id=$1",[first.id]),/immutable/);
+ assert.equal(await original(first,firstJob.lease_id,'reserve_sheet',{book:'SyntheticNovemberSheet',binding:'a'.repeat(64)}),null,'legacy journey marker is not a monthly row');
+ assert.equal(await original(first,firstJob.lease_id,'monthly_reserve_sheet',{book:'WrongBook',binding:'a'.repeat(64)}),null);
+ const firstMarker=await original(first,firstJob.lease_id,'monthly_reserve_sheet',{book:'SyntheticNovemberSheet',binding:'a'.repeat(64)});
+ assert.ok(Number.isInteger(firstMarker.id)&&firstMarker.id>0);
+ assert.deepEqual(await original(first,firstJob.lease_id,'monthly_reserve_sheet',{book:'SyntheticNovemberSheet',binding:'a'.repeat(64)}),firstMarker);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_reserve_sheet',{book:'SyntheticNovemberSheet',binding:'b'.repeat(64)}),null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_finish_sheets',{...firstMarker,binding:'b'.repeat(64)}),null);
+ assert.equal(await original(first,firstJob.lease_id,'monthly_finish_sheets',firstMarker),true);
+ assert.equal(await original(first,null,'claim'),null,'completed monthly receipts cannot replay');
+ console.log('PASS durable unknown-create recovery, immutable provider ID/target, exact five headers, and receipt-scoped atomic row marker');
+
+ const secondResume=await dueAgain(second);
+ const sameBook=await original(second,secondResume.lease_id,'monthly_acquire',november);
+ assert.equal(sameBook.spreadsheetId,'SyntheticNovemberSheet');assert.equal(sameBook.scopeId,scope);
+ assert.equal(await original(second,secondResume.lease_id,'monthly_finish_sheets',firstMarker),null,'another project/owner cannot reuse the first row marker');
+ const secondMarker=await original(second,secondResume.lease_id,'monthly_reserve_sheet',{book:sameBook.spreadsheetId,binding:'b'.repeat(64)});
+ assert.notEqual(secondMarker.id,firstMarker.id);
+ assert.equal(await original(second,secondResume.lease_id,'monthly_finish_sheets',secondMarker),true);
+ const third=await monthlyPost(chief,202,{litres:7.25});
+ const thirdJob=await original(third,null,'claim');await checkpoint(third,thirdJob,'SyntheticNovember');
+ assert.equal((await original(third,thirdJob.lease_id,'monthly_acquire',november)).spreadsheetId,sameBook.spreadsheetId);
+ const thirdMarker=await original(third,thirdJob.lease_id,'monthly_reserve_sheet',{book:sameBook.spreadsheetId,binding:'c'.repeat(64)});
+ assert.notEqual(thirdMarker.id,firstMarker.id,'two receipts of the same owner get two rows even without a journey');
+ assert.equal(await original(third,thirdJob.lease_id,'monthly_finish_sheets',thirdMarker),true);
+ assert.equal(await one('SELECT count(*)::int FROM private.gi_monthly_travel_books'),1);
+ assert.equal(await one('SELECT count(*)::int FROM private.gi_monthly_travel_markers'),3);
+ assert.equal(await one('SELECT count(*)::int FROM private.gi_real_receipt_vehicles'),0);
+ assert.deepEqual(await one('SELECT to_jsonb(d) FROM private.gi_real_receipt_delivery d WHERE receipt_id=$1',[fuel.id]),oldTerminal,'legacy terminal archive is unchanged');
+
+ // A provider-verified seed needs no create token on the actual Google file.
+ const december={template:'fuel-monthly-a-e-v2',scopeId:scope,driveId:drive,rootId:root,
+   monthFolderId:'SyntheticDecember',monthKey:'2026-12',spreadsheetId:'SyntheticSeededDecember',sheetId:0,
+   title:'Kelionės',headerRow:1,headers,templateFingerprint:'d'.repeat(64)};
+ await sql('INSERT INTO private.gi_monthly_travel_books(policy_id,month_key,month_folder_id,spreadsheet_id,sheet_id,target) VALUES($1,$2,$3,$4,$5,$6)',
+   [scope,december.monthKey,december.monthFolderId,december.spreadsheetId,december.sheetId,december]);
+ const fourth=await monthlyPost(volunteer,203,{date:'2026-12-01',litres:19.2});
+ const fourthJob=await original(fourth,null,'claim');await checkpoint(fourth,fourthJob,'SyntheticDecember');
+ const seeded=await original(fourth,fourthJob.lease_id,'monthly_acquire',{monthFolderId:'SyntheticDecember',monthKey:'2026-12'});
+ assert.equal(seeded.status,'ready');assert.equal(seeded.spreadsheetId,'SyntheticSeededDecember');
+ assert.equal(seeded.creationStarted,false);
+ assert.equal(await original(fourth,fourthJob.lease_id,'monthly_start_create',{monthFolderId:'SyntheticDecember',monthKey:'2026-12'}),null);
+ assert.equal(await one('SELECT count(*)::int FROM private.gi_monthly_travel_books'),2);
+ console.log('PASS one book across projects/owners, two distinct rows for one owner, seeded next month, and unchanged legacy terminal records');
+
+ await asUser(worker);
+ await sql("SELECT set_config('request.method','GET',false)");
+ await sql("SELECT set_config('request.path',$1,false)",['/object/authenticated/gi-real-receipts/'+fourth.path]);
+ await sql("SELECT set_config('request.headers',$1,false)",[JSON.stringify({'x-gi-receipt-lease':fourthJob.lease_id})]);
+ assert.equal((await sql('SELECT name FROM storage.objects WHERE name=$1',[fourth.path])).rows.length,1);
+ await sql("SELECT set_config('request.headers',$1,false)",[JSON.stringify({'x-gi-receipt-lease':uid(999)})]);
+ assert.equal((await sql('SELECT name FROM storage.objects WHERE name=$1',[fourth.path])).rows.length,0);
+ await admin();
+ await sql('UPDATE private.gi_access_controls SET suspended=true WHERE user_id=$1',[volunteer]);
+ // Volunteer had no access-control row yet.
+ await sql('INSERT INTO private.gi_access_controls(user_id,suspended) VALUES($1,true) ON CONFLICT(user_id) DO UPDATE SET suspended=true',[volunteer]);
+ assert.equal(await original(fourth,fourthJob.lease_id,'check'),null);
+ await sql('UPDATE private.gi_access_controls SET suspended=false WHERE user_id=$1',[volunteer]);
+ assert.equal(await original(fourth,fourthJob.lease_id,'check'),true);
+ for(const role of ['anon','authenticated','gi_receipt_worker','gi_receipt_recovery']) {
+   assert.equal(await one("SELECT has_function_privilege($1,'private.gi_real_run_original_legacy_v1(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE')",[role]),false);
+   for(const table of ['gi_monthly_travel_policy','gi_receipt_full_names','gi_monthly_travel_books','gi_monthly_travel_markers'])
+     assert.equal(await one('SELECT has_table_privilege($1,$2,$3)',[role,'private.'+table,'SELECT,INSERT,UPDATE,DELETE']),false);
+ }
+ await asUser(volunteer);
+ const ownMonthly=await one('SELECT private.gi_real_project_expenses($1,$2,NULL)',[otherProject,second.id]);
+ assert.equal(ownMonthly.delivery.drive_file_id,'SyntheticDriveReceipt201');
+ assert.equal(ownMonthly.delivery.travel_sheet_id,'SyntheticNovemberSheet');
+ assert.equal(await one('SELECT private.gi_real_project_expenses($1,$2,NULL)',[project,first.id]),undefined,'a member cannot read another member accounting links');
+ const pendingSheet=await one('SELECT private.gi_real_project_expenses($1,$2,NULL)',[project,fourth.id]);
+ assert.equal(pendingSheet.delivery.drive_file_id,'SyntheticDriveReceipt203');assert.equal(pendingSheet.delivery.travel_sheet_id,null);
+ await admin();
+ console.log('PASS monthly Storage remains exact-lease/owner scoped, suspension enforced, private helpers/tables inaccessible, and links are owner/reviewer scoped');
 } finally { await db.close(); }

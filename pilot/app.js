@@ -1690,7 +1690,7 @@
       updateEmailHint();
       return notice('El. pašto adresai nesutampa. Pakartokite teisingą adresą.',true);
     }
-    if(signup&&!name)return notice('Registruojantis įrašykite vardą.',true);
+    if(signup&&!name)return notice('Registruojantis įrašykite vardą ir pavardę.',true);
     if(signup&&signupPassword.length<8)return notice('Slaptažodžiui reikia bent 8 simbolių.',true);
     if(signup&&signupPassword!==signupPasswordConfirm)return notice('Slaptažodžiai nesutampa.',true);
     const membershipIntent=$('membershipIntent').value;
