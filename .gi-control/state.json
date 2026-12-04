@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-gi-receipt-exact-claim-20261204",
-  "mode": "auto",
-  "started_at": "2026-12-04T10:25:51.666Z",
-  "phase": "closed-exact-inbox-claim-migration",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "closed-exact-inbox-migration-verified",
   "target": "GI receipt v4.1.2 / PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -114,13 +114,13 @@
       "inboxEnabled": false,
       "rollbackWorker": 13,
       "no_go_30": true,
-      "next": "Verify gateway rejection, exact inbox migration, bounded worker configuration and fallback before activation. No changes to legacy routes.",
+      "next": "Sibling gateway verified 401 without auth. Resolve private recovery credential setup and verify end-to-end before activation. Legacy unchanged.",
       "migrationBlob": "5cfa5d9471ad5082fd63d6ff24c8f041ab2753af",
       "stagingCandidate": "0aa4cc4167e0e2759a29ec7274c98e829c115055",
       "localTests": "231 Node and 23 targeted passed",
       "staged_ci_head": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
       "worker_isolated_auth": "Previous JWT gateway probe did not become ready. Start the disposable Edge Runtime with normal stack initialization; no production changes.",
-      "checked_at": "2026-12-04T10:24:36.757Z",
+      "checked_at": "2026-12-04T10:26:27.793Z",
       "cloudflare": "Requested Git builds deployment of private gi-receipt-scheduler using pinned code, no cron. Provider shows Deploy loading; verify outcome before retry. UI auto-created build token requested with user’s specific approval. GI app and Google jobs unchanged.",
       "event_kickoff": "No staging branch change.",
       "previous_green_head": "f5dcec3293b8964a55b4e2f525e712fb46d051d7",
@@ -134,16 +134,8 @@
         "version": 1,
         "verify_jwt": true,
         "artifact": "3d119ff221ce2b0348c6b614780b0b3a460c97f39c818594f2d2528c85f3e9a4"
-      }
+      },
+      "exactClaimMigration": "980872bb6ad3409670df2fddd6a26dfed8f5cafd"
     }
-  },
-  "transaction": {
-    "candidate": "fa4945c1bd44635e36e72a445f8ba8165f825d84",
-    "expected_main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-    "production_mutations": true,
-    "isolated_restore_run": 47313120310,
-    "rollback_definition": "20261203141500_gi_receipt_inbox.sql",
-    "migration_blob": "980872bb6ad3409670df2fddd6a26dfed8f5cafd",
-    "intended_side_effects": "Replace one existing private function with exact receipt ID claim filter; retain existing grants. No new privileges, scan budget, app activation, user data or processing."
   }
 }
