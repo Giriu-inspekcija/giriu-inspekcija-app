@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "receipt-event-intake-contract-staged",
+  "status": "occupied",
+  "owner": "laume-receipt-submit-integration-20261204-0948",
+  "mode": "auto",
+  "started_at": "2026-12-04T09:49:14.815Z",
+  "phase": "receipt-event-path-integration",
   "target": "PR #130",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
