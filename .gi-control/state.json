@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-100-ocr-live-verified",
-  "target": "GI 100 additional OCR reservations",
+  "status": "held",
+  "owner": "work-receipts-v414-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T16:51:12.464Z",
+  "phase": "v414-stage",
+  "target": "GI 4.1.4 receipt batch and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
     "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -248,6 +248,11 @@
       "independent_review_pending": true,
       "verified": true,
       "record_error": null
+    },
+    "v414": {
+      "base": "70f64ed73d202873cceba82bd8e2ecf1fe8a8c25",
+      "branch": "feat/receipt-batch-named-review",
+      "intent": "Open isolated PR to lift time/day bounds on the finite existing batch and allow audited, named confirmation on an individually designated receipt. No live side effects."
     }
   }
 }
