@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "laume-v416-user-request",
-  "mode": "manual",
-  "started_at": "2026-12-04T21:39:34.928Z",
-  "phase": "gi-v416-verifying-live",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v416-live-confirmed",
   "target": "GI 4.1.6 volunteer expenses and director receipt approval",
   "checkpoint": {
-    "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
-    "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
-    "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
-    "branch": "prep/feedback-ux-20261202-v4014",
-    "pr": 129,
-    "release": "4.1.1 live",
+    "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
+    "base": "3d8ffd23d666fc93376984085e9b70e051d9d6a3",
+    "head": "3d92e71404c1c93ad3e0252f0ec22b44364f9055",
+    "branch": "fix/volunteer-expenses-director-v416",
+    "pr": 135,
+    "release": "4.1.6 live",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -25,16 +25,16 @@
     "tests": {
       "four_required": "success",
       "runs": [
-        46981865911,
-        46981866081,
-        46981866120,
-        46981865864
+        47430000474,
+        47430000515,
+        47430000493,
+        47430000511
       ]
     },
     "files": 26,
     "verified": true,
     "error": null,
-    "next": "Completed; authenticated user journeys verified on isolated stack",
+    "next": "Completed; no active continuation",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -70,16 +70,16 @@
         "public_deployment": 1
       }
     },
-    "candidate_version": "4.1.0",
-    "backup_run": 46811149552,
-    "backup_artifact": 15570672227,
+    "candidate_version": "4.1.6",
+    "backup_run": 47262382756,
+    "backup_artifact": 15806413216,
     "migrations": [
       "gi_feedback_images",
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
     "rollback": "0812b34b68075cbc5d738a0acc030575845b7e65",
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47115251607",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47433838905",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
@@ -326,16 +326,10 @@
       "backup_run": 47262382756,
       "backup_artifact": 15806413216,
       "previous_edge": "71e7a6d2f31cfe9181c4aaf2f1fcb043b8b04343b5282a96c012e200aaf151da",
-      "next": "Verify deployed public assets, finish the verified existing own receipt and resolve addressed feedback.",
-      "updated_at": "2026-12-04T21:59:54.685Z",
+      "next": "Completed; no active continuation",
+      "updated_at": "2026-12-04 22:04:17 UTC",
       "verified_checks": true,
-      "intended_side_effects": [
-        "receipt policy migration",
-        "private ALF mapping",
-        "JWT-enabled inbox worker",
-        "main frontend deployment",
-        "repair one verified own receipt"
-      ],
+      "intended_side_effects": null,
       "main": "18604e3293bb0497cf83e57b7d36a037b2dd325a",
       "migration": {
         "version": "20261204215802",
@@ -350,7 +344,20 @@
       "active_submitters": 16,
       "current_reviewer_users": 1,
       "coordinator_reviewers": 0,
-      "public_deployment": 47433838905
+      "public_deployment": 47433838905,
+      "verified": true,
+      "live_verified": true,
+      "public_deployment_success": true,
+      "main_static_run": 47433838902,
+      "main_static_success": true,
+      "feedback_resolved": 7,
+      "own_receipt_corrected": true,
+      "own_receipt_delivery": "sheets_recorded",
+      "original_archived": true,
+      "additional_ocr_used_by_repair": 0,
+      "paid_scan_reservations_at_check": 6,
+      "ui": "Live version and optional ALF choice verified. Director own receipt accepted and archived to Drive and Sheets. Seven newly addressed feedback items resolved with release notes.",
+      "record_error": null
     }
   }
 }
