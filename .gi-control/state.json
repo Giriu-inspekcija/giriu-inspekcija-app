@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-monthly-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-04T23:38:11.940Z",
-  "phase": "gi-v420-publish-candidate",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v420-ci-pending",
   "target": "Shared monthly travel logs and legacy Drive archive",
   "checkpoint": {
     "main": "86122d01de8285003376fd7de609ee61d0198979",
@@ -524,7 +524,7 @@
       "authorized_by_user": true,
       "production_mutations": false,
       "preparation_only": true,
-      "intended_side_effects": "Publish reviewed 12-file candidate and create PR; no production writes",
+      "intended_side_effects": null,
       "local_tests": {
         "node_passed": 296,
         "node_live_skipped": 8,
@@ -532,7 +532,9 @@
         "database_groups_passed": 12
       },
       "no_go_30": true,
-      "next": "Four mandatory exact-head CI gates"
+      "next": "Wait for four required exact-head CI gates; then bounded production deployment",
+      "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
+      "pr": 137
     }
   }
 }
