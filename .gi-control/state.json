@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v415-staging-checkpoint",
+  "status": "locked",
+  "owner": "work-gi-receipts-415-20261204",
+  "mode": "manual",
+  "started_at": "2026-12-04T17:56:38.734Z",
+  "phase": "gi-v415-release",
   "target": "GI 4.1.5 receipt reading and review",
   "checkpoint": {
     "main": "9c45f8bb2d3d959a6e201c3f14d900a2fb16cca2",
@@ -289,9 +289,18 @@
     "v415": {
       "base": "1d089177e06fb3b11a80cfc59d5ca931c7b9f524",
       "branch": "fix/receipt-reading-and-cancel",
-      "intent": "Publish tested receipt reading and reversible review controls; staging only",
+      "intent": "Deploy reviewed inbox function (JWT retained), merge verified SHA, correct designated pending draft from supplied original; no confirmation, final registration, quota or ACL change.",
       "sha": "a20800f55122e58682ee7ffe681bad5f00571691",
-      "pr": 134
+      "pr": 134,
+      "ci": [
+        47391730233,
+        47391730479,
+        47391730520,
+        47391730503
+      ],
+      "backup_run": 47262382756,
+      "backup_artifact": 15806413216,
+      "previous_edge": "778eab3aea415782bfeceac3174c926752cec4cbab130b552ebfe65b2dd34483"
     }
   }
 }
