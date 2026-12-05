@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-full-names-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-05T06:39:36.165Z",
-  "phase": "gi-v421-record-completion",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v421-complete",
   "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Record exact public deployment and live profile verification; release immediately.",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
     "files": 17,
-    "verified": false,
+    "verified": true,
     "error": null,
-    "next": "Verify public deployment and signed-in own profile dialog",
+    "next": "Completed; no active continuation",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -73,7 +73,7 @@
     ],
     "receipt_workspace_version": 13,
     "rollback": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
-    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47449353447",
+    "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47489961218",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
       "head": "ea6b17bab33f08a7a4dba0eb3e8dcbc41dd38c6a",
@@ -515,7 +515,7 @@
       47489473684
     ],
     "feedback_resolved": 7,
-    "ui": "Live v4.2.0 build 466a7f15 verified with existing director session; receipt and travel links visible and own receipt automatically approved.",
+    "ui": "Live v4.2.1 build 8d353ca9; signed-in own profile dialog loads the verified complete name and permits editing.",
     "record_error": null,
     "v420": {
       "base": "86122d01de8285003376fd7de609ee61d0198979",
@@ -624,7 +624,7 @@
       "migration": "20261205062935_gi_profile_full_names.sql",
       "migration_sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
       "no_go_30": true,
-      "next": "Verify public deployment and signed-in own profile dialog",
+      "next": "Completed; no active continuation",
       "pr": 138,
       "ci": [
         47489473754,
@@ -664,7 +664,29 @@
         "ocr_unchanged": true,
         "new_advisor_issues": 0,
         "case_gate_closed": true
-      }
+      },
+      "verified": true,
+      "live_verified": true,
+      "public_deployment": 47489961218,
+      "main_static_run": 47489961374,
+      "public_deployment_success": true,
+      "main_static_success": true,
+      "ui": {
+        "version": "v4.2.1",
+        "build": "8d353ca9",
+        "signed_in_role": "Administratorius",
+        "own_profile_dialog": true,
+        "verified_full_name_loaded": true,
+        "save_enabled": true,
+        "incomplete_name_reminder_hidden_for_complete_name": true,
+        "production_test_records_created": 0
+      },
+      "targeted_browser_acceptance_verified": true,
+      "additional_ocr_used_by_repair": 0,
+      "production_test_records_created": 0,
+      "accounting_folder_map_verified": true,
+      "record_error": null,
+      "updated_at": "2026-12-05T06:39:56.501Z"
     }
   }
 }
