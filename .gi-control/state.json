@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-full-names-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-05T06:37:14.174Z",
-  "phase": "gi-v421-production-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v421-deployed-public-verification",
   "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
-    "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+    "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
     "head": "425f383d6e59bd7ab6d43bf6f2f87479fa70620b",
     "branch": "fix/full-name-profile-v421",
     "pr": 138,
-    "release": "4.2.0",
+    "release": "4.2.1",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": "Apply exact reviewed full-name migration once, verify unchanged data and scoped RPCs, then merge exact tested PR 138.",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
-    "files": 12,
+    "files": 17,
     "verified": false,
     "error": null,
-    "next": "Apply reviewed migration, verify, merge and release",
+    "next": "Verify public deployment and signed-in own profile dialog",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -72,7 +72,7 @@
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
-    "rollback": "86122d01de8285003376fd7de609ee61d0198979",
+    "rollback": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
     "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47449353447",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -509,10 +509,10 @@
       "record_error": null
     },
     "checks": [
-      47448442825,
-      47448442696,
-      47448442695,
-      47448442698
+      47489473754,
+      47489473689,
+      47489473700,
+      47489473684
     ],
     "feedback_resolved": 7,
     "ui": "Live v4.2.0 build 466a7f15 verified with existing director session; receipt and travel links visible and own receipt automatically approved.",
@@ -624,7 +624,7 @@
       "migration": "20261205062935_gi_profile_full_names.sql",
       "migration_sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
       "no_go_30": true,
-      "next": "Apply reviewed migration, verify, merge and release",
+      "next": "Verify public deployment and signed-in own profile dialog",
       "pr": 138,
       "ci": [
         47489473754,
@@ -646,6 +646,24 @@
         "ocr_hash": "bff839b61c809dcdb3ebfdff4951d011",
         "new_rpc_exists": false,
         "case_gate": false
+      },
+      "main": "8d353ca976c7758da8647e044bffa0854a81c118",
+      "migration_applied": {
+        "name": "gi_profile_full_names",
+        "sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
+        "version": "20261205063738",
+        "statement_count": 1
+      },
+      "merged": true,
+      "postflight": {
+        "existing_profiles_unchanged": true,
+        "full_names_unchanged": true,
+        "old_expenses_unchanged": true,
+        "old_deliveries_unchanged": true,
+        "review_policy_unchanged": true,
+        "ocr_unchanged": true,
+        "new_advisor_issues": 0,
+        "case_gate_closed": true
       }
     }
   }
