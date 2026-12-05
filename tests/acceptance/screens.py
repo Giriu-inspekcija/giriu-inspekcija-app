@@ -30,6 +30,96 @@ def open_incident_editor(page):
     if not page.locator('#incidentEditor').evaluate('element=>element.open'):
         page.locator('#incidentEditor > summary').click()
 
+def test_profile_name(browser,device,sdk,base,chief_email,chief_password):
+    """Complete a legacy name through the real UI for one disposable volunteer."""
+    import re
+    from pilot import AUTH, PASSWORD as fixture_password, fixture, request, rpc, sql
+
+    uid,email,_=fixture('profile-browser')
+    chief=request('POST',AUTH+'/token?grant_type=password',None,
+        {'email':chief_email,'password':chief_password})['access_token']
+    rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    # The helper only permits the disposable loopback database. Reproduce one
+    # old one-name account; do not alter the coordinator or shared fixtures.
+    sql(f"UPDATE public.gi_profiles SET display_name='Živilė' WHERE id='{uid}';"
+        f"DELETE FROM private.gi_receipt_full_names WHERE owner_id='{uid}';")
+    ctx=browser.new_context(**device,timezone_id='Europe/Vilnius',service_workers='block')
+    ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
+    try:
+        page=ctx.new_page()
+        page.goto(base)
+        page.locator('#email').fill(email)
+        page.locator('#password').fill(fixture_password)
+        page.locator('#authSubmit').click()
+        expect(page.locator('#workspace')).to_be_visible(timeout=20000)
+        expect(page.locator('#profileNameReminder')).to_be_visible()
+        expect(page.locator('#editProfileName')).to_be_visible()
+        page.locator('#completeProfileName').click()
+        dialog=page.locator('#profileNameDialog')
+        field=page.locator('#profileFullName')
+        expect(dialog).to_be_visible()
+        expect(field).to_be_enabled()
+        expect(field).to_have_value('Živilė')
+        updates=[]
+        page.on('request',lambda req:updates.append(req.post_data_json)
+            if '/rpc/gi_update_my_full_name' in req.url else None)
+        for invalid in ['Živilė','Ž. Bandomoji','Živilė B.']:
+            field.fill(invalid)
+            page.locator('#profileNameSave').click()
+            expect(page.locator('#profileNameStatus')).to_contain_text('vardą ir pavardę')
+            assert not field.evaluate('(input)=>input.checkValidity()')
+            assert not updates, 'Invalid profile name must not send an update'
+        full_name='Živilė Bandomoji-Pavardė'
+        field.fill('  Živilė  Bandomoji-Pavardė  ')
+        with page.expect_response(re.compile(r'/rpc/gi_update_my_full_name$')) as saved:
+            page.locator('#profileNameSave').click()
+        assert saved.value.ok
+        assert saved.value.json()=={'full_name':full_name,'needs_completion':False}
+        assert updates==[{'p_full_name':full_name}], 'The UI must only submit its own name'
+        expect(dialog).to_be_hidden()
+        expect(page.locator('#roleName')).to_contain_text(full_name)
+        expect(page.locator('#profileNameReminder')).to_be_hidden()
+        page.reload()
+        expect(page.locator('#workspace')).to_be_visible(timeout=20000)
+        expect(page.locator('#roleName')).to_contain_text(full_name)
+        page.locator('#editProfileName').click()
+        expect(field).to_be_enabled()
+        expect(field).to_have_value(full_name)
+        expect(page.locator('#profileNameReminder')).to_be_hidden()
+        page.locator('#profileNameClose').click()
+        print('PASS browser legacy full-name reminder, local validation, own save and persisted Unicode/hyphen name',flush=True)
+    finally:
+        ctx.close()
+
+def test_registration_name(page,email,password):
+    """Invalid names cannot reach Auth, and leaving signup cannot block login."""
+    signup_requests=[]
+    page.on('request',lambda req:signup_requests.append(1) if '/auth/v1/signup' in req.url else None)
+    # Abort any unexpected request so a broken validator cannot create a user.
+    page.route('**/auth/v1/signup**',lambda route:route.abort())
+    page.locator('#email').fill('full-name-check@example.test')
+    page.locator('#emailConfirm').fill('full-name-check@example.test')
+    page.locator('#membershipIntent').select_option('new_candidate')
+    page.locator('#signupPassword').fill(password)
+    page.locator('#signupPasswordConfirm').fill(password)
+    field=page.locator('#fullName')
+    for invalid in ['Jonas','J. Bandomasis','Jonas B.']:
+        field.fill(invalid)
+        page.locator('#authSubmit').click()
+        expect(page.locator('#notice')).to_contain_text('vardą ir pavardę')
+        assert not field.evaluate('(input)=>input.checkValidity()')
+        assert not signup_requests, 'Invalid signup name must not reach Auth'
+    page.locator('#showLogin').click()
+    expect(page.locator('#fullNameField')).to_be_hidden()
+    assert field.evaluate('(input)=>input.validationMessage')=='', 'Hidden signup validation must not block login'
+    page.locator('#email').fill(email)
+    page.locator('#password').fill(password)
+    page.locator('#authSubmit').click()
+    expect(page.locator('#workspace')).to_be_visible(timeout=20000)
+    assert not signup_requests
+    page.unroute('**/auth/v1/signup**')
+    print('PASS browser signup rejects first name/initials without Auth requests and can return to login',flush=True)
+
 def exercise(user,password):
     server=ThreadingHTTPServer(('127.0.0.1',0),partial(App,directory=os.getcwd()))
     threading.Thread(target=server.serve_forever,daemon=True).start()
@@ -55,6 +145,7 @@ def exercise(user,password):
                     expect(page.locator('#tasksHeading')).to_be_visible()
                 sign_in()
                 if name=='desktop':
+                    test_profile_name(browser,p.devices[device],sdk,base,user,password)
                     test_time_report(page)
                 title='Naršyklės terminas '+name
                 page.get_by_text('Sukurti naują užduotį',exact=True).click()
@@ -283,6 +374,7 @@ def exercise(user,password):
                     field=page.locator('#email')
                     field.fill('neteisingas-adresas')
                     assert not field.evaluate('(field)=>field.checkValidity()')
+                    test_registration_name(page,user,password)
                     print('PASS J double click, invalid date/email, disconnected API, simulated expired session and role denials')
                 else:
                     test_phone_permits(page)

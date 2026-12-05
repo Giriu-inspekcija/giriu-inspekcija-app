@@ -490,10 +490,15 @@ body.map-lock{overflow:hidden}
 .expense-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:end}
 .expense-filters>.field{min-width:0;margin:0}
 .expense-date-range{grid-column:1/-1}
+.profile-name-reminder{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 12px;margin:6px 0 14px;border:1px solid #d5dfbd;border-radius:10px;background:#f6f8ed;font-size:.875rem}
+.profile-name-reminder[hidden]{display:none}.profile-name-reminder span{flex:1;min-width:180px}
+.profile-name-reminder button{min-height:44px}.profile-name-dialog{width:min(92vw,460px)}
+.profile-name-dialog h2{margin-top:0}.profile-name-dialog .actions{margin-top:14px}
+#editProfileName{min-height:44px;padding:8px 12px;font-size:.875rem}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.2.0</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
+<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas"><div class="brand-copy"><b>Girių inspekcija</b><small>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.2.1</span><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button">Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b>Ribotas duomenų režimas.</b> Nekelkite tikrų bylų ar jautrių duomenų. <a href="./privatumas.html">Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -514,7 +519,7 @@ body.map-lock{overflow:hidden}
    <button type="button" id="showLogin" aria-pressed="true">Prisijungti</button>
   </div>
   <form id="authForm">
-   <label id="fullNameField" class="field">Vardas ir pavardė<input id="fullName" autocomplete="name" maxlength="100" required placeholder="Vardas ir pavardė"></label>
+   <label id="fullNameField" class="field">Vardas ir pavardė<input id="fullName" autocomplete="name" maxlength="100" required placeholder="Vardas ir pavardė" aria-describedby="fullNameHelp"><span id="fullNameHelp" class="small">Įrašykite pilną vardą ir pavardę, be trumpinių.</span></label>
    <div id="signupDetails">
     <label class="field">Koks jūsų ryšys su „Girių inspekcija“?
      <select id="membershipIntent" required>
@@ -582,7 +587,8 @@ body.map-lock{overflow:hidden}
  </form>
 </section>
 <section id="appView" hidden>
- <div class="row"><div><h1 id="greeting">Mano darbo vieta</h1><p id="roleName" class="muted"></p></div><button id="logout" class="outline" hidden>Atsijungti</button></div>
+ <div class="row"><div><h1 id="greeting">Mano darbo vieta</h1><p id="roleName" class="muted"></p></div><button id="editProfileName" type="button" class="outline" hidden>Mano duomenys</button><button id="logout" class="outline" hidden>Atsijungti</button></div>
+ <div id="profileNameReminder" class="profile-name-reminder" hidden><span>Kelionių lapams reikia jūsų pilno vardo ir pavardės.</span><button id="completeProfileName" type="button" class="outline">Papildyti duomenis</button></div>
  <div id="pendingView" class="card" hidden><h2 id="pendingHeading">Laukiama koordinatoriaus patvirtinimo</h2><p id="pendingDescription">Paskyra aktyvi. Kai koordinatorius patvirtins jūsų dalyvavimą, čia matysite jums priskirtas užduotis.</p><div class="actions"><button id="pendingRefresh" class="outline">Patikrinti būseną</button><button id="withdrawRegistration" class="outline" type="button">Atšaukti savo registraciją</button><button id="activateMaster" type="button" hidden>Aktyvuoti pagrindinio administratoriaus teises</button></div></div>
  <div id="workspace" hidden>
   <nav id="workspaceNav" class="workspace-nav" aria-label="Darbo vietos skiltys">
@@ -938,6 +944,16 @@ body.map-lock{overflow:hidden}
   <p class="small">Pastabą matys tik jūsų paskyra ir GI koordinatoriai. Neįrašykite asmens duomenų.</p>
  </form>
 </dialog>
+<dialog id="profileNameDialog" class="profile-name-dialog" aria-labelledby="profileNameTitle">
+ <form id="profileNameForm">
+  <h2 id="profileNameTitle">Mano duomenys</h2>
+  <p class="small" id="profileNameHelp">Vardas ir pavardė naudojami komandos ir buhalterijos dokumentuose. Įrašykite juos be trumpinių.</p>
+  <label class="field">Vardas ir pavardė<input id="profileFullName" autocomplete="name" maxlength="100" required aria-describedby="profileNameHelp profileNameStatus"></label>
+  <p id="profileNameStatus" class="small" role="status" aria-live="polite"></p>
+  <button id="profileNameRetry" type="button" class="outline" hidden>Bandyti dar kartą</button>
+  <div class="actions"><button id="profileNameClose" type="button" class="outline">Atšaukti</button><button id="profileNameSave" type="submit">Išsaugoti</button></div>
+ </form>
+</dialog>
 <script defer src="./team-thread.js"></script>
 <dialog id="feedbackImageDialog" class="feedback-image-dialog" aria-labelledby="feedbackImageTitle">
  <div class="thread-top"><h2 id="feedbackImageTitle">Pastabos paveikslėlis</h2><button type="button" class="outline" id="feedbackImageClose">Uždaryti</button></div>
@@ -948,6 +964,7 @@ body.map-lock{overflow:hidden}
 <script defer src="./team-hours.js"></script>
 <script defer src="./workspace-navigation.js"></script>
 <script defer src="./feedback-attachments.js"></script>
+<script defer src="./profile-name.js"></script>
 <script defer src="./app.js"></script>
 <script>
 if('serviceWorker' in navigator) {

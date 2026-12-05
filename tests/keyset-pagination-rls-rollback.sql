@@ -1,9 +1,9 @@
 BEGIN;
 INSERT INTO auth.users(id,aud,role,email,email_confirmed_at,created_at,updated_at,raw_user_meta_data) VALUES
-('11111111-1111-4111-8111-111111111111','authenticated','authenticated','gi-page-admin@example.invalid',now(),now(),now(),'{}'),
-('22222222-2222-4222-8222-222222222222','authenticated','authenticated','gi-page-vol-a@example.invalid',now(),now(),now(),'{}'),
-('33333333-3333-4333-8333-333333333333','authenticated','authenticated','gi-page-vol-b@example.invalid',now(),now(),now(),'{}'),
-('44444444-4444-4444-8444-444444444444','authenticated','authenticated','gi-page-pending@example.invalid',now(),now(),now(),'{}');
+('11111111-1111-4111-8111-111111111111','authenticated','authenticated','gi-page-admin@example.invalid',now(),now(),now(),'{"full_name":"Synthetic Admin"}'),
+('22222222-2222-4222-8222-222222222222','authenticated','authenticated','gi-page-vol-a@example.invalid',now(),now(),now(),'{"full_name":"Synthetic Volunteer"}'),
+('33333333-3333-4333-8333-333333333333','authenticated','authenticated','gi-page-vol-b@example.invalid',now(),now(),now(),'{"full_name":"Synthetic Member"}'),
+('44444444-4444-4444-8444-444444444444','authenticated','authenticated','gi-page-pending@example.invalid',now(),now(),now(),'{"full_name":"Synthetic Pending"}');
 UPDATE public.gi_profiles SET role=CASE
  WHEN id='11111111-1111-4111-8111-111111111111' THEN 'admin'
  WHEN id IN ('22222222-2222-4222-8222-222222222222','33333333-3333-4333-8333-333333333333') THEN 'volunteer'

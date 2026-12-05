@@ -2,6 +2,7 @@
 // existing PostgreSQL 17 loopback fixture inside ROLLBACK; PGlite is a local
 // alternative. Never accepts a hosted database or production credentials.
 import assert from 'node:assert/strict';
+import {verifyProfileNames} from './profile_names.mjs';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
@@ -275,4 +276,7 @@ try {
  await admin();await db.exec('SET ROLE anon');
  await assert.rejects(()=>sql('SELECT public.gi_navigation_counts()'),/permission denied/);
  console.log('PASS authorization, strict map payload limits, transactional rollback, private request storage and anonymous API denial');
+ await verifyProfileNames({db,sql,one,admin,asUser,uid,migration,expense,
+   chief,coordinator,volunteer,candidate,pending,unverified,rejected,suspended,
+   unverifiedStaff,inactive,stale,pendingSuspended,project});
 } finally { await db.close(); }
