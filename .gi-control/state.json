@@ -1,17 +1,17 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "manual-laume-full-names-20261205-001",
-  "mode": "manual",
-  "started_at": "2026-12-05T06:32:01.024Z",
-  "phase": "gi-v421-publish-candidate",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v421-candidate-ci",
   "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
     "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
     "head": "425f383d6e59bd7ab6d43bf6f2f87479fa70620b",
     "branch": "fix/full-name-profile-v421",
-    "pr": 137,
+    "pr": 138,
     "release": "4.2.0",
     "agent_paused": true,
     "girius_v2": {
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": true,
     "production_mutations": false,
-    "intended_side_effects": "Publish exact reviewed candidate branch and pull request; no production mutation",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
     "files": 12,
     "verified": false,
     "error": null,
-    "next": "Publish candidate and run required CI",
+    "next": "Verify all four required checks for exact candidate",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -624,7 +624,8 @@
       "migration": "20261205062935_gi_profile_full_names.sql",
       "migration_sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
       "no_go_30": true,
-      "next": "Publish candidate and run required CI"
+      "next": "Verify all four required checks for exact candidate",
+      "pr": 138
     }
   }
 }
