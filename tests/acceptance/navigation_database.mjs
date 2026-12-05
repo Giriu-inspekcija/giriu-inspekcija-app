@@ -3,6 +3,7 @@
 // alternative. Never accepts a hosted database or production credentials.
 import assert from 'node:assert/strict';
 import {verifyProfileNames} from './profile_names.mjs';
+import {verifySystemAccounts} from './system_accounts.mjs';
 import {readFile,readdir} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
@@ -279,4 +280,6 @@ try {
  await verifyProfileNames({db,sql,one,admin,asUser,uid,migration,expense,
    chief,coordinator,volunteer,candidate,pending,unverified,rejected,suspended,
    unverifiedStaff,inactive,stale,pendingSuspended,project});
+ await verifySystemAccounts({db,sql,one,admin,asUser,uid,migration,
+   chief,coordinator,volunteer,candidate,pending,unverified,project});
 } finally { await db.close(); }
