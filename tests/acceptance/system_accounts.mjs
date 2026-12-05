@@ -65,11 +65,11 @@ export async function verifySystemAccounts({db,sql,one,admin,asUser,uid,migratio
 
  for(const user of system) {
    await asUser(user);
-   assert.deepEqual((await sql('SELECT id FROM public.gi_profiles')).rows,[{id:user}],
+   assert.deepEqual([...(await sql('SELECT id FROM public.gi_profiles')).rows],[{id:user}],
      'each technical identity retains its own profile access');
    assert.equal(await one('SELECT private.gi_is_system_account($1)',[user]),true);
    assert.equal(await one('SELECT private.gi_role()'),'pending');
-   assert.deepEqual((await sql('SELECT * FROM public.gi_real_my_expense_projects()')).rows,[]);
+   assert.deepEqual([...(await sql('SELECT * FROM public.gi_real_my_expense_projects()')).rows],[]);
  }
  await asUser(chief);
  assert.equal((await sql('SELECT * FROM public.gi_real_my_expense_projects()')).rows
