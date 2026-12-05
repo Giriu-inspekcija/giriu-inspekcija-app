@@ -11,7 +11,7 @@ def measure(token):
         new=[str(uuid.uuid4()) for _ in range(active-len(owners))]
         values=','.join("('%s'::uuid)"%u for u in new)
         sql(f"""INSERT INTO auth.users(id,aud,role,email,email_confirmed_at,created_at,updated_at,raw_user_meta_data)
-            SELECT id,'authenticated','authenticated',id::text||'@example.test',now(),now(),now(),'{{}}'::jsonb FROM (VALUES {values}) x(id);
+            SELECT id,'authenticated','authenticated',id::text||'@example.test',now(),now(),now(),'{{"full_name":"Synthetic Member"}}'::jsonb FROM (VALUES {values}) x(id);
             UPDATE public.gi_profiles SET role='volunteer' WHERE id IN (SELECT id FROM (VALUES {values}) x(id));
             INSERT INTO public.gi_tasks(title,details,priority,status,assigned_to)
             SELECT 'Apkrova '||n,'Sintetinė užduotis','normal','assigned',id FROM (VALUES {values}) x(id) CROSS JOIN generate_series(1,20) n;""")

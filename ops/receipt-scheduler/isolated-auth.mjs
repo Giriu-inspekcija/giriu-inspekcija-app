@@ -15,7 +15,7 @@ const password = randomBytes(24).toString('base64url') + 'Az!1';
 const fixture = await fetch(new URL('/auth/v1/admin/users',base),{
   method:'POST', redirect:'error',
   headers:{apikey:fixtureServiceKey,authorization:'Bearer '+fixtureServiceKey,'content-type':'application/json'},
-  body:JSON.stringify({email:account,password,email_confirm:true}),
+  body:JSON.stringify({email:account,password,email_confirm:true,user_metadata:{full_name:'Synthetic Scheduler'}}),
 });
 assert.ok(fixture.ok,'Could not create disposable worker identity');
 const identity=(await fixture.json()).id;

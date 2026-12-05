@@ -26,6 +26,7 @@
   let memberAccessStates=null,assignmentAvailability=null;
   const memberAssignable=id=>assignmentAvailability?.[id]===true;
   let authMode = 'login', passwordRecovery = false, mutationInFlight=false, toastTimer=null, timeOwnTasks=[];
+  let ownProfileName=null,ownProfileNameOwner=null,ownProfileNameRevision=0,ownProfileNameSaving=false;
   // Only a short-lived, non-authoritative UI reminder in this browser tab.
   // Verification and access are ALWAYS decided by Supabase Auth and database roles.
   const SIGNUP_WAITING_KEY = 'gi-pilot-signup-waiting-v1';
@@ -218,6 +219,69 @@
     $('accountSwitchLabel').textContent=email?'Paskyra: '+email:'Slaptažodžio keitimas';
     $('switchAccount').textContent=currentUser?'Atsijungti':'Kita paskyra';
   }
+  function clearOwnProfileName(){
+    ownProfileNameRevision++;
+    ownProfileName=null;ownProfileNameOwner=null;ownProfileNameSaving=false;
+    $('profileNameDialog').close();$('profileNameForm').reset();
+    $('profileFullName').setCustomValidity('');
+    $('profileFullName').disabled=false;$('profileNameClose').disabled=false;
+    $('profileNameSave').disabled=false;$('profileNameSave').textContent='Išsaugoti';
+    $('profileNameSave').removeAttribute('aria-busy');
+    $('profileNameStatus').textContent='';
+    $('editProfileName').hidden=true;$('profileNameReminder').hidden=true;
+  }
+  function syncOwnProfileNameControls(){
+    const available=!!currentUser&&profile?.registration_state==='active'&&!passwordRecovery;
+    $('editProfileName').hidden=!available;
+    $('profileNameReminder').hidden=!(available&&ownProfileNameOwner===currentUser.id&&ownProfileName?.needs_completion===true);
+    if(!available)$('profileNameDialog').close();
+  }
+  async function refreshOwnProfileName(force=false){
+    syncOwnProfileNameControls();
+    if(!currentUser||profile?.registration_state!=='active'||passwordRecovery)return null;
+    const actor=currentUser.id;
+    if(!force&&$('profileNameDialog').open)return ownProfileNameOwner===actor?ownProfileName:null;
+    if(!force&&ownProfileNameOwner===actor&&ownProfileName)return ownProfileName;
+    const revision=++ownProfileNameRevision;
+    try{
+      const {data,error}=await client.rpc('gi_my_profile_name');
+      if(actor!==currentUser?.id||revision!==ownProfileNameRevision)return null;
+      if(error)throw error;
+      if(!data||typeof data.full_name!=='string'||typeof data.needs_completion!=='boolean')
+        throw Error('Nepavyko gauti paskyros duomenų.');
+      ownProfileName=data;ownProfileNameOwner=actor;syncOwnProfileNameControls();
+      return data;
+    }catch(error){
+      if(actor!==currentUser?.id||revision!==ownProfileNameRevision)return null;
+      if(expiredSession(error)){endExpiredSession();return null;}
+      if($('profileNameDialog').open){
+        $('profileNameStatus').textContent='Nepavyko įkelti duomenų. Patikrinkite ryšį ir bandykite dar kartą.';
+        $('profileNameRetry').hidden=false;
+      }
+      return null;
+    }
+  }
+  async function openOwnProfileName(){
+    if(!currentUser||profile?.registration_state!=='active'||passwordRecovery||ownProfileNameSaving)return;
+    const actor=currentUser.id;
+    $('profileNameForm').reset();$('profileFullName').setCustomValidity('');
+    $('profileFullName').disabled=true;$('profileNameSave').disabled=true;
+    $('profileNameRetry').hidden=true;$('profileNameStatus').textContent='Įkeliama…';
+    if(!$('profileNameDialog').open)$('profileNameDialog').showModal();
+    const data=await refreshOwnProfileName(true);
+    if(!data||actor!==currentUser?.id||!$('profileNameDialog').open)return;
+    $('profileFullName').value=data.full_name;
+    $('profileFullName').disabled=false;$('profileNameSave').disabled=false;
+    $('profileNameStatus').textContent=data.needs_completion?'Įrašykite pilną vardą ir pavardę, be trumpinių.':'';
+    $('profileFullName').focus();
+  }
+  function checkFullNameField(input){
+    const result=window.giProfileName?.validate(input.value)
+      ||{valid:false,error:'Nepavyko patikrinti vardo. Atnaujinkite programėlę.'};
+    input.setCustomValidity(result.valid?'':result.error);
+    if(!result.valid){input.reportValidity();input.focus();}
+    return result;
+  }
   const incidentCategoryLabel={cutting:'Kirtimai',timber_truck:'Medienos vežimas',pollution:'Tarša',tree_damage:'Medžių pažeidimai',waste:'Atliekos',other:'Kita',unknown:'Nežinau'};
   const thread=window.giTeamThread({client,user:()=>currentUser,isStaff:staff,role:()=>profile?.role,html:escapeHTML,
     when:value=>window.giDeadlines.display(value),statuses:statusNames,actions:taskEventLabels,
@@ -270,6 +334,7 @@
   const feedbackImageButton=path=>feedbackImages?.isPath(path)
     ?'<button type="button" class="outline feedback-image-open" data-feedback-image="'+escapeHTML(path)+'">Rodyti paveikslėlį</button>':'';
   function showLoggedOut() {
+    clearOwnProfileName();
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
     navigation.clear();resetMapWorkspace();
     teamHours.clear();
@@ -358,6 +423,7 @@
     if(error) throw error;
     if(currentUser?.id!==owner)return;
     profile = data || {id:currentUser.id,role:'pending',display_name:null};
+    void refreshOwnProfileName();
   }
   // Keep expanded controls, dirty drafts, and viewport stable after re-fetching data.
   function captureWorkspaceUi(){
@@ -1533,6 +1599,7 @@
     $('authTitle').textContent=signup?'Tapkite „Girių inspekcijos“ savanoriu':'Prisijungimas';
     $('fullNameField').hidden=!signup;
     $('fullName').required=signup;
+    $('fullName').setCustomValidity('');
     $('signupDetails').hidden=!signup;
     $('emailConfirmField').hidden=!signup;
     $('emailConfirm').required=signup;
@@ -1670,12 +1737,53 @@
     notice('Pildymą sustabdėte. Jau išsiųsto laiško tai neatšaukia; paskyra gali likti sistemoje. Jei norite pašalinti paskyrą, rašykite info@giriuinspekcija.lt.');
   });
 
+  $('editProfileName').addEventListener('click',()=>void openOwnProfileName());
+  $('completeProfileName').addEventListener('click',()=>void openOwnProfileName());
+  $('profileNameRetry').addEventListener('click',()=>void openOwnProfileName());
+  $('profileNameClose').addEventListener('click',()=>{if(!ownProfileNameSaving)$('profileNameDialog').close();});
+  $('profileNameDialog').addEventListener('cancel',event=>{if(ownProfileNameSaving)event.preventDefault();});
+  for(const id of ['fullName','profileFullName'])$(id).addEventListener('input',()=>$(id).setCustomValidity(''));
+  $('profileNameForm').addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!client||!currentUser||ownProfileNameSaving||$('profileNameSave').disabled)return;
+    const checked=checkFullNameField($('profileFullName'));
+    if(!checked.valid){$('profileNameStatus').textContent=checked.error;return;}
+    const actor=currentUser.id,revision=++ownProfileNameRevision;
+    ownProfileNameSaving=true;
+    $('profileNameClose').disabled=true;$('profileFullName').disabled=true;
+    $('profileNameRetry').hidden=true;$('profileNameStatus').textContent='Išsaugoma…';
+    const done=busy($('profileNameSave'),'Išsaugoma…');
+    try{
+      const {data,error}=await client.rpc('gi_update_my_full_name',{p_full_name:checked.value});
+      if(actor!==currentUser?.id||revision!==ownProfileNameRevision)return;
+      if(error)throw error;
+      if(!data||typeof data.full_name!=='string'||data.needs_completion!==false)
+        throw Error('Nepavyko patvirtinti išsaugojimo.');
+      ownProfileName=data;ownProfileNameOwner=actor;
+      profile={...profile,display_name:data.full_name};
+      syncOwnProfileNameControls();$('profileNameDialog').close();
+      toast('Vardas ir pavardė išsaugoti.');
+      void refreshWorkspace();
+    }catch(error){
+      if(actor!==currentUser?.id||revision!==ownProfileNameRevision)return;
+      if(expiredSession(error)){endExpiredSession();return;}
+      $('profileNameStatus').textContent=navigator.onLine===false
+        ?'Nėra interneto ryšio. Įvesti duomenys liko formoje. Prisijunkite ir bandykite dar kartą.'
+        :'Nepavyko išsaugoti vardo ir pavardės. Patikrinkite duomenis bei paskyros prieigą ir bandykite dar kartą.';
+    }finally{
+      if(actor===currentUser?.id&&revision===ownProfileNameRevision){
+        ownProfileNameSaving=false;$('profileNameClose').disabled=false;$('profileFullName').disabled=false;done();
+      }
+    }
+  });
   $('authForm').addEventListener('submit',async event=>{
     event.preventDefault();
     if(!client)return notice('Prisijungimas nepasiekiamas. Patikrinkite ryšį.',true);
     const signup=authMode==='signup';
     const email=$('email').value.trim().toLowerCase();
-    const name=$('fullName').value.trim();
+    const nameCheck=signup?checkFullNameField($('fullName')):null;
+    if(signup&&!nameCheck.valid)return notice(nameCheck.error,true);
+    const name=nameCheck?.value||'';
     const password=$('password').value;
     const signupPassword=$('signupPassword').value;
     const signupPasswordConfirm=$('signupPasswordConfirm').value;
@@ -1690,7 +1798,6 @@
       updateEmailHint();
       return notice('El. pašto adresai nesutampa. Pakartokite teisingą adresą.',true);
     }
-    if(signup&&!name)return notice('Registruojantis įrašykite vardą ir pavardę.',true);
     if(signup&&signupPassword.length<8)return notice('Slaptažodžiui reikia bent 8 simbolių.',true);
     if(signup&&signupPassword!==signupPasswordConfirm)return notice('Slaptažodžiai nesutampa.',true);
     const membershipIntent=$('membershipIntent').value;

@@ -6,7 +6,7 @@ VALUES
 ('22220000-2222-4222-8222-222222222222','authenticated','authenticated','gi-roles-coord@example.invalid',now(),now(),now(),'{"full_name":"Vilija Test"}'::jsonb),
 ('33330000-3333-4333-8333-333333333333','authenticated','authenticated','gi-roles-new@example.invalid',now(),now(),now(),'{"full_name":"Naujas Kandidatas","membership_intent":"new_candidate","preferred_activity":"field","region_label":"Demo rajonas","role":"admin","can_prepare_documents":true}'::jsonb),
 ('44440000-4444-4444-8444-444444444444','authenticated','authenticated','gi-roles-existing@example.invalid',now(),now(),now(),'{"full_name":"Esamas Savanoris","membership_intent":"existing_volunteer","preferred_activity":"advocacy"}'::jsonb),
-('55550000-5555-4555-8555-555555555555','authenticated','authenticated','gi-roles-unapproved@example.invalid',now(),now(),now(),'{"full_name":"Neregistruotas"}'::jsonb);
+('55550000-5555-4555-8555-555555555555','authenticated','authenticated','gi-roles-unapproved@example.invalid',now(),now(),now(),'{"full_name":"Neregistruotas Savanoris"}'::jsonb);
 DO $$ BEGIN
  IF (SELECT role FROM public.gi_profiles WHERE id='33330000-3333-4333-8333-333333333333') <> 'pending' THEN
    RAISE EXCEPTION 'User-controlled auth metadata elevated the candidate'; END IF;
