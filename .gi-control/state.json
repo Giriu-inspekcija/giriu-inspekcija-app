@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v421-candidate-ci",
+  "status": "held",
+  "owner": "manual-laume-full-names-20261205-001",
+  "mode": "manual",
+  "started_at": "2026-12-05T06:37:14.174Z",
+  "phase": "gi-v421-production-release",
   "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
     "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -19,16 +19,16 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "preparation_only": true,
-    "production_mutations": false,
-    "intended_side_effects": null,
+    "preparation_only": false,
+    "production_mutations": true,
+    "intended_side_effects": "Apply exact reviewed full-name migration once, verify unchanged data and scoped RPCs, then merge exact tested PR 138.",
     "tests": {
       "four_required": "success"
     },
     "files": 12,
     "verified": false,
     "error": null,
-    "next": "Verify all four required checks for exact candidate",
+    "next": "Apply reviewed migration, verify, merge and release",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -612,8 +612,8 @@
       "branch": "fix/full-name-profile-v421",
       "release": "4.2.1",
       "authorized_by_user": true,
-      "production_mutations": false,
-      "preparation_only": true,
+      "production_mutations": true,
+      "preparation_only": false,
       "local_tests": {
         "node_passed": 304,
         "skipped_external_live": 8,
@@ -624,8 +624,29 @@
       "migration": "20261205062935_gi_profile_full_names.sql",
       "migration_sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
       "no_go_30": true,
-      "next": "Verify all four required checks for exact candidate",
-      "pr": 138
+      "next": "Apply reviewed migration, verify, merge and release",
+      "pr": 138,
+      "ci": [
+        47489473754,
+        47489473689,
+        47489473700,
+        47489473684
+      ],
+      "verified_checks": true,
+      "backup_run": 47473405222,
+      "backup_artifact": 15912926357,
+      "migration_blob": "f28f81054c4b07b10bb5f36594d83595c59403ba",
+      "expected_database": {
+        "profiles": 21,
+        "profile_hash": "3025998a8023fcfd6e9e25237f35409b",
+        "full_names_hash": "1b2cec1ec866c56f129c540197cdc43a",
+        "expense_hash": "911af536f30c1cdabcbb228a6406d39e",
+        "delivery_hash": "2f4fe1a826335855e167fe2489969897",
+        "ocr_count": 6,
+        "ocr_hash": "bff839b61c809dcdb3ebfdff4951d011",
+        "new_rpc_exists": false,
+        "case_gate": false
+      }
     }
   }
 }
