@@ -1,16 +1,16 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v420-complete",
-  "target": "Shared monthly travel logs and legacy Drive archive",
+  "status": "held",
+  "owner": "manual-laume-full-names-20261205-001",
+  "mode": "manual",
+  "started_at": "2026-12-05T06:32:01.024Z",
+  "phase": "gi-v421-publish-candidate",
+  "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
     "main": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
-    "base": "86122d01de8285003376fd7de609ee61d0198979",
-    "head": "209e412c89942dfff84ec7c4cb7539486a73974e",
-    "branch": "feat/monthly-shared-travel-v420",
+    "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+    "head": "425f383d6e59bd7ab6d43bf6f2f87479fa70620b",
+    "branch": "fix/full-name-profile-v421",
     "pr": 137,
     "release": "4.2.0",
     "agent_paused": true,
@@ -19,16 +19,16 @@
     },
     "no_go_30": true,
     "automatic_continuation": false,
-    "preparation_only": false,
-    "production_mutations": true,
-    "intended_side_effects": null,
+    "preparation_only": true,
+    "production_mutations": false,
+    "intended_side_effects": "Publish exact reviewed candidate branch and pull request; no production mutation",
     "tests": {
       "four_required": "success"
     },
     "files": 12,
-    "verified": true,
+    "verified": false,
     "error": null,
-    "next": "Completed; no active continuation",
+    "next": "Publish candidate and run required CI",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -64,7 +64,7 @@
         "public_deployment": 1
       }
     },
-    "candidate_version": "4.2.0",
+    "candidate_version": "4.2.1",
     "backup_run": 47262382756,
     "backup_artifact": 15806413216,
     "migrations": [
@@ -605,6 +605,26 @@
       "production_test_records_created": 0,
       "record_error": null,
       "updated_at": "2026-12-04T23:49:34.705Z"
+    },
+    "v421": {
+      "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+      "head": "425f383d6e59bd7ab6d43bf6f2f87479fa70620b",
+      "branch": "fix/full-name-profile-v421",
+      "release": "4.2.1",
+      "authorized_by_user": true,
+      "production_mutations": false,
+      "preparation_only": true,
+      "local_tests": {
+        "node_passed": 304,
+        "skipped_external_live": 8,
+        "focused_names_passed": 8,
+        "database_groups_passed": 8
+      },
+      "independent_review": "clear",
+      "migration": "20261205062935_gi_profile_full_names.sql",
+      "migration_sha256": "8ec20ce66f83a320f8833f1e54339111a751ca30d2397a4f43fe99ae8babee0a",
+      "no_go_30": true,
+      "next": "Publish candidate and run required CI"
     }
   }
 }
