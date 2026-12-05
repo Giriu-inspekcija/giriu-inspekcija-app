@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v421-deployed-public-verification",
+  "status": "held",
+  "owner": "manual-laume-full-names-20261205-001",
+  "mode": "manual",
+  "started_at": "2026-12-05T06:39:36.165Z",
+  "phase": "gi-v421-record-completion",
   "target": "Require full names and allow existing members to correct their own names",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": true,
-    "intended_side_effects": null,
+    "intended_side_effects": "Record exact public deployment and live profile verification; release immediately.",
     "tests": {
       "four_required": "success"
     },
