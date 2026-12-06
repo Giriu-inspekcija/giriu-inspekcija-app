@@ -56,7 +56,7 @@ function harness({file=null,available=true,module=attachments,uploadFailure=null
         }};return query;
     }
   };}};
-  const context={
+  const context={tr:value=>value,
     currentUser:{id:owner},approved:()=>true,feedbackSending:false,feedbackRetry:null,feedbackSubmitEpoch:0,
     feedbackImages:module,feedbackAttachmentAvailable:available,feedbackAttachmentOwner:available?owner:null,
     activePanel:'tasks',mutationInFlight:false,feedbackOrigin:'feedback',client,

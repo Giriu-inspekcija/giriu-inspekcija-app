@@ -5,7 +5,8 @@ import vm from 'node:vm';
 const js=readFileSync(new URL('../pilot/incident-location.js',import.meta.url),'utf8');
 const start=js.indexOf('  function attribute('),end=js.indexOf('  function protectionText(');
 assert.ok(start>=0&&end>start);
-const ctx={};
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
+const ctx={tr,locale:()=> 'lt-LT'};
 vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;this.district=describeDistrict;this.compact=compactAdmin;this.contact=regionContact;this.contacts=vmuRegionalContacts;',ctx);
 test('VMU regional division uses the official murp_pav field case-insensitively',()=>{
  assert.equal(ctx.region([{murp_kod:'58',murp_pav:'Ukmergės'}]),'Ukmergės regioninis padalinys');
@@ -76,5 +77,21 @@ test('public regional heads require an exact verified region, including acting r
   assert.ok(contact.head.trim());
   assert.match(contact.phone.replace(/\s/g,''),/^\+370\d{8}$/);
  }
+});
+
+test('English administration labels retain exact region contacts and original place names',()=>{
+ const dictionary=JSON.parse(readFileSync(new URL('../pilot/locales/en-helpers.json',import.meta.url),'utf8'));
+ const en={tr:(text,params={})=>tr(dictionary[text]??text,params),locale:()=> 'en-GB'};
+ vm.runInNewContext(js.slice(start,end)+';this.region=describeRegion;this.district=describeDistrict;this.compact=compactAdmin;this.contact=regionContact;',en);
+ const region=en.region([{murp_pav:'Ukmergės RP'}]);
+ const district=en.district([{pavadinimas:'Pašilės girininkija'}]);
+ assert.equal(region,'Ukmergės regional division');
+ assert.equal(district,'Pašilės forestry district');
+ assert.equal(en.compact(region,'region'),'Ukmergės RP');
+ assert.equal(en.compact(district,'district'),district);
+ assert.equal(en.contact(region).head,ctx.contact('Ukmergės RP').head);
+ assert.equal(en.compact(en.region([]),'region'),'RP: not determined');
+ assert.equal(en.compact(en.tr('Nepavyko patikrinti'),'district'),'Forestry district: could not check');
+ assert.equal(en.compact(en.district([{gir_kod:'14'}]),'district'),'Forestry district code: 14');
 });
 

@@ -79,7 +79,7 @@ function profileHarness(){
     return elements.get(id);
   };
   element('profileNameSave').textContent='Išsaugoti';
-  const state={window:{},$:element,currentUser:{id:'first-user'},profile:{registration_state:'active',display_name:'Ona'},
+  const state={tr:value=>value,window:{},$:element,currentUser:{id:'first-user'},profile:{registration_state:'active',display_name:'Ona'},
     passwordRecovery:false,ownProfileName:null,ownProfileNameOwner:null,ownProfileNameRevision:0,ownProfileNameSaving:false,
     navigator:{onLine:true},expiredSession:()=>false,endExpiredSession(){throw Error('Unexpected expired-session path');},
     toast:message=>toasts.push(message),refreshWorkspace:async()=>{},

@@ -5,7 +5,8 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../pilot/team-thread.js',import.meta.url),'utf8');
 const code=source.slice(source.indexOf('  function historyItems(items){'),source.indexOf('  async function open('));
 const html=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const render=vm.runInNewContext(code+'\n({historyItems,contributionLabel,coordinateLine,pointFromNote})',{html,when:()=> '17:15',entryName:{help:'Prisijungė padėti'}});
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
+const render=vm.runInNewContext(code+'\n({historyItems,contributionLabel,coordinateLine,pointFromNote})',{tr,html,when:()=> '17:15',entryName:{help:'Prisijungė padėti'}});
 test('history entry is collapsed, includes actor and timestamp; content safely escaped',()=>{
   const result=render.historyItems([{label:'Vilija · Papildė informaciją',at:0,body:'<script>test</script>'}]);
   assert.match(result,/<details class="thread-history-entry"><summary><b>Vilija · Papildė informaciją<\/b><time class="small">17:15<\/time><\/summary>/);

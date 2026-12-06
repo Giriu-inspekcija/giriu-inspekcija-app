@@ -16,7 +16,7 @@ test('mobile GI header stays compact with no conflicting late large-header overr
 test('navigation is a grid with short labels, not an overflowing one-line toolbar',()=>{
   for(const name of ['Darbai','Valandos','Įvykiai','Žemėlapis','Išlaidos','Dokumentai','Komanda','Pastabos']){
     assert.match(html,new RegExp('aria-label="'+name+'"'));
-    assert.match(html,new RegExp('<span data-nav-label>'+name+'</span>'));
+    assert.match(html,new RegExp('<span data-nav-label(?: data-i18n)?>'+name+'</span>'));
   }
   assert.match(html,/\.workspace-nav\{display:grid/);
   assert.match(html,/@media\(max-width:720px\)\{\.workspace-nav\{grid-template-columns:repeat\(3/);

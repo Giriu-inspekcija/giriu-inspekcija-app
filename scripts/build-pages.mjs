@@ -6,13 +6,15 @@ import {copyFileSync,existsSync,lstatSync,mkdirSync,readFileSync,rmSync,writeFil
 import {createHash} from 'node:crypto';
 import {join,resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {buildTranslations} from './build-translations.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
+buildTranslations();
 const output=join(root,'dist');
 const required=[
   'index.html','sw.js','manifest.webmanifest','logo.png',
   'icon-192.png','icon-512.png','icon-192-maskable.png',
   'icon-512-maskable.png','apple-touch-icon.png','favicon-64.png',
-  'pilot/index.html','pilot/app.js','pilot/sw.js',
+  'pilot/index.html','pilot/app.js','pilot/sw.js','pilot/i18n.js','pilot/translations-en.js',
   'pilot/manifest.webmanifest','pilot/privatumas.html',
   'pilot/team-thread.js','pilot/scoped-cases.js','pilot/deadlines.js','pilot/document-export.js','pilot/incident-location.js',
   'pilot/team-hours.js','pilot/feedback-attachments.js','pilot/workspace-navigation.js','pilot/profile-name.js',

@@ -58,6 +58,8 @@ jobs:
             echo "::error::Disposable Supabase startup failed"
             exit 1
           fi
+      - name: Verify LT and EN volunteer journeys with isolated synthetic SDK
+        run: python3 scripts/gi-ci-diagnostics.py -- python tests/acceptance/i18n.py
       - name: Run real volunteer, reviewer, email and browser journeys
         run: |
           supabase status -o env > "$RUNNER_TEMP/gi-local.env"

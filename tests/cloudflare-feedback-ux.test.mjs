@@ -15,9 +15,9 @@ test('Cloudflare public build is canonical and safely sends root to real pilot',
 
 test('one form offers direct verified volunteer assignment, pool or a draft proposal',()=>{
   assert.match(html,/id="newTaskDestination"/);
-  assert.match(html,/value="pool">Į bendrą užduočių fondą/);
-  assert.match(html,/value="assigned">Iškart paskirti savanoriui/);
-  assert.match(html,/value="proposed">Tik išsaugoti pasiūlymą/);
+  assert.match(html,/value="pool"(?: data-i18n)?>Į bendrą užduočių fondą/);
+  assert.match(html,/value="assigned"(?: data-i18n)?>Iškart paskirti savanoriui/);
+  assert.match(html,/value="proposed"(?: data-i18n)?>Tik išsaugoti pasiūlymą/);
   assert.match(html,/id="newTaskAssigneeWrap" hidden/);
   assert.match(app,/memberEmails\[m\.id\]\?\.verified===true/);
   assert.match(app,/newTaskAssignee'\)\.required=assigned/);
@@ -33,8 +33,8 @@ test('opening task history loads automatically, with cached results and inline e
   assert.match(app,/taskList'\)\.addEventListener\('toggle'/);
   assert.match(app,/details\.task-actions-more/);
   assert.match(app,/\},true\);\s*\$\('taskList'\)\.addEventListener\('click'/);
-  assert.match(app,/box\.textContent='Įkeliama veiksmų istorija/);
-  assert.match(app,/box\.textContent='Istorijos nepavyko įkelti/);
+  assert.match(app,/box\.textContent=tr\('Įkeliama veiksmų istorija/);
+  assert.match(app,/box\.textContent=tr\('Istorijos nepavyko įkelti/);
   assert.match(app,/Bandyti dar kartą/);
 });
 

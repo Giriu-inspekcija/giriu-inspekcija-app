@@ -5,7 +5,8 @@ import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const js=read('pilot/incident-location.js'),html=read('pilot/index.html');
 const snippet=(a,b)=>{const i=js.indexOf(a),j=js.indexOf(b,i+1);assert.ok(i>=0&&j>i);return js.slice(i,j);};
-const ctx={URL,maxLat:85.05112878};
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
+const ctx={tr,locale:()=> 'lt-LT',URL,maxLat:85.05112878};
 vm.runInNewContext(snippet('  function attribute(', '  function protectionText(')+snippet('  function searchCoordinates(', '  let placeAbort=')+';this.coords=searchCoordinates;this.convert=lksToWgs;this.places=placeResults;',ctx);
 test('Google Maps decimal coordinates and full Google URL center parse locally',()=>{
  for(const value of ['(54.6872, 25.2797)','54.6872, 25.2797','54.6872 25.2797','54.6872;25.2797','https://www.google.com/maps/@54.6872,25.2797,17z','https://www.google.com/maps/search/?api=1&query=54.6872%2C25.2797']){
@@ -33,7 +34,7 @@ test('permit filter starts active and primary cutting emphasis excludes non-clea
  for(const kirtimo_rusis of ['Plynieji pagrindiniai','Plynas sanitarinis','Atvejiniai pagrindiniai'])assert.equal(c.major({kirtimo_rusis}),true);
  for(const kirtimo_rusis of ['Neplynieji','Atrankiniai','Retinimas','Einamieji',''])assert.equal(c.major({kirtimo_rusis}),false);
  assert.match(js,/permitFilter='active'/);
- assert.match(html,/<select id="mapPermitFilter"[^>]*><option value="active" selected>/);
+ assert.match(html,/<select id="mapPermitFilter"[^>]*><option value="active" selected[^>]*>/);
  assert.match(html,/id="forestPermitFilter"/);
  assert.match(js,/leid_busena,kirtimo_rusis/);
 });

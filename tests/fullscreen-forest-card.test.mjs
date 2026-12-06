@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const js=read('pilot/incident-location.js'),html=read('pilot/index.html');
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
 test('fullscreen keeps map independent of expandable information sheet and quick filters',()=>{
  assert.match(html,/\.map-fullscreen \.map-frame\{position:absolute;inset:0/);
  assert.match(html,/\.map-fullscreen #incidentMap\{height:100%;width:100%/);
@@ -13,20 +14,20 @@ test('fullscreen keeps map independent of expandable information sheet and quick
   assert.match(quick,new RegExp('id="layer-'+k+'" type="checkbox"'));
   assert.equal((html.match(new RegExp('id="layer-'+k+'"','g'))||[]).length,1);
  }
- assert.match(html,/<dt>Nuosavybė<\/dt><dd id="forestInfoState"/);
- assert.match(html,/<dt>Vyraujanti rūšis<\/dt><dd id="forestInfoSpecies"/);
+ assert.match(html,/<dt[^>]*>Nuosavybė<\/dt><dd id="forestInfoState"/);
+ assert.match(html,/<dt[^>]*>Vyraujanti rūšis<\/dt><dd id="forestInfoSpecies"/);
  assert.match(js,/AMZ,VMR,kv_nr,skl_nr/);
 });
 test('stand species and age use data only; missing age never invented',()=>{
- const c={};vm.runInNewContext(js.slice(js.indexOf('  function speciesLabel('),js.indexOf('  function showPointInfo('))+';this.describe=describeStand;',c);
+ const c={tr,locale:()=> 'lt-LT'};vm.runInNewContext(js.slice(js.indexOf('  function speciesLabel('),js.indexOf('  function showPointInfo('))+';this.describe=describeStand;',c);
  assert.equal(c.describe([{VMR:'P',AMZ:156,kv_nr:2,skl_nr:3}]).species,'Pušis');
  assert.equal(c.describe([{VMR:'Ą',AMZ:182}]).species,'Ąžuolas');
  assert.equal(c.describe([{VMR:'',AMZ:0}]).age,'Amžius nenurodytas');
  assert.equal(c.describe([{VMR:'',AMZ:0}]).species,'Rūšis nenurodyta');
- const o={};vm.runInNewContext(js.slice(js.indexOf('  function ownershipLabel('),js.indexOf('  async function lookupOwnership('))+';this.label=ownershipLabel;',o);
+ const o={tr};vm.runInNewContext(js.slice(js.indexOf('  function ownershipLabel('),js.indexOf('  async function lookupOwnership('))+';this.label=ownershipLabel;',o);
  assert.equal(o.label('Privati'),'Privatus');assert.equal(o.label('Valstybinė'),'Valstybinis');assert.equal(o.label('unknown'),null);
- assert.match(js,/if\(stateHit\)return 'Valstybinis'/);
- assert.match(js,/return 'Nenustatyta'/);
+ assert.match(js,/if\(stateHit\)return tr\('Valstybinis'\)/);
+ assert.match(js,/return tr\('Nenustatyta'\)/);
 });
 test('live forest data and ownership metadata', {skip:process.env.GITHUB_HEAD_REF!=='fix/fullscreen-forest-card',timeout:45000},async()=>{
  const origin='https://komanda.giriuinspekcija.lt';

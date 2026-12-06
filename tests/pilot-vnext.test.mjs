@@ -76,5 +76,5 @@ test('mobile navigation and professional Google button remain accessible',()=>{
   assert.match(html,/#EA4335/);
   assert.doesNotMatch(html,/<span class="google-mark" aria-hidden="true">G<\/span>/);
   assert.match(html,/id="switchAccount"/);
-  assert.match(app,/textContent=currentUser\?'Atsijungti':'Kita paskyra'/);
+  assert.match(app,/textContent=currentUser\?tr\('Atsijungti'\):tr\('Kita paskyra'\)/);
 });

@@ -18,19 +18,19 @@ const TEMPLATE_SETTINGS = Object.freeze([
     file: 'confirm-signup.html',
     subjectKey: 'mailer_subjects_confirmation',
     contentKey: 'mailer_templates_confirmation_content',
-    subject: 'Patvirtinkite el. paštą – Girių inspekcija',
+    subject: 'Patvirtinkite el. paštą / Confirm your email – Girių inspekcija',
   },
   {
     file: 'magic-link.html',
     subjectKey: 'mailer_subjects_magic_link',
     contentKey: 'mailer_templates_magic_link_content',
-    subject: 'Jūsų prisijungimo nuoroda – Girių inspekcija',
+    subject: 'Jūsų prisijungimo nuoroda / Your sign-in link – Girių inspekcija',
   },
   {
     file: 'recovery.html',
     subjectKey: 'mailer_subjects_recovery',
     contentKey: 'mailer_templates_recovery_content',
-    subject: 'Slaptažodžio atkūrimas – Girių inspekcija',
+    subject: 'Slaptažodžio atkūrimas / Reset your password – Girių inspekcija',
   },
 ]);
 
@@ -69,9 +69,14 @@ function normalizeAllowedURLs(value) {
   throw Error('Unknown Supabase uri_allow_list representation');
 }
 
-export function makePatch(current, templates = loadTemplates()) {
+export function makePatch(current, templates = loadTemplates(), {templatesOnly = false} = {}) {
   if (!current || typeof current !== 'object' || Array.isArray(current)) {
     throw Error('Missing current Supabase Auth configuration');
+  }
+  if (templatesOnly) {
+    const allowed = new Set(TEMPLATE_SETTINGS.flatMap(x => [x.subjectKey,x.contentKey]));
+    if (Object.keys(templates).some(key=>!allowed.has(key))) throw Error('Unexpected email template key');
+    return {...templates};
   }
   const site = current.site_url;
   if (typeof site !== 'string') throw Error('Missing current site_url: refusing to modify Auth');
@@ -147,7 +152,8 @@ async function main() {
   const action = process.argv[2] ?? '--check';
   if (!['--check','--plan','--apply'].includes(action)) throw Error('Supported modes: --check, --plan, --apply');
   const templates = loadTemplates();
-  console.log('GI Auth: checked ' + TEMPLATE_SETTINGS.length + ' Lithuanian templates / official logo / secure links');
+  const templatesOnly = process.argv.includes('--templates-only');
+  console.log('GI Auth: checked ' + TEMPLATE_SETTINGS.length + ' bilingual templates / official logo / secure links');
   if (action === '--check') {
     const sample = makePatch({site_url:'http://localhost:3000',uri_allow_list:''},templates);
     if (sample.site_url !== CLOUDFLARE_URL || ![PREVIEW_URL,LIVE_URL,CLOUDFLARE_URL,CLOUDFLARE_PAGES_URL].every(url=>sample.uri_allow_list.split(',').includes(url))) throw Error('Offline configuration test failed');
@@ -160,7 +166,7 @@ async function main() {
     throw Error('Apply is only allowed by the approved GI GitHub Actions deployment job');
   }
   const current = await management('GET',token);
-  const desired = makePatch(current,templates);
+  const desired = makePatch(current,templates,{templatesOnly});
   const changes = diffKeys(current,desired);
   console.log('Project: GI pilot (' + PROJECT_REF + ')');
   console.log('Requested key changes: ' + (changes.length ? changes.join(', ') : 'none'));
@@ -178,7 +184,8 @@ async function main() {
   const after = await management('GET',token);
   const mismatches = verifyConfig(after,desired);
   if (mismatches.length) throw Error('Auth readback mismatch: ' + mismatches.join(', '));
-  console.log('PASS: Auth templates, subjects and redirect configuration verified by readback');
+  console.log(templatesOnly ? 'PASS: bilingual Auth templates and subjects verified by readback; redirects unchanged'
+    : 'PASS: Auth templates, subjects and redirect configuration verified by readback');
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === fileURLToPath(new URL('file://' + process.argv[1]))) {

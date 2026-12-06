@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const js=read('pilot/incident-location.js'),html=read('pilot/index.html');
-const ctx={};
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
+const ctx={tr,locale:()=> 'lt-LT'};
 vm.runInNewContext(js.slice(js.indexOf('  function attribute('),js.indexOf('  function paintProtection('))+';this.describe=protectionText;',ctx);
 test('protection entries show actual names and codes, not yes/no',()=>{
  assert.equal(ctx.describe('park',{pavadinimas:'Aukštaitijos nacionalinis parkas'}),'Aukštaitijos nacionalinis parkas');
@@ -25,7 +26,7 @@ test('protection entries show actual names and codes, not yes/no',()=>{
 });
 test('STVK layers use exact WFS intersection, declared fields and GeoJSON properties',async()=>{
  let request;
- const c={URLSearchParams,stvkWfsQuery:'https://www.geoportal.lt/mapproxy/vstt_stk',stvkRoot:'https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/',kmbQuery:'https://example.test/kmb',ebQuery:'https://example.test/eb',fetch:async(url,options)=>{
+ const c={tr,URLSearchParams,stvkWfsQuery:'https://www.geoportal.lt/mapproxy/vstt_stk',stvkRoot:'https://osp-sdg.stat.gov.lt/arcgis/rest/services/vstt_stvk/MapServer/',kmbQuery:'https://example.test/kmb',ebQuery:'https://example.test/eb',fetch:async(url,options)=>{
   request={url:new URL(url),options};
   return {ok:true,json:async()=>({type:'FeatureCollection',totalFeatures:1,features:[{properties:{pavadinimas:'Labanoro regioninis parkas',tipas:7}}]})};
  }};
@@ -60,7 +61,7 @@ test('STVK layers use exact WFS intersection, declared fields and GeoJSON proper
  await assert.rejects(c.query(park,[55.27,25.77]),/properties missing/);
 });
 function habitatAdapter(fetcher){
- const c={URLSearchParams,fetch:fetcher,protectionText:ctx.describe};
+ const c={tr,URLSearchParams,fetch:fetcher,protectionText:ctx.describe};
  vm.runInNewContext(js.slice(js.indexOf('  function habitatInfoUrl('),js.indexOf('  async function queryProtection('))+';this.query=queryRegisteredHabitats;this.url=habitatInfoUrl;',c);
  const def={url:'https://services.stvk.lt/wms/stvk',layer:'eb_buveines',maxFeatures:100};
  return {query:(p,signal)=>c.query(def,p,signal),url:p=>c.url(def,p)};
@@ -108,7 +109,7 @@ test('public STVK WMS returns registered Varnikai features and an empty urban co
 });
 test('one stalled GIS source finishes as incomplete without hiding successful results or leaking stale points',async()=>{
  const timers=new Map();let sequence=0,painted=null;
- const c={AbortController,infoKey:'current',protectionDefs:[{kind:'ok'},{kind:'slow'}],
+ const c={tr,AbortController,infoKey:'current',protectionDefs:[{kind:'ok'},{kind:'slow'}],
   setTimeout:(fn,delay)=>{assert.equal(delay,12000);timers.set(++sequence,fn);return sequence;},
   clearTimeout:id=>timers.delete(id),paintProtection:results=>{painted=results;},
   queryProtection:async(def,p,signal)=>{
@@ -163,7 +164,7 @@ test('official STVK, KMB and EB polygon point sources are browser accessible', {
 });
 
 test('permit detail rows include verified type and dates; do not invent issue date',()=>{
- const c={Intl,Date};vm.runInNewContext(js.slice(js.indexOf('  function attribute('),js.indexOf('  function protectionText('))+js.slice(js.indexOf('  function permitDate('),js.indexOf('  function paintPermits('))+';this.facts=permitFacts;',c);
+ const c={tr,locale:()=> 'lt-LT',Intl,Date};vm.runInNewContext(js.slice(js.indexOf('  function attribute('),js.indexOf('  function protectionText('))+js.slice(js.indexOf('  function permitDate('),js.indexOf('  function paintPermits('))+';this.facts=permitFacts;',c);
  const rows=Object.fromEntries(c.facts({id:123,kirtimo_rusis:'Plynasis',galioja_nuo:Date.UTC(2026,0,2),galioja_iki:Date.UTC(2026,11,31)}));
  assert.equal(rows['Nr.'],'123');assert.equal(rows['Kirtimo rūšis'],'Plynasis');assert.ok(rows['Galioja nuo']);assert.ok(rows['Galioja iki']);assert.equal(rows['Išduotas'],undefined);
  assert.match(html,/id="forestPermitDetails" hidden/);

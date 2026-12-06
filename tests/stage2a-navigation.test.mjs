@@ -15,7 +15,7 @@ test('optional incident instructions retain the existing server validation and d
  assert.match(app,/incidentReviewDetails'\).required=false/);
 });
 test('permit preview never substitutes the start of validity for the issue date',()=>{
- const c={};vm.runInNewContext(pick(map,'  function attribute(', '  function protectionText(')+pick(map,'  function permitDate(', '  let permitRows=')+pick(map,'  function permitIssueField(', '  let permitSchema=')+pick(map,'  function permitPreview(', '  function permitFacts(')+';this.issue=permitIssueField;this.preview=permitPreview;',c);
+ const c={tr:value=>value,locale:()=> 'lt-LT'};vm.runInNewContext(pick(map,'  function attribute(', '  function protectionText(')+pick(map,'  function permitDate(', '  let permitRows=')+pick(map,'  function permitIssueField(', '  let permitSchema=')+pick(map,'  function permitPreview(', '  function permitFacts(')+';this.issue=permitIssueField;this.preview=permitPreview;',c);
  assert.equal(c.issue([{name:'galioja_nuo',alias:'Galioja nuo'},{name:'issue_dt',alias:'Leidimo išdavimo data'}]),'issue_dt');
  assert.equal(c.issue([{name:'galioja_nuo',alias:'Galioja nuo'}]),null);
  assert.equal(c.issue([{name:'bad,field',alias:'Išdavimo data'}]),null);

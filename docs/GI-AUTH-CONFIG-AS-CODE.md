@@ -1,5 +1,9 @@
 # „Girių inspekcija“ – Supabase Auth konfigūracija iš GitHub (be Cloud Browser)
 
+## 2026-12-06: LT + EN laiškai
+
+Trys laiškai ir jų temos dabar yra dvikalbiai. Automatinis `gi-auth-config` procesas planuoja ir taiko `--templates-only` režimą: galimi tik trys `mailer_subjects_*` ir trys `mailer_templates_*_content` laukai. Šiame režime nekeičiami `site_url`, `uri_allow_list`, SMTP, limitai ar naudotojų nustatymai. Ankstesnė platesnio URL konfigūravimo funkcija lieka skripte, tačiau laiškų publikavimo procesas jos nekviečia. Kalbos funkcijos ribos ir priežiūra aprašytos `docs/LANGUAGES.md`.
+
 ## Būsena (2026-11-22)
 - Supabase projektas: `mkhxokzuietqgjdpkcqq` (naudoti TIK esamą GI pilotą).
 - Resend `notify.giriuinspekcija.lt`: **Verified/Ready**; SMTP susietas su Supabase (`registracija@notify.giriuinspekcija.lt`). Supabase Auth žurnalas patvirtino el. laiškų kvotos pasikeitimą iš 2 iki 25 per valandą. **Tai NEPATVIRTINA konkretaus laiško pristatymo**.
