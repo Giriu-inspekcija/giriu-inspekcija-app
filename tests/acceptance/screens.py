@@ -675,6 +675,9 @@ def test_map_workspace(page,device):
     assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open')
     assert page.locator('#mapPointsHost').evaluate('element=>Boolean(document.querySelector("#forestInfoInside").compareDocumentPosition(element)&Node.DOCUMENT_POSITION_FOLLOWING)')
     selected_points=page.locator('#incidentPointList .point-row > span').all_text_contents()
+    # Actual standalone Map tab: a good first fix must not end the walking watch.
+    from map_walk import exercise_live_marker
+    exercise_live_marker(page,selected_points)
     page.locator('#mapFullscreen').click()
     expect(page.locator('#incidentMapPanel')).to_have_class('map-fullscreen')
     assert not page.locator('#incidentPointsDetails').evaluate('element=>element.open'), 'Fullscreen must not expand the coordinate list'
@@ -692,6 +695,7 @@ def test_map_workspace(page,device):
     # Map planning must not overwrite an existing incident form and must survive
     # an ordinary workspace refresh before the user submits it.
     open_incident_editor(page)
+    assert page.evaluate('window.__walk.stops.length===2')
     expect(page.locator('#incidentCoords')).to_have_value(original_point)
     expect(page.locator('#incidentDescription')).to_have_value(draft_description)
     expect(page.locator('#incidentForm #incidentMapPanel')).to_have_count(1)

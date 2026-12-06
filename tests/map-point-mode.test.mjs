@@ -48,7 +48,7 @@ test('standalone map borrows one panel and restores the existing incident draft'
   const panel=el('panel'),mapHome=el('home'),host=el('workspace'),input={value:'55.100, 24.100'},changes=[];
   panel.parent=mapHome;
   const ctx={el,panel,mapHome,input,map:el('map'),infoCard:{hidden:false},selected:[55.1,24.1],extras:[[55.2,24.2]],
-    center:[55.15,24.15],zoom:13,best:{point:[55.16,24.16],accuracy:12},multi:true,inspectMode:false,inspected:[55.17,24.17],workspace:null,
+    center:[55.15,24.15],zoom:13,showSnapshot:true,best:{point:[55.16,24.16],accuracy:12},multi:true,inspectMode:false,inspected:[55.17,24.17],workspace:null,
     basemap:'ortho',orthoPeriod:'2021-2023',updateBasemap(){},
     gpsStatus:{textContent:'Existing incident GPS'},status:{textContent:''},closeView(){},stop(){},cancelInfo(){},
     render(){},setSheetCollapsed(){},closeMap(){panel.hidden=true;},setInspectMode(on){ctx.multi=!on;ctx.inspectMode=on;},
