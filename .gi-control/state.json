@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v421-complete",
-  "target": "Require full names and allow existing members to correct their own names",
+  "status": "held",
+  "owner": "gi-manual-map-live-20261206-01",
+  "mode": "manual",
+  "started_at": "2026-12-06T13:40:49.545Z",
+  "phase": "gi-map-live-staging",
+  "target": "Standalone map live walking position",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -687,6 +687,14 @@
       "accounting_folder_map_verified": true,
       "record_error": null,
       "updated_at": "2026-12-05T06:39:56.501Z"
+    },
+    "live_map": {
+      "branch": "fix/live-map-position-20261206",
+      "base": "c59c81fc8f485ae09f965ce4c581c18840ae2177",
+      "head": "d4c66ff72aadd93d271c42a075306b77c549828d",
+      "next": "Publish staged map fix and open pull request; no production/DB change.",
+      "phase": "stage",
+      "release": "4.2.2"
     }
   }
 }
