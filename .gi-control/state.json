@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-map-live-awaiting-public",
-  "target": "Deploy frontend map fix (PR 139)",
+  "status": "held",
+  "owner": "gi-manual-map-live-20261206-01",
+  "mode": "manual",
+  "started_at": "2026-12-06T13:50:11.713Z",
+  "phase": "gi-map-live-closeout",
+  "target": "Record verified map release",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -692,8 +692,8 @@
       "branch": "fix/live-map-position-20261206",
       "base": "c59c81fc8f485ae09f965ce4c581c18840ae2177",
       "head": "d4c66ff72aadd93d271c42a075306b77c549828d",
-      "next": "Verify public deployment for exact merged SHA",
-      "phase": "merged",
+      "next": "Publish verified release result in #89 and control checkpoint",
+      "phase": "record",
       "release": "4.2.2",
       "pr": 139,
       "checks": [
@@ -715,7 +715,14 @@
         }
       ],
       "rollback": "Revert this frontend PR and deploy via normal release.",
-      "merged": "3e5d0295d393b12c55e9d2757c4f663372f9126c"
+      "merged": "3e5d0295d393b12c55e9d2757c4f663372f9126c",
+      "production": {
+        "sha": "3e5d0295d393b12c55e9d2757c4f663372f9126c",
+        "version": "4.2.2",
+        "verified": true,
+        "run": 47657153555,
+        "tests": "Public build marker + exact location JS + simulated phone and desktop motion, stable pins, loss/denial and cleanup. No real location or data."
+      }
     }
   }
 }
