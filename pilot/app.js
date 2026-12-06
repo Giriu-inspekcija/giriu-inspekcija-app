@@ -726,7 +726,7 @@
     if(name==='team'&&!staff())name='tasks';
     if(activePanel==='map'&&name!=='map')closeMapWorkspace();
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
-    if(activePanel!==name){savedMapSeq++;incidentLocation.closeView();}
+    if(activePanel!==name){savedMapSeq++;incidentLocation.stopLive();incidentLocation.closeView();}
     activePanel=name;
     if(name==='time'&&!loading)void teamHours.open();
     $('quickFeedback').hidden=!approved();

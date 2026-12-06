@@ -20,6 +20,60 @@ window.giIncidentLocation=function(){
   let center=[55.2,24.0],zoom=8,selected=null,generation=0,drag=null;
   let viewer=null,workspace=null;const viewDialog=el('savedMapDialog'),viewHost=el('savedMapHost'),mapHome=panel.parentNode;
   let best=null,watch=null,timer=null,searching=false;
+  // A walking position is display-only, separate from an explicitly captured incident point.
+  const liveButton=el('mapMyLocation');
+  let live=null,showSnapshot=true;
+  function paintLocation(fix){
+    if(!fix||viewer||panel.hidden){gpsDot.hidden=gpsCircle.hidden=true;return;}
+    const [cx,cy]=project(...center,zoom),[px,py]=project(...fix.point,zoom),span=world(zoom);
+    const dx=wrap(px-cx+span/2,span)-span/2,dy=py-cy;
+    for(const node of [gpsDot,gpsCircle]){
+      node.style.left=(map.clientWidth/2+dx)+'px';node.style.top=(map.clientHeight/2+dy)+'px';node.hidden=false;
+    }
+    const metresPerPixel=40075016.686*Math.cos(clamp(fix.point[0],-maxLat,maxLat)*Math.PI/180)/span;
+    gpsCircle.style.width=gpsCircle.style.height=clamp(2*fix.accuracy/metresPerPixel,10,100000)+'px';
+    return [dx,dy];
+  }
+  function stopLive(){
+    const session=live;if(!session)return;
+    live=null;
+    if(session.id!==null)navigator.geolocation?.clearWatch(session.id);
+    liveButton.setAttribute('aria-pressed','false');
+    liveButton.title='Rodyti mano vietą einant';
+    paintLocation(null);
+    if(status.textContent===session.message)status.textContent='';
+  }
+  function toggleLive(){
+    if(live){stopLive();return;}
+    if(panel.hidden||viewer||document.hidden)return;
+    if(!navigator.geolocation){status.textContent='Šiame įrenginyje vietos nustatyti nepavyksta.';return;}
+    if(searching)stop();
+    const session=live={id:null,fix:null,follow:true,centered:false,message:''};
+    showSnapshot=false;paintLocation(null);liveButton.setAttribute('aria-pressed','true');liveButton.title='Išjungti mano vietos rodymą';
+    const say=msg=>{session.message=msg;status.textContent=msg;};
+    say('Ieškoma dabartinės vietos…');
+    const receive=({coords:{latitude,longitude,accuracy}})=>{
+      if(live!==session||document.hidden||panel.hidden)return;
+      if(![latitude,longitude,accuracy].every(Number.isFinite)||Math.abs(latitude)>90||Math.abs(longitude)>180||accuracy<0)return;
+      session.fix={point:[latitude,longitude],accuracy};
+      const [dx,dy]=paintLocation(session.fix);
+      if(!drag&&!pinch&&session.follow&&(!session.centered||Math.abs(dx)>map.clientWidth*.38||Math.abs(dy)>map.clientHeight*.38)){
+        center=[...session.fix.point];if(!session.centered)zoom=16;session.centered=true;render();
+      }
+      if(status.textContent===session.message)say('Rodoma dabartinė vieta.');
+    };
+    const fail=err=>{
+      if(live!==session)return;
+      if(err?.code===1){stopLive();status.textContent='Vietos leidimas nesuteiktas. Patikrinkite naršyklės leidimus.';return;}
+      session.fix=null;paintLocation(null);say('GPS signalas nepasiekiamas. Laukiama naujos vietos…');
+    };
+    try{
+      const id=navigator.geolocation.watchPosition(receive,fail,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
+      if(live===session)session.id=id;else navigator.geolocation.clearWatch(id);
+    }catch{stopLive();status.textContent='Vietos nustatyti nepavyko. Patikrinkite leidimus.';}
+  }
+  window.addEventListener('pagehide',stopLive);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)stopLive();});
   const tileNodes=new Map();
   const orthoService='https://www.geoportal.lt/mapproxy/rest/services/nzt_ort10lt_recent_wm/MapServer';
   const orthoMeta='https://www.geoportal.lt/metadata-catalog/catalog/search/resource/details.page?uuid=%7B5E116F93-97ED-4F0C-AE22-8C0C71A51C54%7D';
@@ -924,7 +978,7 @@ window.giIncidentLocation=function(){
   const searchPanel=el('mapSearchPanel'),searchInput=el('mapSearchInput'),searchStatus=el('mapSearchStatus'),searchResults=el('mapSearchResults');
   function closeSearch(){placeAbort?.abort();placeAbort=null;searchPanel.hidden=true;el('mapSearchToggle').setAttribute('aria-expanded','false');searchResults.replaceChildren();searchStatus.textContent='';}
   function goToSearchPoint(point){
-    closeSearch();center=[...point];zoom=16;
+    if(live)live.follow=false;closeSearch();center=[...point];zoom=16;
     // Search/inspection must never change an existing incident point.
     setInspectMode(true);inspected=[...point];showPointInfo(inspected,'Rasta vieta');render();
   }
@@ -989,12 +1043,7 @@ window.giIncidentLocation=function(){
       const marker=document.createElement('span');marker.className='map-extra-pin';marker.textContent=String(i+2);
       position(marker,p);return marker;
     }));
-    if(best&&!viewer){
-      position(gpsDot,best.point);position(gpsCircle,best.point);
-      const metresPerPixel=40075016.686*Math.cos(clamp(best.point[0],-maxLat,maxLat)*Math.PI/180)/world(zoom);
-      const diameter=clamp(2*best.accuracy/metresPerPixel,10,100000);
-      gpsCircle.style.width=gpsCircle.style.height=diameter+'px';
-    }else{gpsDot.hidden=true;gpsCircle.hidden=true;}
+    paintLocation(live?live.fix:(showSnapshot?best:null));
 
   }
   function choose(p){
@@ -1019,7 +1068,7 @@ window.giIncidentLocation=function(){
     render();
   }
   function closeMap(){
-    closeSearch();fullscreen(false);panel.hidden=true;el('forestInfoOutside').append(infoCard);if(inspectMode)setInspectMode(false);clearOrtho();clearOverlays();layerMenu.hidden=true;el('mapLayersToggle').setAttribute('aria-expanded','false');orthoStatus.textContent='';tiles.replaceChildren();tileNodes.clear();extraLayer.replaceChildren();shift();drag=null;pinch=null;pointers.clear();gestureConsumed=false;pin.hidden=true;gpsDot.hidden=true;gpsCircle.hidden=true;
+    stopLive();closeSearch();fullscreen(false);panel.hidden=true;el('forestInfoOutside').append(infoCard);if(inspectMode)setInspectMode(false);clearOrtho();clearOverlays();layerMenu.hidden=true;el('mapLayersToggle').setAttribute('aria-expanded','false');orthoStatus.textContent='';tiles.replaceChildren();tileNodes.clear();extraLayer.replaceChildren();shift();drag=null;pinch=null;pointers.clear();gestureConsumed=false;pin.hidden=true;gpsDot.hidden=true;gpsCircle.hidden=true;
     const points=el('incidentPointsDetails');el('incidentPointsOutside').append(points);points.hidden=false;
     el('incidentMapOpen').hidden=false;el('incidentMapOpen').setAttribute('aria-expanded','false');
   }
@@ -1045,7 +1094,7 @@ window.giIncidentLocation=function(){
     if(viewer)return;
     if(!navigator.geolocation){gpsStatus.textContent='GPS nepalaikomas. Galite naudoti žemėlapį arba rankines koordinates.';return;}
     const index=select?chooseIndex():0;if(index<0)return;
-    stop();best=null;gpsIndex=index;const token=generation;searching=true;
+    stopLive();showSnapshot=true;stop();best=null;gpsIndex=index;const token=generation;searching=true;
     gps.disabled=true;gps.textContent='Tikslinama…';
     gpsStatus.textContent='Ieškoma vietos. Jei prašoma, suteikite vietos leidimą.';
     function finish(message){
@@ -1085,9 +1134,7 @@ window.giIncidentLocation=function(){
     if(selected)showPointInfo(selected,'Įvykio taškas 1');
     status.textContent='';
   });
-  el('mapMyLocation').addEventListener('click',()=>{
-    if(best)openMapAt(best.point);else startGps(false);
-  });
+  liveButton.addEventListener('click',toggleLive);
   input.addEventListener('change',()=>{stop();sync();if(!inspectMode)showPointInfo(selected,'Įvykio taškas 1');gpsStatus.textContent=input.value?'Vieta pasirinkta ranka.':'Vieta nepasirinkta.';});
   el('mapPointMode').addEventListener('click',()=>{
     if(viewer)return;
@@ -1120,7 +1167,7 @@ window.giIncidentLocation=function(){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('map-fullscreen')){e.preventDefault();fullscreen(false);}});
   el('incidentLocationClear').addEventListener('click',()=>{
     if(viewer)return;
-    stop();best=null;selected=null;extras=[];input.value='';
+    stopLive();stop();best=null;selected=null;extras=[];input.value='';
     updatePoints();pin.hidden=gpsDot.hidden=gpsCircle.hidden=true;extraLayer.replaceChildren();
     if(!inspectMode||!inspected)showPointInfo(null);
     gpsStatus.textContent='Vieta nepasirinkta.';status.textContent='';
@@ -1155,7 +1202,7 @@ window.giIncidentLocation=function(){
     if(pinch){
       const p=pinch;pinch=null;
       if(!cancelled){
-        zoom=clamp(Math.round(zoom+Math.log2(p.scale)),3,19);
+        if(live)live.follow=false;zoom=clamp(Math.round(zoom+Math.log2(p.scale)),3,19);
         const [x,y]=project(...p.anchor,zoom);
         center=unproject(x-p.last[0]+map.clientWidth/2,y-p.last[1]+map.clientHeight/2,zoom);
       }
@@ -1166,7 +1213,7 @@ window.giIncidentLocation=function(){
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag=null;shift();
     if(cancelled){render();return;}
     const [cx,cy]=project(...center,zoom);
-    if(Math.hypot(dx,dy)>8){center=unproject(cx-dx,cy-dy,zoom);render();}
+    if(Math.hypot(dx,dy)>8){if(live)live.follow=false;center=unproject(cx-dx,cy-dy,zoom);render();}
     else{const r=map.getBoundingClientRect();choose(unproject(cx+e.clientX-r.left-r.width/2,cy+e.clientY-r.top-r.height/2,zoom));}
   }
   map.addEventListener('pointerup',e=>release(e,false));
@@ -1174,7 +1221,7 @@ window.giIncidentLocation=function(){
   map.addEventListener('lostpointercapture',e=>release(e,true));
   map.addEventListener('keydown',e=>{
     const delta={ArrowLeft:[-80,0],ArrowRight:[80,0],ArrowUp:[0,-80],ArrowDown:[0,80]}[e.key];
-    if(delta){e.preventDefault();const [x,y]=project(...center,zoom);center=unproject(x+delta[0],y+delta[1],zoom);render();}
+    if(delta){e.preventDefault();if(live)live.follow=false;const [x,y]=project(...center,zoom);center=unproject(x+delta[0],y+delta[1],zoom);render();}
     else if(['+','=','-'].includes(e.key)){e.preventDefault();zoom=clamp(zoom+(e.key==='-'?-1:1),3,19);render();}
     else if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(center);}
   });
@@ -1266,7 +1313,7 @@ window.giIncidentLocation=function(){
     if(workspace?.host===host){render();return true;}
     closeWorkspace();closeView();stop();
     const saved={selected:selected&&[...selected],extras:extras.map(p=>[...p]),input:input.value,
-      center:[...center],zoom,best,multi,inspectMode,basemap,orthoPeriod,inspected:inspected&&[...inspected],gpsStatus:gpsStatus.textContent};
+      center:[...center],zoom,best,showSnapshot,multi,inspectMode,basemap,orthoPeriod,inspected:inspected&&[...inspected],gpsStatus:gpsStatus.textContent};
     closeMap();cancelInfo();infoCard.hidden=true;
     const clean=(Array.isArray(points)?points:[]).filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180).slice(0,20).map(p=>[...p]);
     workspace={host,saved,onChange:typeof onChange==='function'?onChange:null,onDone:typeof onDone==='function'?onDone:null};
@@ -1284,7 +1331,7 @@ window.giIncidentLocation=function(){
     if(!workspace)return [];
     const points=getWorkspacePoints(),saved=workspace.saved;workspace=null;stop();closeMap();cancelInfo();infoCard.hidden=true;
     mapHome.insertBefore(panel,el('forestInfoOutside'));
-    selected=saved.selected;extras=saved.extras;input.value=saved.input;center=saved.center;zoom=saved.zoom;best=saved.best;
+    selected=saved.selected;extras=saved.extras;input.value=saved.input;center=saved.center;zoom=saved.zoom;best=saved.best;showSnapshot=saved.showSnapshot;
     basemap=saved.basemap;orthoPeriod=saved.orthoPeriod;updateBasemap();
     setInspectMode(saved.inspectMode);multi=saved.multi;inspected=saved.inspected;cancelInfo();infoCard.hidden=true;
     gpsStatus.textContent=saved.gpsStatus;status.textContent='';el('incidentPointsDetails').open=false;
@@ -1292,7 +1339,7 @@ window.giIncidentLocation=function(){
     map.setAttribute('aria-label','Įvykio vietos žemėlapis. Palieskite vietą informacijai. Įjunkite Taškai, kad pažymėtumėte įvykį. Rodyklės judina, plius ir minus keičia mastelį, Enter pasirenka centrą.');
     updatePoints();return points;
   }
-  return {reset,sync,stop,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,
+  return {reset,sync,stop,stopLive,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,
     isThreadView:()=>viewer?.threadOwned===true&&viewDialog.open,getExtra:()=>extras.map(p=>[...p])};
 };
 

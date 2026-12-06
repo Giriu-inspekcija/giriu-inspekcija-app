@@ -51,7 +51,9 @@ test('map corner icons preserve selected incident location when recentering',()=
  assert.match(html,/class="map-corner"/);
  assert.match(html,/id="mapFullscreen"[^>]*aria-label="Visas ekranas"/);
  assert.doesNotMatch(html,/id="mapZoomIn"|id="mapZoomOut"|id="mapCenter"/);
- assert.match(loc,/if\(best\)openMapAt\(best.point\);else startGps\(false\)/);
+ assert.match(loc,/liveButton.addEventListener\('click',toggleLive\)/);
+ const live=loc.slice(loc.indexOf('function toggleLive()'),loc.indexOf("window.addEventListener('pagehide'"));
+ assert.match(live,/watchPosition/);assert.doesNotMatch(live,/writePoint|showPointInfo|fetch\(|localStorage|sessionStorage/);
  assert.match(loc,/if\(select\)writePoint/);
  assert.match(loc,/mapAddGps'\).hidden=!multi/);
 });
