@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-map-live-staged",
-  "target": "Standalone map live walking position",
+  "status": "held",
+  "owner": "gi-manual-map-live-20261206-01",
+  "mode": "manual",
+  "started_at": "2026-12-06T13:48:23.783Z",
+  "phase": "gi-map-live-merge",
+  "target": "Deploy frontend map fix (PR 139)",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -692,10 +692,29 @@
       "branch": "fix/live-map-position-20261206",
       "base": "c59c81fc8f485ae09f965ce4c581c18840ae2177",
       "head": "d4c66ff72aadd93d271c42a075306b77c549828d",
-      "next": "Wait for exact-head checks, then merge and verify the public release.",
-      "phase": "stage",
+      "next": "Merge PR 139 (tested head) via existing production deployment; no migrations or data edits.",
+      "phase": "merge",
       "release": "4.2.2",
-      "pr": 139
+      "pr": 139,
+      "checks": [
+        {
+          "name": "Synthetic pilot static contract checks",
+          "id": 47656463186
+        },
+        {
+          "name": "GI automatic project attribution acceptance",
+          "id": 47656463201
+        },
+        {
+          "name": "GI isolated encrypted backup and restore acceptance",
+          "id": 47656463296
+        },
+        {
+          "name": "Pilot user journeys",
+          "id": 47656463152
+        }
+      ],
+      "rollback": "Revert this frontend PR and deploy via normal release."
     }
   }
 }
