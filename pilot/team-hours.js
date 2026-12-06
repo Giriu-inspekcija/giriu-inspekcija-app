@@ -1,6 +1,7 @@
 /* Staff-only weekly hours. Reads use the existing gi_work_logs/profile RLS. */
 (() => {
   'use strict';
+  const tr=(text,params={})=>(globalThis.giI18n||globalThis.window?.giI18n)?.t(text,params) ?? String(text).replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
   const PAGE_SIZE = 250;
   const MAX_ROWS = 10000;
   const STATUSES = ['approved', 'submitted', 'returned'];
@@ -17,10 +18,10 @@
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
       const stamp = Date.parse(value + 'T12:00:00Z');
       if (Number.isFinite(stamp) && new Date(stamp).toISOString().slice(0, 10) === value) return value;
-      throw Error('Neteisinga data.');
+      throw Error(tr('Neteisinga data.'));
     }
     const instant = new Date(value);
-    if (!Number.isFinite(instant.getTime())) throw Error('Neteisinga data.');
+    if (!Number.isFinite(instant.getTime())) throw Error(tr('Neteisinga data.'));
     const parts = Object.fromEntries(localFormat.formatToParts(instant).map(part => [part.type, part.value]));
     return parts.year + '-' + parts.month + '-' + parts.day;
   }
@@ -40,10 +41,12 @@
 
   function duration(minutes) {
     const hours = Math.floor(minutes / 60), remainder = minutes % 60;
-    return hours ? hours + ' val.' + (remainder ? ' ' + remainder + ' min.' : '') : remainder + ' min.';
+    return hours ? hours + tr(' val.') + (remainder ? ' ' + remainder + tr(' min.') : '') : remainder + tr(' min.');
   }
 
   function dateLabel(date) {
+    if((globalThis.giI18n||globalThis.window?.giI18n)?.language()==='en')
+      return new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Vilnius',day:'2-digit',month:'short',year:'numeric'}).format(new Date(civilDate(date)+'T12:00:00Z'));
     return civilDate(date).split('-').reverse().join('.');
   }
 
@@ -51,7 +54,7 @@
     const byPerson = new Map(), seen = new Set(), totals = zero();
     for (const person of people) {
       if (person.id && ROLES.includes(person.role)) byPerson.set(person.id, {
-        id: person.id, name: person.display_name || 'Vardas nenurodytas', totals: zero(), rows: []
+        id: person.id, name: person.display_name || tr('Vardas nenurodytas'), totals: zero(), rows: []
       });
     }
     for (const row of rows) {
@@ -59,12 +62,12 @@
       if (!row.id || seen.has(row.id) || !row.volunteer_id || !STATUSES.includes(row.review_status)
         || !Number.isSafeInteger(row.minutes) || row.minutes < 0 || !row.work_date
         || civilDate(row.work_date) !== row.work_date || row.work_date < range.from || row.work_date > range.to) {
-        throw Error('Nepavyko patikimai suskaičiuoti visų savaitės įrašų.');
+        throw Error(tr('Nepavyko patikimai suskaičiuoti visų savaitės įrašų.'));
       }
       seen.add(row.id);
       const person = byPerson.get(row.volunteer_id) || {
         id: row.volunteer_id,
-        name: (Array.isArray(row.worker) ? row.worker[0] : row.worker)?.display_name || 'Vardas nenurodytas',
+        name: (Array.isArray(row.worker) ? row.worker[0] : row.worker)?.display_name || tr('Vardas nenurodytas'),
         totals: zero(), rows: []
       };
       person.rows.push(row);
@@ -78,7 +81,7 @@
   }
 
   function cancelled() {
-    const error = Error('Suvestinės užklausa nebeaktuali.');
+    const error = Error(tr('Suvestinės užklausa nebeaktuali.'));
     error.name = 'AbortError';
     return error;
   }
@@ -93,17 +96,17 @@
       const response = await query;
       if (!isCurrent()) throw cancelled();
       if (response.error) throw response.error;
-      if (!Array.isArray(response.data)) throw Error('Negauti savaitės duomenys.');
+      if (!Array.isArray(response.data)) throw Error(tr('Negauti savaitės duomenys.'));
       const page = response.data;
       if (!page.length) return rows;
       for (const row of page) {
         if (typeof row.id !== 'string' || (after && row.id <= after)) {
-          throw Error('Nepavyko patikimai gauti visų įrašų.');
+          throw Error(tr('Nepavyko patikimai gauti visų įrašų.'));
         }
         after = row.id;
         rows.push(row);
       }
-      if (rows.length > maxRows) throw Error('Suvestinėje per daug įrašų. Kreipkitės į administratorių.');
+      if (rows.length > maxRows) throw Error(tr('Suvestinėje per daug įrašų. Kreipkitės į administratorių.'));
       if (page.length < PAGE_SIZE) return rows;
     }
   }
@@ -119,29 +122,29 @@
     ]);
     if (!isCurrent()) throw cancelled();
     if (undated.error) throw undated.error;
-    if (!Number.isSafeInteger(undated.count) || undated.count < 0) throw Error('Nepavyko patikrinti įrašų be datos.');
+    if (!Number.isSafeInteger(undated.count) || undated.count < 0) throw Error(tr('Nepavyko patikrinti įrašų be datos.'));
     return {...summary(rows, people, range), undatedCount: undated.count};
   }
 
   function renderGroups(data, query = '', expanded = new Set()) {
     const needle = query.trim().toLocaleLowerCase('lt');
     const groups = data.groups.filter(person => person.name.toLocaleLowerCase('lt').includes(needle));
-    if (!groups.length) return '<p class="muted">Pagal paiešką žmonių nerasta.</p>';
-    const labels = {approved: 'Patvirtinta', submitted: 'Laukia patvirtinimo', returned: 'Grąžinta tikslinti'};
+    if (!groups.length) return tr('<p class="muted">Pagal paiešką žmonių nerasta.</p>');
+    const labels = {approved: tr('Patvirtinta'), submitted: tr('Laukia patvirtinimo'), returned: tr('Grąžinta tikslinti')};
     return groups.map(person => '<details class="team-hours-person" data-hours-person="' + escape(person.id) + '"' + (expanded.has(person.id) ? ' open' : '') + '>'
       + '<summary><span class="team-hours-name">' + escape(person.name) + '</span><span class="team-hours-person-total">'
-      + 'Patvirtinta ' + duration(person.totals.approved)
-      + (person.totals.submitted ? ' · Laukia ' + duration(person.totals.submitted) : '')
-      + (person.totals.returned ? ' · Grąžinta ' + duration(person.totals.returned) : '') + '</span></summary>'
+      + tr('Patvirtinta ') + duration(person.totals.approved)
+      + (person.totals.submitted ? tr(' · Laukia ') + duration(person.totals.submitted) : '')
+      + (person.totals.returned ? tr(' · Grąžinta ') + duration(person.totals.returned) : '') + '</span></summary>'
       + (person.rows.length ? '<ul class="team-hours-entries">' + person.rows.map(row => {
         const job = Array.isArray(row.job) ? row.job[0] : row.job;
-        const title = row.activity_title || job?.title || 'Savanorystės veikla';
+        const title = row.activity_title || job?.title || tr('Savanorystės veikla');
         return '<li><div class="team-hours-entry-head"><time datetime="' + escape(row.work_date) + '">' + dateLabel(row.work_date) + '</time><b>' + duration(row.minutes) + '</b></div>'
           + '<div>' + escape(title) + '</div><div class="small muted">' + labels[row.review_status]
-          + (row.general_activity ? ' · Bendra savanorystė' : row.project_label ? ' · ' + escape(row.project_label) : '') + '</div>'
+          + (row.general_activity ? tr(' · Bendra savanorystė') : row.project_label ? ' · ' + escape(row.project_label) : '') + '</div>'
           + (row.note ? '<p class="team-hours-note">' + escape(row.note) + '</p>' : '')
-          + (row.review_note ? '<p class="small">Peržiūros pastaba: ' + escape(row.review_note) + '</p>' : '') + '</li>';
-      }).join('') + '</ul>' : '<p class="muted">Šią savaitę laiko įrašų nėra.</p>') + '</details>').join('');
+          + (row.review_note ? tr('<p class="small">Peržiūros pastaba: ') + escape(row.review_note) + '</p>' : '') + '</li>';
+      }).join('') + '</ul>' : tr('<p class="muted">Šią savaitę laiko įrašų nėra.</p>')) + '</details>').join('');
   }
 
   function create({client, root, user, isStaff, now = () => new Date()}) {
@@ -164,17 +167,17 @@
       if (!allowed() || actor !== user().id) return clear();
       root.hidden = false;
       const current = weekRange(now()), total = data?.totals;
-      root.innerHTML = '<div class="team-hours-heading"><h3>Savanorių valandos</h3>'
-        + '<button type="button" class="outline" data-hours-action="refresh"' + (busy ? ' disabled' : '') + '>Atnaujinti</button></div>'
-        + '<div class="team-hours-filters"><button type="button" class="outline" data-hours-action="previous" aria-label="Ankstesnė savaitė"' + (busy ? ' disabled' : '') + '>Ankstesnė</button>'
-        + '<label class="field">Savaitė<input type="date" data-hours-date value="' + range.from + '" max="' + civilDate(now()) + '"' + (busy ? ' disabled' : '') + '></label>'
-        + '<button type="button" class="outline" data-hours-action="next" aria-label="Kita savaitė"' + (busy || range.from >= current.from ? ' disabled' : '') + '>Kita</button>'
-        + '<button type="button" class="outline" data-hours-action="today"' + (busy || range.from === current.from ? ' disabled' : '') + '>Ši savaitė</button></div>'
-        + '<p class="small muted">' + dateLabel(range.from) + ' – ' + dateLabel(range.to) + ' · Pagal darbo datą</p>'
-        + '<p role="status" aria-live="polite" class="team-hours-status">' + (busy ? 'Gaunama visa savaitės suvestinė…' : error ? escape(error) : total ? 'Patvirtinta: ' + duration(total.approved) + ' · Laukia patvirtinimo: ' + duration(total.submitted) + (total.returned ? ' · Grąžinta tikslinti: ' + duration(total.returned) : '') : '') + '</p>'
-        + (!busy && error ? '<button type="button" class="outline" data-hours-action="refresh">Bandyti dar kartą</button>' : '')
-        + (!busy && !error && data ? (data.undatedCount ? '<p class="small">Į savaitės sumas neįtraukta ' + data.undatedCount + ' ankstesnių įrašų be darbo datos.</p>' : '')
-          + '<label class="field">Rasti žmogų<input type="search" data-hours-search value="' + escape(query) + '" placeholder="Vardas arba pavardė" maxlength="100"></label>'
+      root.innerHTML = tr('<div class="team-hours-heading"><h3>Savanorių valandos</h3>')
+        + '<button type="button" class="outline" data-hours-action="refresh"' + (busy ? ' disabled' : '') + tr('>Atnaujinti</button></div>')
+        + tr('<div class="team-hours-filters"><button type="button" class="outline" data-hours-action="previous" aria-label="Ankstesnė savaitė"') + (busy ? ' disabled' : '') + tr('>Ankstesnė</button>')
+        + tr('<label class="field">Savaitė<input type="date" data-hours-date value="') + range.from + '" max="' + civilDate(now()) + '"' + (busy ? ' disabled' : '') + '></label>'
+        + tr('<button type="button" class="outline" data-hours-action="next" aria-label="Kita savaitė"') + (busy || range.from >= current.from ? ' disabled' : '') + tr('>Kita</button>')
+        + '<button type="button" class="outline" data-hours-action="today"' + (busy || range.from === current.from ? ' disabled' : '') + tr('>Ši savaitė</button></div>')
+        + '<p class="small muted">' + dateLabel(range.from) + ' – ' + dateLabel(range.to) + tr(' · Pagal darbo datą</p>')
+        + '<p role="status" aria-live="polite" class="team-hours-status">' + (busy ? tr('Gaunama visa savaitės suvestinė…') : error ? escape(error) : total ? tr('Patvirtinta: ') + duration(total.approved) + tr(' · Laukia patvirtinimo: ') + duration(total.submitted) + (total.returned ? tr(' · Grąžinta tikslinti: ') + duration(total.returned) : '') : '') + '</p>'
+        + (!busy && error ? tr('<button type="button" class="outline" data-hours-action="refresh">Bandyti dar kartą</button>') : '')
+        + (!busy && !error && data ? (data.undatedCount ? tr('<p class="small">Į savaitės sumas neįtraukta ') + data.undatedCount + tr(' ankstesnių įrašų be darbo datos.</p>') : '')
+          + tr('<label class="field">Rasti žmogų<input type="search" data-hours-search value="') + escape(query) + tr('" placeholder="Vardas arba pavardė" maxlength="100"></label>')
           + '<div data-hours-list>' + renderGroups(data, query, expanded) + '</div>' : '');
     }
 
@@ -192,7 +195,7 @@
         data = result; stale = false;
       } catch (failure) {
         if (!valid(owner, token) || failure?.name === 'AbortError') return;
-        error = 'Nepavyko gauti visos savaitės suvestinės. Bandykite dar kartą.';
+        error = tr('Nepavyko gauti visos savaitės suvestinės. Bandykite dar kartą.');
         stale = true;
       } finally {
         if (valid(owner, token)) {busy = false; render();}
@@ -220,7 +223,7 @@
       if (!event.target.matches('[data-hours-date]') || !allowed() || busy) return;
       try {
         const selected = civilDate(event.target.value);
-        if (selected > civilDate(now())) throw Error('Būsima savaitė.');
+        if (selected > civilDate(now())) throw Error(tr('Būsima savaitė.'));
         range = weekRange(selected); void refresh();
       } catch {render();}
     });

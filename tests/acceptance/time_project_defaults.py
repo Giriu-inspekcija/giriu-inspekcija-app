@@ -68,7 +68,7 @@ def browser_check(admin_email,vol_email,uid,today):
         with sync_playwright() as p:
             browser=p.chromium.launch()
             def signin(email,device):
-                ctx=browser.new_context(**p.devices[device],timezone_id='Europe/Vilnius',service_workers='block')
+                ctx=browser.new_context(**p.devices[device],timezone_id='Europe/Vilnius',service_workers='block',locale='lt-LT')
                 ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
                 page=ctx.new_page()
                 page.goto(base)

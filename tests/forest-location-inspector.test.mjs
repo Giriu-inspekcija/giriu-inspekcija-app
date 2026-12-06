@@ -4,7 +4,8 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const js=read('pilot/incident-location.js'),html=read('pilot/index.html');
-const ctx={URLSearchParams};
+const tr=(text,params={})=>text.replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
+const ctx={tr,URLSearchParams};
 vm.runInNewContext(js.slice(js.indexOf('  const groupDefs='),js.indexOf('  async function queryAt('))+';this.classify=classifyGroup;this.defs=groupDefs;this.point=pointQueryUrl;',ctx);
 test('separate official forest groups including IIA/IIB and unknown codes',()=>{
   for(const [g,p,k] of [[1,10,'group1'],[2,21,'group2a'],[2,24,'group2a'],[2,25,'group2b'],[2,29,'group2b'],[3,31,'group3'],[4,41,'group4'],[2,0,null],[null,null,null]]){
@@ -26,8 +27,8 @@ test('inspection cannot change incident coordinates and detail card remains opti
   assert.match(js,/const shown=viewer\?viewer.points:allPoints\(\)/);
   assert.match(html,/id="mapInspect"[^>]*aria-pressed="false"/);
   assert.match(html,/id="forestInfoCard" hidden/);
-  assert.match(html,/id="forestInfoDetails"><summary>Šaltiniai/);
-  assert.match(js,/if\(!inspectMode\)showPointInfo\(p,'Įvykio taškas '/);
+  assert.match(html,/id="forestInfoDetails"><summary[^>]*>Šaltiniai/);
+  assert.match(js,/if\(!inspectMode\)showPointInfo\(p,tr\('Įvykio taškas '\)/);
   assert.match(js,/if\(!infoPoint\|\|!infoDetails.open/);
   assert.match(js,/if\(infoKey!==key\|\|controller.signal.aborted\)return/);
   assert.match(js,/forestInfoOutside'\)\.append\(infoCard\)/);

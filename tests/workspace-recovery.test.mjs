@@ -17,7 +17,7 @@ function harness(responses,{online=true}={}){
     return elements.get(id);
   };
   let requests=0;
-  const context={$,navigator:{onLine:online},currentUser:{id:'synthetic-director'},savedMapSeq:0,feedbackSubmitEpoch:0,
+  const context={tr:value=>value,$,navigator:{onLine:online},currentUser:{id:'synthetic-director'},savedMapSeq:0,feedbackSubmitEpoch:0,
     navigation:{clear:()=>events.push('counts cleared'),refresh:async()=>{}},
     closeMapWorkspace:()=>events.push('map workspace cleared'),
     incidentLocation:{closeView:()=>events.push('map cleared')},

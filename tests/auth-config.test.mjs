@@ -13,14 +13,20 @@ test('project is locked to the existing GI pilot', () => {
   assert.equal(CLOUDFLARE_PAGES_URL,'https://giriu-inspekcija-app.pages.dev/pilot/');
 });
 
-test('3 Lithuanian emails have correct confirmation tokens, no active html', () => {
+test('3 bilingual emails offer an English action on the same confirmation link', () => {
   const templates = loadTemplates();
+  const englishActions={confirmation:'Confirm your email',magic_link:'Sign in to the app',recovery:'Reset your password'};
   assert.equal(Object.keys(templates).length,6);
   for(const key of ['confirmation','magic_link','recovery']){
     assert.ok(templates['mailer_subjects_'+key].includes('Girių inspekcija'));
     const html=templates['mailer_templates_'+key+'_content'];
     assert.ok(html.includes('{{ .ConfirmationURL }}'));
     assert.equal((html.match(/\{\{\s*\.ConfirmationURL\s*\}\}/g)||[]).length,1);
+    assert.ok(html.includes('lang="lt"'));
+    assert.ok(html.includes('lang="en"'));
+    const action=html.match(/<a href="\{\{ \.ConfirmationURL \}\}"[^>]*>([\s\S]*?)<\/a>/)?.[1];
+    assert.ok(action?.includes('<span lang="en">'+englishActions[key]+'</span>'));
+    assert.ok(html.includes('Do not share this one-time link.'));
   }
 });
 
@@ -66,4 +72,19 @@ test('rejects bad configuration and insecure redirect base',()=>{
   assert.throws(()=>makePatch({}),/site_url/);
   assert.throws(()=>makePatch({site_url:'ftp://attacker.example',uri_allow_list:''}),/insecure site_url/);
   assert.throws(()=>makePatch({site_url:PREVIEW_URL,uri_allow_list:{any:'object'}}),/uri_allow_list/);
+});
+
+test('email-only deployment changes exactly six template fields and preserves redirects, credentials and settings',()=>{
+  const current={site_url:'http://localhost:3000',uri_allow_list:'https://existing.example/auth',
+    smtp_pass:'synthetic-secret',external_google_enabled:true};
+  const templates=loadTemplates();
+  const patch=makePatch(current,templates,{templatesOnly:true});
+  assert.deepEqual(patch,templates);
+  assert.equal(Object.keys(patch).length,6);
+  const updated={...current,...patch};
+  for(const key of Object.keys(current))assert.equal(updated[key],current[key]);
+  assert.throws(()=>makePatch(current,{...templates,uri_allow_list:'https://unexpected.example/'},{templatesOnly:true}),/Unexpected email template key/);
+  for(const [key,subject]of Object.entries(templates).filter(([key])=>key.startsWith('mailer_subjects_'))){
+    assert.match(subject,/Confirm your email|Your sign-in link|Reset your password/,key);
+  }
 });

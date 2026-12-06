@@ -15,8 +15,8 @@ test('GIS controls are opt-in, visible, correctly labelled and keep all points',
   }
   assert.match(html,/id="mapLayersToggle" aria-expanded="false"/);
   assert.match(html,/id="mapLayerMenu" hidden/);
-  assert.match(html,/value="2024-2026">2024/);
-  for(const p of ["2021-2023","2018-2020","2015-2017","2012-2013","2009-2010","2005-2006","1995-1999"])assert.ok(html.includes('value="'+p+'">'));
+  assert.match(html,/value="2024-2026"[^>]*>2024/);
+  for(const p of ["2021-2023","2018-2020","2015-2017","2012-2013","2009-2010","2005-2006","1995-1999"])assert.match(html,new RegExp('value="'+p+'"[^>]*>'));
   assert.match(html,/Inventorizuotos EB buveinės \(2011–2014 m\.\)/);
   assert.match(js,/if\(zoom<12\)/);
   assert.match(js,/if\(panel.hidden\|\|overlayBatch!==batch\)return/);

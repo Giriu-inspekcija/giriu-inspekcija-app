@@ -1,6 +1,7 @@
 /* Exact, role-scoped counts. No private workspace data is cached in the shell. */
 (() => {
   'use strict';
+  const tr=(text,params={})=>(globalThis.giI18n||globalThis.window?.giI18n)?.t(text,params) ?? String(text).replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
   window.giWorkspaceNavigation = ({client,root,user,role,isApproved}) => {
     const keys=['tasks','time','incidents','expenses','team','feedback','documents'];
     let revision=0,paintedActor=null,paintedRole=null;
@@ -13,7 +14,7 @@
         const count=state==='ready'&&Number.isSafeInteger(values[key])&&values[key]>0?values[key]:0;
         badge.textContent=count>99?'99+':String(count);
         badge.hidden=!count;
-        const text=count?'Laukia veiksmų: '+count+'.':state==='unavailable'?'Skaitiklio nepavyko atnaujinti.':'';
+        const text=count?tr('Laukia veiksmų: ')+count+'.':state==='unavailable'?tr('Skaitiklio nepavyko atnaujinti.'):'';
         const description=button.querySelector('[data-nav-description]');
         if(description)description.textContent=text;
         button.title=text;

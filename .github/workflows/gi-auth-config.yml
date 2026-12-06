@@ -65,9 +65,9 @@ jobs:
       - name: Plan narrow Auth Management API PATCH
         env:
           SUPABASE_MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
-        run: node scripts/sync-supabase-auth.mjs --plan
+        run: node scripts/sync-supabase-auth.mjs --plan --templates-only
       - name: Apply and verify narrow Auth Management API PATCH
         env:
           SUPABASE_MANAGEMENT_TOKEN: ${{ secrets.SUPABASE_MANAGEMENT_TOKEN }}
           GI_AUTH_ALLOW_APPLY: 'true'
-        run: node scripts/sync-supabase-auth.mjs --apply
+        run: node scripts/sync-supabase-auth.mjs --apply --templates-only

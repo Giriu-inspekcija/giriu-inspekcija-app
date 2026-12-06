@@ -43,7 +43,7 @@ jobs:
           paths = ("pilot/index.html", "pilot/app.js", "pilot/incident-location.js",
                    "pilot/team-thread.js", "pilot/deadlines.js", "pilot/document-export.js",
                    "pilot/sw.js", "pilot/manifest.webmanifest")
-          for optional in ('pilot/scoped-cases.js', 'pilot/team-hours.js', 'pilot/feedback-attachments.js', 'pilot/workspace-navigation.js'):
+          for optional in ('pilot/scoped-cases.js', 'pilot/team-hours.js', 'pilot/feedback-attachments.js', 'pilot/workspace-navigation.js', 'pilot/profile-name.js', 'pilot/i18n.js', 'pilot/translations-en.js'):
               if (pathlib.Path('dist') / optional).is_file():
                   paths += (optional,)
           expected = {p: hashlib.sha256((pathlib.Path('dist') / p).read_bytes()).hexdigest() for p in paths}

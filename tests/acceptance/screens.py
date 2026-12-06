@@ -43,7 +43,7 @@ def test_profile_name(browser,device,sdk,base,chief_email,chief_password):
     # old one-name account; do not alter the coordinator or shared fixtures.
     sql(f"UPDATE public.gi_profiles SET display_name='Živilė' WHERE id='{uid}';"
         f"DELETE FROM private.gi_receipt_full_names WHERE owner_id='{uid}';")
-    ctx=browser.new_context(**device,timezone_id='Europe/Vilnius',service_workers='block')
+    ctx=browser.new_context(**device,timezone_id='Europe/Vilnius',service_workers='block',locale='lt-LT')
     ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
     try:
         page=ctx.new_page()
@@ -135,7 +135,7 @@ def exercise(user,password):
                 ('iphone',p.webkit,'iPhone 13','Europe/Vilnius')
             ]:
                 browser=engine.launch()
-                ctx=browser.new_context(**p.devices[device],timezone_id=zone,service_workers='block')
+                ctx=browser.new_context(**p.devices[device],timezone_id=zone,service_workers='block',locale='lt-LT')
                 ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
                 page=ctx.new_page();page.on('dialog',lambda d:d.accept())
                 def sign_in():
@@ -193,7 +193,7 @@ def exercise(user,password):
                 assert len(deadline_requests)==1
                 # A fresh context enforces a new password login and a DB reread.
                 ctx.close()
-                ctx=browser.new_context(**p.devices[device],timezone_id=zone,service_workers='block')
+                ctx=browser.new_context(**p.devices[device],timezone_id=zone,service_workers='block',locale='lt-LT')
                 ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
                 page=ctx.new_page();page.on('dialog',lambda d:d.accept())
                 sign_in()
@@ -1236,8 +1236,8 @@ def exercise_access_ui(chief_email,password,member_id,member_email):
     try:
         with sync_playwright() as p:
             browser=p.chromium.launch()
-            admin_ctx=browser.new_context(service_workers='block')
-            member_ctx=browser.new_context(**p.devices['Pixel 7'],service_workers='block')
+            admin_ctx=browser.new_context(service_workers='block',locale='lt-LT')
+            member_ctx=browser.new_context(**p.devices['Pixel 7'],service_workers='block',locale='lt-LT')
             for ctx in (admin_ctx,member_ctx):
                 ctx.route('https://cdn.jsdelivr.net/**',lambda route:route.fulfill(content_type='text/javascript',body=sdk))
             admin=admin_ctx.new_page()

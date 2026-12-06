@@ -1,6 +1,7 @@
 /* Optional private images attached to GI feedback. No public object URLs. */
 (() => {
   'use strict';
+  const tr=(text,params={})=>(globalThis.giI18n||globalThis.window?.giI18n)?.t(text,params) ?? String(text).replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
   const bucketName='gi-feedback-images';
   const maxBytes=5*1024*1024;
   const types=new Set(['image/jpeg','image/png','image/webp']);
@@ -16,14 +17,14 @@
   }
   function validate(file){
     if(!file||typeof file.arrayBuffer!=='function'||!Number.isInteger(file.size)||file.size<1)
-      throw Error('Pasirinkite paveikslėlį.');
-    if(!types.has(file.type))throw Error('Tinka JPG, PNG arba WebP paveikslėlis.');
-    if(file.size>maxBytes)throw Error('Paveikslėlis turi būti ne didesnis kaip 5 MB.');
+      throw Error(tr('Pasirinkite paveikslėlį.'));
+    if(!types.has(file.type))throw Error(tr('Tinka JPG, PNG arba WebP paveikslėlis.'));
+    if(file.size>maxBytes)throw Error(tr('Paveikslėlis turi būti ne didesnis kaip 5 MB.'));
   }
   async function digest(file){
     const bytes=await file.arrayBuffer();
     if(bytes.byteLength!==file.size||bytes.byteLength<1||bytes.byteLength>maxBytes)
-      throw Error('Nepavyko perskaityti viso paveikslėlio. Pasirinkite jį dar kartą.');
+      throw Error(tr('Nepavyko perskaityti viso paveikslėlio. Pasirinkite jį dar kartą.'));
     return {bytes,sha256:[...new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256',bytes))]
       .map(x=>x.toString(16).padStart(2,'0')).join('')};
   }
@@ -32,12 +33,12 @@
     validate(file);
     const {bytes,sha256}=await digest(file);
     if(fileType(new Uint8Array(bytes))!==file.type)
-      throw Error('Failas neatitinka pasirinkto paveikslėlio formato. Pasirinkite JPG, PNG arba WebP.');
+      throw Error(tr('Failas neatitinka pasirinkto paveikslėlio formato. Pasirinkite JPG, PNG arba WebP.'));
     return Object.freeze({file,mime:file.type,size:file.size,sha256,
       signature:file.type+':'+file.size+':'+sha256});
   }
   function objectPath(owner,id){
-    if(!uuidPattern.test(String(owner))||!uuidPattern.test(String(id)))throw Error('Neteisingas pastabos priedo adresas.');
+    if(!uuidPattern.test(String(owner))||!uuidPattern.test(String(id)))throw Error(tr('Neteisingas pastabos priedo adresas.'));
     return owner+'/'+id+'/image';
   }
   function isPath(path){return typeof path==='string'&&pathPattern.test(path);}
@@ -52,7 +53,7 @@
   }
   function current(check){
     if(typeof check!=='function'||!check()){
-      const error=Error('Prisijungimas pasikeitė. Bandykite dar kartą.');
+      const error=Error(tr('Prisijungimas pasikeitė. Bandykite dar kartą.'));
       error.code='GI_SESSION_CHANGED';throw error;
     }
   }
@@ -66,7 +67,7 @@
     current(isCurrent);
     validate(prepared.file);
     if(prepared.mime!==prepared.file.type||prepared.size!==prepared.file.size
-      ||!/^[0-9a-f]{64}$/.test(prepared.sha256))throw Error('Paruoškite paveikslėlį dar kartą.');
+      ||!/^[0-9a-f]{64}$/.test(prepared.sha256))throw Error(tr('Paruoškite paveikslėlį dar kartą.'));
     const path=objectPath(owner,id),bucket=client.storage.from(bucketName);
     let result;
     try{
@@ -84,20 +85,20 @@
     const checked=await digest(prior.data);
     current(isCurrent);
     if(checked.sha256!==prepared.sha256||fileType(new Uint8Array(checked.bytes))!==prepared.mime)
-      throw Error('Prie šios pastabos jau yra kitas paveikslėlis. Jis nepakeistas.');
+      throw Error(tr('Prie šios pastabos jau yra kitas paveikslėlis. Jis nepakeistas.'));
     return path;
   }
   async function signedUrl(client,path,{isCurrent}){
-    if(!isPath(path))throw Error('Neteisingas pastabos priedo adresas.');
+    if(!isPath(path))throw Error(tr('Neteisingas pastabos priedo adresas.'));
     current(isCurrent);
     const result=await client.storage.from(bucketName).createSignedUrl(path,120);
     current(isCurrent);
     if(result.error)throw result.error;
     const url=result.data?.signedUrl;
     let parsed;
-    try{parsed=new URL(url);}catch(_){throw Error('Nepavyko atidaryti paveikslėlio.');}
+    try{parsed=new URL(url);}catch(_){throw Error(tr('Nepavyko atidaryti paveikslėlio.'));}
     if(parsed.protocol!=='https:'&&!(parsed.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(parsed.hostname)))
-      throw Error('Nepavyko atidaryti paveikslėlio.');
+      throw Error(tr('Nepavyko atidaryti paveikslėlio.'));
     return url;
   }
   const api={bucketName,maxBytes,prepare,objectPath,isPath,checkAvailability,upload,signedUrl};
