@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-manual-winter-live-20261207-07",
-  "mode": "manual",
-  "started_at": "2026-12-07T20:38:05.169Z",
-  "phase": "gi-v432-winter-merge",
-  "target": "Merge verified GI winter UI release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v432-awaiting-public-deploy",
+  "target": "Verify public winter deployment",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -761,7 +761,7 @@
       "intended_side_effects": "Merge PR 142 and trigger Cloudflare app deployment",
       "pr": 142,
       "error": null,
-      "next": "Check all four exact-head CI.",
+      "next": "Verify exact public build and workflow",
       "previous": "19bf228d907a6806c0137f8be36bc76551d69b2d",
       "root_cause": "Playwright Python numeric clock arguments are seconds; use timezone-aware datetime",
       "rollback_base": "3eb6e193a9a0918be19361f64a96f85103846479",
@@ -773,7 +773,9 @@
         47912665712
       ],
       "migration": null,
-      "approved_scope": "visual UI only"
+      "approved_scope": "visual UI only",
+      "main": "b63be2e837087da46a7dd305dbc3bae73279d8f1",
+      "live_verified": false
     }
   }
 }
