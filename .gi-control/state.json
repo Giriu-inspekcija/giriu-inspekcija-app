@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v432-winter-fixture-staged",
-  "target": "Await replacement head CI without held lock",
+  "status": "held",
+  "owner": "gi-manual-winter-live-20261207-07",
+  "mode": "manual",
+  "started_at": "2026-12-07T20:38:05.169Z",
+  "phase": "gi-v432-winter-merge",
+  "target": "Merge verified GI winter UI release",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -758,12 +758,22 @@
       "head": "f2149f79eae11489b0bcd612caea8b0723a429c7",
       "branch": "fix/seasonal-snowfall-20261207",
       "scope": "Visual only; no DB or permissions",
-      "intended_side_effects": "Update PR head to correct test date, no app code change or production update",
+      "intended_side_effects": "Merge PR 142 and trigger Cloudflare app deployment",
       "pr": 142,
       "error": null,
       "next": "Check all four exact-head CI.",
       "previous": "19bf228d907a6806c0137f8be36bc76551d69b2d",
-      "root_cause": "Playwright Python numeric clock arguments are seconds; use timezone-aware datetime"
+      "root_cause": "Playwright Python numeric clock arguments are seconds; use timezone-aware datetime",
+      "rollback_base": "3eb6e193a9a0918be19361f64a96f85103846479",
+      "production_before": "3eb6e193",
+      "checks": [
+        47912665776,
+        47912665839,
+        47912665870,
+        47912665712
+      ],
+      "migration": null,
+      "approved_scope": "visual UI only"
     }
   }
 }
