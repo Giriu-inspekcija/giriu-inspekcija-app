@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-manual-ui-release-20261207-03",
-  "mode": "manual",
-  "started_at": "2026-12-07T20:15:16.114Z",
-  "phase": "gi-v431-merge",
-  "target": "Merge verified GI UI PR #141",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v431-awaiting-public-deploy",
+  "target": "Verify public deployment, no held lock",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -733,7 +733,7 @@
       "intended_side_effects": "Merge PR 141 into main and trigger Cloudflare app deployment",
       "pr": 141,
       "error": null,
-      "next": "Verify all four checks on exact head before merge.",
+      "next": "Check exact production build and public status",
       "previous": "e71fd4eb4cd65285537954bb8d050d3e14918c18",
       "local": "build and 320 tests passed; 8 skipped",
       "rollback_base": "adabe34335d187a8745ce267489935a5ca085e74",
@@ -745,7 +745,9 @@
         47906635289
       ],
       "migration": null,
-      "approved_scope": "app UI only"
+      "approved_scope": "app UI only",
+      "main": "3eb6e193a9a0918be19361f64a96f85103846479",
+      "live_verified": false
     }
   }
 }
