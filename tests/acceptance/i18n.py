@@ -123,6 +123,60 @@ def assert_mobile_width(page, width):
     assert header['height'] <= 65, header
 
 
+def gis_fixture(route, url):
+    headers = {'access-control-allow-origin': '*'}
+    if url.hostname == 'tile.openstreetmap.org':
+        route.fulfill(headers=headers, content_type='image/svg+xml',
+                      body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+        return
+    fixture = {'features': []}
+    if url.path.endswith('/lkmp_data/FeatureServer/0'):
+        fixture = {'fields': [{'name': 'galioja_nuo', 'alias': 'Galioja nuo'}]}
+    elif url.path.endswith('/lkmp_data/FeatureServer/0/query'):
+        fixture['features'] = [{'attributes': row} for row in [
+            {'id': 'QA-LT-1', 'kirtimo_rusis': 'Atvejinių miško kirtimų paskutinis atvejis',
+             'leid_busena': 'ISSUED', 'tipas': 'biržė', 'nuosavybes_forma': 'Privati',
+             'galioja_nuo': '2020-04-05', 'galioja_iki': '2021-04-05', 'kertamas_plotas': 1.25},
+            {'id': 'QA-LT-2', 'kirtimo_rusis': 'Atrankinis sanitarinis kirtimas',
+             'leid_busena': 'EXTENDED', 'tipas': 'sklypas',
+             'galioja_nuo': '2020-04-05', 'galioja_iki': '2021-04-05', 'kertamas_plotas': 0.75},
+            # Catalogue keys in other UI contexts must not affect unknown provider values.
+            {'id': 'QA-LT-3', 'kirtimo_rusis': 'Darbai', 'tipas': 'Oficialus kitas tipas',
+             'galioja_nuo': '2020-04-05', 'galioja_iki': '2021-04-05', 'kertamas_plotas': 0.5},
+        ]]
+    elif url.hostname == 'services.stvk.lt' or url.path.endswith('/vstt_stk'):
+        fixture['type'] = 'FeatureCollection'
+    route.fulfill(headers=headers, json=fixture)
+
+
+def exercise_permits(page, base):
+    for language, kinds, values, filter_label in [
+        ('en', ('Final shelterwood cut', 'Selective sanitary felling'),
+         (('Issued', 'Felling site'), ('Extended', 'Parcel')), 'All'),
+        ('lt', ('Atvejinių miško kirtimų paskutinis atvejis', 'Atrankinis sanitarinis kirtimas'),
+         (('ISSUED', 'biržė'), ('EXTENDED', 'sklypas')), 'Visi'),
+    ]:
+        page.goto(base + '?lang=' + language)
+        expect(page.locator('html')).to_have_attribute('lang', language)
+        page.locator('#workspaceNav [data-nav="map"]').click()
+        page.locator('#incidentMap').press('Enter')
+        filter_control = page.locator('#mapPermitFilter')
+        filter_control.select_option('all')
+        expect(filter_control.locator('option:checked')).to_have_text(filter_label)
+        details = page.locator('#forestPermitDetails')
+        expect(details).to_be_visible()
+        for kind in kinds:
+            expect(details.locator('#forestPermitPreview')).to_contain_text(kind)
+        details.locator(':scope > summary').click()
+        rows = details.locator('.forest-permit-entry')
+        expect(rows).to_have_count(3)
+        for i, (kind, (status, type_name)) in enumerate(zip(kinds, values)):
+            for label in (f'QA-LT-{i+1}', kind, status, type_name):
+                expect(rows.nth(i).locator('dd', has_text=label)).to_be_visible()
+        for label in ('QA-LT-3', 'Darbai', 'Oficialus kitas tipas'):
+            expect(rows.last.locator('dd', has_text=label)).to_be_visible()
+
+
 def exercise(browser, base, width):
     context = browser.new_context(viewport={'width': width, 'height': 820}, locale='en-US',
                                   timezone_id='Europe/Vilnius', service_workers='block')
@@ -141,6 +195,9 @@ def exercise(browser, base, width):
                 request.fulfill(status=204, headers=cors, body='')
             else:
                 request.fulfill(json={'external': {'google': False}}, headers=cors)
+        elif url.hostname in ('tile.openstreetmap.org', 'www.geoportal.lt', 'services6.arcgis.com',
+                              'osp-sdg.stat.gov.lt', 'services.stvk.lt'):
+            gis_fixture(request, url)
         else:
             unexpected_requests.append(request.request.url)
             request.abort()
@@ -282,10 +339,11 @@ def exercise(browser, base, width):
         if screenshot_folder:
             target = Path(screenshot_folder);target.mkdir(parents=True, exist_ok=True)
             page.screenshot(path=str(target/f'i18n-english-{width}.png'), full_page=True)
+        exercise_permits(page, base)
         assert not page_errors, page_errors
         assert not unexpected_requests, unexpected_requests
         assert page.evaluate('__giUnexpected') == []
-        print(f'PASS English real PWA {width}px: signup validation, persisted LT/EN, tasks, time, both receipts, preserved user content and cancelled draft switch', flush=True)
+        print(f'PASS English real PWA {width}px: signup validation, persisted LT/EN, tasks, time, both receipts, preserved user content, permit values and cancelled draft switch', flush=True)
     finally:
         context.close()
 
@@ -302,13 +360,18 @@ def exercise_winter(browser, base):
         page.clock.set_fixed_time(datetime(2026, 12, 7, 12, tzinfo=timezone.utc))
         page.goto(base, wait_until='domcontentloaded')
         snow = page.locator('#winterSnow')
+        snowbank = page.locator('#winterSnowbank')
+        toggle = page.locator('#winterToggle')
+        expect(snowbank).to_be_visible()
+        expect(snowbank).to_have_css('pointer-events', 'none')
+        expect(toggle).to_be_visible()
         expect(snow).to_be_visible()
         expect(page.locator('#brandSpark')).to_be_visible()
         expect(snow).to_have_css('pointer-events', 'none')
         expect(snow).to_have_css('overflow', 'hidden')
         flake = snow.locator('span').first
-        expect(flake).to_have_css('animation-iteration-count', '1')
-        expect(flake).to_have_css('animation-duration', '3.8s')
+        expect(flake).to_have_css('animation-iteration-count', 'infinite')
+        expect(flake).to_have_css('animation-duration', '9.4s')
         star = page.locator('#brandSpark').bounding_box()
         frame = snow.bounding_box()
         assert frame['y'] == 0 and frame['height'] <= 820 / 4, frame
@@ -317,15 +380,34 @@ def exercise_winter(browser, base):
             const r=el.getBoundingClientRect();
             return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
         }""")
+        assert snowbank.bounding_box()['height'] == 9
+        assert page.evaluate('''() => {
+            const button = document.createElement('button');
+            button.style.cssText = 'position:fixed;bottom:0;left:100px;height:20px;z-index:1';
+            document.body.append(button);
+            const hit = document.elementFromPoint(110, innerHeight-3) === button;
+            button.remove();
+            return hit;
+        }''')
+        toggle.click()
+        expect(snow).to_be_hidden()
+        page.reload(wait_until='domcontentloaded')
+        expect(snow).to_be_hidden()
+        toggle.click()
+        expect(snow).to_be_visible()
         page.emulate_media(reduced_motion='reduce')
         expect(snow).to_be_hidden()
+        expect(toggle).to_be_hidden()
+        expect(snowbank).to_be_visible()
         expect(page.locator('#brandSpark')).to_be_visible()
         page.emulate_media(reduced_motion='no-preference')
         page.clock.set_fixed_time(datetime(2027, 1, 7, 12, tzinfo=timezone.utc))
         page.reload(wait_until='domcontentloaded')
         expect(snow).to_be_hidden()
         expect(page.locator('#brandSpark')).to_be_hidden()
-        print('PASS winter garnish: clipped snowfall, no hit interception, reduced motion and season cutoff', flush=True)
+        expect(snowbank).to_be_hidden()
+        expect(toggle).to_be_hidden()
+        print('PASS winter garnish: clipped looping snowfall, persistent pause, no hit interception, reduced motion and season cutoff', flush=True)
     finally:
         context.close()
 

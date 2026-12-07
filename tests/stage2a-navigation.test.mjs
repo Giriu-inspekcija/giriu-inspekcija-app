@@ -37,3 +37,29 @@ test('member filter and thread back remain explicit, user-scoped interactions',(
  assert.match(thread,/trail.length=0/);
  assert.match(thread,/class="thread-related"/);
 });
+test('permit presentation translates only recognised provider values in English',()=>{
+ const context={window:{},locale:()=> 'en-GB'};
+ vm.runInNewContext(read('pilot/translations-en.js'),context);
+ context.tr=value=>Object.hasOwn(context.window.giEnglishTranslations,value)?context.window.giEnglishTranslations[value]:value;
+ vm.runInNewContext(pick(map,'  function attribute(', '  // VMT forest cadastre:')+
+   pick(map,'  function permitDate(', '  let permitRows=')+pick(map,'  function permitPreview(', '  function paintPermits(')+
+   ';this.preview=permitPreview;this.facts=permitFacts;',context);
+ const row={id:'QA-LT-1',kirtimo_rusis:'Atvejinių miško kirtimų paskutinis atvejis',
+   tipas:'biržė',leid_busena:'ISSUED',kertamas_plotas:1.25,galioja_nuo:'2020-04-05',galioja_iki:'2021-04-05'};
+ assert.equal(context.preview(row),'Final shelterwood cut · 1.25 ha · Issue date not provided');
+ const facts=Object.fromEntries(context.facts(row));
+ assert.equal(facts['No.'],'QA-LT-1');
+ assert.equal(facts['Felling type'],'Final shelterwood cut');
+ assert.equal(facts['Status'],'Issued');
+ assert.equal(facts['Document type'],'Felling site');
+ assert.equal(facts['Issued'],undefined);
+ const other=Object.fromEntries(context.facts({...row,kirtimo_rusis:'Atrankinis sanitarinis kirtimas',
+   tipas:'sklypas',leid_busena:'EXTENDED'}));
+ assert.equal(other['Felling type'],'Selective sanitary felling');
+ assert.equal(other['Document type'],'Parcel');
+ assert.equal(other['Status'],'Extended');
+ assert.equal(Object.fromEntries(context.facts({...row,kirtimo_rusis:'Darbai'}))['Felling type'],'Darbai');
+ context.tr=value=>value;context.locale=()=> 'lt-LT';
+ assert.equal(context.preview(row),'Atvejinių miško kirtimų paskutinis atvejis · 1.25 ha · Išdavimo data nenurodyta');
+ assert.equal(Object.fromEntries(context.facts(row))['Dokumento tipas'],'biržė');
+});

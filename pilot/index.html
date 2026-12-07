@@ -502,10 +502,13 @@ body.map-lock{overflow:hidden}
 .brand-spark{position:absolute;top:-5px;right:-4px;color:#ffdb82;line-height:1;font-size:23px;text-shadow:0 1px 2px #153d2d,0 0 2px #153d2d;pointer-events:none}
 .winter-snow{--snow-depth:min(25vh,220px);position:fixed;z-index:10;top:0;left:50%;transform:translateX(-50%);width:min(100%,900px);height:var(--snow-depth);overflow:hidden;pointer-events:none;display:none}
 @supports(height:25svh){.winter-snow{--snow-depth:min(25svh,220px)}}
+.winter-snow,.winter-snow *,.winter-snowbank{pointer-events:none}
+.winter-snowbank{position:fixed;z-index:10;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,900px);height:9px;background:radial-gradient(ellipse at 50% 100%,#f0faff 51%,#c8dfe9 59%,transparent 64%) 0 100%/53px 9px repeat-x,radial-gradient(ellipse at 50% 100%,#e4f2f8 62%,transparent 69%) 14px 100%/37px 5px repeat-x}
+.winter-toggle{background:none;color:#42634c;text-decoration:underline;font:inherit;min-height:44px;padding:0 6px}
 .winter-snow span{position:absolute;top:-1.3rem;left:var(--x);font-size:var(--size);line-height:1;color:#e5f7ff;text-shadow:0 1px 2px #38637a;opacity:0}
 @media(prefers-reduced-motion:no-preference){
  .winter-snow{display:block}
- .winter-snow span{animation:winter-drift 3.8s linear var(--delay,0s) 1}
+ .winter-snow span{animation:winter-drift var(--speed) linear var(--delay) infinite}
 }
 @keyframes winter-drift{
  0%{opacity:0;transform:translate3d(0,0,0) rotate(-8deg)}
@@ -523,19 +526,20 @@ body.map-lock{overflow:hidden}
 </head>
 <body>
 <div id="winterSnow" class="winter-snow" aria-hidden="true" hidden>
- <span style="--x:23%;--size:13px;--delay:0s;--drift:7px">❄</span>
- <span style="--x:32%;--size:9px;--delay:0.67s;--drift:-4px">❄</span>
- <span style="--x:39%;--size:15px;--delay:0.31s;--drift:5px">❄</span>
- <span style="--x:47%;--size:11px;--delay:0.95s;--drift:-6px">❄</span>
- <span style="--x:55%;--size:16px;--delay:0.12s;--drift:7px">❄</span>
- <span style="--x:63%;--size:9px;--delay:0.53s;--drift:5px">❄</span>
- <span style="--x:71%;--size:14px;--delay:0.82s;--drift:-7px">❄</span>
- <span style="--x:81%;--size:11px;--delay:0.28s;--drift:6px">❄</span>
- <span style="--x:90%;--size:13px;--delay:0.64s;--drift:-5px">❄</span>
- <span style="--x:95%;--size:9px;--delay:0.08s;--drift:-4px">❄</span>
+ <span style="--x:23%;--size:13px;--speed:9.4s;--delay:-4.4s;--drift:7px">❄</span>
+ <span style="--x:32%;--size:9px;--speed:8.2s;--delay:-7.2s;--drift:-4px">❄</span>
+ <span style="--x:39%;--size:15px;--speed:10.6s;--delay:-2.1s;--drift:5px">❄</span>
+ <span style="--x:47%;--size:11px;--speed:7.8s;--delay:-3.3s;--drift:-6px">❄</span>
+ <span style="--x:55%;--size:16px;--speed:11.2s;--delay:-7.9s;--drift:7px">❄</span>
+ <span style="--x:63%;--size:9px;--speed:9.7s;--delay:-1.3s;--drift:5px">❄</span>
+ <span style="--x:71%;--size:14px;--speed:8.8s;--delay:-5.7s;--drift:-7px">❄</span>
+ <span style="--x:81%;--size:11px;--speed:10.3s;--delay:-9.6s;--drift:6px">❄</span>
+ <span style="--x:90%;--size:13px;--speed:9.1s;--delay:-2.8s;--drift:-5px">❄</span>
+ <span style="--x:95%;--size:9px;--speed:11.5s;--delay:-6.8s;--drift:-4px">❄</span>
 </div>
+<div id="winterSnowbank" class="winter-snowbank" aria-hidden="true" hidden></div>
 <div class="shell">
-<header><div class="brand"><span class="brand-mark"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><span id="brandSpark" class="brand-spark" aria-hidden="true" hidden>✦</span></span><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.3.2</span><select class="language-switch" data-language-select data-no-dirty-check aria-label="Kalba" data-i18n-aria-label><option value="lt" lang="lt" title="Lietuvių">LT</option><option value="en" lang="en" title="English">EN</option></select><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
+<header><div class="brand"><span class="brand-mark"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><span id="brandSpark" class="brand-spark" aria-hidden="true" hidden>✦</span></span><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.3.3</span><select class="language-switch" data-language-select data-no-dirty-check aria-label="Kalba" data-i18n-aria-label><option value="lt" lang="lt" title="Lietuvių">LT</option><option value="en" lang="en" title="English">EN</option></select><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b data-i18n>Ribotas duomenų režimas.</b><span data-i18n> Nekelkite tikrų bylų ar jautrių duomenų. </span><a href="./privatumas.html" data-i18n>Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden data-i18n>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -944,7 +948,7 @@ body.map-lock{overflow:hidden}
  </div>
 </section>
 <button type="button" id="quickFeedback" class="feedback-fast" aria-label="Pateikti pastabą iš bet kurios skilties" data-i18n-aria-label data-i18n>✎ Pastaba</button>
-</main><footer>Girių inspekcija · <a href="./privatumas.html" data-i18n>Privatumas</a> · <a href="mailto:info@giriuinspekcija.lt" data-i18n>Pagalba</a></footer>
+</main><footer>Girių inspekcija · <a href="./privatumas.html" data-i18n>Privatumas</a> · <a href="mailto:info@giriuinspekcija.lt" data-i18n>Pagalba</a> <button id="winterToggle" class="winter-toggle" type="button" hidden>Sustabdyti snygį</button></footer>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
 <section id="printDocument" aria-hidden="true"></section>
