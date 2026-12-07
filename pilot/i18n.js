@@ -154,6 +154,17 @@
       button.setAttribute('aria-pressed', String(button.dataset.language === selected));
       button.addEventListener('click', () => setLanguage(button.dataset.language));
     }
+    for (const select of doc.querySelectorAll('[data-language-select]')) {
+      select.value = selected;
+      select.addEventListener('change', () => {
+        if (!setLanguage(select.value)) select.value = selected;
+      });
+    }
+    const spark = doc.getElementById('brandSpark');
+    if (spark) {
+      const now = new Date();
+      spark.hidden = !(now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6));
+    }
     doc.addEventListener('focusin', rememberBeforeEdit, true);
     doc.addEventListener('beforeinput', rememberBeforeEdit, true);
     doc.addEventListener('input', recordEdit, true);

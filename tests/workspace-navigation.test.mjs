@@ -9,7 +9,7 @@ const keys=['tasks','time','incidents','expenses','team','feedback','documents']
 const counts=overrides=>({...Object.fromEntries(keys.map(key=>[key,0])),...overrides});
 const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};
 
-function harness(){
+function harness(feedbackPendingCount){
   const requests=[];
   const buttons=Object.fromEntries(['tasks','time','incidents','map','realCases','documents','team','feedback'].map(key=>{
     const badge=key==='map'?null:{textContent:'',hidden:true};
@@ -21,7 +21,7 @@ function harness(){
   const context={window:{}};runInNewContext(source,context);
   const ui=context.window.giWorkspaceNavigation({root:{querySelectorAll:()=>Object.values(buttons)},
     client:{rpc:async name=>{assert.equal(name,'gi_navigation_counts');const request=deferred();requests.push(request);return request.promise;}},
-    user:()=>state.actor?{id:state.actor}:null,role:()=>state.role,isApproved:()=>state.approved});
+    user:()=>state.actor?{id:state.actor}:null,role:()=>state.role,isApproved:()=>state.approved,feedbackPendingCount});
   const reply=(index,values)=>requests[index].resolve({data:values,error:null});
   return {ui,state,buttons,requests,reply};
 }
@@ -103,5 +103,21 @@ test('badge markup keeps stable navigation names and associates screen-reader de
     const description=button.match(/aria-describedby="([^"]+)"/)?.[1];assert.ok(description);
     assert.match(button,/data-nav-count[^>]*aria-hidden="true"/);
     assert.ok(button.includes('data-nav-description id="'+description+'"'));
+  }
+});
+
+test('feedback badge ignores the old total, hides for volunteers, and isolates count errors',async()=>{
+  let result={count:2};
+  const h=harness(()=>result);
+  for(const [index,value,visible,state] of [
+    [0,{count:2},true,'ready'],[1,{count:0},false,'ready'],
+    [2,null,false,'ready'],[3,{error:true},false,'unavailable'],
+  ]){
+    result=value;
+    const pending=h.ui.refresh();h.reply(index,counts({tasks:1,feedback:99}));await pending;
+    assert.equal(h.buttons.feedback.badge.hidden,!visible);
+    assert.equal(h.buttons.feedback.description.textContent,visible?'Laukia veiksmų: 2.':state==='unavailable'?'Skaitiklio nepavyko atnaujinti.':'');
+    assert.equal(h.buttons.feedback.dataset.countState,state);
+    assert.equal(h.buttons.tasks.badge.textContent,'1');
   }
 });

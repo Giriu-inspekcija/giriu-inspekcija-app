@@ -291,7 +291,9 @@
     categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
   const navigation=window.giWorkspaceNavigation({client,root:$('workspaceNav'),user:()=>currentUser,
-    role:()=>profile?.role,isApproved:approved});
+    role:()=>profile?.role,isApproved:approved,feedbackPendingCount:()=>staff()
+      ?client.from('gi_feedback_review').select('id',{head:true,count:'exact'}).is('resolved_at',null).is('task_id',null)
+      :null});
   let mapWorkspacePoints=[],mapTaskRequest=null;
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
@@ -1164,7 +1166,8 @@
     $('feedbackQueuePanel').hidden=!staff();
     const pending=feedbackGroups.filter(g=>!g.resolved_at);
     const groups=feedbackShowResolved?feedbackGroups:pending;
-    $('feedbackQueueCount').textContent=pending.length?'('+pending.length+tr(' naujos)'):tr('(0 naujų)');
+    const newCount=pending.filter(g=>!g.task_id).length;
+    $('feedbackQueueCount').textContent=newCount?'('+newCount+tr(' naujos)'):'';
     $('feedbackResolvedToggle').textContent=feedbackShowResolved?tr('Slėpti išspręstas'):tr('Rodyti išspręstas (')+(feedbackGroups.length-pending.length)+')';
     $('feedbackQueue').innerHTML=groups.map(g=>{
       const full=String(g.gi_feedback?.message||'');
@@ -1184,7 +1187,7 @@
           +tr('<button type="submit">Įkelti užduotį peržiūrai</button></form>'):'')
         +'</details>';
     }).join('')||tr('<p class="small">Šiuo metu neišnagrinėtų pastabų nėra.</p>');
-    $('feedbackTitle').textContent=(staff()?tr('Pastabų istorija'):tr('Mano pastabos'))+' ('+feedback.length+')';
+    $('feedbackTitle').textContent=staff()?tr('Pastabų istorija'):tr('Mano pastabos');
     const shown=feedback.slice(0,feedbackVisibleCount);
     $('feedbackList').innerHTML=shown.length?shown.map(item=>{
       const who=members.find(m=>m.id===item.reporter_id);

@@ -2,7 +2,7 @@
 (() => {
   'use strict';
   const tr=(text,params={})=>(globalThis.giI18n||globalThis.window?.giI18n)?.t(text,params) ?? String(text).replace(/\{(\w+)\}/g,(all,key)=>Object.hasOwn(params,key)?String(params[key]):all);
-  window.giWorkspaceNavigation = ({client,root,user,role,isApproved}) => {
+  window.giWorkspaceNavigation = ({client,root,user,role,isApproved,feedbackPendingCount}) => {
     const keys=['tasks','time','incidents','expenses','team','feedback','documents'];
     let revision=0,paintedActor=null,paintedRole=null;
     const buttons=()=>[...root.querySelectorAll('[data-nav]')];
@@ -11,14 +11,15 @@
         const badge=button.querySelector('[data-nav-count]');
         if(!badge)continue;
         const key=button.dataset.nav==='realCases'?'expenses':button.dataset.nav;
-        const count=state==='ready'&&Number.isSafeInteger(values[key])&&values[key]>0?values[key]:0;
+        const badgeState=state==='ready'&&key==='feedback'&&values.feedback===null?'unavailable':state;
+        const count=badgeState==='ready'&&Number.isSafeInteger(values[key])&&values[key]>0?values[key]:0;
         badge.textContent=count>99?'99+':String(count);
         badge.hidden=!count;
-        const text=count?tr('Laukia veiksmų: ')+count+'.':state==='unavailable'?tr('Skaitiklio nepavyko atnaujinti.'):'';
+        const text=count?tr('Laukia veiksmų: ')+count+'.':badgeState==='unavailable'?tr('Skaitiklio nepavyko atnaujinti.'):'';
         const description=button.querySelector('[data-nav-description]');
         if(description)description.textContent=text;
         button.title=text;
-        button.dataset.countState=state;
+        button.dataset.countState=badgeState;
       }
     }
     function clear(){revision++;paintedActor=null;paintedRole=null;paint({},'idle');}
@@ -30,7 +31,8 @@
       }
       const current=()=>user()?.id===actor&&role()===scope&&isApproved();
       try{
-        const result=await client.rpc('gi_navigation_counts');
+        const [result,pending]=await Promise.all([client.rpc('gi_navigation_counts'),
+          feedbackPendingCount?Promise.resolve().then(feedbackPendingCount).catch(()=>({error:true})):null]);
         if(request!==revision)return;
         if(!current()){clear();return;}
         if(result?.error){paint({},'unavailable');return;}
@@ -41,7 +43,10 @@
           ||!keys.every(key=>Object.hasOwn(values,key)&&Number.isSafeInteger(values[key])&&values[key]>=0)){
           paint({},'unavailable');return;
         }
-        paint(values);
+        if(feedbackPendingCount){
+          const count=pending===null?0:!pending?.error&&Number.isSafeInteger(pending?.count)&&pending.count>=0?pending.count:null;
+          paint({...values,feedback:count});
+        }else paint(values);
       }catch{
         if(request!==revision)return;
         if(!current()){clear();return;}
