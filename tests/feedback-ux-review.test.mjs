@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {runInNewContext} from 'node:vm';
 
 const html=readFileSync(new URL('../pilot/index.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../pilot/app.js',import.meta.url),'utf8');
@@ -35,7 +36,7 @@ test('feedback queue and archive are compact by default with on-demand expansion
   assert.match(html,/id="feedbackMore"/);
   assert.match(app,/feedbackVisibleCount=4/);
   assert.match(app,/feedback\.slice\(0,feedbackVisibleCount\)/);
-  assert.match(app,/feedbackGroups\.filter\(g=>!g\.resolved_at\)/);
+  assert.match(app,/feedbackGroups\.filter\(g=>!g\.resolved_at&&g\.task_id/);
   assert.match(app,/class="feedback-item"/);
   assert.match(app,/escapeHTML\(item\.message\)|escapeHTML\(message\)/);
   assert.match(app,/feedbackVisibleCount\+=10/);
@@ -64,4 +65,31 @@ test('coordinator creates feedback-based tasks with one inline form, not sequent
   assert.match(app,/p_action:'task'/);
   assert.match(app,/gi_review_feedback_group/);
   assert.doesNotMatch(app,/Koks užduoties pavadinimas\?/);
+});
+
+test('new feedback is filtered before paging and shares its exact count with the menu',async()=>{
+  const existing=Array.from({length:60},(_,i)=>({id:i,resolved_at:i%2?i+1:null,task_id:i%2?null:'task',last_report_at:100+i}));
+  existing.push({id:'older',resolved_at:null,task_id:null,last_report_at:1});
+  const context={FEEDBACK_PAGE_SIZE:60,feedbackAttachmentAvailable:false};
+  const readPage=runInNewContext('('+app.slice(app.indexOf('async function loadNewFeedbackPage'),app.indexOf('  async function openNewFeedbackPage'))+')',Object.assign(context,{
+    client:{from(table){
+      assert.equal(table,'gi_feedback_review');let rows=existing.slice();
+      const query={
+        select(fields,opts){assert.equal(opts.count,'exact');return this;},
+        is(key,value){rows=rows.filter(row=>row[key]===value);return this;},
+        order(key,{ascending}){assert.equal(ascending,true);if(key==='last_report_at')rows.sort((a,b)=>a[key]-b[key]);return this;},
+        range(start,end){return {count:rows.length,data:rows.slice(start,end+1)};}
+      };return query;
+    }}
+  }));
+  const result=await readPage(0);
+  assert.equal(result.count,1);assert.equal(result.data[0].id,'older');
+  assert.match(app,/feedbackPendingCount:\(\)=>staff\(\)\?feedbackNewCount:0/);
+  assert.match(app,/feedbackQueueCount'\)\.textContent=feedbackNewCount/);
+  assert.match(app,/groups=\[\.\.\.feedbackNewRows,\.\.\.linked/);
+  for(let i=0;i<60;i++)existing.push({id:'new'+i,resolved_at:null,task_id:null,last_report_at:200+i});
+  const first=await readPage(0),last=await readPage(1);
+  assert.equal(first.count,61);assert.equal(first.data.length,60);
+  assert.equal(last.count,61);assert.equal(last.data.length,1);assert.equal(last.data[0].id,'new59');
+  existing.length=0;const empty=await readPage(1);assert.equal(empty.page,0);assert.equal(empty.count,0);
 });

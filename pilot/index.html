@@ -497,17 +497,20 @@ body.map-lock{overflow:hidden}
 #editProfileName{min-height:44px;padding:8px 12px;font-size:.875rem}
 
 /* Language choice stays available before sign-in and on small phones. */
-.brand{flex-wrap:wrap}.brand-copy{flex:1 1 105px}.brand .pilot{margin-left:0}
-.language-switch{display:inline-flex;align-items:center;gap:2px;flex:none;margin-left:auto;border:1px solid #9fc2ad;border-radius:10px;padding:2px}
-.language-switch button{min-width:44px;min-height:44px;padding:5px 7px;font-size:12px;background:transparent;color:inherit;border-radius:7px}
-.language-switch button[aria-pressed=true]{background:#e8f4ec;color:#174331}
-.language-switch button:focus-visible{outline:3px solid #b9e8c5;outline-offset:2px}
+.brand{flex-wrap:wrap}.brand-copy{flex:1 1 98px;min-width:0}.brand .pilot{margin-left:0}
+.brand-mark{position:relative;display:grid;flex:none}
+.brand-spark{position:absolute;top:-3px;right:-5px;color:#ffe2a0;text-shadow:0 1px 3px #153d2d;font-size:17px;line-height:1;pointer-events:none}
+.brand-spark::after{content:'❄';position:absolute;top:11px;right:-4px;color:#dcf4ff;font-size:9px}
+.language-switch{box-sizing:border-box;flex:none;width:50px;height:44px;padding:0 2px;background:#1a4939;color:#fff;border:1px solid #9fc2ad;border-radius:9px;font-size:16px;text-align:center;cursor:pointer}
+.language-switch:focus-visible{outline:3px solid #b9e8c5;outline-offset:2px}
 .brand .account-switch{margin-left:0}
-@media(max-width:540px){.brand{gap:6px}.brand-copy{flex:1 1 98px}.brand .pilot{font-size:10px}.brand .account-switch{flex-basis:100%;justify-content:flex-end}.language-switch{margin-left:auto}}
+@media(max-width:700px){.brand .account-label{display:none}}
+@media(max-width:540px){.brand{gap:5px}.brand .pilot{font-size:9px}.brand-copy{flex:1 1 104px}.brand b{font-size:14px}}
+@media(max-width:360px){body.signed-in .brand .pilot{display:none}}
 </style>
 </head>
 <body><div class="shell">
-<header><div class="brand"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.3.0</span><div class="language-switch" role="group" aria-label="Kalba" data-i18n-aria-label><button type="button" data-language="lt" lang="lt" title="Lietuvių" aria-pressed="true">LT</button><button type="button" data-language="en" lang="en" title="English" aria-pressed="false">EN</button></div><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
+<header><div class="brand"><span class="brand-mark"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><span id="brandSpark" class="brand-spark" aria-hidden="true" hidden>✦</span></span><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.3.1</span><select class="language-switch" data-language-select data-no-dirty-check aria-label="Kalba" data-i18n-aria-label><option value="lt" lang="lt" title="Lietuvių">LT</option><option value="en" lang="en" title="English">EN</option></select><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b data-i18n>Ribotas duomenų režimas.</b><span data-i18n> Nekelkite tikrų bylų ar jautrių duomenų. </span><a href="./privatumas.html" data-i18n>Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden data-i18n>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -906,7 +909,8 @@ body.map-lock{overflow:hidden}
    <p class="small" data-i18n>Nerašyk asmens duomenų. Pastaba nepublikuojama viešai.</p>
    <details id="feedbackQueuePanel" hidden><summary><b><span data-i18n>Koordinatoriaus pastabos </span><span id="feedbackQueueCount"></span></b></summary>
     <button type="button" id="feedbackResolvedToggle" class="outline" data-i18n>Rodyti išspręstas</button>
-    <div id="feedbackQueue"></div></details>
+    <div id="feedbackQueue"></div>
+    <div class="actions"><button type="button" class="outline" id="feedbackQueuePrev" hidden data-i18n>Atgal</button><button type="button" class="outline" id="feedbackQueueNext" hidden data-i18n>Rodyti daugiau</button></div></details>
    <hr><details id="feedbackArchive"><summary><b id="feedbackTitle" data-i18n>Mano pastabos</b></summary>
     <div id="feedbackList"></div>
     <button type="button" id="feedbackMore" class="outline" hidden data-i18n>Rodyti daugiau</button></details>

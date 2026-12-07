@@ -113,12 +113,13 @@ def assert_mobile_width(page, width):
       page:document.documentElement.scrollWidth,body:document.body.scrollWidth})''')
     assert measurement['viewport'] == width, measurement
     assert max(measurement['page'], measurement['body']) <= width + 1, measurement
-    for language in ('lt', 'en'):
-        control = page.locator(f'[data-language="{language}"]')
-        expect(control).to_be_visible()
-        box = control.bounding_box()
-        assert box['width'] >= 44 and box['height'] >= 44, box
-        assert box['x'] >= 0 and box['x'] + box['width'] <= width + 1, box
+    control = page.locator('[data-language-select]')
+    expect(control).to_be_visible()
+    box = control.bounding_box()
+    assert box['width'] >= 44 and box['height'] >= 44, box
+    assert box['x'] >= 0 and box['x'] + box['width'] <= width + 1, box
+    header = page.locator('header').first.bounding_box()
+    assert header['height'] <= 65, header
 
 
 def exercise(browser, base, width):
@@ -191,12 +192,12 @@ def exercise(browser, base, width):
         assert_mobile_width(page, width)
 
         # A completed login is clean: switching languages does not request draft confirmation.
-        page.locator('[data-language="lt"]').click()
+        page.locator('[data-language-select]').select_option('lt')
         expect(page.locator('html')).to_have_attribute('lang', 'lt')
         expect(page.locator('#workspace')).to_be_visible()
         expect(page.locator('#tasksHeading')).to_have_text('Mano užduotys')
         assert not dialogs, dialogs
-        page.locator('[data-language="en"]').click()
+        page.locator('[data-language-select]').select_option('en')
         expect(page.locator('html')).to_have_attribute('lang', 'en')
         expect(page.locator('#workspace')).to_be_visible()
         expect(page.locator('#tasksHeading')).to_have_text('My tasks')
@@ -204,7 +205,7 @@ def exercise(browser, base, width):
         page.reload()
         expect(page.locator('#workspace')).to_be_visible()
         expect(page.locator('#tasksHeading')).to_have_text('My tasks')
-        expect(page.locator('[data-language="en"]')).to_have_attribute('aria-pressed', 'true')
+        expect(page.locator('[data-language-select]')).to_have_value('en')
 
         # These user strings deliberately equal UI catalogue keys. They must stay Lithuanian.
         card = page.locator('#taskList article.task').first
@@ -245,9 +246,10 @@ def exercise(browser, base, width):
         form.get_by_label('Purchase purpose', exact=True).fill('Išsaugoti')
 
         # Cancelling a language change keeps the selected original and the written purpose.
-        page.locator('[data-language="lt"]').click()
+        page.locator('[data-language-select]').select_option('lt')
         expect(page.locator('html')).to_have_attribute('lang', 'en')
         expect(form.get_by_label('Purchase purpose', exact=True)).to_have_value('Išsaugoti')
+        expect(page.locator('[data-language-select]')).to_have_value('en')
         assert picker.evaluate('input=>input.files[0].name') == receipt['name']
         assert dialogs[-1]['type'] == 'confirm'
         assert 'Unsaved form entries and selected files will be lost' in dialogs[-1]['message']
