@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v432-winter-staged",
-  "target": "Await visual patch CI without held lock",
+  "status": "held",
+  "owner": "gi-manual-winter-fixture-20261207-06",
+  "mode": "manual",
+  "started_at": "2026-12-07T20:32:34.935Z",
+  "phase": "gi-v432-winter-ci-fixture",
+  "target": "Fix winter browser CI date fixture on PR #142",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -755,13 +755,14 @@
     },
     "ui_v432": {
       "base": "3eb6e193a9a0918be19361f64a96f85103846479",
-      "head": "19bf228d907a6806c0137f8be36bc76551d69b2d",
+      "head": "f2149f79eae11489b0bcd612caea8b0723a429c7",
       "branch": "fix/seasonal-snowfall-20261207",
       "scope": "Visual only; no DB or permissions",
-      "intended_side_effects": "Publish branch and open PR for CI",
+      "intended_side_effects": "Update PR head to correct test date, no app code change or production update",
       "pr": 142,
       "error": null,
-      "next": "Require exact-head checks and public release verification."
+      "next": "Require exact-head checks and public release verification.",
+      "previous": "19bf228d907a6806c0137f8be36bc76551d69b2d"
     }
   }
 }
