@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v433-merge-released",
-  "target": "Merge verified PR #143; triggers public frontend deployment",
+  "status": "held",
+  "owner": "laume-en-winter-1796683766723",
+  "mode": "manual",
+  "started_at": "2026-12-07T22:49:26.723Z",
+  "phase": "v433-live-complete",
+  "target": "Record verified v4.3.3 deployment in issue #89",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -784,21 +784,9 @@
     "ui_v433": {
       "branch": "fix/english-and-winter-snow-20261207",
       "base": "b63be2e837087da46a7dd305dbc3bae73279d8f1",
-      "phase": "v433-merge",
-      "target": "Merge verified PR #143; triggers public frontend deployment",
-      "scope": "Frontend only, no database, permissions or production data",
-      "pr": 143,
-      "head": "b203bc6a91d0c323e2f2a21c73c1c60644250f0e",
-      "checks": [
-        47936734057,
-        47936733925,
-        47936734071,
-        47936734262
-      ],
-      "main": "d1cd4cc5fea2bce3d8cc68794ae6f7ba09b90888",
-      "observed": "d1cd4cc5fea2bce3d8cc68794ae6f7ba09b90888",
-      "stage": "merged-awaiting-public-verification",
-      "updated_at": "2026-12-07T22:48:16.728Z"
+      "phase": "v433-live-complete",
+      "target": "Record verified v4.3.3 deployment in issue #89",
+      "scope": "Frontend only, no database, permissions or production data"
     }
   }
 }
