@@ -4,6 +4,7 @@ No production data, credentials, OCR or external API calls are used. Every exter
 request is intercepted; unexpected requests and unknown SDK operations fail the test.
 Run from the repository root: python tests/acceptance/i18n.py
 """
+from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -298,7 +299,7 @@ def exercise_winter(browser, base):
                   if urlsplit(route.request.url).hostname == '127.0.0.1' else route.abort())
     try:
         page = context.new_page()
-        page.clock.set_fixed_time(1796644800000)  # 7 December 2026 UTC
+        page.clock.set_fixed_time(datetime(2026, 12, 7, 12, tzinfo=timezone.utc))
         page.goto(base, wait_until='domcontentloaded')
         snow = page.locator('#winterSnow')
         expect(snow).to_be_visible()
@@ -320,7 +321,7 @@ def exercise_winter(browser, base):
         expect(snow).to_be_hidden()
         expect(page.locator('#brandSpark')).to_be_visible()
         page.emulate_media(reduced_motion='no-preference')
-        page.clock.set_fixed_time(1799323200000)  # 7 January 2027 UTC
+        page.clock.set_fixed_time(datetime(2027, 1, 7, 12, tzinfo=timezone.utc))
         page.reload(wait_until='domcontentloaded')
         expect(snow).to_be_hidden()
         expect(page.locator('#brandSpark')).to_be_hidden()
