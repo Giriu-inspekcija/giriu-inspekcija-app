@@ -133,6 +133,15 @@ window.giIncidentLocation=function(){
     }
     return '';
   }
+  // Translate only documented display values for the three VMT permit fields.
+  // Never apply generic UI translations to unknown provider labels or permit IDs.
+  function permitLabel(row,field){
+    const value=attribute(row,field);
+    if(!value)return '';
+    const key='VMT '+field+': '+value.normalize('NFC').toLocaleLowerCase('lt');
+    const translated=tr(key);
+    return translated===key?value:translated;
+  }
   // VMT forest cadastre: murp_pav is the regional division name, murp_kod is its code.
   function regionLabels(rows){
     return [...new Set(rows.map(r=>attribute(r,'murp_pav','rp_pav','pavadinimas','rp_pavadinimas')).filter(Boolean))];
@@ -516,7 +525,7 @@ window.giIncidentLocation=function(){
     return queryAt(permitQuery,p,base,signal);
   }
   function permitPreview(row){
-    const kind=attribute(row,'kirtimo_rusis')||tr('Kirtimo rūšis nenurodyta');
+    const kind=permitLabel(row,'kirtimo_rusis')||tr('Kirtimo rūšis nenurodyta');
     const area=attribute(row,'kertamas_plotas');
     const date=permitDate(row.issue_date??row.isdavimo_data??row.isduota);
     return kind+(area?' · '+area+' ha':tr(' · Plotas nenurodytas'))+(date?tr(' · Išduota ')+date:tr(' · Išdavimo data nenurodyta'));
@@ -524,12 +533,12 @@ window.giIncidentLocation=function(){
   function permitFacts(row){
     return [
       [tr('Nr.'),attribute(row,'id')],
-      [tr('Kirtimo rūšis'),attribute(row,'kirtimo_rusis')],
+      [tr('Kirtimo rūšis'),permitLabel(row,'kirtimo_rusis')],
       [tr('Išduotas'),permitDate(row.issue_date??row.isdavimo_data??row.isduota)],
       [tr('Galioja nuo'),permitDate(row.galioja_nuo)],
       [tr('Galioja iki'),permitDate(row.galioja_iki)],
-      [tr('Būsena'),attribute(row,'leid_busena')],
-      [tr('Dokumento tipas'),attribute(row,'tipas')],
+      [tr('Būsena'),permitLabel(row,'leid_busena')],
+      [tr('Dokumento tipas'),permitLabel(row,'tipas')],
       [tr('Kertamas plotas'),attribute(row,'kertamas_plotas')?attribute(row,'kertamas_plotas')+' ha':'']
     ].filter(([,value])=>value);
   }

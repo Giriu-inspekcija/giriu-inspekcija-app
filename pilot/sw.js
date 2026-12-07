@@ -1,5 +1,5 @@
 // Cache only public PWA shell. NEVER cache Supabase requests, user data or auth tokens.
-const CACHE='gi-pilot-shell-4.3.2-source';
+const CACHE='gi-pilot-shell-4.3.3-source';
 const ASSETS=['./','./index.html','./app.js','./i18n.js','./translations-en.js','./team-thread.js','./scoped-cases.js','./team-hours.js','./workspace-navigation.js','./feedback-attachments.js','./profile-name.js','./incident-location.js','./deadlines.js','./document-export.js','./vendor/fflate-0.8.2.js','./manifest.webmanifest','../logo.png','../icon-192.png','../icon-512.png','../icon-192-maskable.png','../icon-512-maskable.png','../apple-touch-icon.png','../favicon-64.png'];
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting()));

@@ -162,11 +162,31 @@
     }
     const spark = doc.getElementById('brandSpark');
     const snow = doc.getElementById('winterSnow');
-    if (spark || snow) {
+    const snowbank = doc.getElementById('winterSnowbank');
+    const winterToggle = doc.getElementById('winterToggle');
+    if (spark || snow || snowbank) {
       const now = new Date();
       const festive = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
       if (spark) spark.hidden = !festive;
-      if (snow) snow.hidden = !festive;
+      if (snowbank) snowbank.hidden = !festive;
+      const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const snowPreference = 'gi-winter-snow-paused';
+      let paused = false;
+      try { paused = window.localStorage.getItem(snowPreference) === '1'; } catch {}
+      const refreshSnow = () => {
+        if (snow) snow.hidden = !festive || paused || motion.matches;
+        if (winterToggle) {
+          winterToggle.hidden = !festive || motion.matches;
+          winterToggle.textContent = t(paused ? 'Įjungti snygį' : 'Sustabdyti snygį');
+        }
+      };
+      winterToggle?.addEventListener('click', () => {
+        paused = !paused;
+        try { window.localStorage.setItem(snowPreference, paused ? '1' : '0'); } catch {}
+        refreshSnow();
+      });
+      motion.addEventListener?.('change', refreshSnow);
+      refreshSnow();
     }
     doc.addEventListener('focusin', rememberBeforeEdit, true);
     doc.addEventListener('beforeinput', rememberBeforeEdit, true);
