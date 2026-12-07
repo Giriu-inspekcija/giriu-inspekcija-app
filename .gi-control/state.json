@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v432-live-complete",
-  "target": "GI v4.3.2 live verified",
+  "status": "held",
+  "owner": "laume-en-winter-1796683237951",
+  "mode": "manual",
+  "started_at": "2026-12-07T22:40:37.951Z",
+  "phase": "v433-stage-pr",
+  "target": "Create GI v4.3.3 frontend PR; no deployment",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -780,6 +780,13 @@
       "public_build": "b63be2e8",
       "public_verify_run": 47913737393,
       "issue_comment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/issues/89#issuecomment-7495459697"
+    },
+    "ui_v433": {
+      "branch": "fix/english-and-winter-snow-20261207",
+      "base": "b63be2e837087da46a7dd305dbc3bae73279d8f1",
+      "phase": "v433-stage-pr",
+      "target": "Create GI v4.3.3 frontend PR; no deployment",
+      "scope": "Frontend only, no database, permissions or production data"
     }
   }
 }
