@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-manual-compact-header-20261207-01",
-  "mode": "manual",
-  "started_at": "2026-12-07T19:50:36.426Z",
-  "phase": "gi-v431-stage-ui",
-  "target": "Stage compact header and feedback PR",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v431-stage-complete",
+  "target": "Released staging lock; await exact-head checks",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -730,7 +730,10 @@
       "head": "e71fd4eb4cd65285537954bb8d050d3e14918c18",
       "branch": "fix/compact-header-feedback-dec7",
       "scope": "PR only, no production or DB",
-      "intended_side_effects": "Publish source and trigger pull request CI"
+      "intended_side_effects": "Publish source and trigger pull request CI",
+      "pr": 141,
+      "error": null,
+      "next": "Check PR and exact-head CI before merge; no live deployment verified."
     }
   }
 }
