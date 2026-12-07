@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-v431-stage-complete",
-  "target": "Released staging lock; await exact-head checks",
+  "status": "held",
+  "owner": "gi-manual-feedback-queue-20261207-02",
+  "mode": "manual",
+  "started_at": "2026-12-07T20:01:47.247Z",
+  "phase": "gi-v431-feedback-stage",
+  "target": "Stage feedback pagination regression fix on PR #141",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -727,13 +727,14 @@
     },
     "ui_v431": {
       "base": "adabe34335d187a8745ce267489935a5ca085e74",
-      "head": "e71fd4eb4cd65285537954bb8d050d3e14918c18",
+      "head": "0fa3139dacc8e16ad800c30f0ddb1fd8288b72d6",
       "branch": "fix/compact-header-feedback-dec7",
       "scope": "PR only, no production or DB",
-      "intended_side_effects": "Publish source and trigger pull request CI",
+      "intended_side_effects": "Update PR head and trigger exact-head CI",
       "pr": 141,
       "error": null,
-      "next": "Check PR and exact-head CI before merge; no live deployment verified."
+      "next": "Check PR and exact-head CI before merge; no live deployment verified.",
+      "previous": "e71fd4eb4cd65285537954bb8d050d3e14918c18"
     }
   }
 }
