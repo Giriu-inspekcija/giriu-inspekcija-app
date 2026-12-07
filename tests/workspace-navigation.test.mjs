@@ -107,17 +107,18 @@ test('badge markup keeps stable navigation names and associates screen-reader de
 });
 
 test('feedback badge ignores the old total, hides for volunteers, and isolates count errors',async()=>{
-  let result={count:2};
+  let result=2;
   const h=harness(()=>result);
   for(const [index,value,visible,state] of [
-    [0,{count:2},true,'ready'],[1,{count:0},false,'ready'],
-    [2,null,false,'ready'],[3,{error:true},false,'unavailable'],
+    [0,2,true,'ready'],[1,0,false,'ready'],[2,0,false,'ready'],[3,null,false,'unavailable'],
   ]){
     result=value;
     const pending=h.ui.refresh();h.reply(index,counts({tasks:1,feedback:99}));await pending;
+    h.ui.refreshFeedback();
     assert.equal(h.buttons.feedback.badge.hidden,!visible);
     assert.equal(h.buttons.feedback.description.textContent,visible?'Laukia veiksmų: 2.':state==='unavailable'?'Skaitiklio nepavyko atnaujinti.':'');
     assert.equal(h.buttons.feedback.dataset.countState,state);
     assert.equal(h.buttons.tasks.badge.textContent,'1');
   }
+  result=42;h.state.approved=false;h.ui.refreshFeedback();assert.equal(h.buttons.feedback.badge.hidden,true);
 });

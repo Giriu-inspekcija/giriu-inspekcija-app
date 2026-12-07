@@ -302,6 +302,7 @@ window.giEnglishTranslations=Object.freeze({
   "Archyvuoti (0)": "Archive (0)",
   "Archyvuotos": "Archived",
   "Ataskaita neatsisiųsta. ": "The report was not downloaded. ",
+  "Atgal": "Back",
   "Atidaroma darbo vieta…": "Opening your workspace…",
   "Atidaromas paveikslėlis…": "Opening image…",
   "Atidarykite „Girių inspekcijos“ laišką (patikrinkite ir šlamštą).": "Open the email from Girių inspekcija (check your spam folder too).",

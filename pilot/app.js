@@ -124,6 +124,8 @@
     notice(tr('Prisijungimo laikas baigėsi. Prisijunkite iš naujo.'),true);
     client.auth.signOut({scope:'local'}).catch(()=>{});
   }
+  const FEEDBACK_PAGE_SIZE=60;
+  let feedbackNewRows=[],feedbackNewCount=null,feedbackPage=0,feedbackPageBusy=false,feedbackPageRevision=0;
   let feedbackGroups=[],cases=[],documents=[],documentRequest=null,caseRequest=new Map();
   const taskHistoryCache=new Map();
   const taskHistoryRequests=new Set();
@@ -291,9 +293,7 @@
     categories:incidentCategoryLabel,busy,ask,copyText,refresh:refreshWorkspace,peopleOptions:incidentPeopleOptions,incidentTaskDetails,showMap:(points,title)=>incidentLocation.openThreadView(points,title),closeMap:()=>incidentLocation.closeView()});
   const incidentLocation=window.giIncidentLocation();
   const navigation=window.giWorkspaceNavigation({client,root:$('workspaceNav'),user:()=>currentUser,
-    role:()=>profile?.role,isApproved:approved,feedbackPendingCount:()=>staff()
-      ?client.from('gi_feedback_review').select('id',{head:true,count:'exact'}).is('resolved_at',null).is('task_id',null)
-      :null});
+    role:()=>profile?.role,isApproved:approved,feedbackPendingCount:()=>staff()?feedbackNewCount:0});
   let mapWorkspacePoints=[],mapTaskRequest=null;
   // A missing optional case module must never prevent login or expose case data.
   const realCases=typeof window.giRealCases==='function'&&$('realCasesSection')
@@ -353,6 +353,7 @@
     thread.clear();if($('decision').open)$('decision').close('cancel');
     if($('quickFeedbackDialog').open)$('quickFeedbackDialog').close();
     feedbackVisibleCount=4;feedbackShowResolved=false;
+    feedbackNewRows=[];feedbackNewCount=null;feedbackPage=0;feedbackPageBusy=false;feedbackPageRevision++;
     activePanel='tasks';
     nomination=null;projectDefaults=null;feedbackGroups=[];cases=[];documents=[];documentRequest=null;caseRequest.clear();
     taskHistoryCache.clear();taskHistoryRequests.clear();
@@ -628,14 +629,24 @@
       await loadFeedbackImageCapability(actor);
       if(currentUser?.id!==actor)return false;
       const attachmentField=feedbackAttachmentAvailable?',attachment_path':'';
-      const [feedbackResult,queue,reminder]=await Promise.all([
+      const feedbackRevision=++feedbackPageRevision,feedbackPageToLoad=feedbackPage,feedbackRole=profile?.role;
+      feedbackPageBusy=false;
+      const [feedbackResult,queue,newQueue,reminder]=await Promise.all([
         client.from('gi_feedback').select('id,reporter_id,category,message,created_at'+attachmentField).order('created_at',{ascending:false}).limit(60),
         staff()?client.from('gi_feedback_review').select('id,reports,task_id,resolved_at,resolution,gi_feedback!example_id(category,message'+attachmentField+')').order('last_report_at',{ascending:false}).limit(60):Promise.resolve({data:[]}),
+        staff()?loadNewFeedbackPage(feedbackPageToLoad).catch(()=>({error:true})):Promise.resolve({data:[],count:0,page:0}),
         client.rpc('gi_deadline_counts')
       ]);
+      if(currentUser?.id!==actor||profile?.role!==feedbackRole||!approved())return false;
       if(feedbackResult.error||queue.error||reminder.error)throw feedbackResult.error||queue.error||reminder.error;
       feedback=feedbackResult.data||[];
       feedbackGroups=queue.data||[];
+      if(feedbackRevision===feedbackPageRevision){
+        feedbackNewRows=newQueue.error?[]:newQueue.data;
+        feedbackNewCount=newQueue.error?null:newQueue.count;
+        feedbackPage=newQueue.error?0:newQueue.page;
+        navigation.refreshFeedback();
+      }
       const counts=reminder.data?.[0]||{};
       $('dueReminder').hidden=!Number(counts.overdue)&&!Number(counts.upcoming);
       $('dueReminderButtons').innerHTML=(Number(counts.overdue)?tr('<button class="outline" data-when="overdue">Pradelstos · ')+Number(counts.overdue)+'</button>':'')
@@ -1149,6 +1160,38 @@
           .map(p=>'<article class="card"><b>'+escapeHTML(personName(p))+'</b>'+memberLink(p)+'</article>').join(''));
   }
   const feedbackCategoryLabels={klaida:tr('Klaida'),pasiulymas:tr('Pasiūlymas'),klausimas:tr('Klausimas')};
+  async function loadNewFeedbackPage(page) {
+    const attachmentField=feedbackAttachmentAvailable?',attachment_path':'';
+    const result=await client.from('gi_feedback_review')
+      .select('id,reports,task_id,resolved_at,resolution,gi_feedback!example_id(category,message'+attachmentField+')',{count:'exact'})
+      .is('resolved_at',null).is('task_id',null)
+      .order('last_report_at',{ascending:true}).order('id',{ascending:true})
+      .range(page*FEEDBACK_PAGE_SIZE,(page+1)*FEEDBACK_PAGE_SIZE-1);
+    if(result.error||!Number.isSafeInteger(result.count)||result.count<0||!Array.isArray(result.data))return {error:true};
+    const lastPage=Math.max(0,Math.ceil(result.count/FEEDBACK_PAGE_SIZE)-1);
+    if(page>lastPage)return loadNewFeedbackPage(0);
+    return {data:result.data,count:result.count,page};
+  }
+  async function openNewFeedbackPage(page) {
+    if(!staff()||feedbackPageBusy||page<0||page*FEEDBACK_PAGE_SIZE>=feedbackNewCount)return;
+    const actor=currentUser?.id,revision=++feedbackPageRevision;
+    feedbackPageBusy=true;
+    $('feedbackQueuePrev').disabled=$('feedbackQueueNext').disabled=true;
+    try {
+      const result=await loadNewFeedbackPage(page);
+      if(currentUser?.id!==actor||!staff()||revision!==feedbackPageRevision)return;
+      if(result.error){toast(tr('Skaitiklio nepavyko atnaujinti.'),true);return;}
+      feedbackNewRows=result.data;feedbackNewCount=result.count;feedbackPage=result.page;
+      navigation.refreshFeedback();
+    } catch {
+      if(currentUser?.id===actor&&staff()&&revision===feedbackPageRevision)
+        toast(tr('Skaitiklio nepavyko atnaujinti.'),true);
+    } finally {
+      if(currentUser?.id===actor&&staff()&&revision===feedbackPageRevision){
+        feedbackPageBusy=false;renderFeedback();
+      }
+    }
+  }
   function renderFeedback() {
     clearFeedbackImage();
     // The review list may update while the user is reading or editing a note.
@@ -1164,11 +1207,15 @@
     const activeFeedback=document.activeElement?.closest?.('form[data-feedback-create]');
     const focusedDraft=activeFeedback?{id:activeFeedback.dataset.feedbackCreate,name:document.activeElement.name}:null;
     $('feedbackQueuePanel').hidden=!staff();
-    const pending=feedbackGroups.filter(g=>!g.resolved_at);
-    const groups=feedbackShowResolved?feedbackGroups:pending;
-    const newCount=pending.filter(g=>!g.task_id).length;
-    $('feedbackQueueCount').textContent=newCount?'('+newCount+tr(' naujos)'):'';
-    $('feedbackResolvedToggle').textContent=feedbackShowResolved?tr('Slėpti išspręstas'):tr('Rodyti išspręstas (')+(feedbackGroups.length-pending.length)+')';
+    const newIds=new Set(feedbackNewRows.map(g=>g.id));
+    const resolved=feedbackGroups.filter(g=>g.resolved_at&&!newIds.has(g.id));
+    const linked=feedbackGroups.filter(g=>!g.resolved_at&&g.task_id&&!newIds.has(g.id));
+    const groups=[...feedbackNewRows,...linked,...(feedbackShowResolved?resolved:[])];
+    $('feedbackQueueCount').textContent=feedbackNewCount>0?'('+feedbackNewCount+tr(' naujos)'):'';
+    $('feedbackQueuePrev').hidden=feedbackPage===0;
+    $('feedbackQueueNext').hidden=!((feedbackPage+1)*FEEDBACK_PAGE_SIZE<feedbackNewCount);
+    $('feedbackQueuePrev').disabled=$('feedbackQueueNext').disabled=feedbackPageBusy;
+    $('feedbackResolvedToggle').textContent=feedbackShowResolved?tr('Slėpti išspręstas'):tr('Rodyti išspręstas (')+resolved.length+')';
     $('feedbackQueue').innerHTML=groups.map(g=>{
       const full=String(g.gi_feedback?.message||'');
       const preview=full.length>95?full.slice(0,95)+'…':full;
@@ -1186,7 +1233,7 @@
           +tr('<label class="field">Ką reikės padaryti<textarea name="note" required minlength="5" maxlength="6000" rows="4" placeholder="Aiškus rezultatas ir patikros kriterijus"></textarea></label>')
           +tr('<button type="submit">Įkelti užduotį peržiūrai</button></form>'):'')
         +'</details>';
-    }).join('')||tr('<p class="small">Šiuo metu neišnagrinėtų pastabų nėra.</p>');
+    }).join('')||(feedbackNewCount===null?'':tr('<p class="small">Šiuo metu neišnagrinėtų pastabų nėra.</p>'));
     $('feedbackTitle').textContent=staff()?tr('Pastabų istorija'):tr('Mano pastabos');
     const shown=feedback.slice(0,feedbackVisibleCount);
     $('feedbackList').innerHTML=shown.length?shown.map(item=>{
@@ -1222,6 +1269,8 @@
       form?.querySelector('[name="'+focusedDraft.name+'"]')?.focus({preventScroll:true});
     }
   }
+  $('feedbackQueuePrev').addEventListener('click',()=>void openNewFeedbackPage(feedbackPage-1));
+  $('feedbackQueueNext').addEventListener('click',()=>void openNewFeedbackPage(feedbackPage+1));
   $('feedbackResolvedToggle').addEventListener('click',()=>{
     if(!staff())return;
     feedbackShowResolved=!feedbackShowResolved;
