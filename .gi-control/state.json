@@ -1,10 +1,10 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "v433-reconcile",
+  "status": "held",
+  "owner": "laume-en-winter-1796683659727",
+  "mode": "manual",
+  "started_at": "2026-12-07T22:47:39.727Z",
+  "phase": "v433-merge",
   "target": "Merge verified PR #143; triggers public frontend deployment",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
@@ -786,19 +786,7 @@
       "base": "b63be2e837087da46a7dd305dbc3bae73279d8f1",
       "phase": "v433-merge",
       "target": "Merge verified PR #143; triggers public frontend deployment",
-      "scope": "Frontend only, no database, permissions or production data",
-      "head": "b203bc6a91d0c323e2f2a21c73c1c60644250f0e",
-      "pr": 143,
-      "checks": [
-        47936734057,
-        47936733925,
-        47936734071,
-        47936734262
-      ],
-      "stage": "merge-pending",
-      "error": "Error: {\"error\":\"Parameters failed connector schema validation: repository_full_name [required]: Missing required property; repository_full_name [required]: Missing required property\",\"error_code\":\"INVALID_ARGUMENT\",\"error_data\":{\"reason\":\"INVALID_PARAMETERS\",\"clamp_errors\":[{\"path\":[\"repository_full_name\"],\"message\":\"Missing required property\",\"keyword\":\"required\"},{\"path\":[\"repository_full_name\"],\"message\":\"Missing required property\",\"keyword\":\"required\"}],\"clamp_rewrites\":",
-      "observed_main": "b63be2e837087da46a7dd305dbc3bae73279d8f1",
-      "updated_at": "2026-12-07T22:47:16.381Z"
+      "scope": "Frontend only, no database, permissions or production data"
     }
   }
 }
