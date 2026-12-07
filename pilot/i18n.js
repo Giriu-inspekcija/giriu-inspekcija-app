@@ -161,9 +161,12 @@
       });
     }
     const spark = doc.getElementById('brandSpark');
-    if (spark) {
+    const snow = doc.getElementById('winterSnow');
+    if (spark || snow) {
       const now = new Date();
-      spark.hidden = !(now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6));
+      const festive = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 6);
+      if (spark) spark.hidden = !festive;
+      if (snow) snow.hidden = !festive;
     }
     doc.addEventListener('focusin', rememberBeforeEdit, true);
     doc.addEventListener('beforeinput', rememberBeforeEdit, true);

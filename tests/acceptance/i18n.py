@@ -4,6 +4,7 @@ No production data, credentials, OCR or external API calls are used. Every exter
 request is intercepted; unexpected requests and unknown SDK operations fail the test.
 Run from the repository root: python tests/acceptance/i18n.py
 """
+from datetime import datetime, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -289,6 +290,46 @@ def exercise(browser, base, width):
         context.close()
 
 
+def exercise_winter(browser, base):
+    context = browser.new_context(viewport={'width': 320, 'height': 820},
+                                  timezone_id='Europe/Vilnius', service_workers='block',
+                                  reduced_motion='no-preference')
+    # The decorations and native hit testing are local and need no third-party service.
+    context.route('**/*', lambda route: route.continue_()
+                  if urlsplit(route.request.url).hostname == '127.0.0.1' else route.abort())
+    try:
+        page = context.new_page()
+        page.clock.set_fixed_time(datetime(2026, 12, 7, 12, tzinfo=timezone.utc))
+        page.goto(base, wait_until='domcontentloaded')
+        snow = page.locator('#winterSnow')
+        expect(snow).to_be_visible()
+        expect(page.locator('#brandSpark')).to_be_visible()
+        expect(snow).to_have_css('pointer-events', 'none')
+        expect(snow).to_have_css('overflow', 'hidden')
+        flake = snow.locator('span').first
+        expect(flake).to_have_css('animation-iteration-count', '1')
+        expect(flake).to_have_css('animation-duration', '3.8s')
+        star = page.locator('#brandSpark').bounding_box()
+        frame = snow.bounding_box()
+        assert frame['y'] == 0 and frame['height'] <= 820 / 4, frame
+        assert star['x'] + star['width'] < frame['width'] * .23 - 4, (star, frame)
+        assert page.locator('[data-language-select]').evaluate("""el => {
+            const r=el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+        }""")
+        page.emulate_media(reduced_motion='reduce')
+        expect(snow).to_be_hidden()
+        expect(page.locator('#brandSpark')).to_be_visible()
+        page.emulate_media(reduced_motion='no-preference')
+        page.clock.set_fixed_time(datetime(2027, 1, 7, 12, tzinfo=timezone.utc))
+        page.reload(wait_until='domcontentloaded')
+        expect(snow).to_be_hidden()
+        expect(page.locator('#brandSpark')).to_be_hidden()
+        print('PASS winter garnish: clipped snowfall, no hit interception, reduced motion and season cutoff', flush=True)
+    finally:
+        context.close()
+
+
 def main():
     assert (ROOT/'pilot/translations-en.js').is_file(), 'Build the actual English catalogue before browser acceptance'
     server = ThreadingHTTPServer(('127.0.0.1', 0), partial(QuietHandler, directory=str(ROOT)))
@@ -301,6 +342,7 @@ def main():
                 options['executable_path'] = os.environ['GI_TEST_CHROMIUM']
             browser = playwright.chromium.launch(**options)
             try:
+                exercise_winter(browser, base)
                 for width in (320, 375):
                     exercise(browser, base, width)
             finally:
