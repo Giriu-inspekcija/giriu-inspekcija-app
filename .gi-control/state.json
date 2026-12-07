@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-manual-winter-closeout-20261207-08",
-  "mode": "manual",
-  "started_at": "2026-12-07T20:39:43.629Z",
-  "phase": "gi-v432-record",
-  "target": "Record verified winter display release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v432-live-complete",
+  "target": "GI v4.3.2 live verified",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -778,7 +778,8 @@
       "live_verified": true,
       "release": "4.3.2",
       "public_build": "b63be2e8",
-      "public_verify_run": 47913737393
+      "public_verify_run": 47913737393,
+      "issue_comment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/issues/89#issuecomment-7495459697"
     }
   }
 }
