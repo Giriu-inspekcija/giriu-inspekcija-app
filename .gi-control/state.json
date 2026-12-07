@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "held",
-  "owner": "gi-manual-ui-release-closeout-20261207-04",
-  "mode": "manual",
-  "started_at": "2026-12-07T20:17:26.126Z",
-  "phase": "gi-v431-record",
-  "target": "Record verified public UI release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "gi-v431-live-complete",
+  "target": "GI v4.3.1 live verified",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -750,7 +750,8 @@
       "live_verified": true,
       "release": "4.3.1",
       "public_build": "3eb6e193",
-      "public_verify_run": 47909299509
+      "public_verify_run": 47909299509,
+      "issue_comment": "not confirmed"
     }
   }
 }
