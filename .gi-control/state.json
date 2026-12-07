@@ -1,11 +1,11 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "gi-map-live-complete",
-  "target": "Record verified map release",
+  "status": "held",
+  "owner": "gi-manual-compact-header-20261207-01",
+  "mode": "manual",
+  "started_at": "2026-12-07T19:50:36.426Z",
+  "phase": "gi-v431-stage-ui",
+  "target": "Stage compact header and feedback PR",
   "checkpoint": {
     "main": "8d353ca976c7758da8647e044bffa0854a81c118",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
@@ -724,6 +724,13 @@
         "tests": "Public build marker + exact location JS + simulated phone and desktop motion, stable pins, loss/denial and cleanup. No real location or data."
       },
       "issue_comment": "posted"
+    },
+    "ui_v431": {
+      "base": "adabe34335d187a8745ce267489935a5ca085e74",
+      "head": "e71fd4eb4cd65285537954bb8d050d3e14918c18",
+      "branch": "fix/compact-header-feedback-dec7",
+      "scope": "PR only, no production or DB",
+      "intended_side_effects": "Publish source and trigger pull request CI"
     }
   }
 }
