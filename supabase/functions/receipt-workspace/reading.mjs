@@ -35,7 +35,28 @@ export function receiptViews({mime,bytes}){
 }
 
 export const evidenceFields=Object.fromEntries(['printed_date','printed_payable','printed_fuel'].map(key=>[key,{type:['string','null']}]));
-export const evidenceInstructions=' Read the receipt upright. If supplied with rotated views, they are the same receipt: use the upright view. First transcribe exact short printed lines for the transaction date, final payable amount with its label (for example Mokėti, Iš viso, or Atsiskaitymo suma), and the fuel multiplication with its units. Use the single final amount line, excluding unrelated tax rows and card transaction numbers. Repeated matching receipt and card-payment totals are the same transaction, not extra purchases. Use null if absent. Never substitute VAT, subtotal, change, receipt numbers or a guessed reading. Compare every normalized field to those printed lines. If mixed items, discounts or ambiguous print prevent reconciliation, flag uncertainty. Fuel litres are optional; leave them null when absent without guessing.';
+export const evidenceInstructions=' Read the receipt upright. If supplied with rotated views, they are the same receipt: use the upright view. First transcribe exact short printed lines for the transaction date, final payable amount with its label (for example Mokėti, Iš viso, or Atsiskaitymo suma), and the fuel multiplication with its units. Use the single final amount line, excluding unrelated tax rows and card transaction numbers. Repeated matching receipt and card-payment totals are the same transaction, not extra purchases. Use null if absent. Never substitute VAT, subtotal, change, receipt numbers or a guessed reading. Compare every normalized field to those printed lines. If mixed items, discounts or ambiguous print prevent reconciliation, flag uncertainty. Fuel litres are optional; leave them null when absent without guessing. Fuel classification is based on the purchased line, not the merchant or the fact that the quantity is in litres. Visible LST 589, LST589, LST EN 589 or EN 589 on the purchased product line means automotive LPG (fuel); LPG, autogaz and automobilinės dujos are also fuel labels. A variant suffix such as 5a does not change the category. When the receipt shows a clear automotive fuel label or standard and a matching visible price × litres line, use fuel, not non_fuel or unknown, even when the seller never prints the word kuras. Water, washer fluid, AdBlue and engine oil are not vehicle fuel; a station name, volume alone or a number without a clear product label do not make a purchase fuel. For local and foreign layouts, distinguish the fiscal sale date from card authorization, refund/change and unrelated dates; find the final payable label and amount even if on adjacent lines. Common final labels include Mokėti, Iš viso, Bendra suma, Galutinė suma, Total due, Grand total and Total to pay. A decimal comma and a decimal point are equivalent; spaces may group thousands. Do not select a single card installment from a split payment. Treat identical duplicated totals as one amount, not a sum. If conflicts remain, flag uncertainty or use null.';
+
+// Read the payable evidence conservatively. Do not salvage amounts from VAT rows,
+// mixed text or ambiguous numeric groups, and never sum repeated payment totals.
+function payableTotal(text){
+  const money = '(?:EUR|€)';
+  const label = '(?:mokėti|moketi|moketina(?: suma)?|mokėtina(?: suma)?|iš viso(?: mokėti)?|is viso(?: moketi)?|suma mokėti|bendra suma|galutinė suma|atsiskaitymo suma|mokėta banko kortele|mokėta banko kortelė|(?:grand )?total(?: due| to pay)?|amount due)';
+  const amount = '((?:\\d{1,3}(?: \\d{3})+|\\d+)[.,]\\d{2})';
+  const record = new RegExp('^'+label+'\\s*[:=]?\\s*(?:'+money+'\\s*)?'+amount+'(?:\\s*'+money+')?$', 'iu');
+  const labelOnly = new RegExp('^'+label+'\\s*[:=]?\\s*(?:'+money+')?$', 'iu');
+  const rows=text.replace(/[\u00a0\u202f]/g,' ').split(/\r?\n/).map(x=>x.trim().replace(/[ \t]+/g,' ')).filter(Boolean);
+  const totals=new Set();
+  for(let i=0;i<rows.length;i++){
+    const row=labelOnly.test(rows[i])&&i+1<rows.length ? rows[i]+' '+rows[++i] : rows[i];
+    const matched=row.match(record);
+    if(!matched)return null;
+    const total=Number(matched[1].replace(/[ ,.]/g,''));
+    if(!Number.isSafeInteger(total))return null;
+    totals.add(total);
+  }
+  return totals.size===1?[...totals][0]:null;
+}
 
 export function checkEvidence(result){
   if(!result||typeof result!=='object')return null;
@@ -43,12 +64,8 @@ export function checkEvidence(result){
   const line=v=>typeof v==='string'&&v.length<=160?v.trim():'';
   const date=line(printed_date).match(/\b(\d{4})[-./](\d{2})[-./](\d{2})\b|\b(\d{2})[-./](\d{2})[-./](\d{4})\b/);
   const iso=date&&(date[1]?[date[1],date[2],date[3]]:[date[6],date[5],date[4]]).join('-');
-  const payable=line(printed_payable).replace(/\u00a0/g,' ');
-  const values=payable.match(/(?<![\d.,])\d+[.,]\d{2}(?![\d.,])/g)||[];
   if(!iso||iso!==data.receipt_on)data.receipt_on=null;
-  const totals=new Set(values.map(value=>Number(value.replace(/[,.]/,''))));
-  if(!/^(?:mokėti|moketi|moketina|mokėtina(?: suma)?|iš viso(?: mokėti)?|is viso(?: moketi)?|suma mokėti|atsiskaitymo suma|mokėta banko kortele|mokėta banko kortelė|total(?: due)?|amount due)\s*[:\s]/iu.test(payable)||
-    totals.size!==1||!totals.has(data.amount_eur_cents))data.amount_eur_cents=null;
+  if(payableTotal(line(printed_payable))!==data.amount_eur_cents)data.amount_eur_cents=null;
   if(data.category==='fuel'){
     const fuel=line(printed_fuel).replaceAll(',','.');
     const first=fuel.match(/(?:^|\s)(\d+(?:\.\d{1,3})?)\s*(?:€\/l|EUR\/l)?\s*[x×*]\s*(\d+(?:\.\d{1,3})?)\s*l\b/i);
