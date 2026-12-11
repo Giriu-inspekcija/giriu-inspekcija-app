@@ -79,12 +79,12 @@ window.giIncidentLocation=function(){
   const tileNodes=new Map();
   const orthoService='https://www.geoportal.lt/mapproxy/rest/services/nzt_ort10lt_recent_wm/MapServer';
   const orthoMeta='https://www.geoportal.lt/metadata-catalog/catalog/search/resource/details.page?uuid=%7B5E116F93-97ED-4F0C-AE22-8C0C71A51C54%7D';
-  let basemap='street',orthoTimer=null,orthoKey='',orthoReady=false,orthoFrame=null,orthoPending=null,orthoView=null;
+  let basemap='street',orthoTimer=null,orthoKey='',orthoReady=false,orthoFrame=null,orthoPending=null,orthoView=null,orthoFailed=null;
   let orthoPeriod='recent';
   const geoRoot='https://www.geoportal.lt/mapproxy/rest/services/';
   // Older cycles approved by Geoportal by telephone, as reported by GI on 2026-11-26.
   const archiveRoot='https://www.geoportal.lt/mapproxy/';
-  const periods={recent:orthoService,'2024-2026':geoRoot+'nzt_ort10lt_2024_2026/MapServer',
+  const periods={recent:orthoService,'2024-2026':archiveRoot+'nzt_ort10lt_2024_2026/MapServer',
     '2021-2023':archiveRoot+'nzt_ort10lt_2021_2023/MapServer',
     '2018-2020':archiveRoot+'nzt_ort10lt_2018_2020/MapServer',
     '2015-2017':archiveRoot+'nzt_ort10lt_2015_2017/MapServer',
@@ -92,6 +92,19 @@ window.giIncidentLocation=function(){
     '2009-2010':archiveRoot+'nzt_ort10lt_2009_2010/MapServer',
     '2005-2006':archiveRoot+'nzt_ort10lt_2005_2006/MapServer',
     '1995-1999':archiveRoot+'nzt_ort10lt_1995_2001/MapServer'};
+  // Official catalogued alternatives for the SAME photography cycle only.
+  const orthoArchiveDirect='https://www.geoportal.lt/arcgis/rest/services/NZT/';
+  const orthoAlternates={
+    recent:[archiveRoot+'nzt_ort10lt_recent_public/MapServer',orthoArchiveDirect+'ORT_recent/MapServer'],
+    '2024-2026':[orthoArchiveDirect+'ORT10LT_2024_2026/MapServer'],
+    '2021-2023':[orthoArchiveDirect+'ORT10LT_2021_2023/MapServer'],
+    '2018-2020':[orthoArchiveDirect+'ORT10LT_2018_2020/MapServer'],
+    '2015-2017':[orthoArchiveDirect+'ORT10LT_2015/MapServer'],
+    '2012-2013':[orthoArchiveDirect+'ORT10LT_2012_2013/MapServer'],
+    '2009-2010':[orthoArchiveDirect+'ORT10LT_2009_2010/MapServer'],
+    '2005-2006':[orthoArchiveDirect+'ORT10LT_2005_2006/MapServer'],
+    '1995-1999':[orthoArchiveDirect+'ORT10LT_1995_2001/MapServer']
+  };
   // Exact public sources already verified in GI's 2026-11-22 GIS audit.
   const standQuery=archiveRoot+'vmt_mkd/MapServer/1/query';
   const permitQuery='https://services6.arcgis.com/9d0vtWtIrdsf4pvs/arcgis/rest/services/lkmp_data/FeatureServer/0/query';
@@ -827,12 +840,23 @@ window.giIncidentLocation=function(){
   const orthoButton=el('mapBasemap'),credit=el('mapCredit'),orthoStatus=el('mapBasemapStatus');
   // Convert the displayed Web Mercator pixel extent to metres; the Geoportal cache
   // has a different origin and level numbering from OSM. Never substitute XYZ tiles.
-  function orthoImageUrl(left,top,w,h,z,service=orthoService){
+  function orthoImageUrl(left,top,w,h,z,service=orthoService,minResolution=0){
     const half=20037508.342789244,step=2*half/world(z);
     const bbox=[left*step-half,half-(top+h)*step,(left+w)*step-half,half-top*step];
-    const scale=Math.min(1,4096/Math.max(w,h));
+    const scale=Math.min(1,4096/Math.max(w,h),minResolution?step/minResolution:1);
     const size=[Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale))];
     return service+'/export?'+new URLSearchParams({bbox:bbox.join(','),bboxSR:'3857',imageSR:'3857',size:size.join(','),format:'jpg',f:'image'});
+  }
+  function orthoCandidateUrls(frame){
+    // Native Web Mercator cache ends at approximately 0.597 m/pixel.
+    // Request a supported resolution when overzooming, while keeping the
+    // displayed geographic extent unchanged. Historical services are LKS94.
+    const sources=[periods[frame.period],...orthoAlternates[frame.period]];
+    return sources.map(service=>{
+      const minResolution=service===orthoService?.60:
+        ['1995-1999','2005-2006','2009-2010','2012-2013'].includes(frame.period)?.48:.24;
+      return orthoImageUrl(frame.left,frame.top,frame.w,frame.h,frame.z,service,minResolution);
+    });
   }
   function frameCovers(frame,view){
     if(!frame||frame.period!==view.period||frame.z!==view.z)return false;
@@ -850,11 +874,15 @@ window.giIncidentLocation=function(){
   }
   function cancelOrthoPending(){
     if(orthoTimer!==null){clearTimeout(orthoTimer);orthoTimer=null;}
-    if(orthoPending){orthoPending.img?.remove();orthoPending=null;}
+    if(orthoPending){clearTimeout(orthoPending.timeout);orthoPending.img?.remove();orthoPending=null;}
     orthoKey='';
   }
   function clearOrtho(){
-    cancelOrthoPending();orthoFrame=null;orthoView=null;orthoReady=false;
+    cancelOrthoPending();orthoFrame?.img.remove();orthoFrame=null;orthoView=null;orthoReady=false;orthoFailed=null;
+  }
+  function clearStreetTiles(){
+    for(const img of tileNodes.values())img.remove();
+    tileNodes.clear();
   }
   function renderOrtho(left,top,w,h){
     const view={left,top,w,h,z:zoom,period:orthoPeriod};orthoView=view;
@@ -862,34 +890,48 @@ window.giIncidentLocation=function(){
     orthoReady=frameCovers(orthoFrame,view);
     const readyText=()=> (orthoPeriod==='recent'?tr('Aktualiausias ORT10LT'):orthoPeriod+tr(' m. ciklas'))+tr(' · konkrečios vietos fotografavimo data nenurodyta.');
     if(orthoReady){
-      cancelOrthoPending();orthoStatus.textContent=readyText();return;
+      cancelOrthoPending();clearStreetTiles();orthoStatus.textContent=readyText();return;
     }
-    if(frameCovers(orthoPending,view))return;
-    cancelOrthoPending();
-    const frame=frameBounds(view),url=orthoImageUrl(frame.left,frame.top,frame.w,frame.h,frame.z,periods[frame.period]);
-    orthoKey=url;orthoPending=frame;
+    if(frameCovers(orthoPending,view)||frameCovers(orthoFailed,view))return;
+    cancelOrthoPending();orthoFailed=null;
+    const frame=frameBounds(view),urls=orthoCandidateUrls(frame);
+    orthoPending=frame;
     orthoStatus.textContent=orthoFrame?tr('Tikslinamas ortofoto vaizdas…'):tr('Įkeliama ortofoto…');
-    // Keep the currently loaded image aligned during pan and pinch until replacement
-    // is ready. One debounced request, no persistent storage or background downloads.
+    // Debounce movement; each alternative gets one bounded attempt. Never
+    // replace a selected historical cycle with a different cycle's image.
     orthoTimer=setTimeout(()=>{
       orthoTimer=null;
-      if(panel.hidden||basemap!=='ortho'||orthoKey!==url||orthoPending!==frame)return;
-      const img=document.createElement('img');frame.img=img;img.alt='';img.draggable=false;
-      img.referrerPolicy='strict-origin-when-cross-origin';img.style.visibility='hidden';
-      positionOrtho(frame,orthoView);
-      img.addEventListener('load',()=>{
-        if(!img.isConnected||orthoPending!==frame||orthoKey!==url||panel.hidden||basemap!=='ortho')return;
-        const old=orthoFrame;orthoFrame=frame;orthoPending=null;orthoKey='';
-        positionOrtho(frame,orthoView);img.style.visibility='visible';old?.img.remove();
-        orthoReady=frameCovers(frame,orthoView);
-        if(orthoReady)orthoStatus.textContent=readyText();else renderOrtho(orthoView.left,orthoView.top,orthoView.w,orthoView.h);
-      },{once:true});
-      img.addEventListener('error',()=>{
-        if(orthoPending!==frame||orthoKey!==url)return;
-        img.remove();orthoPending=null;orthoKey='';orthoReady=frameCovers(orthoFrame,orthoView);
-        orthoStatus.textContent=tr('Ortofoto nepasiekiama. Perjunkite į žemėlapį arba bandykite dar kartą.');
-      },{once:true});
-      tiles.append(img);img.src=url;
+      function attempt(index){
+        if(panel.hidden||basemap!=='ortho'||orthoPending!==frame)return;
+        if(index>=urls.length){
+          orthoPending=null;orthoKey='';orthoFailed=frame;
+          orthoReady=frameCovers(orthoFrame,orthoView);
+          orthoStatus.textContent=tr('Ortofoto nepasiekiama. Perjunkite į žemėlapį arba bandykite dar kartą.');
+          return;
+        }
+        const url=urls[index],img=document.createElement('img');frame.img=img;orthoKey=url;
+        img.alt='';img.draggable=false;img.referrerPolicy='strict-origin-when-cross-origin';img.style.visibility='hidden';
+        positionOrtho(frame,orthoView);
+        const current=()=>img.isConnected&&orthoPending===frame&&orthoKey===url&&!panel.hidden&&basemap==='ortho';
+        const fail=()=>{
+          if(!current())return;
+          clearTimeout(frame.timeout);img.remove();attempt(index+1);
+        };
+        img.addEventListener('load',()=>{
+          if(!current())return;
+          const [width,height]=new URL(url).searchParams.get('size').split(',').map(Number);
+          if(img.naturalWidth!==width||img.naturalHeight!==height){fail();return;}
+          clearTimeout(frame.timeout);
+          const old=orthoFrame;orthoFrame=frame;orthoPending=null;orthoKey='';orthoFailed=null;
+          positionOrtho(frame,orthoView);img.style.visibility='visible';old?.img.remove();
+          orthoReady=frameCovers(frame,orthoView);
+          if(orthoReady){clearStreetTiles();orthoStatus.textContent=readyText();}
+          else renderOrtho(orthoView.left,orthoView.top,orthoView.w,orthoView.h);
+        },{once:true});
+        img.addEventListener('error',fail,{once:true});
+        tiles.append(img);frame.timeout=setTimeout(fail,8000);img.src=url;
+      }
+      attempt(0);
     },300);
   }
   function updateBasemap(){
@@ -899,7 +941,7 @@ window.giIncidentLocation=function(){
     el('mapPeriodWrap').hidden=!ortho;periodControl.value=orthoPeriod;
     orthoButton.setAttribute('aria-label',ortho?tr('Rodyti įprastą žemėlapį'):tr('Rodyti aktualiausią ortofoto'));
     credit.href=ortho?(orthoPeriod==='recent'?orthoMeta:periods[orthoPeriod]):'https://www.openstreetmap.org/copyright';
-    credit.textContent=ortho?'ORT10LT © NŽT prie AM, © geoportal.lt, © SSVA':'© OpenStreetMap';
+    credit.textContent=ortho?'ORT10LT © NŽT prie AM, © geoportal.lt, © SSVA · © OpenStreetMap':'© OpenStreetMap';
     if(!ortho)orthoStatus.textContent='';
   }
   orthoButton.addEventListener('click',()=>{
@@ -1033,7 +1075,7 @@ window.giIncidentLocation=function(){
     if(!w||!h)return;
     const [cx,cy]=project(...center,zoom),left=cx-w/2,top=cy-h/2,n=2**zoom;
     if(basemap==='ortho')renderOrtho(left,top,w,h);
-    else{
+    if(basemap==='street'||!orthoReady){
     const visible=new Set();
     for(let y=Math.floor(top/256);y<=Math.floor((top+h-1)/256);y++){
       if(y<0||y>=n)continue;
@@ -1045,7 +1087,7 @@ window.giIncidentLocation=function(){
           img.referrerPolicy='strict-origin-when-cross-origin';
           img.src='https://tile.openstreetmap.org/'+zoom+'/'+wrap(x,n)+'/'+y+'.png';
           img.addEventListener('error',()=>{if(img.isConnected)status.textContent=tr('Žemėlapio vaizdas nepasiekiamas. Koordinates galima įvesti ranka.');},{once:true});
-          tileNodes.set(key,img);tiles.append(img);
+          tileNodes.set(key,img);tiles.prepend(img);
         }
         img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';
       }
