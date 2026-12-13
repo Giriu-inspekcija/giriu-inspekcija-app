@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-map-145-target-fixture-20261213",
-  "mode": "manual",
-  "started_at": "2026-12-13T14:19:21.833Z",
-  "phase": "map-145-target-browser-mock-staging",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "map-145-target-browser-mock-released",
   "target": "PR #145",
   "checkpoint": {
     "main": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
-    "head": "0ccca787b050e283a771e44abd51abdff5ef4d51",
+    "head": "873ad00f2b2089d4015a2dcda9d3bb78f9372622",
     "branch": "fix/full-name-profile-v421",
     "pr": 138,
     "release": "4.2.1",
@@ -21,7 +21,7 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": false,
-    "intended_side_effects": "Update only the rejected PR's test fixture at existing branch",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
@@ -805,7 +805,6 @@
       "updated_at": "2026-12-07T22:49:54.444Z"
     },
     "staging_only": true,
-    "previous_candidate": "0ccca787b050e283a771e44abd51abdff5ef4d51",
-    "target_head": "4cc3517f0d529f73d5fdb45de1b57242dda6d2eb"
+    "previous_candidate": "4cc3517f0d529f73d5fdb45de1b57242dda6d2eb"
   }
 }
