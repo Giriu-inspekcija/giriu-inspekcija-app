@@ -1,18 +1,18 @@
 {
   "schema": 2,
-  "status": "free",
-  "owner": null,
-  "mode": null,
-  "started_at": null,
-  "phase": "map-145-target-browser-mock-released",
+  "status": "occupied",
+  "owner": "laume-map-145-release-20261213",
+  "mode": "manual",
+  "started_at": "2026-12-13T14:30:38.267Z",
+  "phase": "map-145-release",
   "target": "PR #145",
   "checkpoint": {
     "main": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
-    "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+    "base": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
     "head": "873ad00f2b2089d4015a2dcda9d3bb78f9372622",
     "branch": "fix/full-name-profile-v421",
-    "pr": 138,
-    "release": "4.2.1",
+    "pr": 145,
+    "release": "4.3.4",
     "agent_paused": true,
     "girius_v2": {
       "write_enabled": false
@@ -20,10 +20,17 @@
     "no_go_30": true,
     "automatic_continuation": false,
     "preparation_only": false,
-    "production_mutations": false,
-    "intended_side_effects": null,
+    "production_mutations": true,
+    "intended_side_effects": "Squash-merge public PWA map display only; GitHub/Cloudflare regular auto-deploy; no migrations or access changes.",
     "tests": {
-      "four_required": "success"
+      "four_required": "success",
+      "runs": [
+        49120725417,
+        49120725518,
+        49120725420,
+        49120725507
+      ],
+      "preview": "https://8ce1a086.giriu-inspekcija-app.pages.dev"
     },
     "files": 17,
     "verified": true,
@@ -72,7 +79,7 @@
       "gi_fuel_route_purpose"
     ],
     "receipt_workspace_version": 13,
-    "rollback": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
+    "rollback": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
     "public_deployment": "https://github.com/Giriu-inspekcija/giriu-inspekcija-app/actions/runs/47489961218",
     "expense_candidate": {
       "base": "9cdaad72cb18d3e25494c59c29549b34a9b9fa88",
@@ -804,7 +811,7 @@
       "issue_comment": null,
       "updated_at": "2026-12-07T22:49:54.444Z"
     },
-    "staging_only": true,
+    "staging_only": false,
     "previous_candidate": "4cc3517f0d529f73d5fdb45de1b57242dda6d2eb"
   }
 }
