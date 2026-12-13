@@ -1,13 +1,13 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-map-145-release-20261213",
-  "mode": "manual",
-  "started_at": "2026-12-13T14:30:38.267Z",
-  "phase": "map-145-release",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "map-145-merged-awaiting-public-verification",
   "target": "PR #145",
   "checkpoint": {
-    "main": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
+    "main": "ad0e7f1ecc930f82216c53d891362129b401b580",
     "base": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
     "head": "873ad00f2b2089d4015a2dcda9d3bb78f9372622",
     "branch": "fix/full-name-profile-v421",
@@ -35,7 +35,7 @@
     "files": 17,
     "verified": true,
     "error": null,
-    "next": "Wait for exact head required tests; no production mutation",
+    "next": "Verify site files and public deployment of actual main",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
