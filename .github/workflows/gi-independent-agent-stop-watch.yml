@@ -1,0 +1,61 @@
+name: GI independent agent stop watch
+on:
+  workflow_run:
+    workflows: [GI bounded API development session]
+    types: [completed]
+    branches: [feat/stage2c-case-management-20261129]
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: Send one explicitly labelled simulated interruption email
+        required: true
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/gi-independent-agent-stop-watch.yml'
+      - 'scripts/gi-independent-agent-stop-watch.py'
+permissions: {}
+concurrency:
+  group: gi-stop-watch-${{ github.event.workflow_run.id || github.run_id }}
+  cancel-in-progress: false
+jobs:
+  self-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/gi-independent-agent-stop-watch.py --self-test
+  notify:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.send_test))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout trusted main workflow source, never the agent branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Terminal failure notification
+        id: alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GI_AGENT_ALERT_TO: ${{ secrets.GI_AGENT_ALERT_TO }}
+          GI_AGENT_ALERT_RESEND_KEY: ${{ secrets.GI_AGENT_ALERT_RESEND_KEY }}
+        run: python3 scripts/gi-independent-agent-stop-watch.py
+      - name: Keep delivery acceptance marker
+        if: steps.alert.outputs.marker != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.alert.outputs.marker }}
+          path: ${{ runner.temp }}/gi-alert-marker.txt
+          retention-days: 90
