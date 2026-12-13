@@ -62,13 +62,13 @@ test('all nine periods have explicit official same-cycle alternatives; overzoom 
   assert.equal(u.searchParams.get('bbox'),full.searchParams.get('bbox'));
   assert.ok(Number(u.searchParams.get('size').split(',')[0])<256);
 });
-test('live Geoportal primary imagery for all nine periods and recent overzoom', {skip:!['feature/geoportal-ortofoto','fix/ortofoto-all-periods-20261211'].includes(process.env.GITHUB_HEAD_REF),timeout:35000},async()=>{
-  const frames=[...Object.keys(catalogue.periods).map(p=>publicFrame(p)),publicFrame('recent',19)];
+test('live Geoportal primary imagery for all nine periods at two zooms', {skip:!['feature/geoportal-ortofoto','fix/ortofoto-all-periods-20261211'].includes(process.env.GITHUB_HEAD_REF),timeout:35000},async()=>{
+  const frames=[15,19].flatMap(z=>Object.keys(catalogue.periods).map(p=>publicFrame(p,z)));
   const results=await Promise.allSettled(frames.map(async frame=>{
     // A blank primary HTTP 200 must block release rather than be mistaken for success.
     const url=catalogue.urls(frame)[0];
     const r=await fetch(url,{signal:AbortSignal.timeout(20000),headers:{Referer:'https://komanda.giriuinspekcija.lt/'}});
-    assert.equal(r.status,200,frame.period);
+    assert.equal(r.status,200,frame.period+' @'+frame.z);
     assert.match(r.headers.get('content-type')||'',/^image\/(jpeg|jpg)/i,frame.period);
     const b=new Uint8Array(await r.arrayBuffer());
     assert.ok(b.length>1800&&b[0]===255&&b[1]===216,frame.period+' must return a nontrivial JPEG');
