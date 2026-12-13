@@ -626,20 +626,11 @@ def test_phone_permits(page):
 
 def test_map_workspace(page,device):
     import re
-    from urllib.parse import parse_qs, urlsplit
     gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt|services\.stvk\.lt)/')
     def mock_gis(route):
         headers={'access-control-allow-origin':'*'}
-        url=urlsplit(route.request.url)
-        if url.path.endswith('/export') or url.netloc=='tile.openstreetmap.org':
-            # Geoportal's successful export matches requested intrinsic dimensions.
-            # A fixed 256x256 fixture is correctly rejected for larger frames.
-            if '/NZT/ORT10LT_2012_2013/' in url.path:
-                return route.fulfill(status=500,headers=headers)
-            size=parse_qs(url.query).get('size',['256,256'])[0]
-            width,height=map(int,size.split(','))
-            route.fulfill(headers=headers,content_type='image/svg+xml',
-                body=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"/>')
+        if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:
+            route.fulfill(headers=headers,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
         else:
             route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
     page.route(gis,mock_gis)
@@ -1098,11 +1089,20 @@ def test_forms(page):
 
     # Exercise point clearing separately so the saved-map fixture above stays intact.
     import re
+    from urllib.parse import parse_qs, urlsplit
     gis=re.compile(r'^https://(?:tile\.openstreetmap\.org|www\.geoportal\.lt|services6\.arcgis\.com|osp-sdg\.stat\.gov\.lt|services\.stvk\.lt)/')
     def mock_gis(route):
         headers={'access-control-allow-origin':'*'}
-        if '/export?' in route.request.url or 'tile.openstreetmap.org/' in route.request.url:
-            route.fulfill(headers=headers,content_type='image/svg+xml',body='<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"/>')
+        url=urlsplit(route.request.url)
+        if url.path.endswith('/export') or url.netloc=='tile.openstreetmap.org':
+            # Geoportal's successful export matches requested intrinsic dimensions.
+            # A fixed 256x256 fixture is correctly rejected for larger frames.
+            if '/NZT/ORT10LT_2012_2013/' in url.path:
+                return route.fulfill(status=500,headers=headers)
+            size=parse_qs(url.query).get('size',['256,256'])[0]
+            width,height=map(int,size.split(','))
+            route.fulfill(headers=headers,content_type='image/svg+xml',
+                body=f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"/>')
         else:
             route.fulfill(headers=headers,json={'fields':[],'features':[],'type':'FeatureCollection'})
     page.route(gis,mock_gis)
