@@ -1,15 +1,15 @@
 {
   "schema": 2,
-  "status": "occupied",
-  "owner": "laume-map-145-fixture-20261213",
-  "mode": "manual",
-  "started_at": "2026-12-13T14:08:49.827Z",
-  "phase": "map-145-browser-fixture-staging",
+  "status": "free",
+  "owner": null,
+  "mode": null,
+  "started_at": null,
+  "phase": "map-145-browser-fixture-staging-released",
   "target": "PR #145",
   "checkpoint": {
     "main": "26e472d89c49b04f7f3ff31cc278dbedbbab13e7",
     "base": "466a7f15dc100a8f9a36321ec5acaea2cd946576",
-    "head": "425f383d6e59bd7ab6d43bf6f2f87479fa70620b",
+    "head": "0ccca787b050e283a771e44abd51abdff5ef4d51",
     "branch": "fix/full-name-profile-v421",
     "pr": 138,
     "release": "4.2.1",
@@ -21,14 +21,14 @@
     "automatic_continuation": false,
     "preparation_only": false,
     "production_mutations": false,
-    "intended_side_effects": "Update existing PR #145 only with corrected map browser test fixture; no production changes",
+    "intended_side_effects": null,
     "tests": {
       "four_required": "success"
     },
     "files": 17,
     "verified": true,
     "error": null,
-    "next": "Completed; no active continuation",
+    "next": "Wait for exact head required tests; no production mutation",
     "previous_release": {
       "main": "0812b34b68075cbc5d738a0acc030575845b7e65",
       "base": "fa4e403961fdd3e7717f74358f4837b4dd240178",
@@ -805,7 +805,6 @@
       "updated_at": "2026-12-07T22:49:54.444Z"
     },
     "staging_only": true,
-    "target_head": "0ccca787b050e283a771e44abd51abdff5ef4d51",
-    "previous_checkpoint_phase": "v433-live-complete-released"
+    "previous_candidate": "0ccca787b050e283a771e44abd51abdff5ef4d51"
   }
 }
