@@ -12,7 +12,7 @@ const deferred=()=>{let resolve,reject;const promise=new Promise((yes,no)=>{reso
 function harness(feedbackPendingCount){
   const requests=[];
   const buttons=Object.fromEntries(['tasks','time','incidents','map','realCases','documents','team','feedback'].map(key=>{
-    const badge=key==='map'?null:{textContent:'',hidden:true};
+    const badge=['map','feedback'].includes(key)?null:{textContent:'',hidden:true};
     const description=key==='map'?null:{textContent:''};
     return [key,{dataset:{nav:key},badge,description,title:'',querySelector:selector=>
       selector==='[data-nav-count]'?badge:selector==='[data-nav-description]'?description:null}];
@@ -96,7 +96,7 @@ test('errors and malformed payloads stay distinct from a confirmed zero',async()
 });
 
 test('badge markup keeps stable navigation names and associates screen-reader descriptions',()=>{
-  for(const key of ['tasks','time','incidents','realCases','documents','team','feedback']){
+  for(const key of ['tasks','time','incidents','realCases','documents','team']){
     const button=html.match(new RegExp('<button[^>]*data-nav="'+key+'"[^>]*>[\\s\\S]*?</button>'))?.[0];
     assert.ok(button,key+' navigation exists');
     assert.match(button,/aria-label="[^"]+"/);
@@ -106,19 +106,14 @@ test('badge markup keeps stable navigation names and associates screen-reader de
   }
 });
 
-test('feedback badge ignores the old total, hides for volunteers, and isolates count errors',async()=>{
-  let result=2;
-  const h=harness(()=>result);
-  for(const [index,value,visible,state] of [
-    [0,2,true,'ready'],[1,0,false,'ready'],[2,0,false,'ready'],[3,null,false,'unavailable'],
-  ]){
-    result=value;
-    const pending=h.ui.refresh();h.reply(index,counts({tasks:1,feedback:99}));await pending;
-    h.ui.refreshFeedback();
-    assert.equal(h.buttons.feedback.badge.hidden,!visible);
-    assert.equal(h.buttons.feedback.description.textContent,visible?'Laukia veiksmų: 2.':state==='unavailable'?'Skaitiklio nepavyko atnaujinti.':'');
-    assert.equal(h.buttons.feedback.dataset.countState,state);
-    assert.equal(h.buttons.tasks.badge.textContent,'1');
-  }
-  result=42;h.state.approved=false;h.ui.refreshFeedback();assert.equal(h.buttons.feedback.badge.hidden,true);
+test('feedback remains navigable but never has a badge, even for large queues',async()=>{
+  const button=html.match(/<button[^>]*data-nav="feedback"[^>]*>[\s\S]*?<\/button>/)?.[0];
+  assert.ok(button);
+  assert.match(button,/aria-label="Pastabos"/);
+  assert.doesNotMatch(button,/data-nav-count|aria-describedby/);
+  const h=harness(()=>118);
+  const pending=h.ui.refresh();h.reply(0,counts({tasks:101,feedback:118}));await pending;
+  h.ui.refreshFeedback();
+  assert.equal(h.buttons.feedback.badge,null);
+  assert.equal(h.buttons.tasks.badge.textContent,'99+');
 });
