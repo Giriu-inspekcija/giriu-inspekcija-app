@@ -67,7 +67,7 @@ test('coordinator creates feedback-based tasks with one inline form, not sequent
   assert.doesNotMatch(app,/Koks užduoties pavadinimas\?/);
 });
 
-test('new feedback is filtered before paging and shares its exact count with the menu',async()=>{
+test('new feedback is filtered before paging and shows its exact count inside the feedback panel',async()=>{
   const existing=Array.from({length:60},(_,i)=>({id:i,resolved_at:i%2?i+1:null,task_id:i%2?null:'task',last_report_at:100+i}));
   existing.push({id:'older',resolved_at:null,task_id:null,last_report_at:1});
   const context={FEEDBACK_PAGE_SIZE:60,feedbackAttachmentAvailable:false};
