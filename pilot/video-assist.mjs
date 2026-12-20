@@ -78,6 +78,11 @@ export function applyCut(rows,length,result,speech=[]) {
         dropped.push(last);
         sum-=(Number.isFinite(last.to)?last.to:last.duration)-last.from;
       }
+      // One clip longer than 3 min: stop after the last sentence that fits.
+      if(sum>180+1e-6){
+        const only=ordered[0],ends=heard[0].map(([,b])=>b).filter(b=>b>only.from+.5 && b<=only.from+180);
+        if(ends.length)ordered[0]={...only,to:Math.max(...ends)};
+      }
     }
   }
   const plan=draft(ordered,length,title);

@@ -106,3 +106,15 @@ test('more speech than 3 min: last shots are left out whole, sentences never cut
   assert.equal(cut.ordered.filter(r=>r.skip).length,cut.dropped);
   assert.ok(cut.captions.every(c=>c[2]==='Vienas vientisas sakinys apie mišką.' || c[2].length<=42));
 });
+
+test('one clip longer than 3 min ends after the last sentence that fits',()=>{
+  const rows=[{file:{name:'Ilgas.mov'},duration:240,from:0}];
+  const speech=[Array.from({length:24},(_,i)=>[i*10+.2,i*10+9.7,'Sakinys '+i+'.'])];
+  const result={title:'',transcript:'',shots:[{clip:1,start:0,end:240,caption:''}],cutaways:[],highlights:[],posts:{facebook:'',instagram:'',tiktok:'',story:''}};
+  const minute=applyCut(rows,60,result,speech);
+  assert.equal(minute.ordered[0].to,59.7,'a 1 min film stops after the last sentence that fits');
+  const cut=applyCut(rows,180,result,speech);
+  assert.equal(cut.length,180);
+  assert.equal(cut.ordered[0].to,179.7);
+  assert.equal(cut.captions.at(-1)[2],'Sakinys 17.');
+});

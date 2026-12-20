@@ -173,6 +173,7 @@ function acceptFiles(next){
     pending=null;
   }
   showCuts();showBroll();status();
+  lastAnchors=anchors();
 }
 $('cancelProject').onclick=()=>{
   if(info && !confirm(tr('Išvalyti atvertą projektą?','Clear the open project?'))) return;
@@ -434,12 +435,14 @@ $('addBroll').onclick=()=>{
   cutaways.push({row,at:Math.round(end*10)/10,from:0,length:Math.min(3,row.duration)});
   $('brollBox').open=true;showBroll();edited();
 };
+let lastAnchors=null;
 function edited(){
   hideProposal();
   $('archiveMsg').textContent=$('saveMsg').textContent='';
   if(exportFile) resetResult();
   if(info) status();
   update();
+  lastAnchors=info?anchors():null;
 }
 function showCuts(){
   $('list').replaceChildren();
@@ -627,7 +630,9 @@ $('record').onclick=async()=>{
 };
 $('discard').onclick=()=>{discard();edited();};
 $('files').onchange=scanFiles;
-for(const el of document.querySelectorAll('#topic,#date,#length,#title,#aspect,[name=mode]')) el.oninput=edited;
+for(const el of document.querySelectorAll('#topic,#date,#title,#aspect,[name=mode]')) el.oninput=edited;
+// A new length shares time differently: keep subtitles and pictures with their words.
+$('length').onchange=()=>{if(lastAnchors)reanchor(lastAnchors);edited();};
 $('stop').onclick=()=>job?.abort();
 
 let proposal=null,beforeCut=null,listener=null;
