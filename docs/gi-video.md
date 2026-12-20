@@ -29,3 +29,12 @@ ir nieko neskelbia. Užvėrus puslapį reikia iš naujo pasirinkti failus ir įk
 - Patikra telefone prieš diegimą. Supriešinta tvarka pasirinkite du 3 s skirtingų spalvų, skirtingo tono failus Test1.mov ir Test2.mov.
   Tikimasi 75 kadrų, pirmos spalvos ir tono iki 1 s, antros spalvos ir tono iki 2,5 s. Pakartokite pasirinkę kopiją ar netinkamą failą, pabandykite sustabdyti eksportą, patikrinkite išsaugojimą. Nėra įkėlimo užklausų.
 - Įtraukta nepakeista [Mediabunny 1.66.8](https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz) naršyklės versija iš npm, MPL 2.0. Licencija ir nuoroda į šaltinį prieinamos pačiame įrankyje.
+
+## Montažo nuoroda
+
+Prie puslapio adreso be plėtinio pridėkite `#p=` ir UTF-8 v1 plano JSON užkoduotą base64url be užpildo.
+Pavyzdys Node.js aplinkoje – `'#p='+Buffer.from(JSON.stringify(plan)).toString('base64url')`.
+Trumpo bandymo adresas – `/pilot/video#test` su failu GI-test.mp4 (6 s).
+Atvėrus nuorodą lieka parinkti originalus ir patvirtinti eksportą. Jei plano nėra, galima jį įvesti ranka.
+Fragmentas nėra siunčiamas puslapio serveriui, tačiau turintys nuorodą gali perskaityti failų vardus ir subtitrus.
+Nenaudokite jautrių duomenų. Ilgas nuorodas kai kurios programėlės gali trumpinti.

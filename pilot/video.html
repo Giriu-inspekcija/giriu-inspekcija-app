@@ -30,10 +30,11 @@ progress{width:100%;accent-color:#287659}#brief,#status{overflow-wrap:anywhere;f
 <h1 id="heading">Montažas iš originalų</h1>
 <p id="intro">Klipai lieka šiame įrenginyje. Eksportuojant laikykite šį langą atvertą.</p>
 <section>
-<label for="plan" id="planLabel">1. Įklijuokite montažo planą</label>
-<textarea spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" id="plan" maxlength="64000" placeholder="JSON"></textarea>
+<b id="ready">Atverkite gautą montažo nuorodą</b>
+<details id="manual"><summary id="planLabel">Įvesti planą ranka</summary>
+<textarea spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" id="plan" aria-labelledby="planLabel" maxlength="64000" placeholder="JSON"></textarea></details>
 <p id="brief"></p>
-<label for="files" id="fileLabel">2. Pasirinkite originalus</label>
+<label for="files" id="fileLabel">Pasirinkite originalus</label>
 <input id="files" type="file" accept="video/mp4,video/quicktime,.mov,.mp4,.m4v" multiple>
 <small id="hint">MOV arba MP4 · SDR · bent 1080p. Įrašai bus apkirpti centre iki 9∶16. Peržiūrai skirtos kopijos netinka.</small>
 <button id="go" disabled>Kurti MP4</button>

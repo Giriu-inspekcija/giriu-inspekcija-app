@@ -1,4 +1,4 @@
-import {readPlan, bindOriginals, fps} from './video-plan.mjs';
+import {planFromLink, readPlan, bindOriginals, fps} from './video-plan.mjs';
 const $ = id => document.getElementById(id);
 let en = false;
 try { en = localStorage.getItem('gi-language-v1') === 'en'; } catch {}
@@ -6,7 +6,7 @@ const tr = (lt,english) => en ? english : lt;
 if (en) {
   document.documentElement.lang='en';
   const labels = {back:'← GI team',heading:'Edit from originals',intro:'Clips stay on this device. Keep this window open during export.',
-    planLabel:'1. Paste the edit plan',fileLabel:'2. Select the originals',go:'Create MP4',stop:'Stop',
+    ready:'Open your edit link',planLabel:'Enter a plan manually',fileLabel:'Select the originals',go:'Create MP4',stop:'Stop',
     hint:'MOV or MP4 · SDR · at least 1080p. Frames will be centre-cropped to 9∶16. Do not select preview copies.',
     watch:'Check framing and sound',share:'Share',save:'Save MP4',
     limit:'Beta · 1080 × 1920 · 30 fps · up to 60 s. Closing this window discards the project.'};
@@ -49,14 +49,33 @@ function prepare() {
   if (!$('plan').value.trim()) return;
   try {
     const plan=readPlan($('plan').value);
-    const names=[...new Set(plan.clips.map(c=>c.name))];
-    $('brief').textContent=(plan.frames/fps).toFixed(1)+' s · '+names.join(', ');
+    const display = [...new Set(JSON.parse($('plan').value).clips.map(c=>c.file.replace(/^gi-proxy-/i,'').replace(/\.(mov|mp4|m4v)$/i,'')))];
+    $('brief').textContent=[plan.title,(plan.frames/fps).toFixed(1)+' s',display.join(', ')].filter(Boolean).join(' · ');
     if (!$('files').files.length) return;
     const clips=bindOriginals(plan,$('files').files);
     $('go').disabled=false;
     return {plan,clips};
   } catch (e) { status(errors[e.message] || errors.plan,true); }
 }
+function loadLink() {
+  $('files').value=$('plan').value='';
+  $('manual').hidden=false;
+  $('manual').open=false;
+  prepare();
+  try {
+    $('plan').value=planFromLink(location.hash);
+    $('manual').hidden=!!$('plan').value;
+    $('ready').textContent=$('plan').value ? tr('Montažas paruoštas','Edit loaded') :
+      tr('Atverkite gautą montažo nuorodą','Open your edit link');
+    prepare();
+  } catch {
+    $('ready').textContent=tr('Nepavyko atverti plano','Cannot open plan');
+    status(tr('Patikrinkite, ar nuoroda visa.','Check that the link is complete.'),true);
+  }
+}
+window.addEventListener('hashchange',()=>job ? location.reload() : loadLink());
+window.addEventListener('pageshow',e=>{ if(e.persisted) loadLink(); });
+loadLink();
 $('plan').oninput=prepare;
 $('files').onchange=prepare;
 $('stop').onclick=()=>job?.abort();

@@ -62,3 +62,15 @@ export function validateSource(clip, {width, height, duration, hdr}) {
   check(Math.min(width,height) >= 1080 && Math.max(width,height) >= 1920,'small');
   check(Math.abs(clip.duration-duration) <= 0.15 && clip.to <= duration+0.035,'duration');
 }
+
+// Share only the edit decisions. The fragment never needs a server request.
+export function planFromLink(hash) {
+  if (!hash) return '';
+  if (hash === '#test') return JSON.stringify({version:1,format:'reel',
+    clips:[{file:'GI-test.mp4',in:1,out:5,duration:6}],captions:[[0,4,'Veikia!']]});
+  check(hash.length <= 64003 && /^#p=[A-Za-z0-9_-]+$/.test(hash));
+  const binary = atob(hash.slice(3).replace(/-/g,'+').replace(/_/g,'/'));
+  const raw = new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,c=>c.charCodeAt(0)));
+  readPlan(raw);
+  return raw;
+}

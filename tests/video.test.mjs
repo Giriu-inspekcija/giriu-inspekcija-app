@@ -49,3 +49,13 @@ test('local renderer uses pinned bundle, no remote scripts, uploads or persisted
     assert.ok(read('sw.js').includes(file));
   }
 });
+
+test('link loads the test edit or a validated UTF-8 plan, never arbitrary URLs',async()=>{
+  const {planFromLink}=await import('../pilot/video-plan.mjs');
+  const encode=p=>'#p='+Buffer.from(JSON.stringify(p)).toString('base64url');
+  assert.equal(readPlan(planFromLink('#test')).frames,120);
+  assert.deepEqual(readPlan(planFromLink(encode(base))),plan());
+  assert.equal(planFromLink(''),'');
+  for(const hash of ['#p=bad!','#p=AAA','#https://example.org',encode({version:2}),'#p='+'a'.repeat(65000)])
+    assert.throws(()=>planFromLink(hash));
+});
