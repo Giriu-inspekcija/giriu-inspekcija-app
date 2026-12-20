@@ -13,3 +13,7 @@
 
 /pilot/index.html
   Cache-Control: no-cache, must-revalidate
+
+/pilot/video
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN

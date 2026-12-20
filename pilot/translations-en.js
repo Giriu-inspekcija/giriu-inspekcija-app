@@ -1519,6 +1519,7 @@ window.giEnglishTranslations=Object.freeze({
   "VMT tipas: pranešimas": "Notice",
   "VMT tipas: sklypas": "Parcel",
   "Vaidmuo pakeistas į „": "Role changed to “",
+  "Vaizdo įrašai · beta": "Videos · beta",
   "Vakarų taiga": "Western taiga",
   "Valandos": "Hours",
   "Valandų tvirtinimo teisė suteikta.": "Permission to approve hours granted.",
