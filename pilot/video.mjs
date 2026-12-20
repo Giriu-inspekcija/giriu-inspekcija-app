@@ -1,4 +1,4 @@
-import {readRecipe,restoreRows,makeRecipe,networks} from './video-recipes.mjs';
+import {readRecipe,restoreRows,makeRecipe,networks,handoff} from './video-recipes.mjs';
 import {planFromLink,readPlan,bindOriginals,fps,check} from './video-plan.mjs';
 import {localDay,batchInfo,draft,proxyPlan,estimate} from './video-project.mjs';
 const $=id=>document.getElementById(id);
@@ -9,7 +9,11 @@ if(en){
   document.documentElement.lang='en';
   document.title='Videos · GI';
   $('topic').placeholder='E.g. stream inspection. Keep natural sound.';
+  $('spoken').value='en';
   const labels={
+    sendSet:'Share approved files',speechTitle:'Subtitles from speech',speechInfo:'Test media only. Only audio from this preview is sent to OpenAI. Your soundtrack stays unchanged. Timing is approximate.',
+    spokenLabel:'Spoken language',speechStart:'Send preview audio and transcribe',speechWarn:'Applying replaces existing subtitles. Check the text and times before approving.',
+    speechCancel:'Discard',speechUse:'Apply and edit',
     aiHeading:'AI edit',aiNotice:'Sending shares your brief, clip times and 1–3 small frames per clip with OpenAI. Clip audio and filenames stay here. Use test media only.',
     includeVoiceLabel:'Also send the voice note',suggest:'Send frames and suggest an edit',useCut:'Apply and preview',ignoreCut:'Discard',
     undoCut:'Restore previous edit',askRevision:'Send correction and small frames to AI',tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
@@ -32,6 +36,7 @@ if(en){
   for(const [id,value] of Object.entries(labels)) $(id).textContent=value;
 }
 const errors = {
+  silent:tr('Kalbos nerasta. Patikrinkite garsą arba įveskite subtitrus patys.','No speech found. Check the sound or add subtitles manually.'),
   unavailable:tr('DI šiame serveryje dar nepasiekiamas. Galite montuoti rankiniu būdu.','AI unavailable on this server. You can edit manually.'),
   noteSize:tr('Sutrumpinkite balso pastabą arba išjunkite jos siuntimą.','Try a shorter voice note or turn voice off.'),
   answer:tr('Pasiūlymo pritaikyti nepavyko. Jūsų montažas išliko.','Could not apply the suggestion. Your edit is unchanged.'),
@@ -66,7 +71,7 @@ for(const [network,limit] of Object.entries(networks)){
   label.append(input);
   $('postBoxes').append(label);
   postFields[network]=input;
-  input.oninput=()=>{hideProposal();$('archiveMsg').textContent=$('saveMsg').textContent='';};
+  input.oninput=()=>{revokeApproval();hideProposal();$('archiveMsg').textContent=$('saveMsg').textContent='';};
 }
 function subtitles(){
   return Array.from($('captions').children,line=>Array.from(line.querySelectorAll('input'),(el,i)=>i===2?el.value:el.valueAsNumber));
@@ -240,7 +245,24 @@ function status(message='',error=false){
   $('status').textContent=message;
   $('status').dataset.error=error?'yes':'no';
 }
+let speechLines=null;
+function resetSpeech(){
+  speechLines=null;
+  $('speechOffer').hidden=true;
+  $('speechStatus').textContent=$('speechDraft').textContent='';
+}
+let approvalNumber=0;
+function revokeApproval(){
+  approvalNumber++;
+  $('approved').hidden=$('handoff').hidden=true;
+  $('approve').disabled=false;
+  $('setHint').textContent='';
+}
 function resetResult(){
+  revokeApproval();
+  resetSpeech();
+  $('speechBox').open=false;
+  $('speechBox').hidden=true;
   $('saveMsg').textContent='';
   $('result').hidden=true;
   $('review').hidden=$('approved').hidden=true;
@@ -502,6 +524,7 @@ async function suggest(review){
   const length=Number($('length').value);
   const note=!review && $('includeVoice').checked?voice:null;
   hideProposal();busy(true);
+  resetSpeech();$('speechBox').open=false;
   $('preview').pause();
   $('assistant').scrollIntoView({block:'center'});
   $('aiMessage').textContent=tr('Tikrinamas ryšys su DI…','Checking AI connection…');
@@ -541,17 +564,25 @@ $('suggest').onclick=()=>suggest(false);
 $('askRevision').onclick=()=>suggest(true);
 $('ignoreCut').onclick=hideProposal;
 $('includeVoice').onchange=hideProposal;
-$('useCut').onclick=()=>{
-  if(!proposal||job||!info||recording)return;
+function rememberCut(){
   beforeCut={ordered:rows.map(r=>({...r})),title:$('title').value,length:Number($('length').value),
     captions:subtitles(),posts:Object.fromEntries(Object.entries(postFields).map(([k,v])=>[k,v.value]))};
+}
+$('useCut').onclick=()=>{
+  if(!proposal||job||!info||recording)return;
+  rememberCut();
   applyFields(proposal);
   $('undoCut').hidden=false;
   $('go').click();
 };
 $('undoCut').onclick=()=>{
   if(!beforeCut || job || recording)return;
-  applyFields(beforeCut);beforeCut=null;$('undoCut').hidden=true;
+  if(beforeCut.captionsOnly){
+    $('captions').replaceChildren();
+    for(const line of beforeCut.captions)addLine(...line);
+    edited();
+  }else applyFields(beforeCut);
+  beforeCut=null;$('undoCut').hidden=true;
 };
 
 async function makePackage(render,signal,base){
@@ -587,7 +618,8 @@ $('go').onclick=async()=>{
   const proxy=mode()==='proxy';
   try {
     const {render}=await import('./video-render.mjs');
-    const base=['GI',$('date').value,info.id].filter(Boolean).join('-');
+    const date=$('date').value;
+    const base=['GI',/^\d{4}-\d{2}-\d{2}$/.test(date)?date:'',info.id].filter(Boolean).join('-');
     if(proxy) exportFile=await makePackage(render,signal,base);
     else {
       const {plan,clips}=selection();
@@ -602,6 +634,7 @@ $('go').onclick=async()=>{
     $('save').href=resultUrl;
     $('save').download=exportFile.name;
     $('save').textContent=tr('Išsaugoti ','Save ')+(proxy?'ZIP':'MP4');
+    $('speechBox').hidden=proxy||!!linked||!desk;
     $('preview').hidden=$('decision').hidden=proxy;
     if(!proxy) $('preview').src=resultUrl;
     $('watch').textContent=proxy?tr('Kopijos ir pastabos paruoštos','Copies and notes ready'):tr('Patikrinkite kadravimą ir garsą','Check framing and sound');
@@ -617,24 +650,103 @@ $('go').onclick=async()=>{
     job=null; busy(false);update();
   }
 };
+$('speechCancel').onclick=$('spoken').onchange=resetSpeech;
+$('speechStart').onclick=async()=>{
+  if(!desk || job || linked || recording || mode()==='proxy'|| !exportFile)return;
+  const controller=job=new AbortController(),signal=controller.signal;
+  const file=exportFile;
+  resetSpeech();busy(true);$('preview').pause();
+  $('spoken').disabled=true;
+  const buttons=Array.from($('result').querySelectorAll('button:not(:disabled)'));
+  for(const button of buttons)button.disabled=true;
+  const msg=$('speechStatus');
+  try{
+    msg.textContent=tr('Tikrinamas ryšys su DI…','Checking AI connection…');
+    const ready=await desk.suggest({check:true},signal);
+    signal.throwIfAborted();check(ready?.ready===true,'unavailable');
+    const seconds=selection().plan.frames/fps;
+    const {speechSample,timedLines}=await import('./video-speech.mjs');
+    msg.textContent=tr('Ruošiamas peržiūros garsas…','Preparing preview audio…');
+    const {pcm16,timing}=await speechSample(file,seconds,signal);
+    signal.throwIfAborted();check(file===exportFile,'session');
+    msg.textContent=tr('Atpažįstama kalba · ','Transcribing · ')+(pcm16.length/1e6).toFixed(2)+' MB';
+    const answer=await desk.suggest({operation:'speech',language:$('spoken').value,pcm16},signal);
+    signal.throwIfAborted();check(file===exportFile,'session');
+    const lines=timedLines(answer?.result?.text,timing,seconds);
+    draft(rows,Number($('length').value),$('title').value,lines);
+    speechLines=lines;
+    $('speechDraft').textContent=lines.map(([a,b,text])=>a.toFixed(1)+'–'+b.toFixed(1)+' s · '+text).join('\n');
+    msg.textContent=tr('Patikrinkite nuorašą ir apytikslius laikus.','Check transcript and approximate times.');
+    $('speechOffer').hidden=false;
+  }catch(e){
+    msg.textContent=signal.aborted?tr('Sustabdyta.','Stopped.'):errors[e.message]||tr('Kalbos atpažinti nepavyko.','Could not transcribe.');
+  }finally{
+    for(const button of buttons)button.disabled=false;
+    $('spoken').disabled=false;
+    job=null;busy(false);update();
+  }
+};
+$('speechUse').onclick=()=>{
+  if(job || !speechLines || !exportFile || linked || recording)return;
+  const lines=speechLines;
+  rememberCut();beforeCut.captionsOnly=true;
+  $('captions').replaceChildren();
+  for(const line of lines)addLine(...line);
+  $('subtitles').open=true;edited();
+  $('undoCut').hidden=false;
+  $('subtitles').scrollIntoView({block:'start'});
+};
 $('share').onclick=async()=>{
   try { await navigator.share({files:[exportFile]}); }
   catch(e) {if(e.name!=='AbortError') status(tr('Išsaugokite failą.','Save the file.'),true);}
 };
+function approvedFiles(){
+  return handoff(exportFile,Object.fromEntries(Object.entries(postFields).map(([k,el])=>[k,el.value])),selection().plan.captions);
+}
+function downloadKit(files){
+  // Make a ZIP only when multi-file sharing isn't supported, never on approval.
+  const movie=exportFile,version=approvalNumber;
+  if(movie.size>100000000)return;
+  const inputs=files.map(async f=>[f.name,new Uint8Array(await f.arrayBuffer())]);
+  return Promise.all(inputs).then(entries=>{
+    if(movie!==exportFile || version!==approvalNumber || $('approved').hidden)return;
+    const blob=new Blob([window.fflate.zipSync(Object.fromEntries(entries),{level:0})],{type:'application/zip'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=movie.name.replace(/mp4$/,'zip');
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  });
+}
+$('sendSet').onclick=async()=>{
+  if(job || !exportFile || linked || $('approved').hidden || $('handoff').hidden)return;
+  const files=approvedFiles();
+  try{
+    if(navigator.canShare?.({files}))await navigator.share({files});
+    else await downloadKit(files);
+  }catch(e){
+    if(e.name!=='AbortError')$('setHint').textContent=tr('Perduoti nepavyko. Išsaugokite MP4 atskirai.','Could not share. Save the MP4 separately.');
+  }
+};
 $('approve').onclick=()=>{
   if(!exportFile||mode()==='proxy') return;
+  resetSpeech();$('speechBox').open=false;
   $('approved').textContent=tr('Patvirtinta šiame įrenginyje · v','Approved on this device · v')+revision+tr(' · nepaskelbta',' · not published');
   $('approved').hidden=false;
   $('approve').disabled=true;
   $('review').hidden=true;
+  if(!linked){
+    const files=approvedFiles(),share=navigator.canShare?.({files});
+    $('handoff').hidden=files.length<2 || (!share && exportFile.size>100000000);
+    $('sendSet').textContent=share?tr('Dalytis patvirtintu rinkiniu','Share approved files'):tr('Atsisiųsti patvirtintą rinkinį · ZIP','Download approved ZIP');
+    $('setHint').textContent=files.map(f=>f===exportFile?'MP4':f.name.endsWith('.srt')?'SRT':f.name.slice(exportFile.name.length-3,-4)).join(' · ');
+  }
 };
 $('revise').onclick=()=>{
+  resetSpeech();$('speechBox').open=false;
   $('preview').pause();
   noteTime=Math.floor($('preview').currentTime*10)/10;
   noteAt=noteTime.toFixed(1)+' s';
   $('useCaption').hidden=!!linked;
-  $('approved').hidden=true;
-  $('approve').disabled=false;
+  revokeApproval();
   $('review').hidden=false;
   $('copied').textContent='';
   $('reviewLabel').textContent=tr('Ką pakeisti? ','What should change? ')+noteAt;

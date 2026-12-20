@@ -27,12 +27,20 @@ Mygtukas „Siųsti kadrus ir pasiūlyti montažą“ perduoda aprašymą, kalb�
 
 DI siūlo visų klipų seką, pradžios taškus, antraštę, trumpus užrašus ir kanalų tekstus. Juos patikrinkite. Ekrano užrašai nėra kalbos nuorašas. Pasiūlymą galima atmesti arba pritaikyti ir vėl atkurti ankstesnį montažą. Vaizdo įrašas kuriamas iš originalų telefone. Joks DI atsakymas nesuteikia leidimo skelbti.
 
+## Subtitrai iš kalbos ir patvirtintas rinkinys
+
+Po pirmojo eksporto prisijungęs darbuotojas gali rinktis „Subtitrai iš kalbos“. Šis veiksmas neprivalomas. Pavyzdžiui, dainai ar miško garsams jo nereikia. Pasirinkite įrašo kalbą (LT arba EN) ir tik tada spauskite garso siuntimo mygtuką. Patikrinus prieigą ir parengtį perduodama iki 60 s peržiūros garso (16 kHz, mono). Originalai, vaizdas, užduotis ir failų vardai šiuo veiksmu nesiunčiami. Eksporto garsas lieka nepakeistas.
+
+Nuorašą patikrinkite. Eilučių laikas apskaičiuojamas telefone pagal garso aktyvumą ir pauzes. Triukšmas, muzika ir neaiški kalba gali lemti klaidas. „Taikyti ir taisyti“ pakeičia esamus subtitrus, juos galima redaguoti arba atkurti ankstesnį variantą. Iš naujo sukurkite peržiūrą prieš patvirtindami.
+
+Po patvirtinimo galima vienu veiksmu perduoti galutinį MP4, užpildytus kanalų tekstus ir SRT failą, jei yra subtitrų. Subtitrai jau matomi vaizde. Į rinkinį neįtraukiami originalai, failų vardų sąrašas, balso pastaba ar projekto aprašymas. Naudojamas įrenginio dalijimosi meniu arba, jei jis nepalaiko rinkinio, ZIP (MP4 iki 100 MB). Pakeitus tekstus patvirtinti reikės iš naujo. Dalijantis patikrinkite paskirtį. Automatinio skelbimo nėra.
+
 ## Toliau planuojama
 
-- Po aiškaus pasirinkimo perduoti atrankai mažas kopijas ir balso užduotį. Grąžinti redaguojamus pjūvius bei subtitrus, nurodyti klaidas. Garsą tvarkyti pasirinktinai.
+- Patikrinti įrašus tikrame telefone, lietuvišką kalbą skirtingoje aplinkoje ir subtitrų laikus.
 - „Drive“ aplankai pagal datą ir projektą, tęsiami įkėlimai, atskiros originalų, atrankos ir galutinių versijų vietos.
 - Peržiūra ir tik konkrečiai versijai bei tekstams skirtas patvirtinimas. „Metricool“ atskiri FB, IG, TikTok įrašai ir FB bei IG istorijos, kiti kanalai pasirenkami atskirai. Registruoti kiekvieno kanalo rezultatą, nekartoti pavykusių publikacijų. Jei nuorodą reikia pridėti pačioje platformoje, parodyti tai prieš patvirtinimą.
-- Kol kas nėra originalų garso transkribavimo, „Drive“ įkėlimo ar „Metricool“ publikavimo. Vietinis patvirtinimas nesuteikia leidimo skelbti.
+- Kol kas nėra automatinio „Drive“ įkėlimo ar „Metricool“ publikavimo. Vietinis patvirtinimas nesuteikia leidimo skelbti.
 
 ## Vietinis darbas be parengto plano
 

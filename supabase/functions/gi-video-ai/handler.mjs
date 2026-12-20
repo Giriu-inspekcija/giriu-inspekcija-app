@@ -1,4 +1,4 @@
-import {createEditor} from './edit.mjs';
+import {createEditor,transcribePreview} from './edit.mjs';
 const allowedOrigin='https://komanda.giriuinspekcija.lt';
 const maxBody=6_000_000;
 const headers={
@@ -49,7 +49,8 @@ export function handler({env,transport=fetch}){
     if(!key)return response({error:'unavailable'},503);
     try{
       const edit=createEditor({key,transport});
-      const result=await edit(input,AbortSignal.any([request.signal,AbortSignal.timeout(80000)]));
+      const signal=AbortSignal.any([request.signal,AbortSignal.timeout(80000)]);
+      const result=input?.operation==="speech"?await transcribePreview(input,key,transport,signal):await edit(input,signal);
       return response({result});
     }catch(e){
       if(e.message==='invalid')return response({error:'invalid'},400);

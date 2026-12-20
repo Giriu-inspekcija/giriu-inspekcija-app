@@ -100,3 +100,29 @@ export function createEditor({key,transport=fetch}){
     return {...normalize(JSON.parse(part.text),data),transcript};
   };
 }
+
+// Accept only bounded mono PCM from the approved client operation.
+// Build the WAV envelope here so a request cannot select a file type, URL or model.
+export async function transcribePreview(input,key,transport,signal){
+  requireValid(keys(input,['operation','language','pcm16']) && input.operation==='speech'
+    && ['lt','en'].includes(input.language) && isText(input.pcm16,2560000)
+    && input.pcm16.length%4===0 && /^[A-Za-z0-9+/]+={0,2}$/.test(input.pcm16));
+  const raw=atob(input.pcm16);
+  requireValid(raw.length>=6400 && raw.length%2===0 && raw.length<=1920000);
+  const bytes=new Uint8Array(44+raw.length),view=new DataView(bytes.buffer);
+  const put=(offset,s)=>bytes.set(new TextEncoder().encode(s),offset);
+  put(0,'RIFF');put(8,'WAVEfmt ');put(36,'data');
+  for(const [offset,n] of [[4,36+raw.length],[16,16],[24,16000],[28,32000],[40,raw.length]])view.setUint32(offset,n,true);
+  for(const [offset,n] of [[20,1],[22,1],[32,2],[34,16]])view.setUint16(offset,n,true);
+  for(let i=0;i<raw.length;i++)bytes[44+i]=raw.charCodeAt(i);
+  const form=new FormData();
+  form.set('model','gpt-transcribe');
+  form.append('languages[]',input.language);
+  form.set('file',new Blob([bytes],{type:'audio/wav'}),'preview.wav');
+  const response=await transport('https://api.openai.com/v1/audio/transcriptions',{
+    method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key},body:form,signal});
+  requireValid(response.ok,'provider');
+  const result=await response.json();
+  requireValid(isText(result?.text,4500),'answer');
+  return {text:result.text.trim()};
+}
