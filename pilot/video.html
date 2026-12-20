@@ -43,7 +43,9 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 #listenProgress{margin-top:6px}#library>summary{padding:9px 0;color:var(--green)}
 #library[open],#archive{background:white;border-radius:16px;padding:8px 13px 15px}
 #library>*+*,#archive>*+*,#distribution>*+*,#subtitles>*+*,#versions>*+*{margin-top:10px}
-#captions>div{border:1px solid var(--line);border-radius:12px;padding:9px;margin:9px 0}
+#captions>div,#brollList>div{border:1px solid var(--line);border-radius:12px;padding:9px;margin:9px 0}
+#brollList label{font-size:.85rem}#brollList .pair{align-items:flex-end}#brollBox>*+*{margin-top:10px}
+.row input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}.row.off span{color:#8a9a92;text-decoration:line-through}
 #captions label,#versions button{font-size:.9rem;overflow-wrap:anywhere}
 #captions input{font-size:1rem}
 #captions .remove,#versions .remove{max-width:45px;padding:10px;align-self:flex-end}
@@ -94,7 +96,7 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 <label><span id="dateLabel">Filmavimo data</span><input id="date" type="date"></label>
 <small id="source"></small>
 </div>
-<details id="shots" hidden><summary id="shotsLabel">Klipų seka ir pradžia sekundėmis</summary><div id="list"></div></details>
+<details id="shots" hidden><summary id="shotsLabel">Klipų seka, pradžia ir pabaiga</summary><small id="shotsHint">Nuimkite varnelę, jei klipas reikalingas tik vaizdui ant kalbos arba visai nereikalingas.</small><div id="list"></div></details>
 <div id="cutOptions">
 <div id="assistant" hidden>
 <b id="aiHeading">DI montažas</b>
@@ -112,12 +114,19 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 </div>
 <button type="button" id="undoCut" class="secondary" hidden>Grąžinti ankstesnį montažą</button>
 </div>
-<label><span id="durationLabel">Trukmė</span><select id="length"><option value="15">15 s · Story</option><option value="30" selected>30 s · Reel</option><option value="60">60 s · Reel</option></select></label>
+<div class="pair">
+<label><span id="durationLabel">Trukmė iki</span><select id="length"><option value="15">15 s · Story</option><option value="30" selected>30 s</option><option value="60">1 min</option><option value="90">1,5 min</option><option value="180">3 min</option></select></label>
+<label><span id="aspectLabel">Formatas</span><select id="aspect"><option value="9:16" selected>9∶16 · Reels, TikTok, Shorts</option><option value="4:5">4∶5 · Instagram įrašas</option><option value="1:1">1∶1 · kvadratas</option><option value="16:9">16∶9 · YouTube, Facebook</option></select></label>
+</div>
 <label><span id="titleLabel">Antraštė ekrane (nebūtina)</span><input id="title" maxlength="60"></label>
 <details id="subtitles"><summary id="subtitleLabel">Subtitrai</summary>
-<small id="subHint">Laikas sekundėmis nuo filmo pradžios. Subtitrai įrašomi į vaizdą.</small>
+<small id="subHint">Laikas sekundėmis nuo filmo pradžios. Subtitrai įrašomi į vaizdą. *Žodžiai tarp žvaigždučių* paryškinami.</small>
 <div id="captions"></div>
 <button type="button" id="addCaption" class="secondary">＋ Pridėti subtitrą</button></details>
+<details id="brollBox"><summary id="brollLabel">Vaizdai ant kalbos</summary>
+<small id="brollHint">Kalba ir garsas tęsiasi, o tuo metu rodomas kito klipo vaizdas. Laikas filme sekundėmis.</small>
+<div id="brollList"></div>
+<button type="button" id="addBroll" class="secondary">＋ Rodyti vaizdą ant kalbos</button></details>
 <small id="method">Paprastas montažas nuo klipų pradžios. Laikas padalijamas po lygiai. Garsas išlieka natūralus.</small>
 </div>
 <b id="quality" style="display:block">Kokybė</b>

@@ -34,7 +34,7 @@ test('small, HDR and time mismatched clips cannot be silently exported',()=>{
 test('reject unsupported edits, invalid or excessive durations and overlapping subtitles',()=>{
   for (const bad of [{version:0},{support:{}},{clips:[]},{clips:[{...a,in:-1}]},
     {clips:[{...a,out:4}]},{clips:[{...a,audio:'mute'}]},{clips:[{...a,in:'0'}]},
-    {clips:[{...a,duration:120,out:70}]},{format:'story',clips:[{...a,duration:30,out:20}]},
+    {clips:[{...a,duration:240,out:190}]},{aspect:'3:2'},{format:'story',aspect:'1:1'},{format:'story',clips:[{...a,duration:30,out:20}]},
     {captions:[[0,1,'A'],[0.9,1.3,'B']]},{captions:[[0,4,'A']]}])
       assert.throws(()=>plan(bad));
 });

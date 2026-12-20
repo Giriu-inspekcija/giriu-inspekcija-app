@@ -11,6 +11,15 @@ Pagrindinė problema buvo 300–400 MB originalų kėlimas į „Drive“ prieš
 3. **Peržiūra.** Filmas kuriamas iš originalų telefone (1080p arba 720p). „Pataisyti“ leidžia nurodyti pakeitimą su laiku, DI gali pakartoti montažą su tuo pačiu nuorašu.
 4. **Dalytis.** Patvirtintas MP4 (dažniausiai 10–90 MB) su kanalų tekstais ir SRT siunčiamas per telefono „Dalytis“ meniu į „Drive“, „Metricool“ ar soc. tinklų programėles. Jos įkelia fone. Originalus į „Drive“ archyvui galima kelti vėliau per „Wi-Fi“, darbui jų nereikia.
 
+### Vaizdai ant kalbos, formatai ir trukmė
+
+- **Vaizdas ant kalbos.** Kalba ir garsas tęsiasi iš vieno klipo, o tuo metu rodomas kito klipo vaizdas (pvz., kalbant apie kirtimą rodoma kirtavietė). DI siūlo tokias vietas po 2–6 s, ne per pirmas 2 kalbėtojo sekundes. Rankiniu būdu: „Vaizdai ant kalbos“ → „Rodyti vaizdą ant kalbos“ (klipas, laikas filme, trukmė, vieta klipe). Vaizdo klipo garsas filme nenaudojamas, todėl jo garso formatas gali skirtis.
+- **Ne visi klipai privalo būti sekoje.** Klipų sąraše nuimkite varnelę, jei klipas reikalingas tik vaizdui arba visai nereikalingas. DI pats praleidžia silpnus, drebančius ar pasikartojančius kadrus.
+- **Trukmė iki 3 min** (15 s, 30 s, 1, 1,5, 3 min). Ilgesniems nei 1 min filmams naudojama mažesnė sparta: 3 min 1080p apie 180 MB.
+- **Formatai:** 9∶16 (Reels, TikTok, Shorts), 4∶5 (Instagram įrašas), 1∶1, 16∶9 (YouTube, Facebook). Kadras apkerpamas centre.
+- **Paryškinti žodžiai.** *Žodžiai tarp žvaigždučių* subtitruose rodomi geltonai. DI pažymi iki 6 svarbiausių frazių iš nuorašo. SRT faile žvaigždučių nėra.
+- Versijų lentelės apribojimą atnaujina migracija `20261220220000_gi_video_shapes_and_length.sql` (tik praplėtimas). Kol ji neįdiegta, versijas su 90 ar 180 s arba ne 9∶16 formatu išsaugoti GI paskyroje nepavyks, bet projekto failą atsisiųsti galima.
+
 Klipų sąraše galima ranka nustatyti pradžią ir pabaigą („iki galo“ – visas likęs klipas). Pabaiga išsaugoma projekto versijoje (`clips[].to`, nebūtina).
 Serverio funkcija `gi-video-ai` priima naują operaciją `listen` (iki 12 WAV atkarpų, iš viso ≤ 1,63 MB) ir nebūtiną `shots[].speech` montažo užklausoje. Ji grąžina `shots[].end`. Senesni klientai veikia kaip anksčiau.
 Kopijų ZIP, „Shortcut“ ir montažo nuorodos liko skiltyje „Daugiau galimybių“.
