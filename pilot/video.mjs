@@ -1,4 +1,4 @@
-import {readRecipe,restoreRows,makeRecipe,networks,handoff} from './video-recipes.mjs';
+import {readRecipe,restoreRows,makeRecipe,networks,handoff,cutawaysOf} from './video-recipes.mjs';
 import {planFromLink,readPlan,bindOriginals,fps,check} from './video-plan.mjs';
 import {localDay,batchInfo,draft,proxyPlan,estimate} from './video-project.mjs';
 const $=id=>document.getElementById(id);
@@ -14,25 +14,31 @@ if(en){
     sendSet:'Share approved files',speechTitle:'Subtitles from speech',speechInfo:'Test media only. Only audio from this preview is sent to OpenAI. Your soundtrack stays unchanged. Timing is approximate.',
     spokenLabel:'Spoken language',speechStart:'Send preview audio and transcribe',speechWarn:'Applying replaces existing subtitles. Check the text and times before approving.',
     speechCancel:'Discard',speechUse:'Apply and edit',
-    aiHeading:'AI edit',aiNotice:'Sending shares your brief, clip times and 1–3 small frames per clip with OpenAI. Clip audio and filenames stay here. Use test media only.',
-    includeVoiceLabel:'Also send the voice note',suggest:'Send frames and suggest an edit',useCut:'Apply and preview',ignoreCut:'Discard',
+    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only automatically selected likely speech fragments (16 kHz, may include background sound), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
+    listenLabel:'Listen to speech and create subtitles',listenHint:'For interviews and commentary. Turn off for music or forest sounds.',listenLangLabel:'Language in the clips',
+    stayLocal:'Originals stay on this phone. AI receives only short speech fragments and small frames; the movie is built from the originals right here.',
+    extrasLabel:'More options',durationLabel:'Up to',aspectLabel:'Shape',brollLabel:'Pictures over speech',
+    brollHint:'Speech and sound continue while another clip\'s picture is shown. Times are film seconds.',addBroll:'＋ Show a picture over speech',
+    shotsHint:'Untick a clip that is only needed as a picture over speech, or not at all.',step1:'Clips',step2:'Edit',step3:'Review',step4:'Share',
+    includeVoiceLabel:'Also send the voice note',suggest:'Listen and edit with AI',useCut:'Apply and preview',ignoreCut:'Discard',
     undoCut:'Restore previous edit',askRevision:'Send correction and small frames to AI',tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
     archivesNote:'Choose a saved project, then the same original videos. Video and voice files are not included.',
-    cancelProject:'Start over',subtitleLabel:'Subtitles',subHint:'Seconds from the start of the movie. Subtitles are burned into the video.',
+    cancelProject:'Start over',subtitleLabel:'Subtitles',subHint:'Seconds from the start of the movie. Subtitles are burned into the video. *Words between asterisks* are highlighted.',
     addCaption:'＋ Add subtitle',networkLabel:'Social media text',networkHint:'Write separate captions for each channel. They are saved with the project.',
     cloudSave:'Save version to GI account',saveReviewed:'Save version to GI account',localSave:'Download project file',
     privacy:'The project contains filenames, times, date, brief, subtitles and post text. Keep it private.',
-    useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'Edit on this device. Files stay here until you share them.',
-    ready:'Edit loaded',fileLabel:'＋ Select original videos',topicLabel:'What is this about?',record:'● Record a voice note',
+    useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'From filming to a post that is ready to publish, on your phone. No need to upload originals to Drive.',
+    ready:'Edit loaded',fileLabel:'＋ Select videos from the gallery',topicLabel:'What is this about?',record:'● Record a voice note',
     discard:'Remove note',note:'The voice note stays here until you add it to editing copies or choose to send it to AI.',
-    dateLabel:'Recording date',shotsLabel:'Order and start times in seconds',quality:'What would you like to prepare?',
+    dateLabel:'Recording date',shotsLabel:'Clip order, start and end',quality:'Quality',
     full:'High quality',fullHint:'1080p · from originals',light:'Weak signal',lightHint:'720p · smaller movie from originals',
     proxy:'Editing copies',proxyHint:'540p · full clips and notes in one ZIP',durationLabel:'Length',titleLabel:'On-screen title (optional)',
     method:'Simple cut from the start of each clip. Time is split evenly. Natural sound is preserved.',
     hint:'Centre crop to 9∶16. MOV or MP4, SDR. Keep this window open during export.',stop:'Stop',
     watch:'Check framing and sound',revise:'Revise',approve:'Approve',confirmHint:'Approval is local to this tab. Nothing is published automatically.',
     reviewLabel:'What should change?',edit:'Edit timeline',copy:'Copy note with timestamp',share:'Share',
-    limit:'Beta · up to 24 clips. Save your project and MP4 separately before closing. Drive and Metricool are not connected yet.'};
+    limit:'Up to 24 clips. Save the version in your GI account before closing. Use Share to send the finished MP4 straight to Drive, Metricool or social apps; they upload in the background.'};
+  $('listenLang').value='en';
   for(const [id,value] of Object.entries(labels)) $(id).textContent=value;
 }
 const errors = {
@@ -58,8 +64,13 @@ const errors = {
 };
 errors.large=tr('Per daug medžiagos kopijoms. Pasirinkite iki 8 minučių vienu kartu.','Select at most 8 minutes at a time for editing copies.');
 errors.batch=tr('Pasirinkite iki 24 klipų.','Select up to 24 clips.');
+errors.speechLong=tr('Šis veiksmas veikia iki 60 s. Ilgesniam filmui naudokite „Išklausyti ir sumontuoti su DI“.','Works up to 60 s. For longer films use “Listen and edit with AI”.');
+errors.length=tr('Riba – 3 min. filmui ir 15 s istorijai.','Limit of 3 min per film and 15 s per story.');
 const mode=()=>document.querySelector('[name=mode]:checked').value;
+const aspect=()=>$('aspect').value;
+const used=()=>rows.filter(r=>!r.skip || cutaways.some(c=>c.row===r));
 const startRecord=$('record').textContent, normalHint=$('hint').textContent;
+let cutaways=[];
 let rows=[], info, linked, job, exportFile, resultUrl, voice, voiceUrl, recording, noteAt, revision=0;
 let desk, pending, pageOffset=0, loadingVersions=false, saving=false, noteTime=0;
 const saveError=tr('Patikrinkite ryšį ir prisijungimą. Galite išsaugoti projektą telefone.','Check your connection and sign-in. You can save the project on this device.');
@@ -77,12 +88,12 @@ function subtitles(){
   return Array.from($('captions').children,line=>Array.from(line.querySelectorAll('input'),(el,i)=>i===2?el.value:el.valueAsNumber));
 }
 function addLine(a,b,text){
-  if($('captions').children.length>=120) return;
+  if($('captions').children.length>=300) return;
   const line=document.createElement('div'), fields=document.createElement('div');
   fields.className='pair';
   for(const [name,value] of [[tr('Nuo','From'),a],[tr('Iki','To'),b]]){
     const label=document.createElement('label'),el=document.createElement('input');
-    label.textContent=name;el.type='number';el.min='0';el.step='0.1';el.max='60';el.value=String(value);el.oninput=edited;
+    label.textContent=name;el.type='number';el.min='0';el.step='0.1';el.max='180';el.value=String(value);el.oninput=edited;
     label.append(el);fields.append(label);
   }
   const remove=document.createElement('button');
@@ -100,7 +111,7 @@ function insertSubtitle(a,text=''){
   try {
     const end=draft(rows,Number($('length').value),$('title').value).frames/fps;
     const subs=subtitles();
-    check(text.length<=90 && subs.length<120,'caption');
+    check(text.length<=90 && subs.length<300,'caption');
     check(!subs.some(([from,to])=>from<=a && a<to),'time');
     const b=Math.min(a+3,end,...subs.map(c=>c[0]).filter(t=>t>a));
     check(b>a,'time');
@@ -112,7 +123,7 @@ function insertSubtitle(a,text=''){
 $('addCaption').onclick=()=>insertSubtitle(subtitles().at(-1)?.[1]||0);
 $('useCaption').onclick=()=>insertSubtitle(noteTime,$('changes').value.trim());
 function snapshot(){
-  return makeRecipe(rows,{project:info.id,revision,brief:$('topic').value,title:$('title').value,
+  return makeRecipe(rows,{project:info.id,revision,brief:$('topic').value,title:$('title').value,cutaways,aspect:aspect(),
     mode:mode(),day:$('date').value,length:Number($('length').value),captions:subtitles(),
     posts:Object.fromEntries(Object.entries(postFields).map(([k,el])=>[k,el.value]))});
 }
@@ -121,6 +132,8 @@ function clearText(){
   $('title').value=$('topic').value='';
   $('length').value='30';
   $('captions').replaceChildren();
+  cutaways=[];showBroll();
+  delete $('estimate').dataset.lost;
   $('archiveMsg').textContent='';
   for(const el of Object.values(postFields)) el.value='';
 }
@@ -150,6 +163,8 @@ function acceptFiles(next){
     tr('Failuose datos nerasta. Galite pasirinkti patys.','No date found. You can enter it manually.');
   if(r){
     $('title').value=r.title;$('topic').value=r.brief;$('length').value=String(r.length);
+    $('aspect').value=r.aspect||'9:16';
+    cutaways=cutawaysOf(r,rows);showBroll();
     document.querySelector('[name=mode][value='+r.mode+']').checked=true;
     $('captions').replaceChildren();
     for(const line of r.captions) addLine(...line);
@@ -157,7 +172,8 @@ function acceptFiles(next){
     $('projectMsg').textContent=tr('Atkurta · ','Restored · ')+info.id+' · v'+revision;
     pending=null;
   }
-  showCuts();status();
+  showCuts();showBroll();status();
+  lastAnchors=anchors();
 }
 $('cancelProject').onclick=()=>{
   if(info && !confirm(tr('Išvalyti atvertą projektą?','Clear the open project?'))) return;
@@ -241,6 +257,14 @@ window.giVideoAttach=(api,leave)=>{
   $('cloud').hidden=$('cloudSave').hidden=false;
   update();
 };
+function steps(){
+  const step=!info?1:!exportFile?2:$('approved').hidden?3:4;
+  for(let i=1;i<=4;i++){
+    const el=$('step'+i);
+    el.toggleAttribute('data-on',i===step);el.toggleAttribute('data-done',i<step);
+    if(i===step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  }
+}
 function status(message='',error=false){
   $('status').textContent=message;
   $('status').dataset.error=error?'yes':'no';
@@ -257,6 +281,7 @@ function revokeApproval(){
   $('approved').hidden=$('handoff').hidden=true;
   $('approve').disabled=false;
   $('setHint').textContent='';
+  steps();
 }
 function resetResult(){
   revokeApproval();
@@ -282,8 +307,8 @@ function busy(value){
   $('progress').value=0;
 }
 function selection(){
-  const plan=linked||draft(rows,Number($('length').value),$('title').value,subtitles());
-  return {plan,clips:bindOriginals(plan,rows.map(r=>r.file))};
+  const plan=linked||draft(rows,Number($('length').value),$('title').value,subtitles(),{cutaways,aspect:aspect()});
+  return {plan,clips:bindOriginals(plan,(linked?rows:used()).map(r=>r.file))};
 }
 function update(){
   const proxy=mode()==='proxy';
@@ -305,12 +330,15 @@ function update(){
   $('setup').hidden=!!linked||!!pending;
   if(pending) $('cutOptions').hidden=true;
   $('estimate').textContent='';
+  $('listenLangBox').hidden=!$('listenSpeech').checked;
+  steps();
   if(!info || job || recording) return;
   try {
     let seconds=info.seconds;
     if(proxy) check(seconds<=480,'large');
     else seconds=selection().plan.frames/fps;
-    $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode())+' MB';
+    $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode(),aspect())+' MB'
+      +($('estimate').dataset.lost?' · '+$('estimate').dataset.lost+tr(' subtitrai ar vaizdai pašalinti, nes jų vieta iškirpta',' subtitles or pictures removed: their place was cut'):'');
     $('go').disabled=false;
     if(!linked&&!proxy){
       $('suggest').disabled=false;
@@ -319,31 +347,140 @@ function update(){
     }
   } catch(e) {status(errors[e.message]||errors.plan,true);}
 }
+// Subtitles and pictures over speech belong to words and places in a clip,
+// not to a moment in the film. Remember where in its source each one starts,
+// and put it back there after the order, start or end of a clip changes.
+const round3=x=>Math.round(x*1000)/1000;
+function timeline(){
+  try { return {plan:draft(rows,Number($('length').value),$('title').value),seq:rows.filter(r=>!r.skip)}; }
+  catch { return null; }
+}
+function anchors(){
+  const t=timeline();
+  if(!t) return null;
+  const locate=at=>{
+    const i=t.plan.clips.findIndex(c=>c.start/fps<=at+1e-6 && at<(c.start+c.count)/fps-1e-6);
+    return i<0?null:{row:t.seq[i],src:t.plan.clips[i].from+(at-t.plan.clips[i].start/fps)};
+  };
+  return {captions:subtitles().map(([a,b,text])=>({anchor:locate(a),length:b-a,text})),
+    cuts:cutaways.map(c=>({c,anchor:locate(c.at)}))};
+}
+function reanchor(saved){
+  const t=timeline();
+  if(!saved || !t) return;
+  const place=anchor=>{
+    const i=anchor?t.seq.indexOf(anchor.row):-1;
+    if(i<0) return null;
+    const c=t.plan.clips[i];
+    if(anchor.src<c.from-1e-6 || anchor.src>=c.from+c.count/fps-1e-6) return null;
+    return {at:c.start/fps+(anchor.src-c.from),end:(c.start+c.count)/fps};
+  };
+  let lost=0;
+  const lines=[];
+  for(const {anchor,length,text} of saved.captions){
+    const p=place(anchor);
+    if(!p){lost++;continue;}
+    lines.push([round3(p.at),round3(Math.min(p.at+length,p.end)),text]);
+  }
+  lines.sort((x,y)=>x[0]-y[0]);
+  $('captions').replaceChildren();
+  let until=0;
+  for(const line of lines){
+    if(line[0]<until-1e-6 || line[1]-line[0]<.3){lost++;continue;}
+    addLine(...line);until=line[1];
+  }
+  const kept=[];
+  for(const {c,anchor} of saved.cuts){
+    const p=place(anchor);
+    const next=p&&{...c,at:round3(p.at),length:round3(Math.min(c.length,p.end-p.at))};
+    if(!next || next.length<.5 || kept.some(o=>next.at<o.at+o.length && o.at<next.at+next.length)){lost++;continue;}
+    kept.push(next);
+  }
+  cutaways=kept.sort((a,b)=>a.at-b.at);
+  showBroll();
+  if(lost) $('estimate').dataset.lost=String(lost);
+  else delete $('estimate').dataset.lost;
+}
+function showBroll(){
+  const list=$('brollList');
+  list.replaceChildren();
+  cutaways.forEach((c,i)=>{
+    const box=document.createElement('div'),pair=document.createElement('div'),pick=document.createElement('select');
+    pair.className='pair';
+    for(const r of rows){
+      const o=document.createElement('option');
+      o.value=String(rows.indexOf(r));o.textContent=r.file.name;o.selected=r===c.row;pick.append(o);
+    }
+    pick.setAttribute('aria-label',tr('Vaizdo klipas','Picture clip'));
+    pick.onchange=()=>{c.row=rows[Number(pick.value)];edited();};
+    const field=(name,key,step)=>{
+      const label=document.createElement('label'),el=document.createElement('input');
+      label.textContent=name;el.type='number';el.min='0';el.step=step;el.value=String(c[key]);
+      el.oninput=()=>{if(Number.isFinite(el.valueAsNumber)){c[key]=el.valueAsNumber;edited();}};
+      label.append(el);return label;
+    };
+    const remove=document.createElement('button');
+    remove.type='button';remove.className='secondary remove';remove.textContent='×';
+    remove.setAttribute('aria-label',tr('Šalinti vaizdą','Remove picture'));
+    remove.onclick=()=>{cutaways.splice(i,1);showBroll();edited();};
+    pair.append(field(tr('Filme nuo','In film at'),'at','0.1'),field(tr('Trukmė','Length'),'length','0.1'),field(tr('Klipe nuo','From clip at'),'from','0.1'),remove);
+    box.append(pick,pair);list.append(box);
+  });
+  $('addBroll').disabled=!info || cutaways.length>=48;
+}
+$('addBroll').onclick=()=>{
+  if(!info)return;
+  const end=cutaways.at(-1)?cutaways.at(-1).at+cutaways.at(-1).length:2;
+  const row=rows.find(r=>r.skip)||rows.at(-1);
+  cutaways.push({row,at:Math.round(end*10)/10,from:0,length:Math.min(3,row.duration)});
+  $('brollBox').open=true;showBroll();edited();
+};
+let lastAnchors=null;
 function edited(){
   hideProposal();
   $('archiveMsg').textContent=$('saveMsg').textContent='';
   if(exportFile) resetResult();
   if(info) status();
   update();
+  lastAnchors=info?anchors():null;
 }
 function showCuts(){
   $('list').replaceChildren();
   rows.forEach((row,i)=>{
     const line=document.createElement('div'), label=document.createElement('span');
-    line.className='row';
+    line.className='row'+(row.skip?' off':'');
+    const use=document.createElement('input');
+    use.type='checkbox';use.checked=!row.skip;
+    use.setAttribute('aria-label',tr('Naudoti sekoje ','Use in sequence ')+row.file.name);
+    use.onchange=()=>{
+      if(!use.checked && rows.filter(r=>!r.skip).length<2){use.checked=true;return;}
+      const saved=anchors();
+      row.skip=!use.checked||undefined;showCuts();reanchor(saved);edited();
+    };
     label.textContent=(i+1)+'. '+row.file.name+' · '+row.duration.toFixed(1)+' s';
     const start=document.createElement('input');
     start.type='number'; start.min='0'; start.step='0.1'; start.max=String(row.duration-0.2); start.value=String(row.from);
     start.setAttribute('aria-label',tr('Pradžia sekundėmis ','Start seconds ')+row.file.name);
+    let saved=null;
+    start.onfocus=()=>{saved=anchors();};
     start.oninput=()=>{row.from=start.valueAsNumber;edited();};
+    start.onchange=()=>{reanchor(saved);saved=anchors();edited();};
+    const end=document.createElement('input');
+    end.type='number';end.min='0.2';end.step='0.1';end.max=String(row.duration);end.placeholder=tr('iki galo','to end');
+    end.value=Number.isFinite(row.to)?String(row.to):'';
+    end.setAttribute('aria-label',tr('Pabaiga sekundėmis ','End seconds ')+row.file.name);
+    end.onfocus=()=>{saved=anchors();};
+    end.oninput=()=>{row.to=Number.isFinite(end.valueAsNumber)?end.valueAsNumber:undefined;edited();};
+    end.onchange=()=>{reanchor(saved);saved=anchors();edited();};
     const move=document.createElement('button');
     move.type='button';move.className='secondary';move.textContent='↑';move.disabled=!i;
     move.setAttribute('aria-label',tr('Pakelti ','Move up ')+row.file.name);
     move.onclick=()=>{
+      const kept=anchors();
       [rows[i-1],rows[i]]=[row,rows[i-1]];
-      showCuts();edited();
+      showCuts();reanchor(kept);edited();
     };
-    line.append(label,start,move);
+    line.append(use,label,start,end,move);
     $('list').append(line);
   });
 }
@@ -402,6 +539,7 @@ $('tryVideo').onclick=async()=>{
 };
 function clearFiles(){
   forgetEdits();
+  listener?.forget();
   resetTest();
   resetResult();
   info=null; rows=[];
@@ -492,10 +630,12 @@ $('record').onclick=async()=>{
 };
 $('discard').onclick=()=>{discard();edited();};
 $('files').onchange=scanFiles;
-for(const el of document.querySelectorAll('#topic,#date,#length,#title,[name=mode]')) el.oninput=edited;
+for(const el of document.querySelectorAll('#topic,#date,#title,#aspect,[name=mode]')) el.oninput=edited;
+// A new length shares time differently: keep subtitles and pictures with their words.
+$('length').onchange=()=>{if(lastAnchors)reanchor(lastAnchors);edited();};
 $('stop').onclick=()=>job?.abort();
 
-let proposal=null,beforeCut=null;
+let proposal=null,beforeCut=null,listener=null;
 function hideProposal(){
   proposal=null;
   $('proposal').hidden=true;
@@ -508,6 +648,8 @@ function forgetEdits(){
 }
 function applyFields(cut){
   rows=cut.ordered;
+  cutaways=(cut.cutaways||[]).map(c=>({...c,row:rows.find(r=>r.file===c.row.file)}));
+  showBroll();
   $('title').value=cut.title;
   $('length').value=String(cut.length);
   $('captions').replaceChildren();
@@ -523,6 +665,7 @@ async function suggest(review){
   const controller=job=new AbortController(),signal=controller.signal;
   const length=Number($('length').value);
   const note=!review && $('includeVoice').checked?voice:null;
+  const language=$('listenLang').value;
   hideProposal();busy(true);
   resetSpeech();$('speechBox').open=false;
   $('preview').pause();
@@ -534,10 +677,33 @@ async function suggest(review){
     signal.throwIfAborted();
     check(ready?.ready===true,'unavailable');
     const {samples,applyCut}=await import('./video-assist.mjs');
+    let speech=null,heardFailed=false;
+    if($('listenSpeech').checked){
+      listener=await import('./video-listen.mjs');
+      const {listen,heard}=listener;
+      if(review) speech=rows.map(row=>heard(row,language)||[]);
+      else {
+        const mb=(info.bytes/1e6).toFixed(0);
+        try{
+        const result=await listen(rows,language,(body,sig)=>desk.suggest(body,sig),signal,p=>{
+          const clip=tr('klipas ','clip ')+p.clip+' / '+p.clips;
+          if(p.phase==='decode') $('aiMessage').textContent=tr('Klausomasi telefone · ','Listening on this phone · ')+clip;
+          else $('aiMessage').textContent=(p.phase==='retry'?tr('Ryšys nutrūko, kartojama… ','Connection dropped, retrying… '):tr('Atpažįstama kalba · ','Transcribing · '))
+            +clip+' · '+(p.sent/1e6).toFixed(1)+' MB '+tr('vietoj ','instead of ')+mb+' MB';
+          $('progress').value=.6*((p.clip-1)+(p.total?p.done/p.total:0))/p.clips;
+        });
+        speech=result.speech;
+        }catch(e){
+          if(signal.aborted)throw e;
+          // Still edit from frames when speech is unavailable, e.g. before the server update.
+          speech=null;heardFailed=true;
+        }
+      }
+    }
     const media=await samples(rows,note,signal,(i,n)=>{
       $('aiMessage').textContent=tr('Ruošiami kadrai · ','Sampling frames · ')+i+' / '+n;
-      $('progress').value=.6*i/n;
-    });
+      $('progress').value=.6+.15*i/n;
+    },speech);
     signal.throwIfAborted();
     const body={brief:$('topic').value,feedback:review?(noteAt+' '+feedback).slice(0,1200):'',language:en?'en':'lt',length,...media};
     const size=new Blob([JSON.stringify(body)]).size;
@@ -545,12 +711,15 @@ async function suggest(review){
     $('aiMessage').textContent=tr('DI rengia pasiūlymą · ','Preparing edit · ')+(size/1e6).toFixed(2)+' MB';
     const answer=await desk.suggest(body,signal);
     signal.throwIfAborted();
-    proposal={...applyCut(rows,length,answer?.result),length};
-    const shots=proposal.ordered.map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+' s');
+    proposal={length,...applyCut(rows,length,answer?.result,speech||[])};
+    const shots=proposal.ordered.filter(r=>!r.skip).map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+(Number.isFinite(r.to)?'–'+r.to.toFixed(1):'')+' s');
+    for(const r of proposal.ordered.filter(r=>r.skip))shots.push('– '+r.file.name+tr(' · tik vaizdui arba nenaudojamas',' · pictures only or unused'));
+    for(const c of proposal.cutaways)shots.push('▣ '+c.at.toFixed(1)+' s · '+c.row.file.name+' '+c.from.toFixed(1)+'–'+(c.from+c.length).toFixed(1)+' s '+tr('ant kalbos','over speech'));
     $('cutSummary').textContent=[proposal.title,...shots,...proposal.captions.map(c=>c[2]),
       ...Object.entries(proposal.posts).map(([k,v])=>k+' · '+v)].filter(Boolean).join('\n');
     $('transcript').textContent=proposal.transcript?tr('Balso pastaba · ','Voice note · ')+proposal.transcript:'';
-    $('aiMessage').textContent=tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, pradžios laikai, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, start times, title, captions and post text.');
+    $('aiMessage').textContent=(proposal.dropped?proposal.dropped+tr(' paskutiniai klipai netilpo į 3 min ir paliekami tik vaizdui. ',' last clips did not fit in 3 min and are kept for pictures only. '):'')+(proposal.extended?tr('Kad sakiniai nebūtų nukirpti, trukmė padidinta iki ','To keep sentences whole, the length was raised to ')+proposal.length+' s. ':'')+(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
+      +tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, ištraukos, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, cuts, title, captions and post text.');
     $('proposal').hidden=false;
   }catch(e){
     $('aiMessage').textContent=signal.aborted?tr('Sustabdyta.','Stopped.'):errors[e.message]||tr('DI nepasiekiamas. Galite montuoti rankiniu būdu.','AI unavailable. You can edit manually.');
@@ -564,8 +733,10 @@ $('suggest').onclick=()=>suggest(false);
 $('askRevision').onclick=()=>suggest(true);
 $('ignoreCut').onclick=hideProposal;
 $('includeVoice').onchange=hideProposal;
+$('listenSpeech').onchange=()=>{hideProposal();update();};
+$('listenLang').onchange=hideProposal;
 function rememberCut(){
-  beforeCut={ordered:rows.map(r=>({...r})),title:$('title').value,length:Number($('length').value),
+  beforeCut={ordered:rows.map(r=>({...r})),cutaways:cutaways.map(c=>({...c})),title:$('title').value,length:Number($('length').value),
     captions:subtitles(),posts:Object.fromEntries(Object.entries(postFields).map(([k,v])=>[k,v.value]))};
 }
 $('useCut').onclick=()=>{
@@ -641,6 +812,7 @@ $('go').onclick=async()=>{
     $('share').hidden=!navigator.canShare?.({files:[exportFile]});
     $('result').hidden=false;
     status((proxy?tr('Paruošta','Ready'):tr('Peržiūra','Preview')+' · v'+revision)+' · '+(exportFile.size/1e6).toFixed(1)+' MB');
+    steps();
     $('result').scrollIntoView({block:'start'});
   } catch(e) {
     resetResult();
@@ -665,6 +837,7 @@ $('speechStart').onclick=async()=>{
     const ready=await desk.suggest({check:true},signal);
     signal.throwIfAborted();check(ready?.ready===true,'unavailable');
     const seconds=selection().plan.frames/fps;
+    check(seconds<=60,'speechLong');
     const {speechSample,timedLines}=await import('./video-speech.mjs');
     msg.textContent=tr('Ruošiamas peržiūros garsas…','Preparing preview audio…');
     const {pcm16,timing}=await speechSample(file,seconds,signal);
@@ -733,6 +906,7 @@ $('approve').onclick=()=>{
   $('approved').hidden=false;
   $('approve').disabled=true;
   $('review').hidden=true;
+  steps();
   if(!linked){
     const files=approvedFiles(),share=navigator.canShare?.({files});
     $('handoff').hidden=files.length<2 || (!share && exportFile.size>100000000);

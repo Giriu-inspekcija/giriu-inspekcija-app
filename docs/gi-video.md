@@ -1,5 +1,30 @@
 # GI Video · montažas ir privačios versijos
 
+## Eiga nuo 2026-12 (v2) · be originalų kėlimo į „Drive“
+
+Pagrindinė problema buvo 300–400 MB originalų kėlimas į „Drive“ prieš montažą. Dabar jo nereikia:
+
+1. **Įrašai.** „Pasirinkti įrašus iš galerijos“. Originalai lieka telefone.
+2. **Montažas.** „Išklausyti ir sumontuoti su DI“. Telefonas pats išklauso klipų garsą, iškerpa tik kalbos atkarpas (16 kHz mono, be tylos, iki 12 s, pirmos 4 min. kiekvieno klipo) ir siunčia jas nedidelėmis užklausomis (iki 50 s garso, iki 12 atkarpų). Nutrūkus ryšiui kartojama iki 3 kartų, o pakartotinai paspaudus tęsiama nuo neatpažintų atkarpų. Paprastai išsiunčiama 0,2–2 MB vietoj šimtų MB.
+   DI gauna nuorašą su laikais ir mažus kadrus. Jis parenka seką, kiekvieno klipo **pradžią ir pabaigą** pagal sakinius, antraštę ir kanalų tekstus. Subtitrai sudedami telefone iš to, kas iš tikrųjų pasakyta ir patenka į ištrauką. Laikai apytiksliai, juos reikia peržiūrėti. Muzikai ar miško garsams „Išklausyti kalbą“ galima išjungti. Vaizdai be kalbos (miškas, kirtavietė, įrodymai) į filmą patenka visada: DI prašoma juos dėti tarp pasakymų po 3–6 s, o trumpinant kiekvienas toks kadras išlaiko bent 3 s. Apraše galima nurodyti „daugiau vaizdų“ arba „daugiau kalbos“.
+   Jei kalbos atpažinti nepavyksta (pvz., serveris dar neatnaujintas), montuojama pagal kadrus ir apie tai pranešama.
+3. **Peržiūra.** Filmas kuriamas iš originalų telefone (1080p arba 720p). „Pataisyti“ leidžia nurodyti pakeitimą su laiku, DI gali pakartoti montažą su tuo pačiu nuorašu.
+4. **Dalytis.** Patvirtintas MP4 (dažniausiai 10–90 MB) su kanalų tekstais ir SRT siunčiamas per telefono „Dalytis“ meniu į „Drive“, „Metricool“ ar soc. tinklų programėles. Jos įkelia fone. Originalus į „Drive“ archyvui galima kelti vėliau per „Wi-Fi“, darbui jų nereikia.
+
+### Vaizdai ant kalbos, formatai ir trukmė
+
+- **Vaizdas ant kalbos.** Kalba ir garsas tęsiasi iš vieno klipo, o tuo metu rodomas kito klipo vaizdas (pvz., kalbant apie kirtimą rodoma kirtavietė). DI siūlo tokias vietas po 2–6 s, ne per pirmas 2 kalbėtojo sekundes. Rankiniu būdu: „Vaizdai ant kalbos“ → „Rodyti vaizdą ant kalbos“ (klipas, laikas filme, trukmė, vieta klipe). Vaizdo klipo garsas filme nenaudojamas, todėl jo garso formatas gali skirtis.
+- **Ne visi klipai privalo būti sekoje.** Klipų sąraše nuimkite varnelę, jei klipas reikalingas tik vaizdui arba visai nereikalingas. DI pats praleidžia silpnus, drebančius ar pasikartojančius kadrus.
+- **Trukmė iki 3 min** (15 s, 30 s, 1, 1,5, 3 min). Ilgesniems nei 1 min filmams naudojama mažesnė sparta: 3 min 1080p apie 180 MB.
+- **Formatai:** 9∶16 (Reels, TikTok, Shorts), 4∶5 (Instagram įrašas), 1∶1, 16∶9 (YouTube, Facebook). Kadras apkerpamas centre.
+- **Paryškinti žodžiai.** *Žodžiai tarp žvaigždučių* subtitruose rodomi geltonai. DI pažymi iki 6 svarbiausių frazių iš nuorašo. SRT faile žvaigždučių nėra.
+- Versijų lentelės apribojimą atnaujina migracija `20261220212534_gi_video_shapes_and_length.sql` (tik praplėtimas). Kol ji neįdiegta, versijas su 90 ar 180 s arba ne 9∶16 formatu išsaugoti GI paskyroje nepavyks, bet projekto failą atsisiųsti galima.
+
+Klipų sąraše galima ranka nustatyti pradžią ir pabaigą („iki galo“ – visas likęs klipas). Pabaiga išsaugoma projekto versijoje (`clips[].to`, nebūtina).
+Serverio funkcija `gi-video-ai` priima naują operaciją `listen` (iki 12 WAV atkarpų, iš viso ≤ 1,63 MB) ir nebūtiną `shots[].speech` montažo užklausoje. Ji grąžina `shots[].end`. Senesni klientai veikia kaip anksčiau.
+Kopijų ZIP, „Shortcut“ ir montažo nuorodos liko skiltyje „Daugiau galimybių“.
+
+
 Tikslas – nuo filmavimo iki patvirtinto įrašo telefone. Svarbu išsaugoti originalus ir vietos garsą.
 Ankstesnė schema išsaugota šakoje [snapshot/video-local-2026-12-20](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/tree/snapshot/video-local-2026-12-20).
 Pradiniam bandymui naudokite sintetinius įrašus. Paspaudus „Išbandyti be failų“ įrenginyje sukuriamas, dekoduojamas ir vėl koduojamas dviejų sekundžių begarsis 1080p klipas su judančiu žiedu.

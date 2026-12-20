@@ -21,6 +21,18 @@ begin
     insert into public.gi_video_versions(recipe) values(sample||'{"blob":"bad"}'::jsonb);
     raise exception 'extra root field accepted';
   exception when check_violation then null;end;
+  -- v2: longer films, a picture shape and cutaways inside clips are accepted; unknown shapes are not.
+  insert into public.gi_video_versions(recipe) values(sample||'{"length":180,"aspect":"16:9"}'::jsonb
+    ||'{"clips":[{"name":"A.mov","duration":5,"from":0,"size":150,"skip":true,"shows":[[1,0,2]]}]}'::jsonb);
+  begin
+    insert into public.gi_video_versions(recipe) values(sample||'{"aspect":"3:2"}'::jsonb);
+    raise exception 'unknown aspect accepted';
+  exception when check_violation then null;end;
+  begin
+    insert into public.gi_video_versions(recipe) values(sample||'{"length":45}'::jsonb);
+    raise exception 'unknown length accepted';
+  exception when check_violation then null;end;
+  delete from public.gi_video_versions where recipe->>'aspect'='16:9';
   perform set_config('request.jwt.claim.sub','009b67c1-1b11-4726-901e-bf28c4c67b12',true);
   if public.gi_video_can_edit() is not true then raise exception 'coordinator failure';end if;
   if exists(select from public.gi_video_versions) then raise exception 'cross-read';end if;

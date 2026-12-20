@@ -1,4 +1,4 @@
-import {sizes} from './video-project.mjs';
+import {frameSize} from './video-project.mjs';
 import {check, validateSource} from './video-plan.mjs';
 import {Input, MP4, QTFF, BlobSource, Output, Mp4OutputFormat, BufferTarget,
   CanvasSink, CanvasSource, EncodedPacketSink, EncodedAudioPacketSource, canEncodeVideo}
@@ -27,31 +27,44 @@ async function inspect(input) {
   const first = await track.getFirstTimestamp();
   const audio = await input.getPrimaryAudioTrack();
   const config = await audio?.getDecoderConfig();
-  check(!audio || (config && await audio.getCodec() === 'aac'), 'audio');
+  const audioCodec = await audio?.getCodec();
   const color = await track.getColorSpace();
-  return {track, first, audio, config, width:await track.getDisplayWidth(),height:await track.getDisplayHeight(),
+  return {track, first, audio, config, audioCodec, width:await track.getDisplayWidth(),height:await track.getDisplayHeight(),
     duration:await track.computeDuration()-first,
     hdr:await track.hasHighDynamicRange() || ['smpte2084','arib-std-b67'].includes(color.transfer)};
 }
-function label(ctx, line, y, title) {
-  ctx.font = 'bold '+(title ? 68 : 57)+'px system-ui, sans-serif';
-  ctx.textAlign = 'center';
+// Text is laid out for the picture's shorter side so every shape reads the same.
+// *Words between asterisks* are highlighted.
+export function runs(line){
+  const out=[];
+  line.split('*').forEach((part,i)=>{for(const word of part.split(' '))if(word)out.push({word,strong:i%2===1});});
+  return out;
+}
+function label(ctx, line, y, title, W, H) {
+  const k = Math.min(W,H)/1080, max = W*(W>H?.62:.763);
+  ctx.font = 'bold '+Math.round((title ? 68 : 57)*k)+'px system-ui, sans-serif';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  const lines = [''];
-  for (const word of line.split(' ')) {
-    const joined = (lines.at(-1)+' '+word).trim();
-    if (lines.at(-1) && ctx.measureText(joined).width > 824) lines.push(word);
-    else lines[lines.length-1] = joined;
+  const space = ctx.measureText(' ').width, lines = [[]];
+  const width = l => l.reduce((n,w)=>n+ctx.measureText(w.word).width,0)+space*Math.max(0,l.length-1);
+  for (const w of runs(line)) {
+    const last = lines.at(-1);
+    if (last.length && width([...last,w]) > max) lines.push([w]);
+    else last.push(w);
   }
-  check(lines.length <= 4 && lines.every(s => ctx.measureText(s).width < 1100),'caption');
-  let at = y - (lines.length-1)*44;
-  for (const s of lines) {
-    const w = Math.min(824,ctx.measureText(s).width)+42;
+  check(lines.length <= 4 && lines.every(l => width(l) < W*.95),'caption');
+  let at = y - (lines.length-1)*44*k;
+  for (const l of lines) {
+    const w = width(l);
     ctx.fillStyle = 'rgba(7,22,18,.83)';
-    ctx.fillRect(510-w/2,at-43,w,86);
-    ctx.fillStyle = title ? '#ffeaab' : '#fff';
-    ctx.fillText(s,510,at,824);
-    at += 88;
+    ctx.fillRect(W/2-w/2-21*k,at-43*k,w+42*k,86*k);
+    let x = W/2-w/2;
+    for (const part of l) {
+      ctx.fillStyle = title || part.strong ? '#ffeaab' : '#fff';
+      ctx.fillText(part.word,x,at);
+      x += ctx.measureText(part.word).width+space;
+    }
+    at += 88*k;
   }
 }
 // Copy complete AAC packets only. Never include conversation from outside a selected cut.
@@ -75,7 +88,8 @@ async function addSound(source, clip, info, signal, fps) {
 }
 export async function render(plan, clips, signal, progress, mode='full') {
   const proxy=mode==='proxy';
-  let {width,height,bitrate,fps}=sizes[mode];
+  let {width,height,bitrate,fps}=frameSize(mode,plan.aspect,plan.frames/30);
+  const cutaways=clips.cutaways||[];
   if(proxy && clips[0].width>clips[0].height) [width,height]=[height,width];
   check(globalThis.VideoEncoder && globalThis.VideoDecoder &&
     await canEncodeVideo('avc',{width,height,bitrate}),'codec');
@@ -87,22 +101,34 @@ export async function render(plan, clips, signal, progress, mode='full') {
   let output;
   try {
     let audioFormat;
-    for (const clip of clips) {
-      signal.throwIfAborted();
-      if (!inputs.has(clip.file)) {
-        const input = new Input({formats:[MP4,QTFF],source:new BlobSource(clip.file)});
-        inputs.set(clip.file,{input});
-        inputs.get(clip.file).info = await inspect(input);
+    const open = async file => {
+      if (!inputs.has(file)) {
+        const input = new Input({formats:[MP4,QTFF],source:new BlobSource(file)});
+        inputs.set(file,{input});
+        inputs.get(file).info = await inspect(input, false);
       }
-      const {info} = inputs.get(clip.file);
-      if (mode==='full') validateSource(clip,info);
+      return inputs.get(file).info;
+    };
+    const verify = (clip,info) => {
+      if (mode==='full') validateSource({...clip,to:clip.to??clip.from+clip.count/fps},info);
       else {
         check(!info.hdr,'hdr');
-        check(Math.abs(clip.duration-info.duration)<=0.15 && clip.to<=info.duration+0.035,'duration');
+        check(Math.abs(clip.duration-info.duration)<=0.15 && (clip.to??clip.from+clip.count/fps)<=info.duration+0.035,'duration');
         if(!proxy) check(Math.min(info.width,info.height)>=720 && Math.max(info.width,info.height)>=1280,'small');
       }
+    };
+    for (const clip of clips) {
+      signal.throwIfAborted();
+      const info = await open(clip.file);
+      verify(clip,info);
+      // Only clips heard in the film need matching sound. Cutaways lend their picture.
+      check(!info.audio || (info.config && info.audioCodec === 'aac'),'audio');
       audioFormat ??= audioKey(info.config);
       check(audioFormat === audioKey(info.config),'audio');
+    }
+    for (const cut of cutaways) {
+      signal.throwIfAborted();
+      verify(cut, await open(cut.file));
     }
     output = new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
     const video = new CanvasSource(canvas,{codec:'avc',bitrate,keyFrameInterval:2});
@@ -110,27 +136,39 @@ export async function render(plan, clips, signal, progress, mode='full') {
     output.addVideoTrack(video,{frameRate:fps});
     if (sound) output.addAudioTrack(sound);
     await output.start();
+    // A fresh sink per run: frame buffers of clips already used can be freed,
+    // so memory does not grow with the number of sources.
+    const sink = file => new CanvasSink(inputs.get(file).info.track,{width,height,fit:proxy?'contain':'cover',poolSize:2});
+    const titleY = height*(380/1920), captionY = height*(height>width?1350/1920:.8);
+    let written = 0;
     for (const clip of clips) {
       const {info} = inputs.get(clip.file);
       if (sound) await addSound(sound,clip,info,signal,fps);
-      const sink = new CanvasSink(info.track,{width,height,fit:proxy?'contain':'cover',poolSize:2});
-      const times = Array.from({length:clip.count},(_,i) => info.first+clip.from+i/fps);
-      let i=0;
-      for await (const frame of sink.canvasesAtTimestamps(times)) {
-        signal.throwIfAborted();
-        check(frame,'codec');
-        const t = (clip.start+i)/fps;
-        ctx.drawImage(frame.canvas,0,0);
-        ctx.save();
-        ctx.scale(width/1080,height/1920);
-        if (plan.title && t<2.5) label(ctx,plan.title,380,true);
-        const caption = plan.captions.find(([a,b]) => a<=t && t<b);
-        if (caption) label(ctx,caption[2],1350,false);
-        ctx.restore();
-        await video.add(t,1/fps);
-        progress((clip.start+(++i))/plan.frames);
+      // Each film frame takes its picture from the main clip or from a cutaway.
+      const frames = Array.from({length:clip.count},(_,i) => {
+        const f = clip.start+i, cut = cutaways.find(c => c.at<=f && f<c.at+c.count);
+        return cut ? {file:cut.file,time:cut.from+(f-cut.at)/fps,f} : {file:clip.file,time:clip.from+i/fps,f};
+      });
+      for (let a=0; a<frames.length;) {
+        let b=a;
+        while (b<frames.length && frames[b].file===frames[a].file) b++;
+        const run = frames.slice(a,b), src = inputs.get(run[0].file).info;
+        let i=0;
+        for await (const frame of sink(run[0].file).canvasesAtTimestamps(run.map(x => src.first+x.time))) {
+          signal.throwIfAborted();
+          check(frame,'codec');
+          const t = run[i].f/fps;
+          ctx.drawImage(frame.canvas,0,0);
+          if (plan.title && t<2.5) label(ctx,plan.title,titleY,true,width,height);
+          const caption = plan.captions.find(([a,b]) => a<=t && t<b);
+          if (caption) label(ctx,caption[2],captionY,false,width,height);
+          await video.add(t,1/fps);
+          progress((++written)/plan.frames);
+          i++;
+        }
+        check(i===run.length,'codec');
+        a=b;
       }
-      check(i===clip.count,'codec');
     }
     signal.throwIfAborted();
     await output.finalize();
