@@ -1,6 +1,6 @@
 import {readRecipe} from './video-recipes.mjs';
 
-// Only reached through the signed-in GI app. Provide four scoped operations to
+// Only reached through the signed-in GI app. Provide scoped operations to
 // our same-origin editor. Never send credentials or the database client.
 export function versions(client,owner,active){
   const table=()=>{
@@ -13,6 +13,13 @@ export function versions(client,owner,active){
     return data;
   }
   return {
+    suggest:async (body,signal)=>{
+      if(!owner || active()!==owner) throw Error('session');
+      const {data,error}=await client.functions.invoke('gi-video-ai',{body,signal});
+      if(active()!==owner || signal.aborted)throw Error('session');
+      if(error)throw Error('unavailable');
+      return data;
+    },
     list:async offset=>result(table().select('id,created_at,title:recipe->>title,project:recipe->>project,revision:recipe->>revision,day:recipe->>day')
       .eq('owner_id',owner).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+9)),
     get:async id=>readRecipe(JSON.stringify((await result(table().select('recipe').eq('owner_id',owner).eq('id',id).single())).recipe)),

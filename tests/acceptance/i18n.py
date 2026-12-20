@@ -348,6 +348,48 @@ def exercise(browser, base, width):
         context.close()
 
 
+def exercise_video(browser, base):
+    context = browser.new_context(viewport={'width': 375, 'height': 820}, service_workers='block')
+    requests = []
+    errors = []
+    def local(route):
+        url = urlsplit(route.request.url)
+        requests.append((url.hostname, route.request.method))
+        if url.hostname == '127.0.0.1' and route.request.method == 'GET':
+            route.continue_()
+        else:
+            route.abort()
+    context.route('**/*', local)
+    try:
+        page = context.new_page()
+        page.on('pageerror', lambda e: errors.append(str(e)))
+        page.goto(base+'video.html', wait_until='load')
+        page.wait_for_function("typeof window.giVideoAttach === 'function'")
+        expect(page.locator('#assistant')).to_be_hidden()
+        expect(page.locator('#includeVoice')).not_to_be_checked()
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+        assert page.evaluate("""async () => {
+          const {applyCut,sampleTimes}=await import('./video-assist.mjs');
+          const {versions}=await import('./video-desk.mjs');
+          const api=versions({functions:{invoke:async (name,options)=>{
+            if (name!=='gi-video-ai' || !options.body.check) throw Error('unexpected');
+            return {data:{ready:false}};
+          }}},'fixture',()=> 'fixture');
+          const state=await api.suggest({check:true},new AbortController().signal);
+          const cut=applyCut([1,2].map(n=>({file:{name:'Clip'+n+'.mov'},from:0,duration:3})),15,{
+            title:'Test',transcript:'',posts:{facebook:'F',instagram:'I',tiktok:'T',story:'S'},
+            shots:[{clip:2,start:0,caption:'Blue'},{clip:1,start:0,caption:'Red'}]
+          });
+          return state.ready===false && sampleTimes(3,2).length===2 &&
+            cut.ordered[0].file.name==='Clip2.mov' && cut.captions[1][0]===3;
+        }""")
+        assert not errors, errors
+        assert all(host=='127.0.0.1' and method=='GET' for host,method in requests)
+        print('PASS video editor: mobile layout, no outbound requests, AI setup gate, checked timeline',flush=True)
+    finally:
+        context.close()
+
+
 def exercise_winter(browser, base):
     context = browser.new_context(viewport={'width': 320, 'height': 820},
                                   timezone_id='Europe/Vilnius', service_workers='block',
@@ -424,6 +466,7 @@ def main():
                 options['executable_path'] = os.environ['GI_TEST_CHROMIUM']
             browser = playwright.chromium.launch(**options)
             try:
+                exercise_video(browser, base)
                 exercise_winter(browser, base)
                 for width in (320, 375):
                     exercise(browser, base, width)

@@ -14,6 +14,7 @@ declare
   n integer;
 begin
   perform set_config('request.jwt.claim.sub','009b67c1-1b11-4726-901e-bf28c4c67b11',true);
+  if public.gi_video_can_edit() is not true then raise exception 'admin failure';end if;
   insert into public.gi_video_versions(recipe) values(sample);
   if (select count(*) from public.gi_video_versions)<>1 then raise exception 'admin missing own';end if;
   begin
@@ -21,6 +22,7 @@ begin
     raise exception 'extra root field accepted';
   exception when check_violation then null;end;
   perform set_config('request.jwt.claim.sub','009b67c1-1b11-4726-901e-bf28c4c67b12',true);
+  if public.gi_video_can_edit() is not true then raise exception 'coordinator failure';end if;
   if exists(select from public.gi_video_versions) then raise exception 'cross-read';end if;
   delete from public.gi_video_versions where owner_id in ('009b67c1-1b11-4726-901e-bf28c4c67b11','009b67c1-1b11-4726-901e-bf28c4c67b12');
   get diagnostics n = row_count;
@@ -39,6 +41,7 @@ begin
   get diagnostics n = row_count;
   if n<>1 then raise exception 'missing own delete';end if;
   perform set_config('request.jwt.claim.sub','009b67c1-1b11-4726-901e-bf28c4c67b13',true);
+  if public.gi_video_can_edit() is not false then raise exception 'volunteer access';end if;
   if exists(select from public.gi_video_versions) then raise exception 'volunteer read';end if;
   begin
     insert into public.gi_video_versions(recipe) values(sample);

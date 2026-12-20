@@ -1,0 +1,76 @@
+import {check,fps} from './video-plan.mjs';
+import {draft} from './video-project.mjs';
+import {networks} from './video-recipes.mjs';
+
+export function sampleTimes(duration,n){
+  const fractions=duration<1?[.5]:duration<4||n>16?[.2,.75]:[.1,.5,.88];
+  return fractions.map(f=>Math.floor(f*duration*1000)/1000);
+}
+export function applyCut(rows,length,result) {
+  check(result && typeof result.title==='string' && result.title.length<=60 &&
+      Array.isArray(result.shots) && result.shots.length===rows.length,'answer');
+  const seen=new Set();
+  const ordered=result.shots.map(s=>{
+    check(Number.isInteger(s?.clip) && s.clip>=1 && s.clip<=rows.length && !seen.has(s.clip),'answer');
+    check(typeof s.caption==='string' && s.caption.length<=90,'answer');
+    seen.add(s.clip);
+    return {...rows[s.clip-1],from:s.start};
+  });
+  const title=result.title.trim(),captions=[];
+  const plan=draft(ordered,length,title);
+  plan.clips.forEach((c,i)=>{
+    const line=result.shots[i].caption.trim();
+    const a=c.start/fps,b=Math.min((c.start+c.count)/fps,a+4);
+    if(line && b-a>=Math.max(.7,line.length/22))captions.push([Math.round(a*1000)/1000,Math.round(b*1000)/1000,line]);
+  });
+  draft(ordered,length,title,captions);
+  const posts={};
+  for(const [k,n] of Object.entries(networks)){
+    check(typeof result.posts?.[k]==='string' && result.posts[k].length<=n,'answer');
+    posts[k]=result.posts[k];
+  }
+  check(typeof result.transcript==='string' && result.transcript.length<=3600,'answer');
+  return {ordered,title,captions,posts,transcript:result.transcript};
+}
+async function voiceData(blob){
+  if(!blob)return null;
+  const type=blob.type.split(';')[0];
+  check(['audio/mp4','audio/webm','audio/ogg'].includes(type) && blob.size<=2100000,'noteSize');
+  const audio=await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('noteSize'));
+    reader.readAsDataURL(blob);
+  });
+  return {type,audio};
+}
+export async function samples(rows,voice,signal,progress){
+  const {Input,BlobSource,MP4,QTFF,CanvasSink}=await import('./vendor/mediabunny-1.66.8.min.mjs');
+  const shots=[];
+  for(const row of rows){
+    signal.throwIfAborted();
+    const input=new Input({formats:[MP4,QTFF],source:new BlobSource(row.file)});
+    try{
+      const track=await input.getPrimaryVideoTrack();
+      check(track && await track.canDecode(),'codec');
+      check(!await track.hasHighDynamicRange(),'hdr');
+      const first=await track.getFirstTimestamp();
+      const sink=new CanvasSink(track,{width:288,height:288,fit:'contain',poolSize:1});
+      const frames=[];
+      for(const time of sampleTimes(row.duration,rows.length)){
+        signal.throwIfAborted();
+        const sample=await sink.getCanvas(first+time);
+        check(sample,'codec');
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=288;
+        canvas.getContext('2d').drawImage(sample.canvas,0,0);
+        const image=canvas.toDataURL('image/jpeg',.68);
+        canvas.width=canvas.height=1;
+        check(image.startsWith('data:image/jpeg;base64,') && image.length<=130000,'codec');
+        frames.push({time,image});
+      }
+      shots.push({duration:row.duration,from:row.from,frames});
+      progress(shots.length,rows.length);
+    }finally{input.dispose();}
+  }
+  return {shots,voice:await voiceData(voice)};
+}

@@ -15,16 +15,24 @@ Pradiniam bandymui naudokite sintetinius įrašus. Paspaudus „Išbandyti be fa
 
 ## Prieiga ir patikra
 
-`pilot/video.html` neturi tinklo užklausų prieigos. GI naudotojo sesiją tvarko pagrindinis puslapis. Tos pačios kilmės redaktoriui jis perduoda keturias operacijas su `gi_video_versions`. Projektai filtruojami pagal savininką, duomenų bazėje galioja RLS, aktyvaus darbuotojo ir sesijos patikros. Nėra viešo katalogo ar vaizdo įrašų saugyklos. Atsijungimas užveria redaktorių. Nenaudokite tikrų bylų bandomojoje sistemoje.
+`pilot/video.html` neturi tinklo užklausų prieigos. GI naudotojo sesiją tvarko pagrindinis puslapis. Tos pačios kilmės redaktoriui jis perduoda keturias operacijas su `gi_video_versions` ir atskirą DI užklausos metodą. Projektai filtruojami pagal savininką, duomenų bazėje galioja RLS, aktyvaus darbuotojo ir sesijos patikros. Nėra viešo katalogo ar vaizdo įrašų saugyklos. Atsijungimas užveria redaktorių. Nenaudokite tikrų bylų bandomojoje sistemoje.
 
 Migracija – `supabase/migrations/20261220130500_gi_video_versions.sql`. Tikrinkite su `tests/video-versions-rollback.sql` atskiroje transakcijoje, `node --test tests/video.test.mjs`, `npm test` ir `npm run build:pages`. Grąžinant ankstesnę sąsają palikite saugyklą su prieigos apribojimais, kad išliktų išsaugotos versijos.
+
+## Pasirenkama DI pagalba
+
+Programėlėje DI veiksmą inicijuoja prisijungęs koordinatorius arba administratorius. Tiesioginiame viešame redaktoriuje šio veiksmo nėra. Prieš siunčiant kadrus prašoma patikrinti serverio parengtį. Serverio funkcijai `gi-video-ai` reikalinga atskira `GI_VIDEO_OPENAI_API_KEY` paslaptis. Be jos DI išjungtas. Vietinis raktas neįtraukiamas į viešą svetainę. Prieš įjungiant patikrinti prieigą ir atlikti bandymą su sintetiniu įrašu.
+
+Mygtukas „Siųsti kadrus ir pasiūlyti montažą“ perduoda aprašymą, kalbą, trukmes, pradžios taškus ir iki 48 sumažintų kadrų. Pridėti balso pastabą galima atskiru pasirinkimu. Siunčiant pataisymą įtraukiamas tekstas ir laikas, balso įrašo nėra. Atsižvelkite į matomus veidus ir vietos požymius. Nenaudokite tikrų bylų. Failų vardai, originalų garso takeliai ir filmavimo metaduomenys į užklausą neįtraukiami.
+
+DI siūlo visų klipų seką, pradžios taškus, antraštę, trumpus užrašus ir kanalų tekstus. Juos patikrinkite. Ekrano užrašai nėra kalbos nuorašas. Pasiūlymą galima atmesti arba pritaikyti ir vėl atkurti ankstesnį montažą. Vaizdo įrašas kuriamas iš originalų telefone. Joks DI atsakymas nesuteikia leidimo skelbti.
 
 ## Toliau planuojama
 
 - Po aiškaus pasirinkimo perduoti atrankai mažas kopijas ir balso užduotį. Grąžinti redaguojamus pjūvius bei subtitrus, nurodyti klaidas. Garsą tvarkyti pasirinktinai.
 - „Drive“ aplankai pagal datą ir projektą, tęsiami įkėlimai, atskiros originalų, atrankos ir galutinių versijų vietos.
 - Peržiūra ir tik konkrečiai versijai bei tekstams skirtas patvirtinimas. „Metricool“ atskiri FB, IG, TikTok įrašai ir FB bei IG istorijos, kiti kanalai pasirenkami atskirai. Registruoti kiekvieno kanalo rezultatą, nekartoti pavykusių publikacijų. Jei nuorodą reikia pridėti pačioje platformoje, parodyti tai prieš patvirtinimą.
-- Kol kas nėra DI atrankos, transkribavimo, „Drive“ įkėlimo ar „Metricool“ publikavimo. Vietinis patvirtinimas nesuteikia leidimo skelbti.
+- Kol kas nėra originalų garso transkribavimo, „Drive“ įkėlimo ar „Metricool“ publikavimo. Vietinis patvirtinimas nesuteikia leidimo skelbti.
 
 ## Vietinis darbas be parengto plano
 
@@ -35,7 +43,7 @@ Pataisymas atšaukia patvirtinimą. Galima kopijuoti pastabą su laiku. Pasidali
 
 Kopijų režimas išlaiko visą kadrą, iki 480 sekundžių, 15 k./s, 540 × 960 arba 960 × 540.
 ZIP be pakartotinio suspaudimo apima klipus, planavimo pastabą, failų vardus, trukmes ir pasirenkamą iki 60 s balso įrašą.
-Mikrofonas prašomas tik jį pasirinkus. Pasirinkta data, balso įrašas ir aprašymas yra skirti redaktoriui, neperduodami DI.
+Mikrofonas prašomas tik jį pasirinkus. Vietinis eksportas nieko neperduoda DI.
 Nėra įkėlimo į Drive, foninio siuntimo ar publikavimo. Pastabas ir failus gali perskaityti kiekvienas gavęs ZIP.
 
 ## Darbo eiga su parengtu planu
