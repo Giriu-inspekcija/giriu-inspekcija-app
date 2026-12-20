@@ -59,3 +59,38 @@ test('link loads the test edit or a validated UTF-8 plan, never arbitrary URLs',
   for(const hash of ['#p=bad!','#p=AAA','#https://example.org',encode({version:2}),'#p='+'a'.repeat(65000)])
     assert.throws(()=>planFromLink(hash));
 });
+
+import {batchInfo,localDay,draft,proxyPlan,estimate} from '../pilot/video-project.mjs';
+function row(name, duration){
+  return {file:{name,size:125000},duration,from:0,date:new Date(2026,1,1,10)};
+}
+test('batch date comes from media only and is uncertain for different or missing days',()=>{
+  const rows=[row('A.mov',12),row('B.mov',24)];
+  assert.deepEqual(batchInfo(rows),{day:'2026-02-01',certain:true,seconds:36,bytes:250000});
+  rows[0].date=new Date(2026,0,31,20);
+  assert.equal(batchInfo(rows).certain,false);
+  assert.equal(batchInfo(rows).day,'2026-01-31');
+  assert.equal(localDay(new Date(NaN)),'');
+  assert.equal(batchInfo([{...rows[0],date:null}]).day,'');
+});
+test('local edits balance shots, preserve custom starts, and stop at selected frame budget',()=>{
+  const rows=[row('A.mov',3),{...row('B.mp4',31),from:2},row('C.mov',60)];
+  const p=draft(rows,15,' Rytas ');
+  assert.equal(p.title,'Rytas');
+  assert.equal(p.frames,450);
+  assert.deepEqual(p.clips.map(c=>[c.from,c.to]),[[0,3],[2,8],[0,6]]);
+  assert.equal(draft([rows[0]],30,'').frames,90);
+  assert.throws(()=>draft([{...rows[0],from:4}],15,''));
+  assert.throws(()=>draft(rows,120,''));
+});
+test('reject ambiguous selection and protect originals',()=>{
+  const r=row('A.mov',2);
+  for(const name of ['GI-PROXY-B.mp4','a.mp4','../B.mov','B.txt']) assert.throws(()=>batchInfo([r,row(name,1)]));
+  assert.throws(()=>batchInfo(Array(25).fill(r)));
+});
+test('editing copies keep full source time regardless of draft edits',()=>{
+  const r={...row('A.mov',120.01),from:30};
+  assert.deepEqual([proxyPlan(r).clips[0].from,proxyPlan(r).clips[0].to],[0,120.01]);
+  assert.equal(proxyPlan(r).frames,1801);
+  assert.ok(estimate(30,'full')>estimate(30,'light') && estimate(30,'light')>estimate(30,'proxy'));
+});

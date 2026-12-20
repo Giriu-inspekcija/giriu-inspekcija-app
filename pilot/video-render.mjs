@@ -1,9 +1,20 @@
-import {check, fps, validateSource} from './video-plan.mjs';
+import {sizes} from './video-project.mjs';
+import {check, validateSource} from './video-plan.mjs';
 import {Input, MP4, QTFF, BlobSource, Output, Mp4OutputFormat, BufferTarget,
   CanvasSink, CanvasSource, EncodedPacketSink, EncodedAudioPacketSource, canEncodeVideo}
   from './vendor/mediabunny-1.66.8.min.mjs';
 
-const width = 1080, height = 1920, bitrate = 12000000;
+export async function scan(file) {
+  const input=new Input({formats:[MP4,QTFF],source:new BlobSource(file)});
+  try {
+    const {date,creationTime}=await input.getMetadataTags();
+    const track=await input.getPrimaryVideoTrack();
+    check(track,'codec');
+    return {file,date:date??creationTime,from:0,
+      duration:await track.computeDuration()-await track.getFirstTimestamp(),
+      width:await track.getDisplayWidth(),height:await track.getDisplayHeight()};
+  } finally { input.dispose(); }
+}
 function audioKey(config) {
   if (!config) return 'silent';
   const desc = config.description;
@@ -45,7 +56,7 @@ function label(ctx, line, y, title) {
 }
 // Copy complete AAC packets only. Never include conversation from outside a selected cut.
 // Keep the original timestamps relative to each cut to avoid cumulative sync drift.
-async function addSound(source, clip, info, signal) {
+async function addSound(source, clip, info, signal, fps) {
   const sink = new EncodedPacketSink(info.audio);
   const start = info.first+clip.from, end = info.first+clip.to;
   const first = await sink.getPacket(start) ?? await sink.getFirstPacket();
@@ -62,7 +73,10 @@ async function addSound(source, clip, info, signal) {
   }
   check(count && end-last < 0.10,'audio');
 }
-export async function render(plan, clips, signal, progress) {
+export async function render(plan, clips, signal, progress, mode='full') {
+  const proxy=mode==='proxy';
+  let {width,height,bitrate,fps}=sizes[mode];
+  if(proxy && clips[0].width>clips[0].height) [width,height]=[height,width];
   check(globalThis.VideoEncoder && globalThis.VideoDecoder &&
     await canEncodeVideo('avc',{width,height,bitrate}),'codec');
   const inputs = new Map(), canvas = document.createElement('canvas');
@@ -81,7 +95,12 @@ export async function render(plan, clips, signal, progress) {
         inputs.get(clip.file).info = await inspect(input);
       }
       const {info} = inputs.get(clip.file);
-      validateSource(clip,info);
+      if (mode==='full') validateSource(clip,info);
+      else {
+        check(!info.hdr,'hdr');
+        check(Math.abs(clip.duration-info.duration)<=0.15 && clip.to<=info.duration+0.035,'duration');
+        if(!proxy) check(Math.min(info.width,info.height)>=720 && Math.max(info.width,info.height)>=1280,'small');
+      }
       audioFormat ??= audioKey(info.config);
       check(audioFormat === audioKey(info.config),'audio');
     }
@@ -93,8 +112,8 @@ export async function render(plan, clips, signal, progress) {
     await output.start();
     for (const clip of clips) {
       const {info} = inputs.get(clip.file);
-      if (sound) await addSound(sound,clip,info,signal);
-      const sink = new CanvasSink(info.track,{width,height,fit:'cover',poolSize:2});
+      if (sound) await addSound(sound,clip,info,signal,fps);
+      const sink = new CanvasSink(info.track,{width,height,fit:proxy?'contain':'cover',poolSize:2});
       const times = Array.from({length:clip.count},(_,i) => info.first+clip.from+i/fps);
       let i=0;
       for await (const frame of sink.canvasesAtTimestamps(times)) {
@@ -102,9 +121,12 @@ export async function render(plan, clips, signal, progress) {
         check(frame,'codec');
         const t = (clip.start+i)/fps;
         ctx.drawImage(frame.canvas,0,0);
+        ctx.save();
+        ctx.scale(width/1080,height/1920);
         if (plan.title && t<2.5) label(ctx,plan.title,380,true);
         const caption = plan.captions.find(([a,b]) => a<=t && t<b);
         if (caption) label(ctx,caption[2],1350,false);
+        ctx.restore();
         await video.add(t,1/fps);
         progress((clip.start+(++i))/plan.frames);
       }

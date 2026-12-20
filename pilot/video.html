@@ -6,38 +6,73 @@
 <meta name="theme-color" content="#153f33">
 <meta name="robots" content="noindex">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
-<title>GI Video</title>
+<title>Vaizdo įrašai · GI</title>
 <link rel="icon" href="../favicon-64.png">
 <style>
-*{box-sizing:border-box}
-:root{color:#14392d;background:#edf2ed;font:16px/1.45 system-ui,sans-serif}
-body{margin:0}main{max-width:570px;margin:auto;padding:20px 16px 48px}
-header,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-a{color:inherit;text-underline-offset:3px}header b{font-size:.77rem;letter-spacing:.09em}
-h1{font-size:2rem;line-height:1.12;letter-spacing:-.03em;margin:28px 0 10px}
-p{margin:8px 0;color:#435e56}section{border:1px solid #d5e0d9;background:white;border-radius:20px;padding:18px;margin:17px 0}
-label{display:block;font-weight:650}input,textarea{width:100%;margin:9px 0 0;background:#f6f9f7;color:#153f33;border:1px solid #c5d5cb;border-radius:10px;padding:10px;font:inherit}
-input::file-selector-button{border:0;background:#dfede6;border-radius:6px;padding:8px;color:#153f33}
-textarea{resize:vertical;min-height:110px}button,.save{display:block;width:100%;background:#153f33;color:#fff;padding:14px;border:0;border-radius:12px;font:inherit;font-weight:bold;text-align:center;text-decoration:none}
-button:disabled{background:#e2ebe5;color:#456456}
-[hidden]{display:none!important}video{display:block;max-height:58vh;max-width:100%;margin:14px auto;border-radius:12px;background:black}
-progress{width:100%;accent-color:#287659}#brief,#status{overflow-wrap:anywhere;font-weight:600}small{color:#4b6458;display:block;margin:10px 0}#status[data-error="yes"]{color:#912d08}
+*{box-sizing:border-box} :root{font:16px/1.45 system-ui,-apple-system,sans-serif;background:#f1f4ef;color:#14392d;--green:#124b38;--line:#d6e0d7}
+body{margin:0}main{max-width:570px;margin:auto;padding:20px 15px 48px}
+header,.pair,.row,.tile{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:20px}a{color:inherit;text-underline-offset:3px}header b{font-size:.74rem;letter-spacing:.11em}
+h1{font-size:2rem;line-height:1.12;letter-spacing:-.04em;margin:8px 0}
+p{margin:7px 0;color:#435e56;overflow-wrap:anywhere}section{border:1px solid var(--line);background:white;border-radius:20px;padding:17px;margin:15px 0}
+section>*+*,fieldset>*+*{margin-top:12px}fieldset{border:0;min-width:0;margin:0;padding:0}
+label,summary{display:block;font-weight:650}summary{cursor:pointer;display:list-item}
+input,textarea,select{min-width:0;max-width:100%;width:100%;margin:6px 0 0;background:#f8faf8;color:#153f33;border:1px solid #c5d5cb;border-radius:10px;padding:11px;font:inherit}
+input[type=date]{appearance:none;min-height:44px;text-align:left}textarea{resize:vertical;min-height:78px;display:block}
+button,.save,.pick{cursor:pointer;display:block;width:100%;background:var(--green);color:white;padding:13px;border:0;border-radius:12px;font:inherit;font-weight:650;text-align:center;text-decoration:none}
+button:disabled,fieldset:disabled .pick{background:#e2ebe5;color:#456456}
+.pick{position:relative;overflow:hidden}.pick input{position:absolute;inset:0;opacity:0;height:100%;margin:0;cursor:pointer}
+.pick:focus-within{outline:3px solid #558f72}.secondary{background:#e9f2ea;color:#133e31}
+[hidden]{display:none!important}video{display:block;max-height:55vh;max-width:100%;margin:14px auto;border-radius:12px;background:black}
+progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight:600}small{color:#4b6458;display:block;font-size:.86rem}#status[data-error="yes"]{color:#912d08}
+#status:empty,#brief:empty,#count:empty{display:none}.pair>*{flex:1;min-width:0}
+#list{max-height:260px;overflow:auto}.row{font-size:.88rem;border-top:1px solid var(--line);padding:7px 0}
+.row span{flex:1;min-width:0;overflow-wrap:anywhere}.row input{width:75px;padding:7px;margin:0}.row button{width:40px;padding:9px}
+.tile{border:1px solid var(--line);padding:10px 12px;border-radius:13px;justify-content:flex-start;font-weight:500;line-height:1.3}
+.tile:has(:checked){background:#eff8ed;border-color:#5b9466}.tile input{margin:0;width:18px;height:18px;accent-color:var(--green)}
+.tile small{margin-top:3px}#approved{padding:10px;border-radius:10px;background:#ecf6e8}
+#setup>*+*,#cutOptions>*+*,#review>*+*,#decision>*+*{margin-top:10px}#record{padding:10px}#record[aria-pressed=true]{color:#8e3326;background:#ffedea}
+#review,#decision{border-top:1px solid var(--line);padding-top:12px}
+#limit{padding:0 6px}footer{margin-top:24px;padding:0 6px;font-size:.8rem}
 </style>
+<script src="./vendor/fflate-0.8.2.js" defer></script>
 <script type="module" src="./video.mjs"></script>
 </head>
 <body><main>
 <header><a href="./" id="back">← GI komanda</a><b>GI VIDEO · BETA</b></header>
-<h1 id="heading">Montažas iš originalų</h1>
-<p id="intro">Klipai lieka šiame įrenginyje. Eksportuojant laikykite šį langą atvertą.</p>
+<h1 id="heading">Vaizdo įrašai</h1>
+<p id="intro">Kurkite telefone. Failai lieka čia, kol patys jais pasidalysite.</p>
 <section>
-<b id="ready">Atverkite gautą montažo nuorodą</b>
-<details id="manual"><summary id="planLabel">Įvesti planą ranka</summary>
-<textarea spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" id="plan" aria-labelledby="planLabel" maxlength="64000" placeholder="JSON"></textarea></details>
+<fieldset id="editor">
+<b id="ready" hidden>Montažas paruoštas</b>
 <p id="brief"></p>
-<label for="files" id="fileLabel">Pasirinkite originalus</label>
-<input id="files" type="file" accept="video/mp4,video/quicktime,.mov,.mp4,.m4v" multiple>
-<small id="hint">MOV arba MP4 · SDR · bent 1080p. Įrašai bus apkirpti centre iki 9∶16. Peržiūrai skirtos kopijos netinka.</small>
-<button id="go" disabled>Kurti MP4</button>
+<label class="pick"><span id="fileLabel">＋ Pasirinkti įrašus iš galerijos</span>
+<input id="files" type="file" accept="video/mp4,video/quicktime,.mov,.mp4,.m4v" multiple></label>
+<p id="count" aria-live="polite"></p>
+<div id="setup">
+<label><span id="topicLabel">Apie ką šis įrašas?</span>
+<textarea id="topic" rows="2" maxlength="1600" placeholder="Pvz., apžiūra prie upelio. Palikti miško garsus."></textarea></label>
+<button id="record" type="button" class="secondary" aria-pressed="false">● Įrašyti balso pastabą</button>
+<audio id="voice" controls hidden></audio>
+<button id="discard" class="secondary" hidden>Pašalinti pastabą</button>
+<small id="note">Tekstas ir balsas išsaugomi tik su „Kopijomis montažui“. DI dar neprijungtas.</small>
+<label><span id="dateLabel">Filmavimo data</span><input id="date" type="date"></label>
+<small id="source"></small>
+</div>
+<details id="shots" hidden><summary id="shotsLabel">Klipų seka ir pradžia sekundėmis</summary><div id="list"></div></details>
+<b id="quality" style="display:block">Ką paruošti?</b>
+<label class="tile"><input name="mode" type="radio" value="full" checked><span><b id="full">Aukšta kokybė</b><small id="fullHint">1080p · iš originalų</small></span></label>
+<label class="tile"><input name="mode" type="radio" value="light"><span><b id="light">Silpnas ryšys</b><small id="lightHint">720p · mažesnis filmas iš originalų</small></span></label>
+<label id="proxyTile" class="tile"><input name="mode" type="radio" value="proxy"><span><b id="proxy">Kopijos montažui</b><small id="proxyHint">540p · visi klipai ir pastabos viename ZIP faile</small></span></label>
+<div id="cutOptions">
+<label><span id="durationLabel">Trukmė</span><select id="length"><option value="15">15 s · Story</option><option value="30" selected>30 s · Reel</option><option value="60">60 s · Reel</option></select></label>
+<label><span id="titleLabel">Antraštė ekrane (nebūtina)</span><input id="title" maxlength="60"></label>
+<small id="method">Paprastas montažas nuo klipų pradžios. Laikas padalijamas po lygiai. Garsas išlieka natūralus.</small>
+</div>
+<small id="hint">Vertikalus 9∶16 kadras apkerpamas centre. MOV arba MP4, SDR. Eksportuojant neužrakinkite ekrano.</small>
+<p id="estimate"></p>
+</fieldset>
+<button id="go" disabled>Kurti peržiūrą</button>
 <progress id="progress" hidden max="1"></progress>
 <button id="stop" hidden>Stabdyti</button>
 <p role="status" id="status"></p>
@@ -45,8 +80,20 @@ progress{width:100%;accent-color:#287659}#brief,#status{overflow-wrap:anywhere;f
 <section id="result" hidden>
 <b id="watch">Patikrinkite kadravimą ir garsą</b>
 <video id="preview" controls playsinline></video>
-<div class="buttons"><button id="share" hidden>Dalytis</button><a id="save" class="save" download="GI-Video.mp4">Išsaugoti MP4</a></div>
+<div id="decision">
+<div class="pair"><button id="revise" class="secondary">Pataisyti</button><button id="approve">Patvirtinti</button></div>
+<p id="approved" hidden></p>
+<small id="confirmHint">Patvirtinimas galioja šiame lange. Niekas automatiškai neskelbiama.</small>
+</div>
+<div id="review" hidden>
+<label><span id="reviewLabel">Ką pakeisti?</span><textarea rows="2" maxlength="1200" id="changes"></textarea></label>
+<button class="secondary" id="edit">Keisti montažą</button>
+<button class="secondary" id="copy">Kopijuoti pastabą su laiku</button>
+<small id="copied"></small>
+</div>
+<button id="share" hidden>Dalytis</button>
+<a id="save" class="save secondary" download>Išsaugoti MP4</a>
 </section>
-<small id="limit">Bandomoji versija · 1080 × 1920 · 30 k./s · iki 60 s. Uždarius langą projektas neišsaugomas.</small>
-<small><a href="./vendor/mediabunny-LICENSE.txt">Mediabunny 1.66.8 · MPL 2.0</a> · <a href="https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz" rel="noreferrer">Source</a></small>
+<small id="limit">Bandomoji versija · iki 24 klipų. Uždarius langą projektas neišsaugomas. „Drive“ ir „Metricool“ dar neprijungti.</small>
+<footer><a href="./vendor/mediabunny-LICENSE.txt">Mediabunny 1.66.8 · MPL 2.0</a> · <a href="https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz" rel="noreferrer">Source</a></footer>
 </main></body></html>
