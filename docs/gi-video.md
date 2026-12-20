@@ -18,7 +18,7 @@ Pagrindinė problema buvo 300–400 MB originalų kėlimas į „Drive“ prieš
 - **Trukmė iki 3 min** (15 s, 30 s, 1, 1,5, 3 min). Ilgesniems nei 1 min filmams naudojama mažesnė sparta: 3 min 1080p apie 180 MB.
 - **Formatai:** 9∶16 (Reels, TikTok, Shorts), 4∶5 (Instagram įrašas), 1∶1, 16∶9 (YouTube, Facebook). Kadras apkerpamas centre.
 - **Paryškinti žodžiai.** *Žodžiai tarp žvaigždučių* subtitruose rodomi geltonai. DI pažymi iki 6 svarbiausių frazių iš nuorašo. SRT faile žvaigždučių nėra.
-- Versijų lentelės apribojimą atnaujina migracija `20261220220000_gi_video_shapes_and_length.sql` (tik praplėtimas). Kol ji neįdiegta, versijas su 90 ar 180 s arba ne 9∶16 formatu išsaugoti GI paskyroje nepavyks, bet projekto failą atsisiųsti galima.
+- Versijų lentelės apribojimą atnaujina migracija `20261220212534_gi_video_shapes_and_length.sql` (tik praplėtimas). Kol ji neįdiegta, versijas su 90 ar 180 s arba ne 9∶16 formatu išsaugoti GI paskyroje nepavyks, bet projekto failą atsisiųsti galima.
 
 Klipų sąraše galima ranka nustatyti pradžią ir pabaigą („iki galo“ – visas likęs klipas). Pabaiga išsaugoma projekto versijoje (`clips[].to`, nebūtina).
 Serverio funkcija `gi-video-ai` priima naują operaciją `listen` (iki 12 WAV atkarpų, iš viso ≤ 1,63 MB) ir nebūtiną `shots[].speech` montažo užklausoje. Ji grąžina `shots[].end`. Senesni klientai veikia kaip anksčiau.
