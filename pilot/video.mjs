@@ -14,7 +14,7 @@ if(en){
     sendSet:'Share approved files',speechTitle:'Subtitles from speech',speechInfo:'Test media only. Only audio from this preview is sent to OpenAI. Your soundtrack stays unchanged. Timing is approximate.',
     spokenLabel:'Spoken language',speechStart:'Send preview audio and transcribe',speechWarn:'Applying replaces existing subtitles. Check the text and times before approving.',
     speechCancel:'Discard',speechUse:'Apply and edit',
-    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only short fragments where speech is heard (16 kHz, may include background sound), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
+    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only automatically selected likely speech fragments (16 kHz, may include background sound), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
     listenLabel:'Listen to speech and create subtitles',listenHint:'For interviews and commentary. Turn off for music or forest sounds.',listenLangLabel:'Language in the clips',
     stayLocal:'Originals stay on this phone. AI receives only short speech fragments and small frames; the movie is built from the originals right here.',
     extrasLabel:'More options',step1:'Clips',step2:'Edit',step3:'Review',step4:'Share',
@@ -590,12 +590,12 @@ async function suggest(review){
     $('aiMessage').textContent=tr('DI rengia pasiūlymą · ','Preparing edit · ')+(size/1e6).toFixed(2)+' MB';
     const answer=await desk.suggest(body,signal);
     signal.throwIfAborted();
-    proposal={...applyCut(rows,length,answer?.result,speech||[]),length};
+    proposal={length,...applyCut(rows,length,answer?.result,speech||[])};
     const shots=proposal.ordered.map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+(Number.isFinite(r.to)?'–'+r.to.toFixed(1):'')+' s');
     $('cutSummary').textContent=[proposal.title,...shots,...proposal.captions.map(c=>c[2]),
       ...Object.entries(proposal.posts).map(([k,v])=>k+' · '+v)].filter(Boolean).join('\n');
     $('transcript').textContent=proposal.transcript?tr('Balso pastaba · ','Voice note · ')+proposal.transcript:'';
-    $('aiMessage').textContent=(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
+    $('aiMessage').textContent=(proposal.extended?tr('Kad sakiniai nebūtų nukirpti, trukmė padidinta iki ','To keep sentences whole, the length was raised to ')+proposal.length+' s. ':'')+(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
       +tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, ištraukos, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, cuts, title, captions and post text.');
     $('proposal').hidden=false;
   }catch(e){

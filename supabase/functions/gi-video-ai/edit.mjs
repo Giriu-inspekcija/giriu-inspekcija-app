@@ -155,8 +155,8 @@ export async function transcribeFragments(input,key,transport,signal){
     return wav(raw);
   });
   requireValid(total<=1_632_000);
-  const texts=new Array(files.length);
-  let next=0;
+  const texts=new Array(files.length).fill(null);
+  let next=0,failed=null;
   const worker=async()=>{
     while(next<files.length){
       const i=next++;
@@ -164,15 +164,21 @@ export async function transcribeFragments(input,key,transport,signal){
       form.set('model','gpt-transcribe');
       form.append('languages[]',input.language);
       form.set('file',new Blob([files[i]],{type:'audio/wav'}),'speech.wav');
-      const response=await transport('https://api.openai.com/v1/audio/transcriptions',{
-        method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key},body:form,signal});
-      if(!response.ok)throw new Error(response.status===429?'limited':'provider');
-      const result=await response.json();
-      requireValid(isText(result?.text,1200),'answer');
-      texts[i]=result.text.trim();
+      try{
+        const response=await transport('https://api.openai.com/v1/audio/transcriptions',{
+          method:'POST',redirect:'error',headers:{Authorization:'Bearer '+key},body:form,signal});
+        if(!response.ok)throw new Error(response.status===429?'limited':'provider');
+        const result=await response.json();
+        requireValid(isText(result?.text,1200),'answer');
+        texts[i]=result.text.trim();
+      }catch(e){
+        if(signal.aborted)throw e;
+        failed=e; // keep the others; the phone retries only missing fragments
+      }
     }
   };
   await Promise.all([worker(),worker(),worker(),worker()]);
+  if(texts.every(t=>t===null))throw failed||new Error('provider');
   return {texts};
 }
 function wav(raw){

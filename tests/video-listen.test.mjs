@@ -4,7 +4,7 @@ import {utterances,packs,pcmBase64,cleanText,speechCaptions,rate,limits,listen,h
 import {failure} from '../pilot/video-desk.mjs';
 import {draft} from '../pilot/video-project.mjs';
 import {readRecipe,makeRecipe,restoreRows} from '../pilot/video-recipes.mjs';
-import {applyCut,fitSentences} from '../pilot/video-assist.mjs';
+import {applyCut,fitSentences,budget} from '../pilot/video-assist.mjs';
 import {validate,normalize,transcribeFragments} from '../supabase/functions/gi-video-ai/edit.mjs';
 import {handler} from '../supabase/functions/gi-video-ai/handler.mjs';
 import {readPlan} from '../pilot/video-plan.mjs';
@@ -189,4 +189,49 @@ test('a long AI selection is shortened at a pause, never mid-sentence',()=>{
   const caps=speechCaptions(p.clips,heardLines);
   assert.ok(caps.some(c=>c[2]==='Pirmas sakinys.') && !caps.some(c=>c[2].includes('Antras')),'kept sentences are whole');
   assert.ok(caps.some(c=>c[2]==='Trečias.') && !caps.some(c=>c[2].includes('Ketvirtas')));
+});
+
+test('a sentence that does not fit lengthens the film instead of being cut',()=>{
+  const rows=[{file:{name:'A.mov'},duration:12,from:0},{file:{name:'B.mov'},duration:12,from:0}];
+  const result={title:'',transcript:'',shots:[{clip:1,start:0,end:10,caption:''},{clip:2,start:0,end:10,caption:''}],
+    posts:{facebook:'',instagram:'',tiktok:'',story:''}};
+  const cut=applyCut(rows,15,result,[[[.2,9.8,'Vienas ilgas sakinys apie mišką.']],[[.2,9.8,'Antras ilgas sakinys.']]]);
+  assert.ok(cut.extended);
+  assert.equal(cut.length,30);
+  assert.equal(draft(cut.ordered,cut.length,'').frames,588,'both sentences end with the speech at 9.8 s');
+  assert.deepEqual(cut.captions.map(c=>c[2]).join(' '),'Vienas ilgas sakinys apie mišką. Antras ilgas sakinys.');
+  const silent=applyCut(rows,15,result);
+  assert.ok(!silent.extended && silent.length===15,'without speech the chosen length is kept');
+});
+
+test('long transcripts are shared fairly within the server limit',()=>{
+  const many=Array.from({length:5},()=>Array.from({length:120},(_,i)=>[i,i+.9,'ž'.repeat(60)]));
+  const kept=budget(many);
+  const chars=kept.flat().reduce((n,l)=>n+l[2].length,0);
+  assert.ok(chars<=22000 && kept.every(l=>l.length<=80 && l.length>0));
+  validate({...base,shots:kept.map(lines=>({duration:200,from:0,frames:[frame],speech:lines}))});
+  const small=[[[0,1,'Labas']]];
+  assert.equal(budget(small),small);
+});
+
+test('partial server success keeps good fragments and retries only failed ones',async()=>{
+  let n=0;
+  const transport=async()=>{n++;return n===2?new Response('',{status:429}):Response.json({text:'Gerai '+n});};
+  const seg=Buffer.alloc(16000).toString('base64');
+  const r=await transcribeFragments({operation:'listen',language:'lt',segments:[seg,seg,seg]},'k',transport,AbortSignal.timeout(5000));
+  assert.equal(r.texts.filter(t=>t===null).length,1);
+  await assert.rejects(transcribeFragments({operation:'listen',language:'lt',segments:[seg]},'k',async()=>new Response('',{status:429}),AbortSignal.timeout(5000)),/limited/);
+  forget();
+  const row={file:{name:'P.mov',size:9,lastModified:2},duration:20,from:0};
+  const sentCounts=[];
+  let first=true;
+  const send=async body=>{
+    sentCounts.push(body.segments.length);
+    const texts=body.segments.map((_,i)=>first && i===0?null:'Tekstas');
+    first=false;
+    return {result:{texts}};
+  };
+  const out=await listen([row],'lt',send,new AbortController().signal,()=>{},{decoder:async()=>audio(20,[[1,4],[6,9],[12,15]])});
+  assert.deepEqual(sentCounts,[3,1],'only the failed fragment is sent again');
+  assert.equal(out.speech[0].length,3);
 });

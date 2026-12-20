@@ -45,7 +45,13 @@ export function applyCut(rows,length,result,speech=[]) {
   const title=result.title.trim();
   let captions=[];
   const heard=result.shots.map(s=>speech[s.clip-1]||[]);
-  if(heard.some(lines=>lines.length)) ordered=fitSentences(ordered,heard,length);
+  let extended=false;
+  if(heard.some(lines=>lines.length)){
+    ordered=fitSentences(ordered,heard,length);
+    const total=ordered.reduce((n,r)=>n+(Number.isFinite(r.to)?r.to:r.duration)-r.from,0);
+    const longer=[15,30,60].find(l=>l>=total-1e-6);
+    if(total>length+1e-6 && longer){length=longer;extended=true;}
+  }
   const plan=draft(ordered,length,title);
   if(heard.some(lines=>lines.length)) captions=speechCaptions(plan.clips,heard);
   else plan.clips.forEach((c,i)=>{
@@ -60,7 +66,23 @@ export function applyCut(rows,length,result,speech=[]) {
     posts[k]=result.posts[k];
   }
   check(typeof result.transcript==='string' && result.transcript.length<=3600,'answer');
-  return {ordered,title,captions,posts,transcript:result.transcript,spoken:heard.some(l=>l.length)};
+  return {ordered,title,captions,posts,transcript:result.transcript,spoken:heard.some(l=>l.length),length,extended};
+}
+// The server accepts at most 24 000 characters and 80 lines per clip.
+// Give every clip a fair share, starting around its current start point.
+export function budget(speech,limit=22000){
+  if(!speech)return speech;
+  const total=speech.reduce((n,lines)=>n+lines.reduce((m,l)=>m+l[2].length,0),0);
+  if(total<=limit && speech.every(lines=>lines.length<=80))return speech;
+  const share=Math.floor(limit/Math.max(1,speech.filter(l=>l.length).length));
+  return speech.map(lines=>{
+    const kept=[];let used=0;
+    for(const line of lines){
+      if(kept.length>=80 || used+line[2].length>share)break;
+      kept.push(line);used+=line[2].length;
+    }
+    return kept;
+  });
 }
 async function voiceData(blob){
   if(!blob)return null;
@@ -98,7 +120,7 @@ export async function samples(rows,voice,signal,progress,speech=null){
         check(image.startsWith('data:image/jpeg;base64,') && image.length<=130000,'codec');
         frames.push({time,image});
       }
-      const said=speech?.[shots.length];
+      const said=budget(speech)?.[shots.length];
       shots.push({duration:row.duration,from:row.from,frames,...(said?.length?{speech:said}:{})});
       progress(shots.length,rows.length);
     }finally{input.dispose();}

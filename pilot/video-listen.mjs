@@ -209,6 +209,7 @@ export async function listen(rows,language,send,signal,progress,{wait=ms=>new Pr
         state={fragments:pcm?utterances(pcm).map(([a,b])=>({a,b,text:null})):[],done:false,lines:[]};
         memory.set(key,state);
       }
+      for(let round=0;round<3 && state.fragments.some(f=>f.text===null);round++){
       const groups=packs(state.fragments.filter(f=>f.text===null));
       for(const [g,group] of groups.entries()){
         signal.throwIfAborted();
@@ -220,7 +221,7 @@ export async function listen(rows,language,send,signal,progress,{wait=ms=>new Pr
           try{
             const answer=await send({operation:'listen',language,segments},signal);
             texts=answer?.result?.texts;
-            check(Array.isArray(texts) && texts.length===group.length,'answer');
+            check(Array.isArray(texts) && texts.length===group.length && texts.every(t=>t===null || typeof t==='string'),'answer');
             break;
           }catch(e){
             if(signal.aborted || attempt>=3 || !retryable.includes(e.message))throw e;
@@ -229,9 +230,12 @@ export async function listen(rows,language,send,signal,progress,{wait=ms=>new Pr
             signal.throwIfAborted();
           }
         }
-        group.forEach((f,j)=>{f.text=cleanText(texts[j]);});
+        // null means that fragment failed on the server: it is sent again.
+        group.forEach((f,j)=>{if(texts[j]!==null)f.text=cleanText(texts[j]);});
         sent+=bytes;
       }
+      }
+      check(!state.fragments.some(f=>f.text===null),'busy');
       state.lines=state.fragments.filter(f=>f.text).map(f=>[f.a,f.b,f.text]);
       state.done=true;
       pcm=null;
