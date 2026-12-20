@@ -219,7 +219,23 @@ export function createSupabaseReceiptReservation({url, publicKey, fetchImpl}) {
   };
 }
 
-export function createOpenAIReceiptScanner({apiKey, model, fetchImpl, reading}) {
+// Report only fixed categories; never include provider bodies, keys, or receipt data.
+function providerFailureKind(status, code) {
+  if (code === 'insufficient_quota' || code === 'billing_hard_limit_reached') return 'quota';
+  if (code === 'model_not_found') return 'model_access';
+  if (status === 401 || code === 'invalid_api_key') return 'authentication';
+  if (status === 403) return 'permission';
+  if (status === 429 || code === 'rate_limit_exceeded') return 'rate_limit';
+  if (status >= 500) return 'upstream';
+  if (status >= 400) return 'request_rejected';
+  return 'provider_failed';
+}
+
+export function createOpenAIReceiptScanner({apiKey, model, fetchImpl, reading, reportFailure}) {
+  const fail = kind => {
+    try { reportFailure?.(kind); } catch { /* telemetry must not affect processing */ }
+    throw new Error('provider_unavailable');
+  };
   return async ({mime, bytes}) => {
     if(reading)({mime,bytes}=reading.receiptViews({mime,bytes}));
     let binary = '';
@@ -228,7 +244,8 @@ export function createOpenAIReceiptScanner({apiKey, model, fetchImpl, reading}) 
     const attachment = mime === 'application/pdf'
       ? {type: 'input_file', filename: 'receipt.pdf', file_data: data}
       : {type: 'input_image', image_url: data, detail: 'high'};
-    const response = await fetchImpl('https://api.openai.com/v1/responses', {
+    let response;
+    try { response = await fetchImpl('https://api.openai.com/v1/responses', {
       method: 'POST', redirect: 'error', signal: AbortSignal.timeout(25000),
       headers: {Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json'},
       body: JSON.stringify({model, service_tier: 'default', store: false, max_output_tokens: 850,
@@ -237,10 +254,16 @@ export function createOpenAIReceiptScanner({apiKey, model, fetchImpl, reading}) 
         text: {format: {type: 'json_schema', name: 'receipt_scan', strict: true, schema:reading?{...schema,properties:{...properties,...reading.evidenceFields},required:[...fields,...Object.keys(reading.evidenceFields)]}:schema}},
       }),
     });
-    if (!response.ok) throw new Error('provider_unavailable');
+    } catch (error) {
+      return fail(error?.name === 'TimeoutError' || error?.name === 'AbortError' ? 'timeout' : 'transport');
+    }
     let payload;
+    if (!response.ok) {
+      if (reportFailure) try { payload = await boundedJson(response); } catch { /* status is enough */ }
+      return fail(providerFailureKind(response.status, payload?.error?.code));
+    }
     try { payload = await boundedJson(response); } catch { return null; }
-    if (payload?.status === 'failed') throw new Error('provider_unavailable');
+    if (payload?.status === 'failed') return fail(providerFailureKind(0, payload.error?.code));
     if (payload?.status !== 'completed' || !Array.isArray(payload.output)) return null;
     const messages = payload.output.filter(item => item?.type === 'message');
     if (messages.length !== 1 || messages[0].role !== 'assistant' || messages[0].status !== 'completed') return null;
