@@ -111,6 +111,10 @@ def main():
         f"UPDATE public.gi_profiles SET role='coordinator' WHERE id IN ('{coord_id}','{other_id}');"
         f"INSERT INTO private.gi_time_reviewers VALUES ('chief','{chief_id}');"
         f"INSERT INTO private.gi_reviewer_nomination(appointment,email) VALUES ('coordinator','{coord_email}')")
+    assert rpc('gi_video_can_edit',{},chief) is True
+    assert rpc('gi_video_can_edit',{},coord) is True
+    rpc('gi_video_can_edit',{},None,{401,403})
+    print('PASS video access: staff only, anonymous denied',flush=True)
     assert rpc('gi_reviewer_candidate',{},chief)==coord_id
     rpc('gi_appoint_reviewer',{'p_user':coord_id},other,{400,403})
     rpc('gi_appoint_reviewer',{'p_user':other_id},chief,{400,403})
@@ -200,6 +204,8 @@ def exercise_access_baseline(chief_email):
     uid,email,old_token=fixture('access-baseline')
     assert rows('gi_profiles',old_token,'select=role&id=eq.'+uid)==[{'role':'pending'}]
     rpc('gi_approve_volunteer',{'p_user':uid},chief)
+    assert rpc('gi_video_can_edit',{},old_token) is False
+    print('PASS video access: volunteer denied',flush=True)
     task=submit(chief,'access-baseline')
     step(task,'publish',chief)
     rpc('gi_assign_task',{'p_id':task,'p_volunteer':uid},chief)
