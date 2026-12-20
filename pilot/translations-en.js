@@ -456,6 +456,7 @@ window.giEnglishTranslations=Object.freeze({
   "Failo turinys neatitinka JPG, PNG, WebP ar PDF formato.": "The file content does not match the JPG, PNG, WebP or PDF format.",
   "Fiksuoti įvykį": "Report an incident",
   "Filtruoti": "Apply filters",
+  "GI Video · Montažas iš originalų (beta)": "GI Video · Edit from originals (beta)",
   "GI dokumentų šablonai": "GI document templates",
   "GI komanda": "GI team",
   "GI komandos narys": "GI team member",

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#153f33">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; media-src blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>GI Video</title>
+<link rel="icon" href="../favicon-64.png">
+<style>
+*{box-sizing:border-box}
+:root{color:#14392d;background:#edf2ed;font:16px/1.45 system-ui,sans-serif}
+body{margin:0}main{max-width:570px;margin:auto;padding:20px 16px 48px}
+header,.buttons{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a{color:inherit;text-underline-offset:3px}header b{font-size:.77rem;letter-spacing:.09em}
+h1{font-size:2rem;line-height:1.12;letter-spacing:-.03em;margin:28px 0 10px}
+p{margin:8px 0;color:#435e56}section{border:1px solid #d5e0d9;background:white;border-radius:20px;padding:18px;margin:17px 0}
+label{display:block;font-weight:650}input,textarea{width:100%;margin:9px 0 0;background:#f6f9f7;color:#153f33;border:1px solid #c5d5cb;border-radius:10px;padding:10px;font:inherit}
+input::file-selector-button{border:0;background:#dfede6;border-radius:6px;padding:8px;color:#153f33}
+textarea{resize:vertical;min-height:110px}button,.save{display:block;width:100%;background:#153f33;color:#fff;padding:14px;border:0;border-radius:12px;font:inherit;font-weight:bold;text-align:center;text-decoration:none}
+button:disabled{background:#e2ebe5;color:#456456}
+[hidden]{display:none!important}video{display:block;max-height:58vh;max-width:100%;margin:14px auto;border-radius:12px;background:black}
+progress{width:100%;accent-color:#287659}#brief,#status{overflow-wrap:anywhere;font-weight:600}small{color:#4b6458;display:block;margin:10px 0}#status[data-error="yes"]{color:#912d08}
+</style>
+<script type="module" src="./video.mjs"></script>
+</head>
+<body><main>
+<header><a href="./" id="back">← GI komanda</a><b>GI VIDEO · BETA</b></header>
+<h1 id="heading">Montažas iš originalų</h1>
+<p id="intro">Klipai lieka šiame įrenginyje. Eksportuojant laikykite šį langą atvertą.</p>
+<section>
+<label for="plan" id="planLabel">1. Įklijuokite montažo planą</label>
+<textarea spellcheck="false" autocorrect="off" autocomplete="off" autocapitalize="off" id="plan" maxlength="64000" placeholder="JSON"></textarea>
+<p id="brief"></p>
+<label for="files" id="fileLabel">2. Pasirinkite originalus</label>
+<input id="files" type="file" accept="video/mp4,video/quicktime,.mov,.mp4,.m4v" multiple>
+<small id="hint">MOV arba MP4 · SDR · bent 1080p. Įrašai bus apkirpti centre iki 9∶16. Peržiūrai skirtos kopijos netinka.</small>
+<button id="go" disabled>Kurti MP4</button>
+<progress id="progress" hidden max="1"></progress>
+<button id="stop" hidden>Stabdyti</button>
+<p role="status" id="status"></p>
+</section>
+<section id="result" hidden>
+<b id="watch">Patikrinkite kadravimą ir garsą</b>
+<video id="preview" controls playsinline></video>
+<div class="buttons"><button id="share" hidden>Dalytis</button><a id="save" class="save" download="GI-Video.mp4">Išsaugoti MP4</a></div>
+</section>
+<small id="limit">Bandomoji versija · 1080 × 1920 · 30 k./s · iki 60 s. Uždarius langą projektas neišsaugomas.</small>
+<small><a href="./vendor/mediabunny-LICENSE.txt">Mediabunny 1.66.8 · MPL 2.0</a> · <a href="https://registry.npmjs.org/mediabunny/-/mediabunny-1.66.8.tgz" rel="noreferrer">Source</a></small>
+</main></body></html>
