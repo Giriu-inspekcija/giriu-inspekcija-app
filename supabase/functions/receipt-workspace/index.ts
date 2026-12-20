@@ -23,7 +23,7 @@ const recoverySql = pool('GI_RECEIPT_RECOVERY_DSN');
 const scannerKey=env('RECEIPT_SCAN_OPENAI_API_KEY'), scannerModel=env('RECEIPT_SCAN_OPENAI_MODEL');
 const pilot=readPilot(env('RECEIPT_SCAN_PILOT'));
 const scan=env('RECEIPT_SCAN_ENABLED')==='true'&&scannerKey&&scannerModel===PILOT_MODEL&&pilot
-  ? createOpenAIReceiptScanner({reading,apiKey:scannerKey,model:scannerModel,fetchImpl:globalThis.fetch.bind(globalThis)})
+  ? createOpenAIReceiptScanner({reading,apiKey:scannerKey,model:scannerModel,fetchImpl:globalThis.fetch.bind(globalThis),reportFailure:(kind:string)=>console.warn('gi_receipt_ocr_provider_failure',kind)})
   : undefined;
 const scanFor=createInboxScanSelector(scan,pilot);
 
