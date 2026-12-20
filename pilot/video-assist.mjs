@@ -8,8 +8,10 @@ export function sampleTimes(duration,n){
   return fractions.map(f=>Math.floor(f*duration*1000)/1000);
 }
 // When the chosen shots run longer than the film, shorten them without cutting
-// a sentence: trim shots without speech first, then drop the last utterance
-// of the longest spoken shot. Even trimming in draft() is only the fallback.
+// a sentence. Pictures matter too: a shot without speech keeps at least 3 s
+// (or its whole length if shorter). Then drop the last utterance of the
+// longest spoken shot. Even trimming in draft() is only the fallback.
+const pictureSeconds=3;
 export function fitSentences(ordered,heard,seconds){
   const shots=ordered.map((r,i)=>({...r,to:Number.isFinite(r.to)?r.to:r.duration,lines:heard[i]||[]}));
   const total=()=>shots.reduce((n,r)=>n+r.to-r.from,0);
@@ -17,7 +19,7 @@ export function fitSentences(ordered,heard,seconds){
   for(const r of shots){
     const over=total()-seconds;
     if(over<=0)break;
-    if(!spoken(r).length)r.to=Math.max(r.from+Math.min(1.5,r.to-r.from),r.to-over);
+    if(!spoken(r).length)r.to=Math.max(r.from+Math.min(pictureSeconds,r.to-r.from),r.to-over);
   }
   while(total()>seconds+1e-6){
     const options=shots.map((r,i)=>{

@@ -181,7 +181,7 @@ test('a long AI selection is shortened at a pause, never mid-sentence',()=>{
     {file:{name:'C.mov'},duration:8,from:0}];
   const heardLines=[[[.5,4.2,'Pirmas sakinys.'],[4.8,9.6,'Antras sakinys.']],[[.3,5.1,'Trečias.'],[5.5,9.9,'Ketvirtas.']],[]];
   const fit=fitSentences(rows,heardLines,15);
-  assert.equal(fit[2].to,1.5,'silent footage is trimmed first');
+  assert.equal(fit[2].to,3,'a picture without speech keeps at least 3 s');
   assert.equal(fit[0].to,4.2);
   assert.equal(fit[1].to,5.1,'the last utterance is dropped whole when it does not fit');
   const p=draft(fit,15,'');
