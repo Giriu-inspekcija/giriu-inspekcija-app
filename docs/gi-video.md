@@ -1,9 +1,30 @@
-# GI Video · bandomasis vietinis eksportas
+# GI Video · montažas ir privačios versijos
 
-Koordinatoriaus darbo vietoje atverkite „Vaizdo įrašai“. Tiesioginis adresas po diegimo – `/pilot/video.html`.
-Tai atskiras viešas statinis įrankis, neturintis prieigos kodo prie GI duomenų bazės. Jokios bylos ar paskyros
-nereikia. Bandomajai patikrai naudokite tik sintetinius failus. Puslapis nesiunčia klipų, nesaugo plano
-ir nieko neskelbia. Užvėrus puslapį reikia iš naujo pasirinkti failus ir atverti planą.
+Tikslas – nuo filmavimo iki patvirtinto įrašo telefone. Svarbu išsaugoti originalus ir vietos garsą.
+Ankstesnė schema išsaugota šakoje [snapshot/video-local-2026-12-20](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/tree/snapshot/video-local-2026-12-20).
+Pradiniam bandymui naudokite sintetinius įrašus. Paspaudus „Išbandyti be failų“ įrenginyje sukuriamas, dekoduojamas ir vėl koduojamas dviejų sekundžių begarsis 1080p klipas su judančiu žiedu.
+Šis bandymas nepatvirtina konkretaus telefono klipo kodeko, mikrofono ar ilgo montažo galimybių.
+
+## Išsaugojimas ir grįžimas
+
+1. GI komandoje atverkite užduočių sritį ir „Vaizdo įrašai · beta“. Koordinatoriui ir administratoriui atsidaro redaktorius su asmeniniu archyvu. Tiesioginis adresas `/pilot/video` skirtas vietiniam darbui be paskyros.
+2. Pasirinkite originalus, nurodykite seką, pradžios laikus, trukmę, kokybę ir tekstus. Subtitrų pradžia ir pabaiga skaičiuojamos nuo galutinio filmo pradžios. Peržiūroje spauskite „Pataisyti“, įrašykite tekstą ir rinkitės „Įterpti kaip subtitrą šioje vietoje“. Laiką ir tekstą keiskite skiltyje „Subtitrai“. Patikrinkite laikus kaskart pakeitę seką.
+3. Paspaudus „Išsaugoti versiją GI paskyroje“ sukuriamas naujas įrašas. Atskirai galima atsisiųsti projekto JSON failą. Išsaugomi failų vardai, dydžiai, trukmės, pradžios laikai, seka, data, kokybė, tekstinis aprašymas, antraštė, subtitrai ir atskiri FB, IG, TikTok ir istorijų tekstai. Jie gali būti jautrūs. Vaizdo, balso, peržiūros pastabų, patvirtinimo ir MP4 duomenų projekte nėra. MP4 išsaugokite atskirai.
+4. Skiltyje „Mano montažai“ atverkite projekto failą arba peržiūrėkite paskyros versijas. Pakartotinai parinkite tuos pačius originalus. Jei jie dar atverti, jie panaudojami iškart. Tikrinamas vardas su plėtiniu, dydis ir trukmė. Pasikeitus failams eksporto tęsti negalima. Šie požymiai nėra originalumo įrodymas. Kiekvieną atkurtą projektą vėl peržiūrėkite. „×“ pašalina tik atitinkamą versiją.
+5. Vienas išsaugojimas atitinka vieną momentinę kopiją. Žyma „v“ nurodo eksporto numerį. Iki pirmo eksporto ji lygi nuliui. Kelios kopijos gali turėti tą patį numerį ir skirtingą datą.
+
+## Prieiga ir patikra
+
+`pilot/video.html` neturi tinklo užklausų prieigos. GI naudotojo sesiją tvarko pagrindinis puslapis. Tos pačios kilmės redaktoriui jis perduoda keturias operacijas su `gi_video_versions`. Projektai filtruojami pagal savininką, duomenų bazėje galioja RLS, aktyvaus darbuotojo ir sesijos patikros. Nėra viešo katalogo ar vaizdo įrašų saugyklos. Atsijungimas užveria redaktorių. Nenaudokite tikrų bylų bandomojoje sistemoje.
+
+Migracija – `supabase/migrations/20261220130500_gi_video_versions.sql`. Tikrinkite su `tests/video-versions-rollback.sql` atskiroje transakcijoje, `node --test tests/video.test.mjs`, `npm test` ir `npm run build:pages`. Grąžinant ankstesnę sąsają palikite saugyklą su prieigos apribojimais, kad išliktų išsaugotos versijos.
+
+## Toliau planuojama
+
+- Po aiškaus pasirinkimo perduoti atrankai mažas kopijas ir balso užduotį. Grąžinti redaguojamus pjūvius bei subtitrus, nurodyti klaidas. Garsą tvarkyti pasirinktinai.
+- „Drive“ aplankai pagal datą ir projektą, tęsiami įkėlimai, atskiros originalų, atrankos ir galutinių versijų vietos.
+- Peržiūra ir tik konkrečiai versijai bei tekstams skirtas patvirtinimas. „Metricool“ atskiri FB, IG, TikTok įrašai ir FB bei IG istorijos, kiti kanalai pasirenkami atskirai. Registruoti kiekvieno kanalo rezultatą, nekartoti pavykusių publikacijų. Jei nuorodą reikia pridėti pačioje platformoje, parodyti tai prieš patvirtinimą.
+- Kol kas nėra DI atrankos, transkribavimo, „Drive“ įkėlimo ar „Metricool“ publikavimo. Vietinis patvirtinimas nesuteikia leidimo skelbti.
 
 ## Vietinis darbas be parengto plano
 
@@ -22,7 +43,7 @@ Nėra įkėlimo į Drive, foninio siuntimo ar publikavimo. Pastabas ir failus ga
 1. „Photos“ pažymėkite įrašus. Per „Share“ paleiskite „GI-Video“. Trumpinys kiekvienam įrašui ima pavadinimą, perkoduoja 960 × 540 režimu su garsu, prideda GI-PROXY- ir perduoda rezultatus „Share“. Patikrinkite gavėją ir kopijų dydį.
 2. Iš kopijų parengiamas GI Video v1 JSON planas. Kopijos turi apimti visą originalo trukmę, greitis 1×. Ištraukų laikai skaičiuojami sekundėmis nuo atitinkamo klipo pirmo vaizdo kadro, subtitrų laikai nuo galutinio filmo pradžios.
 3. Atverkite nuorodą su planu. Pasirinkite tik reikalingus originalus, pageidautina iš „Files“ originaliais vardais. „Photos“ gali konvertuoti rinkmenas arba pakeisti vardus. Sutapimas pagal vardą, raišką ir trukmę (paklaida 0,15 s) nėra kilmės įrodymas. Tikrinkite rezultatą.
-4. Spauskite „Kurti MP4“. Kol vyksta eksportas, laikykite langą atvertą. Telefono atmintis gali riboti trukmę. Peržiūrėkite spalvas, garsą, kadravimą ir subtitrus prieš išsaugodami ar dalydamiesi.
+4. Spauskite „Kurti peržiūrą“. Kol vyksta eksportas, laikykite langą atvertą. Telefono atmintis gali riboti trukmę. Peržiūrėkite spalvas, garsą, kadravimą ir subtitrus prieš išsaugodami ar dalydamiesi.
 
 ~~~json
 {"version":1,"format":"reel","title":"Miško žingsniai",

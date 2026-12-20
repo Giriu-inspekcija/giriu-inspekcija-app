@@ -142,3 +142,40 @@ export async function render(plan, clips, signal, progress, mode='full') {
     canvas.width=canvas.height=1;
   }
 }
+
+// Exercise both halves of the real export path without Photos, microphone or network.
+export async function selfTest(signal,progress,en=false){
+  const settings={width:1080,height:1920,bitrate:2500000};
+  check(globalThis.VideoEncoder && globalThis.VideoDecoder && await canEncodeVideo('avc',settings),'codec');
+  const output=new Output({format:new Mp4OutputFormat({fastStart:'in-memory'}),target:new BufferTarget()});
+  const canvas=document.createElement('canvas');
+  canvas.width=settings.width;canvas.height=settings.height;
+  const ctx=canvas.getContext('2d',{alpha:false});
+  check(ctx,'codec');
+  const source=new CanvasSource(canvas,{codec:'avc',bitrate:settings.bitrate,keyFrameInterval:1});
+  output.addVideoTrack(source,{frameRate:30});
+  try{
+    await output.start();
+    for(let i=0;i<60;i++){
+      signal.throwIfAborted();
+      ctx.fillStyle='#153f33';ctx.fillRect(0,0,1080,1920);
+      ctx.strokeStyle='#6b9b79';ctx.lineWidth=4;
+      for(let j=0;j<9;j++){
+        ctx.beginPath();ctx.arc(540,845,315+37*j+i/2,0,2*Math.PI);ctx.stroke();
+      }
+      ctx.lineWidth=26;ctx.lineCap='round';ctx.strokeStyle='#e7e88f';
+      ctx.beginPath();ctx.arc(540,845,260,-Math.PI/2,2*Math.PI*(i+1)/60-Math.PI/2);ctx.stroke();
+      ctx.fillStyle='#fff';ctx.font='bold 92px system-ui';ctx.textAlign='center';ctx.fillText('GI',540,876);
+      await source.add(i/30,1/30);
+      progress((i+1)/120);
+    }
+    await output.finalize();
+    signal.throwIfAborted();
+    const file=new File([output.target.buffer],'GI-check.mp4',{type:'video/mp4'});
+    const plan={frames:60,title:'',captions:[[0,2,en?'1080p · Silent test':'1080p · Bandymas be garso']]};
+    return await render(plan,[{file,from:0,to:2,start:0,count:60,duration:2}],signal,p=>progress(.5+p*.5));
+  } finally{
+    if(output.state==='started') await output.cancel().catch(()=>{});
+    canvas.width=canvas.height=1;
+  }
+}

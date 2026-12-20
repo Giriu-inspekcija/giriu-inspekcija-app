@@ -26,6 +26,16 @@
     auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
   });
   let currentUser = null, profile = null, members = [], tasks = [], agentProposals = [], feedback = [], workLogs = [], incidents = [], memberEmails = {}, loading = false, activePanel = 'tasks';
+  let closeVideoDesk;
+  $('openVideoDesk')?.addEventListener('click',async event=>{
+    if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!currentUser||!staff())return;
+    event.preventDefault();
+    try{
+      const {openDesk}=await import('./video-desk.mjs');
+      closeVideoDesk?.();
+      closeVideoDesk=openDesk(client,()=>staff()?currentUser?.id:null,document.documentElement.lang==='en');
+    }catch{location.assign('./video.html');}
+  });
   let memberAccessStates=null,assignmentAvailability=null;
   const memberAssignable=id=>assignmentAvailability?.[id]===true;
   let authMode = 'login', passwordRecovery = false, mutationInFlight=false, toastTimer=null, timeOwnTasks=[];
@@ -347,6 +357,7 @@
     feedbackSubmitEpoch++;
     clearFeedbackImage();feedbackAttachmentAvailable=false;feedbackAttachmentOwner=null;
     $('feedbackForm').reset();$('quickFeedbackForm').reset();syncFeedbackImageFields();
+    closeVideoDesk?.(); closeVideoDesk=null;
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     clearOwnerLookup();selectedOwnerLabel=null;memberReturn=null;$('returnToMember').hidden=true;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
@@ -3055,6 +3066,7 @@
   }
   if(client){
     client.auth.onAuthStateChange((event,session)=>{
+      if(!session || session.user?.id!==currentUser?.id || event==='PASSWORD_RECOVERY'){closeVideoDesk?.();closeVideoDesk=null;}
       if(event==='PASSWORD_RECOVERY')setTimeout(displayPasswordReset,0);
       if(event==='SIGNED_OUT'&&!passwordRecovery)setTimeout(showLoggedOut,0);
       if(event==='SIGNED_IN'&&session?.user&&!currentUser&&!passwordRecovery)setTimeout(onSignIn,0);

@@ -94,3 +94,49 @@ test('editing copies keep full source time regardless of draft edits',()=>{
   assert.equal(proxyPlan(r).frames,1801);
   assert.ok(estimate(30,'full')>estimate(30,'light') && estimate(30,'light')>estimate(30,'proxy'));
 });
+
+import {makeRecipe,readRecipe,restoreRows} from '../pilot/video-recipes.mjs';
+import {versions} from '../pilot/video-desk.mjs';
+const sources=()=>[{...row('Test2.mov',3),from:.5},row('Test1.mov',4)];
+const recipe=()=>makeRecipe(sources(),{project:'1234feab',revision:2,brief:'Bandymas',title:'Upelis',
+  day:'2026-03-19',mode:'light',length:15,posts:{instagram:'IG'},captions:[[0,2,'Pirmas tekstas']]});
+test('reopen with original order, times and separate texts without copying any media or approval',()=>{
+  const r=readRecipe(JSON.stringify(recipe()));
+  assert.deepEqual(Object.keys(r.clips[0]).sort(),['duration','from','name','size']);
+  assert.deepEqual(restoreRows(r,sources().reverse()),sources());
+  assert.equal(r.posts.instagram,'IG');
+  assert.deepEqual(draft(sources(),r.length,r.title,r.captions).captions,r.captions);
+  assert.throws(()=>restoreRows(r,[row('Test1.mov',4)]));
+  const other=sources();other[1].file.size++;
+  assert.throws(()=>restoreRows(r,other));
+  assert.throws(()=>restoreRows(r,[row('Test1.mov',3),row('Test2.mov',3)]));
+});
+test('reject unrecognised data in project imports, only known networks and valid timing',()=>{
+  const r=recipe();
+  for(const extra of [{approved:true},{posts:{linkedin:'no'}},{posts:{facebook:'x'.repeat(2001)}},
+    {project:'../path'},{day:'2026-02-31'},{mode:'proxy'},{clips:[{...r.clips[0],file:'x'}]},
+    {clips:[{...r.clips[0],from:-1}]},{clips:[{...r.clips[0],size:0}]},{captions:[[0,12,'bad']]},
+    {captions:[[0,2,'first'],[1,3,'overlap']]},{brief:'a'.repeat(1601)},{revision:-1}]){
+    assert.throws(()=>readRecipe(JSON.stringify({...r,...extra})));
+  }
+});
+test('version interface limits inserts, rejects switched sessions and late responses',async()=>{
+  let active='synthetic',attempts=0;
+  const api=versions({from(name){
+    assert.equal(name,'gi_video_versions');attempts++;
+    return {insert(value){
+      assert.deepEqual(value,{owner_id:'synthetic',recipe:recipe()});return this;
+    },select(){return this;},single(){active='different';return Promise.resolve({data:{id:'version'}});}};
+  }},'synthetic',()=>active);
+  await assert.rejects(api.save(JSON.stringify(recipe())),/session/);
+  await assert.rejects(api.list(0),/session/);
+  await assert.rejects(api.remove('version'),/session/);
+  assert.equal(attempts,1);
+});
+test('editor and project modules only use local resources and remain in the cached shell',()=>{
+  for(const f of ['video-recipes.mjs','video-desk.mjs','video-project.mjs']){
+    const js=readFileSync(new URL('../pilot/'+f,import.meta.url),'utf8');
+    assert.doesNotMatch(js,/fetch\(|XMLHttpRequest|sendBeacon|\.setItem\(|indexedDB|innerHTML/);
+    assert.ok(readFileSync(new URL('../pilot/sw.js',import.meta.url),'utf8').includes(f));
+  }
+});

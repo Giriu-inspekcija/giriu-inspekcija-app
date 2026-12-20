@@ -1,3 +1,4 @@
+import {readRecipe,restoreRows,makeRecipe,networks} from './video-recipes.mjs';
 import {planFromLink,readPlan,bindOriginals,fps,check} from './video-plan.mjs';
 import {localDay,batchInfo,draft,proxyPlan,estimate} from './video-project.mjs';
 const $=id=>document.getElementById(id);
@@ -8,9 +9,16 @@ if(en){
   document.documentElement.lang='en';
   document.title='Videos · GI';
   $('topic').placeholder='E.g. stream inspection. Keep natural sound.';
-  const labels={heading:'Videos',back:'← GI team',intro:'Edit on this device. Files stay here until you share them.',
+  const labels={
+    tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
+    archivesNote:'Choose a saved project, then the same original videos. Video and voice files are not included.',
+    cancelProject:'Start over',subtitleLabel:'Subtitles',subHint:'Seconds from the start of the movie. Subtitles are burned into the video.',
+    addCaption:'＋ Add subtitle',networkLabel:'Social media text',networkHint:'Write separate captions for each channel. They are saved with the project.',
+    cloudSave:'Save version to GI account',saveReviewed:'Save version to GI account',localSave:'Download project file',
+    privacy:'The project contains filenames, times, date, brief, subtitles and post text. Keep it private.',
+    useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'Edit on this device. Files stay here until you share them.',
     ready:'Edit loaded',fileLabel:'＋ Select original videos',topicLabel:'What is this about?',record:'● Record a voice note',
-    discard:'Remove note',note:'Text and voice notes are saved only with Editing copies. AI is not connected yet.',
+    discard:'Remove note',note:'Voice recordings are saved only with Editing copies. AI is not connected yet.',
     dateLabel:'Recording date',shotsLabel:'Order and start times in seconds',quality:'What would you like to prepare?',
     full:'High quality',fullHint:'1080p · from originals',light:'Weak signal',lightHint:'720p · smaller movie from originals',
     proxy:'Editing copies',proxyHint:'540p · full clips and notes in one ZIP',durationLabel:'Length',titleLabel:'On-screen title (optional)',
@@ -18,10 +26,12 @@ if(en){
     hint:'Centre crop to 9∶16. MOV or MP4, SDR. Keep this window open during export.',stop:'Stop',
     watch:'Check framing and sound',revise:'Revise',approve:'Approve',confirmHint:'Approval is local to this tab. Nothing is published automatically.',
     reviewLabel:'What should change?',edit:'Edit timeline',copy:'Copy note with timestamp',share:'Share',
-    limit:'Beta · up to 24 clips. Closing this page discards the project. Drive and Metricool are not connected yet.'};
+    limit:'Beta · up to 24 clips. Save your project and MP4 separately before closing. Drive and Metricool are not connected yet.'};
   for(const [id,value] of Object.entries(labels)) $(id).textContent=value;
 }
 const errors = {
+  mismatch:tr('Failai nesutampa. Pasirinkite ankstesnius originalus iš sąrašo.','File mismatch. Select the originals in the list.'),
+  recipe:tr('Nepavyko perskaityti projekto. Pasirinkite GI projekto JSON failą.','Cannot read the project. Choose a GI project JSON file.'),
   files:tr('Pasirinkite tik plane nurodytus originalus.','Select exactly the originals named in the plan.'),
   duplicate:tr('Keli originalai tuo pačiu vardu. Patikrinkite failus.','Ambiguous filenames. Check your originals.'),
   proxy:tr('Pasirinkta peržiūros kopija. Reikia originalo.','Select the original instead of a preview.'),
@@ -41,11 +51,192 @@ errors.batch=tr('Pasirinkite iki 24 klipų.','Select up to 24 clips.');
 const mode=()=>document.querySelector('[name=mode]:checked').value;
 const startRecord=$('record').textContent, normalHint=$('hint').textContent;
 let rows=[], info, linked, job, exportFile, resultUrl, voice, voiceUrl, recording, noteAt, revision=0;
+let desk, pending, pageOffset=0, loadingVersions=false, saving=false, noteTime=0;
+const saveError=tr('Patikrinkite ryšį ir prisijungimą. Galite išsaugoti projektą telefone.','Check your connection and sign-in. You can save the project on this device.');
+const postFields={};
+for(const [network,limit] of Object.entries(networks)){
+  const label=document.createElement('label'),input=document.createElement('textarea');
+  input.rows=2;input.maxLength=limit;input.id='post-'+network;
+  label.textContent=({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',story:'Story · Instagram + Facebook'})[network];
+  label.append(input);
+  $('postBoxes').append(label);
+  postFields[network]=input;
+  input.oninput=()=>{$('archiveMsg').textContent=$('saveMsg').textContent='';};
+}
+function subtitles(){
+  return Array.from($('captions').children,line=>Array.from(line.querySelectorAll('input'),(el,i)=>i===2?el.value:el.valueAsNumber));
+}
+function addLine(a,b,text){
+  if($('captions').children.length>=120) return;
+  const line=document.createElement('div'), fields=document.createElement('div');
+  fields.className='pair';
+  for(const [name,value] of [[tr('Nuo','From'),a],[tr('Iki','To'),b]]){
+    const label=document.createElement('label'),el=document.createElement('input');
+    label.textContent=name;el.type='number';el.min='0';el.step='0.1';el.max='60';el.value=String(value);el.oninput=edited;
+    label.append(el);fields.append(label);
+  }
+  const remove=document.createElement('button');
+  remove.className='secondary remove';remove.type='button';remove.textContent='×';remove.setAttribute('aria-label',tr('Šalinti subtitrą','Remove subtitle'));
+  remove.onclick=()=>{line.remove();edited();};
+  fields.append(remove);
+  const el=document.createElement('input');
+  el.maxLength=90;el.placeholder=tr('Subtitro tekstas','Subtitle text');el.setAttribute('aria-label',el.placeholder);el.value=text;el.oninput=edited;
+  line.append(fields,el);
+  const next=Array.from($('captions').children).find(row=>row.querySelector('input').valueAsNumber>a);
+  $('captions').insertBefore(line,next||null);
+  return el;
+}
+function insertSubtitle(a,text=''){
+  try {
+    const end=draft(rows,Number($('length').value),$('title').value).frames/fps;
+    const subs=subtitles();
+    check(text.length<=90 && subs.length<120,'caption');
+    check(!subs.some(([from,to])=>from<=a && a<to),'time');
+    const b=Math.min(a+3,end,...subs.map(c=>c[0]).filter(t=>t>a));
+    check(b>a,'time');
+    $('subtitles').open=true;
+    const input=addLine(a,Math.round(b*1000)/1000,text);
+    edited();input.focus();
+  } catch(e){status(errors[e.message]||errors.time,true);$('status').scrollIntoView({block:'center'});}
+}
+$('addCaption').onclick=()=>insertSubtitle(subtitles().at(-1)?.[1]||0);
+$('useCaption').onclick=()=>insertSubtitle(noteTime,$('changes').value.trim());
+function snapshot(){
+  return makeRecipe(rows,{project:info.id,revision,brief:$('topic').value,title:$('title').value,
+    mode:mode(),day:$('date').value,length:Number($('length').value),captions:subtitles(),
+    posts:Object.fromEntries(Object.entries(postFields).map(([k,el])=>[k,el.value]))});
+}
+function clearText(){
+  discard();
+  $('title').value=$('topic').value='';
+  $('length').value='30';
+  $('captions').replaceChildren();
+  $('archiveMsg').textContent='';
+  for(const el of Object.values(postFields)) el.value='';
+}
+function openRecipe(r){
+  if(job||recording||linked) return;
+  if((info||voice||$('topic').value||$('title').value) && !confirm(tr('Atverti kitą projektą? Neišsaugoti pakeitimai ir peržiūra dings.','Open another project? Unsaved edits and the preview will be lost.'))) return;
+  let reused;
+  if(info) try { reused=restoreRows(r,rows); } catch {}
+  clearText();clearFiles();
+  pending=r;
+  resetTest();$('files').value='';
+  $('library').open=false;
+  $('cancelProject').hidden=false;
+  $('projectMsg').textContent=tr('Pasirinkite originalus · ','Select originals · ')+r.clips.map(c=>c.name).join(', ');
+  if(reused) acceptFiles(reused);
+  update();
+}
+function acceptFiles(next){
+  const metadata=batchInfo(next),r=pending;
+  rows=r?restoreRows(r,next):next;
+  revision=r?.revision||0;
+  info={...metadata,id:r?.project||crypto.randomUUID().slice(0,8)};
+  $('count').textContent=tr('Klipai · ','Clips · ')+rows.length+' · '+info.seconds.toFixed(1)+' s · '+(info.bytes/1e6).toFixed(1)+' MB';
+  $('date').value=r?r.day:info.day;
+  $('source').textContent=r?tr('Iš projekto.','From project.'):info.certain?tr('Iš failo duomenų. Galite pataisyti.','From metadata. You can edit it.'):
+    info.day?tr('Datos skiriasi arba trūksta. Patikrinkite anksčiausią datą.','Different or missing dates. Check the earliest date.'):
+    tr('Failuose datos nerasta. Galite pasirinkti patys.','No date found. You can enter it manually.');
+  if(r){
+    $('title').value=r.title;$('topic').value=r.brief;$('length').value=String(r.length);
+    document.querySelector('[name=mode][value='+r.mode+']').checked=true;
+    $('captions').replaceChildren();
+    for(const line of r.captions) addLine(...line);
+    for(const [k,el] of Object.entries(postFields)) el.value=r.posts[k]||'';
+    $('projectMsg').textContent=tr('Atkurta · ','Restored · ')+info.id+' · v'+revision;
+    pending=null;
+  }
+  showCuts();status();
+}
+$('cancelProject').onclick=()=>{
+  if(info && !confirm(tr('Išvalyti atvertą projektą?','Clear the open project?'))) return;
+  pending=null;$('projectMsg').textContent='';$('cancelProject').hidden=true;
+  $('files').value='';clearText();clearFiles();
+};
+$('importRecipe').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file) return;
+  try{
+    check(file.size<=98304);
+    openRecipe(readRecipe(await file.text()));
+  }catch{$('projectMsg').textContent=errors.recipe;}
+};
+$('localSave').onclick=()=>{
+  try{
+    const r=snapshot(),a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(r)],{type:'application/json'}));
+    a.download='GI-'+r.project+'-v'+r.revision+'.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+    $('archiveMsg').textContent=tr('Projekto failas paruoštas. Išsaugokite ir originalus.','Project file ready. Keep your originals too.');
+  }catch(e){$('archiveMsg').textContent=errors[e.message]||errors.recipe;}
+};
+async function saveVersion(){
+  if(!desk||!info||saving||job||recording) return;
+  let raw;
+  try {raw=JSON.stringify(snapshot());}
+  catch { $('archiveMsg').textContent=$('saveMsg').textContent=errors.recipe;return; }
+  saving=true;update();
+  let message;
+  try {
+    await desk.save(raw);
+    message=tr('Versija išsaugota GI paskyroje.','Version saved in your GI account.');
+    $('versions').replaceChildren();$('more').hidden=true;
+  }catch{message=saveError;}
+  finally{
+    saving=false;update();
+    if(info && !linked && mode()!=='proxy'){
+      try{if(JSON.stringify(snapshot())===raw) $('archiveMsg').textContent=$('saveMsg').textContent=message;}catch{}
+    }
+  }
+}
+$('saveReviewed').onclick=$('cloudSave').onclick=saveVersion;
+async function listVersions(more=false){
+  if(!desk||loadingVersions) return;
+  loadingVersions=true;
+  if(!more){pageOffset=0;$('versions').replaceChildren();}
+  $('more').hidden=true;
+  $('projectMsg').textContent=tr('Ieškoma…','Loading…');
+  try{
+    const list=await desk.list(pageOffset);
+    for(const item of list){
+      const row=document.createElement('div'),open=document.createElement('button'),remove=document.createElement('button');
+      row.className='pair';
+      open.className=remove.className='secondary';open.type=remove.type='button';
+      open.textContent=[item.title||item.day||'GI Video',item.project,'v'+item.revision,
+        new Date(item.created_at).toLocaleString(en?'en-GB':'lt-LT',{dateStyle:'short',timeStyle:'short'})].join(' · ');
+      open.onclick=async()=>{try{openRecipe(await desk.get(item.id));}catch{$('projectMsg').textContent=saveError;}};
+      remove.textContent='×';remove.classList.add('remove');
+      remove.setAttribute('aria-label',tr('Pašalinti versiją','Delete version'));
+      remove.onclick=async()=>{
+        if(!confirm(tr('Pašalinti šią versiją iš GI paskyros?','Delete this version from your GI account?')))return;
+        try{await desk.remove(item.id);row.remove();pageOffset=Math.max(0,pageOffset-1);}
+        catch{$('projectMsg').textContent=saveError;}
+      };
+      row.append(open,remove);$('versions').append(row);
+    }
+    pageOffset+=list.length;
+    $('more').hidden=list.length<10;
+    $('projectMsg').textContent=pageOffset?'':tr('Versijų dar nėra.','No versions yet.');
+  }catch{$('projectMsg').textContent=saveError;}
+  finally{loadingVersions=false;}
+}
+$('reload').onclick=()=>listVersions();
+$('more').onclick=()=>listVersions(true);
+window.giVideoHasChanges=()=>!!(info||voice||$('topic').value||$('title').value||recording||job);
+window.giVideoAttach=(api,leave)=>{
+  if(window.parent===window || desk || linked) return;
+  desk=api;
+  $('back').onclick=e=>{e.preventDefault();leave();};
+  $('cloud').hidden=$('cloudSave').hidden=false;
+  update();
+};
 function status(message='',error=false){
   $('status').textContent=message;
   $('status').dataset.error=error?'yes':'no';
 }
 function resetResult(){
+  $('saveMsg').textContent='';
   $('result').hidden=true;
   $('review').hidden=$('approved').hidden=true;
   $('approve').disabled=false;
@@ -64,7 +255,7 @@ function busy(value){
   $('progress').value=0;
 }
 function selection(){
-  const plan=linked||draft(rows,Number($('length').value),$('title').value);
+  const plan=linked||draft(rows,Number($('length').value),$('title').value,subtitles());
   return {plan,clips:bindOriginals(plan,rows.map(r=>r.file))};
 }
 function update(){
@@ -73,7 +264,15 @@ function update(){
   $('shots').hidden=proxy||!!linked||!info;
   $('hint').textContent=proxy?tr('Kopijose išlieka visas kadras ir garsas. ZIP faile bus ir jūsų pastabos.','Copies keep full framing and sound. ZIP includes your notes.'):normalHint;
   $('go').textContent=proxy?tr('Paruošti kopijas','Prepare copies'):tr('Kurti peržiūrą','Create preview');
-  $('go').disabled=true;
+  $('tryVideo').hidden=!!(linked||info||pending);
+  $('tryVideo').disabled=!!recording;
+  $('library').hidden=!!linked;
+  $('archive').hidden=$('distribution').hidden=proxy||!!linked||!info;
+  $('saveReviewed').hidden=!desk||proxy||!!linked;
+  $('go').disabled=$('cloudSave').disabled=$('localSave').disabled=$('saveReviewed').disabled=true;
+  $('addCaption').disabled=!info;
+  $('setup').hidden=!!linked||!!pending;
+  if(pending) $('cutOptions').hidden=true;
   $('estimate').textContent='';
   if(!info || job || recording) return;
   try {
@@ -82,9 +281,14 @@ function update(){
     else seconds=selection().plan.frames/fps;
     $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode())+' MB';
     $('go').disabled=false;
+    if(!linked&&!proxy){
+      $('localSave').disabled=false;
+      $('cloudSave').disabled=$('saveReviewed').disabled=saving;
+    }
   } catch(e) {status(errors[e.message]||errors.plan,true);}
 }
 function edited(){
+  $('archiveMsg').textContent=$('saveMsg').textContent='';
   if(exportFile) resetResult();
   if(info) status();
   update();
@@ -112,8 +316,12 @@ function showCuts(){
 }
 async function scanFiles(){
   const files=Array.from($('files').files);
-  clearFiles();
   if(!files.length || job) return;
+  if(info && !linked){
+    if(!confirm(tr('Keisti originalus ir pradėti naują projektą? Neišsaugota peržiūra ir tekstai dings.','Replace originals and start a new project? The unsaved preview and text will be lost.'))){$('files').value='';return;}
+    clearText();$('projectMsg').textContent='';$('cancelProject').hidden=true;
+  }
+  clearFiles();
   const controller=job=new AbortController();
   busy(true);
   try{
@@ -127,22 +335,40 @@ async function scanFiles(){
       $('progress').value=next.length/files.length;
     }
     controller.signal.throwIfAborted();
-    info={...batchInfo(next),id:crypto.randomUUID().slice(0,8)};
-    rows=next;
-    revision=0;
-    $('count').textContent=tr('Klipai · ','Clips · ')+rows.length+' · '+info.seconds.toFixed(1)+' s · '+(info.bytes/1e6).toFixed(1)+' MB';
-    $('date').value=info.day;
-    $('source').textContent=info.certain?tr('Iš failo duomenų. Galite pataisyti.','From metadata. You can edit it.'):
-      info.day?tr('Datos skiriasi arba trūksta. Patikrinkite anksčiausią datą.','Different or missing dates. Check the earliest date.'):
-      tr('Failuose datos nerasta. Galite pasirinkti patys.','No date found. You can enter it manually.');
-    showCuts();
-    status();
+    acceptFiles(next);
   } catch(e){
     $('files').value='';
     status(controller.signal.aborted?tr('Sustabdyta.','Stopped.'):(errors[e.message]||errors.codec),!controller.signal.aborted);
   } finally { job=null;busy(false);update(); }
 }
+function resetTest(){
+  const video=$('checkVideo');
+  if(video.hasAttribute('src')){
+    video.pause();URL.revokeObjectURL(video.src);
+    video.removeAttribute('src');video.load();
+  }
+  video.hidden=true;$('checkInfo').textContent='';
+}
+$('tryVideo').onclick=async()=>{
+  if(info||job||recording||linked||pending)return;
+  resetTest();
+  const controller=job=new AbortController();
+  busy(true);
+  $('checkInfo').textContent=tr('Tikrinamas 1080p eksportas…','Testing 1080p export…');
+  try{
+    const {selfTest}=await import('./video-render.mjs');
+    const f=await selfTest(controller.signal,p=>{$('progress').value=p;},en);
+    controller.signal.throwIfAborted();
+    const video=$('checkVideo');
+    video.src=URL.createObjectURL(f);video.hidden=false;video.muted=true;
+    $('checkInfo').textContent=tr('1080p MP4 sukurtas. Patikrinkite, ar matote judantį žiedą.','1080p MP4 created. Check that the ring moves.');
+    video.play().catch(()=>{});
+  }catch{
+    $('checkInfo').textContent=controller.signal.aborted?tr('Sustabdyta.','Stopped.'):tr('1080p bandymas nepavyko. Bandykite atverti „Safari“ arba „Chrome“.','1080p test failed. Try opening in Safari or Chrome.');
+  }finally{job=null;busy(false);update();}
+};
 function clearFiles(){
+  resetTest();
   resetResult();
   info=null; rows=[];
   $('list').replaceChildren();
@@ -152,7 +378,8 @@ function clearFiles(){
 function loadLink(){
   $('editor').disabled=false;
   $('files').value='';
-  linked=null;
+  linked=pending=null;
+  clearText();$('projectMsg').textContent='';$('cancelProject').hidden=true;
   $('brief').textContent='';
   $('ready').hidden=true;
   $('setup').hidden=$('proxyTile').hidden=false;
@@ -309,7 +536,9 @@ $('approve').onclick=()=>{
 };
 $('revise').onclick=()=>{
   $('preview').pause();
-  noteAt=$('preview').currentTime.toFixed(1)+' s';
+  noteTime=Math.floor($('preview').currentTime*10)/10;
+  noteAt=noteTime.toFixed(1)+' s';
+  $('useCaption').hidden=!!linked;
   $('approved').hidden=true;
   $('approve').disabled=false;
   $('review').hidden=false;
@@ -331,7 +560,8 @@ $('copy').onclick=async()=>{
   } catch { $('changes').select(); }
 };
 window.addEventListener('pagehide',()=>{
-  job?.abort();stopNote();endNote();discard();
+  job?.abort();stopNote();endNote();clearText();pending=null;
+  $('versions').replaceChildren();$('projectMsg').textContent='';
   $('topic').value=$('title').value=$('files').value='';
   clearFiles();
 });
