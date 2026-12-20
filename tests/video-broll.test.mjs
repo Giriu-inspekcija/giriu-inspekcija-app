@@ -91,3 +91,18 @@ test('server keeps only valid cutaways and highlights',()=>{
   assert.deepEqual(r.highlights,['šimtas metų']);
   assert.equal(r.shots.length,1,'not every clip has to be in the sequence');
 });
+
+test('more speech than 3 min: last shots are left out whole, sentences never cut',()=>{
+  const rows=Array.from({length:24},(_,i)=>({file:{name:'K'+i+'.mov'},duration:10,from:0}));
+  const speech=rows.map(()=>[[.2,9.8,'Vienas vientisas sakinys apie mišką.']]);
+  const result={title:'',transcript:'',shots:rows.map((_,i)=>({clip:i+1,start:0,end:10,caption:''})),cutaways:[],highlights:[],
+    posts:{facebook:'',instagram:'',tiktok:'',story:''}};
+  const cut=applyCut(rows,30,result,speech);
+  assert.equal(cut.length,180);
+  assert.ok(cut.dropped>0);
+  const seq=cut.ordered.filter(r=>!r.skip);
+  const p=draft(cut.ordered,180,'',cut.captions);
+  assert.equal(p.frames,seq.length*294,'every kept shot ends with its sentence at 9.8 s');
+  assert.equal(cut.ordered.filter(r=>r.skip).length,cut.dropped);
+  assert.ok(cut.captions.every(c=>c[2]==='Vienas vientisas sakinys apie mišką.' || c[2].length<=42));
+});

@@ -1,4 +1,4 @@
--- GI Video v2: films up to 3 min and an optional picture shape.
+-- GI Video v2: films up to 3 min, up to 300 subtitles and an optional picture shape.
 -- Additive only: every existing version still satisfies the new rule,
 -- no rows or other tables change. Cutaways live inside clips[] entries.
 alter table public.gi_video_versions drop constraint gi_video_recipe_shape;
@@ -11,7 +11,7 @@ alter table public.gi_video_versions add constraint gi_video_recipe_shape check 
   and jsonb_typeof(recipe->'clips') = 'array'
   and jsonb_array_length(recipe->'clips') between 1 and 24
   and jsonb_typeof(recipe->'captions') = 'array'
-  and jsonb_array_length(recipe->'captions') <= 120
+  and jsonb_array_length(recipe->'captions') <= 300
   and jsonb_typeof(recipe->'posts') = 'object'
   and (recipe->'posts') - array['facebook','instagram','tiktok','story'] = '{}'::jsonb
   and jsonb_typeof(recipe->'project') = 'string'

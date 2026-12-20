@@ -153,7 +153,7 @@ export function speechCaptions(clips,speech){
     if(!last || last[1]>last[0])merged.push([Math.max(a,last?.[1]??0),b,s]);
     else {merged.pop();merged.push([a,b,s]);}
   }
-  return merged.filter(([a,b])=>b-a>=.25).slice(0,120);
+  return merged.filter(([a,b])=>b-a>=.25).slice(0,300);
 }
 
 // Browser only: decode one original into 16 kHz mono for listening.

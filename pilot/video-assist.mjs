@@ -62,13 +62,23 @@ export function applyCut(rows,length,result,speech=[]) {
     return next;
   });
   const title=result.title.trim();
-  let captions=[],extended=false;
+  let captions=[],extended=false,dropped=[];
   const heard=result.shots.map(s=>speech[s.clip-1]||[]);
   if(heard.some(lines=>lines.length)){
     ordered=fitSentences(ordered,heard,length);
     const total=ordered.reduce((n,r)=>n+(Number.isFinite(r.to)?r.to:r.duration)-r.from,0);
     const longer=[15,30,60,90,180].find(l=>l>=total-1e-6);
     if(total>length+1e-6 && longer){length=longer;extended=true;}
+    // Even 3 min is too short: leave out the last shots whole, never cut sentences.
+    if(total>length+1e-6 && !longer){
+      length=180;extended=true;
+      let sum=total;
+      while(sum>180+1e-6 && ordered.length>1){
+        const last=ordered.pop();heard.pop();
+        dropped.push(last);
+        sum-=(Number.isFinite(last.to)?last.to:last.duration)-last.from;
+      }
+    }
   }
   const plan=draft(ordered,length,title);
   if(heard.some(lines=>lines.length)) captions=speechCaptions(plan.clips,heard);
@@ -80,7 +90,8 @@ export function applyCut(rows,length,result,speech=[]) {
   const highlights=Array.isArray(result.highlights)?result.highlights.filter(h=>typeof h==='string' && h.length<=40):[];
   captions=emphasize(captions,highlights);
   // Clips not in the sequence stay in the project, marked skip, for pictures.
-  const left=rows.filter((r,i)=>!seen.has(i+1)).map(r=>({...r,skip:true}));
+  const keep=new Set(ordered.map(r=>r.file));
+  const left=rows.filter(r=>!keep.has(r.file)).map(r=>{const d=dropped.find(x=>x.file===r.file);return {...(d||r),skip:true};});
   const all=[...ordered,...left];
   // Place each cutaway on the film timeline inside its shot, never overlapping.
   const cutaways=[];
@@ -103,7 +114,7 @@ export function applyCut(rows,length,result,speech=[]) {
     posts[k]=result.posts[k];
   }
   check(typeof result.transcript==='string' && result.transcript.length<=3600,'answer');
-  return {ordered:all,title,captions,cutaways,posts,transcript:result.transcript,spoken:heard.some(l=>l.length),length,extended};
+  return {ordered:all,title,captions,cutaways,posts,transcript:result.transcript,spoken:heard.some(l=>l.length),length,extended,dropped:dropped.length};
 }
 // The server accepts at most 24 000 characters and 80 lines per clip.
 // Give every clip a fair share, starting around its current start point.

@@ -88,7 +88,7 @@ function subtitles(){
   return Array.from($('captions').children,line=>Array.from(line.querySelectorAll('input'),(el,i)=>i===2?el.value:el.valueAsNumber));
 }
 function addLine(a,b,text){
-  if($('captions').children.length>=120) return;
+  if($('captions').children.length>=300) return;
   const line=document.createElement('div'), fields=document.createElement('div');
   fields.className='pair';
   for(const [name,value] of [[tr('Nuo','From'),a],[tr('Iki','To'),b]]){
@@ -111,7 +111,7 @@ function insertSubtitle(a,text=''){
   try {
     const end=draft(rows,Number($('length').value),$('title').value).frames/fps;
     const subs=subtitles();
-    check(text.length<=90 && subs.length<120,'caption');
+    check(text.length<=90 && subs.length<300,'caption');
     check(!subs.some(([from,to])=>from<=a && a<to),'time');
     const b=Math.min(a+3,end,...subs.map(c=>c[0]).filter(t=>t>a));
     check(b>a,'time');
@@ -133,6 +133,7 @@ function clearText(){
   $('length').value='30';
   $('captions').replaceChildren();
   cutaways=[];showBroll();
+  delete $('estimate').dataset.lost;
   $('archiveMsg').textContent='';
   for(const el of Object.values(postFields)) el.value='';
 }
@@ -335,7 +336,8 @@ function update(){
     let seconds=info.seconds;
     if(proxy) check(seconds<=480,'large');
     else seconds=selection().plan.frames/fps;
-    $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode(),aspect())+' MB';
+    $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode(),aspect())+' MB'
+      +($('estimate').dataset.lost?' · '+$('estimate').dataset.lost+tr(' subtitrai ar vaizdai pašalinti, nes jų vieta iškirpta',' subtitles or pictures removed: their place was cut'):'');
     $('go').disabled=false;
     if(!linked&&!proxy){
       $('suggest').disabled=false;
@@ -343,6 +345,60 @@ function update(){
       $('cloudSave').disabled=$('saveReviewed').disabled=saving;
     }
   } catch(e) {status(errors[e.message]||errors.plan,true);}
+}
+// Subtitles and pictures over speech belong to words and places in a clip,
+// not to a moment in the film. Remember where in its source each one starts,
+// and put it back there after the order, start or end of a clip changes.
+const round3=x=>Math.round(x*1000)/1000;
+function timeline(){
+  try { return {plan:draft(rows,Number($('length').value),$('title').value),seq:rows.filter(r=>!r.skip)}; }
+  catch { return null; }
+}
+function anchors(){
+  const t=timeline();
+  if(!t) return null;
+  const locate=at=>{
+    const i=t.plan.clips.findIndex(c=>c.start/fps<=at+1e-6 && at<(c.start+c.count)/fps-1e-6);
+    return i<0?null:{row:t.seq[i],src:t.plan.clips[i].from+(at-t.plan.clips[i].start/fps)};
+  };
+  return {captions:subtitles().map(([a,b,text])=>({anchor:locate(a),length:b-a,text})),
+    cuts:cutaways.map(c=>({c,anchor:locate(c.at)}))};
+}
+function reanchor(saved){
+  const t=timeline();
+  if(!saved || !t) return;
+  const place=anchor=>{
+    const i=anchor?t.seq.indexOf(anchor.row):-1;
+    if(i<0) return null;
+    const c=t.plan.clips[i];
+    if(anchor.src<c.from-1e-6 || anchor.src>=c.from+c.count/fps-1e-6) return null;
+    return {at:c.start/fps+(anchor.src-c.from),end:(c.start+c.count)/fps};
+  };
+  let lost=0;
+  const lines=[];
+  for(const {anchor,length,text} of saved.captions){
+    const p=place(anchor);
+    if(!p){lost++;continue;}
+    lines.push([round3(p.at),round3(Math.min(p.at+length,p.end)),text]);
+  }
+  lines.sort((x,y)=>x[0]-y[0]);
+  $('captions').replaceChildren();
+  let until=0;
+  for(const line of lines){
+    if(line[0]<until-1e-6 || line[1]-line[0]<.3){lost++;continue;}
+    addLine(...line);until=line[1];
+  }
+  const kept=[];
+  for(const {c,anchor} of saved.cuts){
+    const p=place(anchor);
+    const next=p&&{...c,at:round3(p.at),length:round3(Math.min(c.length,p.end-p.at))};
+    if(!next || next.length<.5 || kept.some(o=>next.at<o.at+o.length && o.at<next.at+next.length)){lost++;continue;}
+    kept.push(next);
+  }
+  cutaways=kept.sort((a,b)=>a.at-b.at);
+  showBroll();
+  if(lost) $('estimate').dataset.lost=String(lost);
+  else delete $('estimate').dataset.lost;
 }
 function showBroll(){
   const list=$('brollList');
@@ -395,24 +451,31 @@ function showCuts(){
     use.setAttribute('aria-label',tr('Naudoti sekoje ','Use in sequence ')+row.file.name);
     use.onchange=()=>{
       if(!use.checked && rows.filter(r=>!r.skip).length<2){use.checked=true;return;}
-      row.skip=!use.checked||undefined;showCuts();showBroll();edited();
+      const saved=anchors();
+      row.skip=!use.checked||undefined;showCuts();reanchor(saved);edited();
     };
     label.textContent=(i+1)+'. '+row.file.name+' · '+row.duration.toFixed(1)+' s';
     const start=document.createElement('input');
     start.type='number'; start.min='0'; start.step='0.1'; start.max=String(row.duration-0.2); start.value=String(row.from);
     start.setAttribute('aria-label',tr('Pradžia sekundėmis ','Start seconds ')+row.file.name);
+    let saved=null;
+    start.onfocus=()=>{saved=anchors();};
     start.oninput=()=>{row.from=start.valueAsNumber;edited();};
+    start.onchange=()=>{reanchor(saved);saved=anchors();edited();};
     const end=document.createElement('input');
     end.type='number';end.min='0.2';end.step='0.1';end.max=String(row.duration);end.placeholder=tr('iki galo','to end');
     end.value=Number.isFinite(row.to)?String(row.to):'';
     end.setAttribute('aria-label',tr('Pabaiga sekundėmis ','End seconds ')+row.file.name);
+    end.onfocus=()=>{saved=anchors();};
     end.oninput=()=>{row.to=Number.isFinite(end.valueAsNumber)?end.valueAsNumber:undefined;edited();};
+    end.onchange=()=>{reanchor(saved);saved=anchors();edited();};
     const move=document.createElement('button');
     move.type='button';move.className='secondary';move.textContent='↑';move.disabled=!i;
     move.setAttribute('aria-label',tr('Pakelti ','Move up ')+row.file.name);
     move.onclick=()=>{
+      const kept=anchors();
       [rows[i-1],rows[i]]=[row,rows[i-1]];
-      showCuts();edited();
+      showCuts();reanchor(kept);edited();
     };
     line.append(use,label,start,end,move);
     $('list').append(line);
@@ -650,7 +713,7 @@ async function suggest(review){
     $('cutSummary').textContent=[proposal.title,...shots,...proposal.captions.map(c=>c[2]),
       ...Object.entries(proposal.posts).map(([k,v])=>k+' · '+v)].filter(Boolean).join('\n');
     $('transcript').textContent=proposal.transcript?tr('Balso pastaba · ','Voice note · ')+proposal.transcript:'';
-    $('aiMessage').textContent=(proposal.extended?tr('Kad sakiniai nebūtų nukirpti, trukmė padidinta iki ','To keep sentences whole, the length was raised to ')+proposal.length+' s. ':'')+(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
+    $('aiMessage').textContent=(proposal.dropped?proposal.dropped+tr(' paskutiniai klipai netilpo į 3 min ir paliekami tik vaizdui. ',' last clips did not fit in 3 min and are kept for pictures only. '):'')+(proposal.extended?tr('Kad sakiniai nebūtų nukirpti, trukmė padidinta iki ','To keep sentences whole, the length was raised to ')+proposal.length+' s. ':'')+(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
       +tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, ištraukos, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, cuts, title, captions and post text.');
     $('proposal').hidden=false;
   }catch(e){

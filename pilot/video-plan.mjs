@@ -53,7 +53,7 @@ export function readPlan(raw) {
   });
   let last = 0;
   const captions = p.captions === undefined ? [] : p.captions;
-  check(Array.isArray(captions) && captions.length <= 120);
+  check(Array.isArray(captions) && captions.length <= 300);
   return {clips, frames, cutaways, aspect, title:p.title === undefined ? '' : text(p.title,60),
     captions:captions.map(c => {
       check(Array.isArray(c) && c.length === 3);

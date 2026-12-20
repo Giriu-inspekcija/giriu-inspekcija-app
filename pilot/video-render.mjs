@@ -136,11 +136,9 @@ export async function render(plan, clips, signal, progress, mode='full') {
     output.addVideoTrack(video,{frameRate:fps});
     if (sound) output.addAudioTrack(sound);
     await output.start();
-    const sinks = new Map();
-    const sink = file => {
-      if (!sinks.has(file)) sinks.set(file,new CanvasSink(inputs.get(file).info.track,{width,height,fit:proxy?'contain':'cover',poolSize:2}));
-      return sinks.get(file);
-    };
+    // A fresh sink per run: frame buffers of clips already used can be freed,
+    // so memory does not grow with the number of sources.
+    const sink = file => new CanvasSink(inputs.get(file).info.track,{width,height,fit:proxy?'contain':'cover',poolSize:2});
     const titleY = height*(380/1920), captionY = height*(height>width?1350/1920:.8);
     let written = 0;
     for (const clip of clips) {
