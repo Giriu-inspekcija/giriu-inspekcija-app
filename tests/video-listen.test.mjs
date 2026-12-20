@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {utterances,packs,pcmBase64,cleanText,speechCaptions,rate,limits} from '../pilot/video-listen.mjs';
+import {utterances,packs,pcmBase64,cleanText,speechCaptions,rate,limits,listen,heard,forget} from '../pilot/video-listen.mjs';
+import {failure} from '../pilot/video-desk.mjs';
 import {draft} from '../pilot/video-project.mjs';
 import {readRecipe,makeRecipe,restoreRows} from '../pilot/video-recipes.mjs';
-import {applyCut} from '../pilot/video-assist.mjs';
+import {applyCut,fitSentences} from '../pilot/video-assist.mjs';
 import {validate,normalize,transcribeFragments} from '../supabase/functions/gi-video-ai/edit.mjs';
 import {handler} from '../supabase/functions/gi-video-ai/handler.mjs';
 import {readPlan} from '../pilot/video-plan.mjs';
@@ -13,7 +14,9 @@ function audio(seconds,bursts){
   const pcm=new Float32Array(Math.round(seconds*rate));
   let seed=7;
   for(let i=0;i<pcm.length;i++){seed=(seed*16807)%2147483647;pcm[i]=(seed/2147483647-.5)*.002;}
-  for(const [a,b] of bursts)for(let i=Math.floor(a*rate);i<Math.floor(b*rate);i++)pcm[i]+=.3*Math.sin(i/5);
+  // Syllables: a voiced tone that rises and falls about 4 times a second.
+  for(const [a,b] of bursts)for(let i=Math.floor(a*rate);i<Math.floor(b*rate);i++)
+    pcm[i]+=.3*Math.abs(Math.sin(Math.PI*4*i/rate))*Math.sin(i/5);
   return pcm;
 }
 
@@ -25,6 +28,9 @@ test('only speech is kept: silence is dropped, short pauses merge, long speech s
   const spoken=u.reduce((n,[a,b])=>n+b-a,0);
   assert.ok(spoken<22,'silence is not sent: '+spoken);
   assert.deepEqual(utterances(audio(5,[])),[],'no speech, nothing to send');
+  const steady=new Float32Array(10*rate);
+  for(let i=0;i<steady.length;i++)steady[i]=.3*Math.sin(i/5)+(i%7)*.0003;
+  assert.deepEqual(utterances(steady),[],'a steady tone, stream or engine is not speech');
 });
 
 test('requests stay small and can be retried one by one',()=>{
@@ -128,4 +134,59 @@ test('handler routes listen requests after the staff check',async()=>{
   assert.equal(res.status,200);
   assert.deepEqual((await res.json()).result.texts,['Labas']);
   assert.ok(seen[0].endsWith('/rest/v1/rpc/gi_video_can_edit'));
+});
+
+test('a dropped connection is retried, finished fragments are not sent again',async()=>{
+  forget();
+  const row={file:{name:'A.mov',size:5,lastModified:1},duration:30,from:0};
+  const decoder=async()=>audio(30,[[1,4],[6,9],[12,16]]);
+  let calls=0,fail=2;
+  const send=async body=>{
+    calls++;
+    if(fail-->0)throw Error('network');
+    return {result:{texts:body.segments.map(()=>'Žodis')}};
+  };
+  const waits=[];
+  const r=await listen([row],'lt',send,new AbortController().signal,()=>{},{decoder,wait:async ms=>waits.push(ms)});
+  assert.equal(calls,3);
+  assert.deepEqual(waits,[2000,6000]);
+  assert.equal(r.speech[0].length,3);
+  assert.ok(r.sent<400000,'about 11 s of speech, not the 30 s clip (960 kB): '+r.sent);
+  assert.deepEqual(heard(row,'lt'),r.speech[0]);
+  const again=await listen([row],'lt',async()=>{throw Error('should not send')},new AbortController().signal,()=>{},{decoder});
+  assert.deepEqual(again.speech,r.speech);
+  for(const code of ['denied','unavailable','invalid']){
+    forget();
+    await assert.rejects(listen([row],'lt',async()=>{throw Error(code)},new AbortController().signal,()=>{},{decoder,wait:async()=>assert.fail('no retry')}),new RegExp(code));
+  }
+  forget();
+  assert.equal(heard(row,'lt'),null,'a new project forgets old transcripts');
+});
+
+test('server errors are classified for retrying',async()=>{
+  const http=(status,body)=>({name:'FunctionsHttpError',context:new Response(JSON.stringify(body),{status})});
+  assert.equal(await failure({name:'FunctionsFetchError'}),'network');
+  assert.equal(await failure({name:'FunctionsRelayError'}),'network');
+  assert.equal(await failure(http(429,{error:'limited'})),'limited');
+  assert.equal(await failure(http(502,{error:'edit'})),'busy');
+  assert.equal(await failure(http(503,{error:'session'})),'busy');
+  assert.equal(await failure(http(503,{error:'unavailable'})),'unavailable');
+  assert.equal(await failure(http(403,{error:'denied'})),'denied');
+  assert.equal(await failure(http(413,{error:'invalid'})),'invalid');
+  assert.equal(await failure(new Error('x')),'unavailable');
+});
+
+test('a long AI selection is shortened at a pause, never mid-sentence',()=>{
+  const rows=[{file:{name:'A.mov'},duration:30,from:0,to:10},{file:{name:'B.mov'},duration:30,from:0,to:10},
+    {file:{name:'C.mov'},duration:8,from:0}];
+  const heardLines=[[[.5,4.2,'Pirmas sakinys.'],[4.8,9.6,'Antras sakinys.']],[[.3,5.1,'Trečias.'],[5.5,9.9,'Ketvirtas.']],[]];
+  const fit=fitSentences(rows,heardLines,15);
+  assert.equal(fit[2].to,1.5,'silent footage is trimmed first');
+  assert.equal(fit[0].to,4.2);
+  assert.equal(fit[1].to,5.1,'the last utterance is dropped whole when it does not fit');
+  const p=draft(fit,15,'');
+  assert.ok(p.frames<=450);
+  const caps=speechCaptions(p.clips,heardLines);
+  assert.ok(caps.some(c=>c[2]==='Pirmas sakinys.') && !caps.some(c=>c[2].includes('Antras')),'kept sentences are whole');
+  assert.ok(caps.some(c=>c[2]==='Trečias.') && !caps.some(c=>c[2].includes('Ketvirtas')));
 });

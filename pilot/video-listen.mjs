@@ -41,7 +41,7 @@ export function utterances(pcm,sampleRate=rate){
   }
   const total=t(level.length),out=[];
   for(const [a,b] of merged){
-    if(t(b)-t(a)<.3)continue;
+    if(t(b)-t(a)<.3 || !syllabic(level,a,b,step/sampleRate))continue;
     let from=Math.max(0,t(a)-.15);
     const to=Math.min(total,t(b)+.2);
     // Split long speech at the quietest moment between 8 and 12 s.
@@ -58,6 +58,21 @@ export function utterances(pcm,sampleRate=rate){
   return out;
 }
 const round=x=>Math.round(x*1000)/1000;
+// Speech rises and falls with syllables (about 2–8 times a second). A stream,
+// wind, an engine or a steady tone stays flat. Compare the level with its
+// own 0.25 s average; speech moves far more around it than steady noise.
+export function syllabic(level,a,b,seconds=.02){
+  const span=b-a,window=Math.max(3,Math.round(.25/seconds));
+  if(span<window)return true;
+  let moved=0,sum=0;
+  for(let i=a;i<b;i++){
+    let local=0,n=0;
+    for(let j=Math.max(a,i-window);j<Math.min(b,i+window);j++){local+=level[j];n++;}
+    local/=n;
+    moved+=Math.abs(level[i]-local);sum+=local;
+  }
+  return moved/sum>.18;
+}
 
 // Group fragments into small requests that can be retried one by one.
 export function packs(fragments){
@@ -151,7 +166,9 @@ export async function decode(file,duration,signal){
     check(await audio.canDecode(),'codec');
     const seconds=Math.min(duration,perClip);
     const ctx=new OfflineAudioContext(1,Math.max(1,Math.ceil(seconds*rate)),rate);
-    const first=await audio.getFirstTimestamp();
+    // Cut times count from the first video frame, so speech must too.
+    const video=await input.getPrimaryVideoTrack();
+    const first=video?await video.getFirstTimestamp():await audio.getFirstTimestamp();
     for await(const {buffer,timestamp} of new AudioBufferSink(audio).buffers()){
       signal.throwIfAborted();
       const at=timestamp-first;
@@ -164,61 +181,62 @@ export async function decode(file,duration,signal){
   }finally{input.dispose();}
 }
 
-// Transcribe every clip. Results are cached per file, so a dropped
-// connection resumes where it stopped instead of starting over.
+// Transcribe clip by clip, then free its audio, so only one clip is held in
+// memory. Results are cached per file for this project: a dropped connection
+// resumes where it stopped instead of starting over.
 const memory=new Map();
-const fileKey=(row,language)=>[row.file.name,row.file.size,row.duration.toFixed(2),language].join('|');
+const retryable=['network','limited','busy','answer'];
+const fileKey=(row,language)=>[row.file.name,row.file.size,row.file.lastModified||0,row.duration.toFixed(3),language].join('|');
+export function forget(){memory.clear();}
 export function heard(row,language){
   const state=memory.get(fileKey(row,language));
   return state?.done?state.lines:null;
 }
-export async function listen(rows,language,send,signal,progress){
-  const states=[];
+export async function listen(rows,language,send,signal,progress,{wait=ms=>new Promise(r=>setTimeout(r,ms)),decoder=decode}={}){
+  const speech=[];
   let sent=0;
   for(const [i,row] of rows.entries()){
     signal.throwIfAborted();
     const key=fileKey(row,language);
     let state=memory.get(key);
-    if(!state){
-      progress({phase:'decode',clip:i+1,clips:rows.length});
-      const pcm=await decode(row.file,row.duration,signal);
-      const fragments=pcm?utterances(pcm).map(([a,b])=>({a,b,text:null})):[];
-      state={pcm,fragments,done:false,lines:[]};
-      memory.set(key,state);
-    }
-    states.push(state);
-  }
-  const queue=[];
-  states.forEach((state,clip)=>{
-    for(const group of packs(state.fragments.filter(f=>f.text===null)))queue.push({clip,group});
-  });
-  let done=0;
-  for(const {clip,group} of queue){
-    signal.throwIfAborted();
-    const state=states[clip];
-    const segments=group.map(f=>pcmBase64(state.pcm,f.a,f.b));
-    const bytes=segments.reduce((n,s)=>n+s.length*3/4,0);
-    progress({phase:'send',done,total:queue.length,sent});
-    let texts;
-    for(let attempt=0;;attempt++){
-      try{
-        const answer=await send({operation:'listen',language,segments},signal);
-        texts=answer?.result?.texts;
-        check(Array.isArray(texts) && texts.length===group.length,'answer');
-        break;
-      }catch(e){
-        if(signal.aborted || attempt>=2 || ['denied','unavailable','session'].includes(e.message))throw e;
-        progress({phase:'retry',done,total:queue.length,sent});
-        await new Promise(r=>setTimeout(r,[2000,6000][attempt]));
+    if(!state?.done){
+      let pcm=null;
+      if(!state || state.fragments.some(f=>f.text===null)){
+        progress({phase:'decode',clip:i+1,clips:rows.length});
+        pcm=await decoder(row.file,row.duration,signal);
       }
+      if(!state){
+        state={fragments:pcm?utterances(pcm).map(([a,b])=>({a,b,text:null})):[],done:false,lines:[]};
+        memory.set(key,state);
+      }
+      const groups=packs(state.fragments.filter(f=>f.text===null));
+      for(const [g,group] of groups.entries()){
+        signal.throwIfAborted();
+        const segments=group.map(f=>pcmBase64(pcm,f.a,f.b));
+        const bytes=segments.reduce((n,x)=>n+x.length*3/4,0);
+        progress({phase:'send',clip:i+1,clips:rows.length,done:g,total:groups.length,sent});
+        let texts;
+        for(let attempt=0;;attempt++){
+          try{
+            const answer=await send({operation:'listen',language,segments},signal);
+            texts=answer?.result?.texts;
+            check(Array.isArray(texts) && texts.length===group.length,'answer');
+            break;
+          }catch(e){
+            if(signal.aborted || attempt>=3 || !retryable.includes(e.message))throw e;
+            progress({phase:'retry',clip:i+1,clips:rows.length,done:g,total:groups.length,sent});
+            await wait([2000,6000,15000][attempt]);
+            signal.throwIfAborted();
+          }
+        }
+        group.forEach((f,j)=>{f.text=cleanText(texts[j]);});
+        sent+=bytes;
+      }
+      state.lines=state.fragments.filter(f=>f.text).map(f=>[f.a,f.b,f.text]);
+      state.done=true;
+      pcm=null;
     }
-    group.forEach((f,j)=>{f.text=cleanText(texts[j]);});
-    sent+=bytes;done++;
-    progress({phase:'send',done,total:queue.length,sent});
+    speech.push(state.lines);
   }
-  for(const state of states){
-    state.lines=state.fragments.filter(f=>f.text).map(f=>[f.a,f.b,f.text]);
-    state.done=true;state.pcm=null;
-  }
-  return {speech:states.map(s=>s.lines),sent};
+  return {speech,sent};
 }

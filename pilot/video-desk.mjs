@@ -1,5 +1,19 @@
 import {readRecipe} from './video-recipes.mjs';
 
+// Tell a dropped connection or a busy provider (worth retrying) apart from
+// missing access or configuration (not worth retrying).
+export async function failure(error){
+  if(error?.name==='FunctionsFetchError' || error?.name==='FunctionsRelayError') return 'network';
+  if(error?.name!=='FunctionsHttpError') return 'unavailable';
+  const status=error.context?.status;
+  let code;
+  try { code=(await error.context.json())?.error; } catch {}
+  if(status===429) return 'limited';
+  if(status===401 || status===403) return 'denied';
+  if(status===400 || status===413) return 'invalid';
+  if(status>=500 && !['unavailable','config'].includes(code)) return 'busy';
+  return 'unavailable';
+}
 // Only reached through the signed-in GI app. Provide scoped operations to
 // our same-origin editor. Never send credentials or the database client.
 export function versions(client,owner,active){
@@ -17,7 +31,7 @@ export function versions(client,owner,active){
       if(!owner || active()!==owner) throw Error('session');
       const {data,error}=await client.functions.invoke('gi-video-ai',{body,signal});
       if(active()!==owner || signal.aborted)throw Error('session');
-      if(error)throw Error('unavailable');
+      if(error)throw Error(await failure(error));
       return data;
     },
     list:async offset=>result(table().select('id,created_at,title:recipe->>title,project:recipe->>project,revision:recipe->>revision,day:recipe->>day')

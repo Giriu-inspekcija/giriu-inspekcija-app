@@ -14,7 +14,7 @@ if(en){
     sendSet:'Share approved files',speechTitle:'Subtitles from speech',speechInfo:'Test media only. Only audio from this preview is sent to OpenAI. Your soundtrack stays unchanged. Timing is approximate.',
     spokenLabel:'Spoken language',speechStart:'Send preview audio and transcribe',speechWarn:'Applying replaces existing subtitles. Check the text and times before approving.',
     speechCancel:'Discard',speechUse:'Apply and edit',
-    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only short speech fragments (16 kHz, no silence), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
+    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only short fragments where speech is heard (16 kHz, may include background sound), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
     listenLabel:'Listen to speech and create subtitles',listenHint:'For interviews and commentary. Turn off for music or forest sounds.',listenLangLabel:'Language in the clips',
     stayLocal:'Originals stay on this phone. AI receives only short speech fragments and small frames; the movie is built from the originals right here.',
     extrasLabel:'More options',step1:'Clips',step2:'Edit',step3:'Review',step4:'Share',
@@ -422,6 +422,7 @@ $('tryVideo').onclick=async()=>{
 };
 function clearFiles(){
   forgetEdits();
+  listener?.forget();
   resetTest();
   resetResult();
   info=null; rows=[];
@@ -515,7 +516,7 @@ $('files').onchange=scanFiles;
 for(const el of document.querySelectorAll('#topic,#date,#length,#title,[name=mode]')) el.oninput=edited;
 $('stop').onclick=()=>job?.abort();
 
-let proposal=null,beforeCut=null;
+let proposal=null,beforeCut=null,listener=null;
 function hideProposal(){
   proposal=null;
   $('proposal').hidden=true;
@@ -557,21 +558,18 @@ async function suggest(review){
     const {samples,applyCut}=await import('./video-assist.mjs');
     let speech=null,heardFailed=false;
     if($('listenSpeech').checked){
-      const {listen,heard}=await import('./video-listen.mjs');
+      listener=await import('./video-listen.mjs');
+      const {listen,heard}=listener;
       if(review) speech=rows.map(row=>heard(row,language)||[]);
       else {
         const mb=(info.bytes/1e6).toFixed(0);
         try{
         const result=await listen(rows,language,(body,sig)=>desk.suggest(body,sig),signal,p=>{
-          if(p.phase==='decode'){
-            $('aiMessage').textContent=tr('Klausomasi įrašų telefone · ','Listening on this phone · ')+p.clip+' / '+p.clips;
-            $('progress').value=.25*p.clip/p.clips;
-          }else{
-            const sent=(p.sent/1e6).toFixed(1);
-            $('aiMessage').textContent=(p.phase==='retry'?tr('Ryšys nutrūko, kartojama… ','Connection dropped, retrying… '):tr('Atpažįstama kalba · ','Transcribing · '))
-              +p.done+' / '+p.total+' · '+sent+' MB '+tr('vietoj ','instead of ')+mb+' MB';
-            $('progress').value=.25+.35*(p.total?p.done/p.total:1);
-          }
+          const clip=tr('klipas ','clip ')+p.clip+' / '+p.clips;
+          if(p.phase==='decode') $('aiMessage').textContent=tr('Klausomasi telefone · ','Listening on this phone · ')+clip;
+          else $('aiMessage').textContent=(p.phase==='retry'?tr('Ryšys nutrūko, kartojama… ','Connection dropped, retrying… '):tr('Atpažįstama kalba · ','Transcribing · '))
+            +clip+' · '+(p.sent/1e6).toFixed(1)+' MB '+tr('vietoj ','instead of ')+mb+' MB';
+          $('progress').value=.6*((p.clip-1)+(p.total?p.done/p.total:0))/p.clips;
         });
         speech=result.speech;
         }catch(e){

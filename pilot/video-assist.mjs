@@ -7,12 +7,34 @@ export function sampleTimes(duration,n){
   const fractions=duration<1?[.5]:duration<4||n>16?[.2,.75]:[.1,.5,.88];
   return fractions.map(f=>Math.floor(f*duration*1000)/1000);
 }
+// When the chosen shots run longer than the film, shorten them without cutting
+// a sentence: trim shots without speech first, then drop the last utterance
+// of the longest spoken shot. Even trimming in draft() is only the fallback.
+export function fitSentences(ordered,heard,seconds){
+  const shots=ordered.map((r,i)=>({...r,to:Number.isFinite(r.to)?r.to:r.duration,lines:heard[i]||[]}));
+  const total=()=>shots.reduce((n,r)=>n+r.to-r.from,0);
+  const spoken=r=>r.lines.filter(([a,b])=>b>r.from+.3 && a<r.to);
+  for(const r of shots){
+    const over=total()-seconds;
+    if(over<=0)break;
+    if(!spoken(r).length)r.to=Math.max(r.from+Math.min(1.5,r.to-r.from),r.to-over);
+  }
+  while(total()>seconds+1e-6){
+    const options=shots.map((r,i)=>{
+      const ends=spoken(r).map(([,b])=>b).filter(b=>b>r.from+1 && b<r.to-.05);
+      return {i,end:ends.length?Math.max(...ends):null,length:r.to-r.from};
+    }).filter(o=>o.end!==null).sort((x,y)=>y.length-x.length);
+    if(!options.length)break;
+    shots[options[0].i].to=Math.round(options[0].end*1000)/1000;
+  }
+  return shots.map(({lines,...r},i)=>({...r,to:r.to>=ordered[i].duration-1e-6?undefined:r.to}));
+}
 // speech is indexed like rows: transcript lines in source time, or empty.
 export function applyCut(rows,length,result,speech=[]) {
   check(result && typeof result.title==='string' && result.title.length<=60 &&
       Array.isArray(result.shots) && result.shots.length===rows.length,'answer');
   const seen=new Set();
-  const ordered=result.shots.map(s=>{
+  let ordered=result.shots.map(s=>{
     check(Number.isInteger(s?.clip) && s.clip>=1 && s.clip<=rows.length && !seen.has(s.clip),'answer');
     check(typeof s.caption==='string' && s.caption.length<=90,'answer');
     seen.add(s.clip);
@@ -22,8 +44,9 @@ export function applyCut(rows,length,result,speech=[]) {
   });
   const title=result.title.trim();
   let captions=[];
-  const plan=draft(ordered,length,title);
   const heard=result.shots.map(s=>speech[s.clip-1]||[]);
+  if(heard.some(lines=>lines.length)) ordered=fitSentences(ordered,heard,length);
+  const plan=draft(ordered,length,title);
   if(heard.some(lines=>lines.length)) captions=speechCaptions(plan.clips,heard);
   else plan.clips.forEach((c,i)=>{
     const line=result.shots[i].caption.trim();
