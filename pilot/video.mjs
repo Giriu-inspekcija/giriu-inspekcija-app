@@ -10,7 +10,9 @@ if(en){
   document.title='Videos · GI';
   $('topic').placeholder='E.g. stream inspection. Keep natural sound.';
   const labels={
-    tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
+    aiHeading:'AI edit',aiNotice:'Sending shares your brief, clip times and 1–3 small frames per clip with OpenAI. Clip audio and filenames stay here. Use test media only.',
+    includeVoiceLabel:'Also send the voice note',suggest:'Send frames and suggest an edit',useCut:'Apply and preview',ignoreCut:'Discard',
+    undoCut:'Restore previous edit',askRevision:'Send correction and small frames to AI',tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
     archivesNote:'Choose a saved project, then the same original videos. Video and voice files are not included.',
     cancelProject:'Start over',subtitleLabel:'Subtitles',subHint:'Seconds from the start of the movie. Subtitles are burned into the video.',
     addCaption:'＋ Add subtitle',networkLabel:'Social media text',networkHint:'Write separate captions for each channel. They are saved with the project.',
@@ -18,7 +20,7 @@ if(en){
     privacy:'The project contains filenames, times, date, brief, subtitles and post text. Keep it private.',
     useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'Edit on this device. Files stay here until you share them.',
     ready:'Edit loaded',fileLabel:'＋ Select original videos',topicLabel:'What is this about?',record:'● Record a voice note',
-    discard:'Remove note',note:'Voice recordings are saved only with Editing copies. AI is not connected yet.',
+    discard:'Remove note',note:'The voice note stays here until you add it to editing copies or choose to send it to AI.',
     dateLabel:'Recording date',shotsLabel:'Order and start times in seconds',quality:'What would you like to prepare?',
     full:'High quality',fullHint:'1080p · from originals',light:'Weak signal',lightHint:'720p · smaller movie from originals',
     proxy:'Editing copies',proxyHint:'540p · full clips and notes in one ZIP',durationLabel:'Length',titleLabel:'On-screen title (optional)',
@@ -30,6 +32,9 @@ if(en){
   for(const [id,value] of Object.entries(labels)) $(id).textContent=value;
 }
 const errors = {
+  unavailable:tr('DI šiame serveryje dar nepasiekiamas. Galite montuoti rankiniu būdu.','AI unavailable on this server. You can edit manually.'),
+  noteSize:tr('Sutrumpinkite balso pastabą arba išjunkite jos siuntimą.','Try a shorter voice note or turn voice off.'),
+  answer:tr('Pasiūlymo pritaikyti nepavyko. Jūsų montažas išliko.','Could not apply the suggestion. Your edit is unchanged.'),
   mismatch:tr('Failai nesutampa. Pasirinkite ankstesnius originalus iš sąrašo.','File mismatch. Select the originals in the list.'),
   recipe:tr('Nepavyko perskaityti projekto. Pasirinkite GI projekto JSON failą.','Cannot read the project. Choose a GI project JSON file.'),
   files:tr('Pasirinkite tik plane nurodytus originalus.','Select exactly the originals named in the plan.'),
@@ -61,7 +66,7 @@ for(const [network,limit] of Object.entries(networks)){
   label.append(input);
   $('postBoxes').append(label);
   postFields[network]=input;
-  input.oninput=()=>{$('archiveMsg').textContent=$('saveMsg').textContent='';};
+  input.oninput=()=>{hideProposal();$('archiveMsg').textContent=$('saveMsg').textContent='';};
 }
 function subtitles(){
   return Array.from($('captions').children,line=>Array.from(line.querySelectorAll('input'),(el,i)=>i===2?el.value:el.valueAsNumber));
@@ -270,6 +275,10 @@ function update(){
   $('archive').hidden=$('distribution').hidden=proxy||!!linked||!info;
   $('saveReviewed').hidden=!desk||proxy||!!linked;
   $('go').disabled=$('cloudSave').disabled=$('localSave').disabled=$('saveReviewed').disabled=true;
+  $('assistant').hidden=!desk||!info||!!linked||proxy;
+  $('askRevision').hidden=$('assistant').hidden;
+  $('includeVoiceBox').hidden=!voice;
+  $('suggest').disabled=true;
   $('addCaption').disabled=!info;
   $('setup').hidden=!!linked||!!pending;
   if(pending) $('cutOptions').hidden=true;
@@ -282,12 +291,14 @@ function update(){
     $('estimate').textContent=seconds.toFixed(1)+' s · '+tr('apie ','about ')+estimate(seconds,mode())+' MB';
     $('go').disabled=false;
     if(!linked&&!proxy){
+      $('suggest').disabled=false;
       $('localSave').disabled=false;
       $('cloudSave').disabled=$('saveReviewed').disabled=saving;
     }
   } catch(e) {status(errors[e.message]||errors.plan,true);}
 }
 function edited(){
+  hideProposal();
   $('archiveMsg').textContent=$('saveMsg').textContent='';
   if(exportFile) resetResult();
   if(info) status();
@@ -368,6 +379,7 @@ $('tryVideo').onclick=async()=>{
   }finally{job=null;busy(false);update();}
 };
 function clearFiles(){
+  forgetEdits();
   resetTest();
   resetResult();
   info=null; rows=[];
@@ -404,6 +416,7 @@ function discard(){
   $('voice').removeAttribute('src');
   $('voice').load();
   $('voice').hidden=$('discard').hidden=true;
+  $('includeVoice').checked=false;
   voice=voiceUrl=null;
 }
 function stopNote(){
@@ -459,6 +472,87 @@ $('discard').onclick=()=>{discard();edited();};
 $('files').onchange=scanFiles;
 for(const el of document.querySelectorAll('#topic,#date,#length,#title,[name=mode]')) el.oninput=edited;
 $('stop').onclick=()=>job?.abort();
+
+let proposal=null,beforeCut=null;
+function hideProposal(){
+  proposal=null;
+  $('proposal').hidden=true;
+  $('cutSummary').textContent=$('transcript').textContent=$('aiMessage').textContent='';
+}
+function forgetEdits(){
+  hideProposal();beforeCut=null;
+  $('undoCut').hidden=true;
+  $('includeVoice').checked=false;
+}
+function applyFields(cut){
+  rows=cut.ordered;
+  $('title').value=cut.title;
+  $('length').value=String(cut.length);
+  $('captions').replaceChildren();
+  for(const line of cut.captions)addLine(...line);
+  for(const [k,el] of Object.entries(postFields))el.value=cut.posts[k]||'';
+  showCuts();edited();
+}
+async function suggest(review){
+  if(!desk || job || linked || !info || recording || mode()==='proxy')return;
+  const feedback=review?$('changes').value.trim():'';
+  if(review && !feedback){$('changes').focus();return;}
+  if(review && !confirm(tr('Siųsti pastabą, aprašymą ir mažus kadrus į „OpenAI“? Balso pastaba nebus siunčiama.','Send the correction, brief and small frames to OpenAI? The voice note stays here.')))return;
+  const controller=job=new AbortController(),signal=controller.signal;
+  const length=Number($('length').value);
+  const note=!review && $('includeVoice').checked?voice:null;
+  hideProposal();busy(true);
+  $('preview').pause();
+  $('assistant').scrollIntoView({block:'center'});
+  $('aiMessage').textContent=tr('Tikrinamas ryšys su DI…','Checking AI connection…');
+  for(const el of $('result').querySelectorAll('button'))el.disabled=true;
+  try{
+    const ready=await desk.suggest({check:true},signal);
+    signal.throwIfAborted();
+    check(ready?.ready===true,'unavailable');
+    const {samples,applyCut}=await import('./video-assist.mjs');
+    const media=await samples(rows,note,signal,(i,n)=>{
+      $('aiMessage').textContent=tr('Ruošiami kadrai · ','Sampling frames · ')+i+' / '+n;
+      $('progress').value=.6*i/n;
+    });
+    signal.throwIfAborted();
+    const body={brief:$('topic').value,feedback:review?(noteAt+' '+feedback).slice(0,1200):'',language:en?'en':'lt',length,...media};
+    const size=new Blob([JSON.stringify(body)]).size;
+    check(size<=6000000,'noteSize');
+    $('aiMessage').textContent=tr('DI rengia pasiūlymą · ','Preparing edit · ')+(size/1e6).toFixed(2)+' MB';
+    const answer=await desk.suggest(body,signal);
+    signal.throwIfAborted();
+    proposal={...applyCut(rows,length,answer?.result),length};
+    const shots=proposal.ordered.map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+' s');
+    $('cutSummary').textContent=[proposal.title,...shots,...proposal.captions.map(c=>c[2]),
+      ...Object.entries(proposal.posts).map(([k,v])=>k+' · '+v)].filter(Boolean).join('\n');
+    $('transcript').textContent=proposal.transcript?tr('Balso pastaba · ','Voice note · ')+proposal.transcript:'';
+    $('aiMessage').textContent=tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, pradžios laikai, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, start times, title, captions and post text.');
+    $('proposal').hidden=false;
+  }catch(e){
+    $('aiMessage').textContent=signal.aborted?tr('Sustabdyta.','Stopped.'):errors[e.message]||tr('DI nepasiekiamas. Galite montuoti rankiniu būdu.','AI unavailable. You can edit manually.');
+  }finally{
+    for(const el of $('result').querySelectorAll('button'))el.disabled=false;
+    $('approve').disabled=!$('approved').hidden;
+    job=null;busy(false);update();
+  }
+}
+$('suggest').onclick=()=>suggest(false);
+$('askRevision').onclick=()=>suggest(true);
+$('ignoreCut').onclick=hideProposal;
+$('includeVoice').onchange=hideProposal;
+$('useCut').onclick=()=>{
+  if(!proposal||job||!info||recording)return;
+  beforeCut={ordered:rows.map(r=>({...r})),title:$('title').value,length:Number($('length').value),
+    captions:subtitles(),posts:Object.fromEntries(Object.entries(postFields).map(([k,v])=>[k,v.value]))};
+  applyFields(proposal);
+  $('undoCut').hidden=false;
+  $('go').click();
+};
+$('undoCut').onclick=()=>{
+  if(!beforeCut || job || recording)return;
+  applyFields(beforeCut);beforeCut=null;$('undoCut').hidden=true;
+};
 
 async function makePackage(render,signal,base){
   const zip=window.fflate;
