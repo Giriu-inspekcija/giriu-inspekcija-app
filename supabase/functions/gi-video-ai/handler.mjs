@@ -44,11 +44,13 @@ export function handler({env,transport=fetch}){
     }catch{return response({error:'session'},503);}
     let input;
     try{input=await read(request);}catch(e){return response({error:'invalid'},e.message==='size'?413:400);}
-    const key=env('GI_VIDEO_OPENAI_API_KEY');
-    if(input?.check===true)return response({ready:Boolean(key)});
-    if(!key)return response({error:'unavailable'},503);
+    // Separate GI Video secrets: OpenAI for speech, Claude for editing decisions.
+    const key=env('GI_VIDEO_OPENAI_API_KEY'),claudeKey=env('GI_VIDEO_ANTHROPIC_API_KEY');
+    if(input?.check===true)return response({ready:Boolean(key||claudeKey)});
+    const speech=['speech','listen'].includes(input?.operation);
+    if(speech?!key:!(key||claudeKey))return response({error:'unavailable'},503);
     try{
-      const edit=createEditor({key,transport});
+      const edit=createEditor({key,claudeKey,transport});
       const signal=AbortSignal.any([request.signal,AbortSignal.timeout(80000)]);
       const result=input?.operation==="speech"?await transcribePreview(input,key,transport,signal)
         :input?.operation==="listen"?await transcribeFragments(input,key,transport,signal)
