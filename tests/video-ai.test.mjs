@@ -68,7 +68,7 @@ test('refuse foreign origins, missing user, inactive roles and oversized request
   assert.equal((await allow(make(input,{'content-length':'6500000'}))).status,413);
 });
 test('no OCR fallback, no provider call without the dedicated server secret',async()=>{
-  const edge=handler({env:k=>k==='GI_VIDEO_OPENAI_API_KEY'?undefined:env(k)||'synthetic-other',transport:async url=>{
+  const edge=handler({env:k=>k.startsWith('GI_VIDEO_')?undefined:env(k)||'synthetic-other',transport:async url=>{
     assert.equal(url,'https://test.invalid/rest/v1/rpc/gi_video_can_edit');
     return Response.json(true);
   }});
@@ -87,4 +87,30 @@ test('local preview only has an explicit, optional AI bridge',()=>{
   assert.match(read('sw.js'),/video-assist\.mjs/);
   assert.doesNotMatch(read('video-assist.mjs'),/fetch\(|sendBeacon|\.setItem\(|indexedDB|innerHTML|\.file\.name/);
   for(const p of ['video.mjs','video-desk.mjs','video-assist.mjs'])assert.doesNotMatch(read(p),/OPENAI_API_KEY|api\.openai\.com/);
+});
+
+test('Claude decides the cut; OpenAI is the fallback and stays for speech',async()=>{
+  const seen=[];
+  const claude=JSON.stringify({...answer,cutaways:[],highlights:[]});
+  const ok=async(url,opts)=>{
+    seen.push(url);
+    if(url.includes('anthropic')){
+      const body=JSON.parse(opts.body);
+      assert.equal(body.model,'claude-sonnet-5-5');
+      assert.equal(opts.headers['x-api-key'],'claude-secret');
+      assert.ok(body.messages[0].content.some(b=>b.type==='image' && b.source.media_type==='image/jpeg' && !b.source.data.startsWith('data:')));
+      assert.equal(body.output_config.format.type,'json_schema');
+      return Response.json({stop_reason:'end_turn',content:[{type:'text',text:claude}]});
+    }
+    throw Error('OpenAI should not be called');
+  };
+  const r=await createEditor({key:'openai-secret',claudeKey:'claude-secret',transport:ok})(input,AbortSignal.timeout(5000));
+  assert.equal(r.provider,'claude');
+  assert.deepEqual(seen,['https://api.anthropic.com/v1/messages']);
+  const down=async url=>url.includes('anthropic')?new Response('',{status:400}):Response.json({status:'completed',output:[{content:[{type:'output_text',text:claude}]}]});
+  assert.equal((await createEditor({key:'o',claudeKey:'c',transport:down})(input,AbortSignal.timeout(5000))).provider,'openai','no credits yet: OpenAI takes over');
+  await assert.rejects(createEditor({claudeKey:'c',transport:down})(input,AbortSignal.timeout(5000)),/provider/);
+  const onlyClaude=handler({env:k=>k==='GI_VIDEO_OPENAI_API_KEY'?undefined:k==='GI_VIDEO_ANTHROPIC_API_KEY'?'c':env(k),transport:async()=>Response.json(true)});
+  assert.deepEqual(await (await onlyClaude(make({check:true}))).json(),{ready:true});
+  assert.equal((await onlyClaude(make({operation:'listen',language:'lt',segments:[Buffer.alloc(16000).toString('base64')]}))).status,503,'speech needs the OpenAI key');
 });

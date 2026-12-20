@@ -1,5 +1,11 @@
 # GI Video · montažas ir privačios versijos
 
+## DI paslaugos
+
+- **Montažo sprendimai** (seka, ištraukos, vaizdai ant kalbos, paryškinimai, kanalų tekstai): Claude Sonnet 5.5, paslaptis `GI_VIDEO_ANTHROPIC_API_KEY`. Apmokama Claude Team plano API kreditais.
+- **Kalbos atpažinimas**: OpenAI `gpt-transcribe`, paslaptis `GI_VIDEO_OPENAI_API_KEY`. Claude API garso nepriima.
+- Jei Claude nepasiekiamas (pvz., dar neaktyvuoti kreditai), montažą daro OpenAI `gpt-4.1-mini`, kai yra OpenAI raktas.
+
 ## Eiga nuo 2026-12 (v2) · be originalų kėlimo į „Drive“
 
 Pagrindinė problema buvo 300–400 MB originalų kėlimas į „Drive“ prieš montažą. Dabar jo nereikia:

@@ -78,10 +78,27 @@ export function normalize(result,data){
   }
   return {title:result.title.trim(),shots,cutaways,highlights,posts};
 }
-export function createEditor({key,transport=fetch}){
+// Claude decides the cut (story, cuts, pictures over speech, texts).
+// OpenAI is used for speech and as a fallback when Claude is not available.
+const claudeModel='claude-sonnet-5-5';
+async function claudeCut(claudeKey,instructions,content,transport,signal){
+  const blocks=content.map(p=>p.type==='input_text'?{type:'text',text:p.text}
+    :{type:'image',source:{type:'base64',media_type:'image/jpeg',data:p.image_url.slice('data:image/jpeg;base64,'.length)}});
+  const response=await transport('https://api.anthropic.com/v1/messages',{method:'POST',redirect:'error',signal,
+    headers:{'x-api-key':claudeKey,'anthropic-version':'2023-06-01','content-type':'application/json'},
+    body:JSON.stringify({model:claudeModel,max_tokens:4000,system:instructions,
+      messages:[{role:'user',content:blocks}],output_config:{format:{type:'json_schema',schema}}})});
+  if(!response.ok) throw new Error(response.status===429?'limited':'provider');
+  const r=await response.json();
+  requireValid(r?.stop_reason==='end_turn','answer');
+  const part=r.content?.find(c=>c.type==='text');
+  requireValid(part?.text,'answer');
+  return JSON.parse(part.text);
+}
+export function createEditor({key,claudeKey,transport=fetch}){
   return async function edit(input,signal){
     const data=validate(input);
-    requireValid(key,'unavailable');
+    requireValid(key || claudeKey,'unavailable');
     const send=async(path,body,json=false)=>{
       const headers={Authorization:'Bearer '+key};
       if(json) headers['Content-Type']='application/json';
@@ -90,7 +107,7 @@ export function createEditor({key,transport=fetch}){
       return response.json();
     };
     let transcript='';
-    if(data.voice){
+    if(data.voice && key){
       const ext={'audio/mp4':'m4a','audio/webm':'webm','audio/ogg':'ogg'}[data.voice.type];
       const bytes=Uint8Array.from(atob(data.voice.audio),c=>c.charCodeAt(0));
       const form=new FormData();
@@ -119,13 +136,22 @@ export function createEditor({key,transport=fetch}){
       'Title at most 50 characters. Optional distinct caption per shot, at most 48 characters, no quotes or simulated transcript. Leave title and captions empty when asked or best for music or atmosphere.',
       'Provide distinct proposed social copy: Facebook up to 600 characters, Instagram up to 350, TikTok up to 180, Story up to 90. Do not include production instructions or private notes in public text.'
     ].join(' ');
+    if(claudeKey){
+      try{
+        const raw=claudeCut(claudeKey,instructions,content,transport,signal);
+        return {...normalize(await raw,data),transcript,provider:'claude'};
+      }catch(e){
+        // No credits yet, an outage or an unusable answer: fall back when OpenAI is set up.
+        if(signal.aborted || !key) throw e;
+      }
+    }
     const r=await send('responses',JSON.stringify({model:'gpt-4.1-mini',store:false,instructions,
       input:[{role:'user',content}],max_output_tokens:3000,
       text:{format:{type:'json_schema',name:'gi_video_cut',strict:true,schema}}}),true);
     requireValid(r.status==='completed','answer');
     const part=r.output?.flatMap(o=>o.content||[]).find(p=>p.type==='output_text');
     requireValid(part?.text,'answer');
-    return {...normalize(JSON.parse(part.text),data),transcript};
+    return {...normalize(JSON.parse(part.text),data),transcript,provider:'openai'};
   };
 }
 
