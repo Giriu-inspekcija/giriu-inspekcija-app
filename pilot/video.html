@@ -32,6 +32,7 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 .tile:has(:checked){background:#eff8ed;border-color:#5b9466}.tile input{margin:0;width:18px;height:18px;accent-color:var(--green)}
 .tile small{margin-top:3px}#approved{padding:10px;border-radius:10px;background:#ecf6e8}
 #setup>*+*,#cutOptions>*+*,#review>*+*,#decision>*+*{margin-top:10px}#record{padding:10px}#record[aria-pressed=true]{color:#8e3326;background:#ffedea}
+#speechBox>*+*{margin-top:9px}#speechBox{margin:12px 0}
 #review,#decision{border-top:1px solid var(--line);padding-top:12px}
 #limit{padding:0 6px}footer{margin-top:24px;padding:0 6px;font-size:.8rem}
 #library{margin-top:16px}#library>summary{padding:9px 0;color:var(--green)}
@@ -48,7 +49,7 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 #back{cursor:pointer}
 #assistant{padding:14px;background:#f2f7f0;border-radius:14px}
 #assistant>*+*,#proposal>*+*{margin-top:9px}
-#cutSummary,#transcript{white-space:pre-line;overflow-wrap:anywhere}
+#speechDraft,#cutSummary,#transcript{white-space:pre-line;overflow-wrap:anywhere}
 </style>
 <script src="./vendor/fflate-0.8.2.js" defer></script>
 <script type="module" src="./video.mjs"></script>
@@ -136,9 +137,23 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 <section id="result" hidden>
 <b id="watch">Patikrinkite kadravimą ir garsą</b>
 <video id="preview" controls playsinline></video>
+<details id="speechBox" hidden>
+<summary id="speechTitle">Subtitrai iš kalbos</summary>
+<small id="speechInfo">Tik bandomajai medžiagai. Į „OpenAI“ bus siunčiamas tik šios peržiūros garsas. Garsas filme nesikeis. Laikai apytiksliai.</small>
+<label><span id="spokenLabel">Įrašo kalba</span><select id="spoken"><option value="lt">Lietuvių</option><option value="en">English</option></select></label>
+<button type="button" class="secondary" id="speechStart">Siųsti peržiūros garsą ir atpažinti kalbą</button>
+<small id="speechStatus" role="status"></small>
+<div id="speechOffer" hidden>
+<p id="speechDraft"></p>
+<small id="speechWarn">Pritaikius bus pakeisti esami subtitrai. Patikrinkite tekstą ir laikus prieš patvirtindami.</small>
+<div class="pair"><button type="button" class="secondary" id="speechCancel">Atmesti</button><button type="button" id="speechUse">Taikyti ir taisyti</button></div>
+</div></details>
 <div id="decision">
 <div class="pair"><button id="revise" class="secondary">Pataisyti</button><button id="approve">Patvirtinti</button></div>
 <p id="approved" hidden></p>
+<div id="handoff" hidden>
+<button type="button" class="secondary" id="sendSet">Dalytis patvirtintu rinkiniu</button>
+<small id="setHint"></small></div>
 <small id="confirmHint">Patvirtinimas galioja šiame lange. Niekas automatiškai neskelbiama.</small>
 </div>
 <div id="review" hidden>

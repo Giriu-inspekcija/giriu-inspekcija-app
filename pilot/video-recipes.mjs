@@ -45,3 +45,20 @@ export function restoreRows(r,rows){
   draft(ordered,r.length,r.title,r.captions);
   return ordered;
 }
+
+// A handoff contains the final MP4 and public-facing copy only.
+// Keep briefs, source metadata, voice notes and the private project out.
+export function handoff(movie,posts,lines){
+  check(movie.type==='video/mp4' && /^GI-(?:\d{4}-\d{2}-\d{2}-)?[a-f0-9]{8}-v\d+\.mp4$/.test(movie.name),'name');
+  const base=movie.name.slice(0,-4), files=[movie];
+  for(const [key,name] of Object.entries({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',story:'Story-FB-IG'})){
+    const text=posts[key]?.trim();
+    if(text && short(text,networks[key]))files.push(new File([text],base+'-'+name+'.txt',{type:'text/plain'}));
+  }
+  if(lines.length){
+    const stamp=seconds=>new Date(Math.round(seconds*1000)).toISOString().slice(11,23).replace('.',',');
+    const srt=lines.map(([a,b,s],i)=>(i+1)+'\r\n'+stamp(a)+' --> '+stamp(b)+'\r\n'+s.replace(/\s+/gu,' ').trim()+'\r\n').join('\r\n');
+    files.push(new File([srt],base+'.srt',{type:'text/plain'}));
+  }
+  return files;
+}
