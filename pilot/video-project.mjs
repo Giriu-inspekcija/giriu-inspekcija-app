@@ -28,10 +28,14 @@ export function batchInfo(rows) {
 // Water-fill in whole frames so short shots return unused time to longer ones.
 export function draft(rows,seconds,title,captions=[]) {
   check([15,30,60].includes(seconds),'length');
-  const available=rows.map(r=>{
+  // An optional end point lets a cut keep a complete spoken sentence.
+  const ends=rows.map(r=>{
     check(Number.isFinite(r.from) && r.from>=0 && r.from+0.2<=r.duration+1e-8,'time');
-    return Math.floor((r.duration-r.from)*fps+1e-6);
+    if(r.to===undefined || r.to===null) return r.duration;
+    check(Number.isFinite(r.to) && r.to>=r.from+0.2 && r.to<=r.duration+1e-8,'time');
+    return r.to;
   });
+  const available=rows.map((r,i)=>Math.floor((ends[i]-r.from)*fps+1e-6));
   const take=available.map(()=>0);
   let remaining=seconds*fps;
   while (remaining>0) {
@@ -43,7 +47,7 @@ export function draft(rows,seconds,title,captions=[]) {
   }
   return readPlan(JSON.stringify({version:1,format:seconds===15?'story':'reel',
     title:title.trim()||undefined,captions,clips:rows.map((r,i)=>({
-      file:r.file.name,duration:r.duration,in:r.from,out:Math.min(r.duration,r.from+take[i]/fps)
+      file:r.file.name,duration:r.duration,in:r.from,out:Math.min(ends[i],r.from+take[i]/fps)
     }))}));
 }
 export function proxyPlan(row) {

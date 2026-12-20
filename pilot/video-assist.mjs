@@ -1,12 +1,14 @@
 import {check,fps} from './video-plan.mjs';
 import {draft} from './video-project.mjs';
 import {networks} from './video-recipes.mjs';
+import {speechCaptions} from './video-listen.mjs';
 
 export function sampleTimes(duration,n){
   const fractions=duration<1?[.5]:duration<4||n>16?[.2,.75]:[.1,.5,.88];
   return fractions.map(f=>Math.floor(f*duration*1000)/1000);
 }
-export function applyCut(rows,length,result) {
+// speech is indexed like rows: transcript lines in source time, or empty.
+export function applyCut(rows,length,result,speech=[]) {
   check(result && typeof result.title==='string' && result.title.length<=60 &&
       Array.isArray(result.shots) && result.shots.length===rows.length,'answer');
   const seen=new Set();
@@ -14,11 +16,16 @@ export function applyCut(rows,length,result) {
     check(Number.isInteger(s?.clip) && s.clip>=1 && s.clip<=rows.length && !seen.has(s.clip),'answer');
     check(typeof s.caption==='string' && s.caption.length<=90,'answer');
     seen.add(s.clip);
-    return {...rows[s.clip-1],from:s.start};
+    const row=rows[s.clip-1];
+    const to=Number.isFinite(s.end) && s.end>=s.start+.2 && s.end<=row.duration+1e-8?s.end:undefined;
+    return {...row,from:s.start,to};
   });
-  const title=result.title.trim(),captions=[];
+  const title=result.title.trim();
+  let captions=[];
   const plan=draft(ordered,length,title);
-  plan.clips.forEach((c,i)=>{
+  const heard=result.shots.map(s=>speech[s.clip-1]||[]);
+  if(heard.some(lines=>lines.length)) captions=speechCaptions(plan.clips,heard);
+  else plan.clips.forEach((c,i)=>{
     const line=result.shots[i].caption.trim();
     const a=c.start/fps,b=Math.min((c.start+c.count)/fps,a+4);
     if(line && b-a>=Math.max(.7,line.length/22))captions.push([Math.round(a*1000)/1000,Math.round(b*1000)/1000,line]);
@@ -30,7 +37,7 @@ export function applyCut(rows,length,result) {
     posts[k]=result.posts[k];
   }
   check(typeof result.transcript==='string' && result.transcript.length<=3600,'answer');
-  return {ordered,title,captions,posts,transcript:result.transcript};
+  return {ordered,title,captions,posts,transcript:result.transcript,spoken:heard.some(l=>l.length)};
 }
 async function voiceData(blob){
   if(!blob)return null;
@@ -43,7 +50,7 @@ async function voiceData(blob){
   });
   return {type,audio};
 }
-export async function samples(rows,voice,signal,progress){
+export async function samples(rows,voice,signal,progress,speech=null){
   const {Input,BlobSource,MP4,QTFF,CanvasSink}=await import('./vendor/mediabunny-1.66.8.min.mjs');
   const shots=[];
   for(const row of rows){
@@ -68,7 +75,8 @@ export async function samples(rows,voice,signal,progress){
         check(image.startsWith('data:image/jpeg;base64,') && image.length<=130000,'codec');
         frames.push({time,image});
       }
-      shots.push({duration:row.duration,from:row.from,frames});
+      const said=speech?.[shots.length];
+      shots.push({duration:row.duration,from:row.from,frames,...(said?.length?{speech:said}:{})});
       progress(shots.length,rows.length);
     }finally{input.dispose();}
   }

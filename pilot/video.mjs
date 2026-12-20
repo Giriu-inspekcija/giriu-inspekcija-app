@@ -14,25 +14,29 @@ if(en){
     sendSet:'Share approved files',speechTitle:'Subtitles from speech',speechInfo:'Test media only. Only audio from this preview is sent to OpenAI. Your soundtrack stays unchanged. Timing is approximate.',
     spokenLabel:'Spoken language',speechStart:'Send preview audio and transcribe',speechWarn:'Applying replaces existing subtitles. Check the text and times before approving.',
     speechCancel:'Discard',speechUse:'Apply and edit',
-    aiHeading:'AI edit',aiNotice:'Sending shares your brief, clip times and 1–3 small frames per clip with OpenAI. Clip audio and filenames stay here. Use test media only.',
-    includeVoiceLabel:'Also send the voice note',suggest:'Send frames and suggest an edit',useCut:'Apply and preview',ignoreCut:'Discard',
+    aiHeading:'AI edit',aiNotice:'AI listens to the speech, picks the strongest moments, orders the clips and writes subtitles. Only short speech fragments (16 kHz, no silence), your brief and 1–3 small frames per clip go to OpenAI. Original videos and filenames stay on this phone.',
+    listenLabel:'Listen to speech and create subtitles',listenHint:'For interviews and commentary. Turn off for music or forest sounds.',listenLangLabel:'Language in the clips',
+    stayLocal:'Originals stay on this phone. AI receives only short speech fragments and small frames; the movie is built from the originals right here.',
+    extrasLabel:'More options',step1:'Clips',step2:'Edit',step3:'Review',step4:'Share',
+    includeVoiceLabel:'Also send the voice note',suggest:'Listen and edit with AI',useCut:'Apply and preview',ignoreCut:'Discard',
     undoCut:'Restore previous edit',askRevision:'Send correction and small frames to AI',tryVideo:'Test without files · 2 s, silent',libLabel:'My edits',fileOpen:'Open a project file',reload:'Show versions in my GI account',more:'Load more',
     archivesNote:'Choose a saved project, then the same original videos. Video and voice files are not included.',
     cancelProject:'Start over',subtitleLabel:'Subtitles',subHint:'Seconds from the start of the movie. Subtitles are burned into the video.',
     addCaption:'＋ Add subtitle',networkLabel:'Social media text',networkHint:'Write separate captions for each channel. They are saved with the project.',
     cloudSave:'Save version to GI account',saveReviewed:'Save version to GI account',localSave:'Download project file',
     privacy:'The project contains filenames, times, date, brief, subtitles and post text. Keep it private.',
-    useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'Edit on this device. Files stay here until you share them.',
-    ready:'Edit loaded',fileLabel:'＋ Select original videos',topicLabel:'What is this about?',record:'● Record a voice note',
+    useCaption:'Insert as a subtitle here',heading:'Videos',back:'← GI team',intro:'From filming to a post that is ready to publish, on your phone. No need to upload originals to Drive.',
+    ready:'Edit loaded',fileLabel:'＋ Select videos from the gallery',topicLabel:'What is this about?',record:'● Record a voice note',
     discard:'Remove note',note:'The voice note stays here until you add it to editing copies or choose to send it to AI.',
-    dateLabel:'Recording date',shotsLabel:'Order and start times in seconds',quality:'What would you like to prepare?',
+    dateLabel:'Recording date',shotsLabel:'Order and start times in seconds',quality:'Quality',
     full:'High quality',fullHint:'1080p · from originals',light:'Weak signal',lightHint:'720p · smaller movie from originals',
     proxy:'Editing copies',proxyHint:'540p · full clips and notes in one ZIP',durationLabel:'Length',titleLabel:'On-screen title (optional)',
     method:'Simple cut from the start of each clip. Time is split evenly. Natural sound is preserved.',
     hint:'Centre crop to 9∶16. MOV or MP4, SDR. Keep this window open during export.',stop:'Stop',
     watch:'Check framing and sound',revise:'Revise',approve:'Approve',confirmHint:'Approval is local to this tab. Nothing is published automatically.',
     reviewLabel:'What should change?',edit:'Edit timeline',copy:'Copy note with timestamp',share:'Share',
-    limit:'Beta · up to 24 clips. Save your project and MP4 separately before closing. Drive and Metricool are not connected yet.'};
+    limit:'Up to 24 clips. Save the version in your GI account before closing. Use Share to send the finished MP4 straight to Drive, Metricool or social apps; they upload in the background.'};
+  $('listenLang').value='en';
   for(const [id,value] of Object.entries(labels)) $(id).textContent=value;
 }
 const errors = {
@@ -241,6 +245,14 @@ window.giVideoAttach=(api,leave)=>{
   $('cloud').hidden=$('cloudSave').hidden=false;
   update();
 };
+function steps(){
+  const step=!info?1:!exportFile?2:$('approved').hidden?3:4;
+  for(let i=1;i<=4;i++){
+    const el=$('step'+i);
+    el.toggleAttribute('data-on',i===step);el.toggleAttribute('data-done',i<step);
+    if(i===step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');
+  }
+}
 function status(message='',error=false){
   $('status').textContent=message;
   $('status').dataset.error=error?'yes':'no';
@@ -257,6 +269,7 @@ function revokeApproval(){
   $('approved').hidden=$('handoff').hidden=true;
   $('approve').disabled=false;
   $('setHint').textContent='';
+  steps();
 }
 function resetResult(){
   revokeApproval();
@@ -305,6 +318,8 @@ function update(){
   $('setup').hidden=!!linked||!!pending;
   if(pending) $('cutOptions').hidden=true;
   $('estimate').textContent='';
+  $('listenLangBox').hidden=!$('listenSpeech').checked;
+  steps();
   if(!info || job || recording) return;
   try {
     let seconds=info.seconds;
@@ -336,6 +351,11 @@ function showCuts(){
     start.type='number'; start.min='0'; start.step='0.1'; start.max=String(row.duration-0.2); start.value=String(row.from);
     start.setAttribute('aria-label',tr('Pradžia sekundėmis ','Start seconds ')+row.file.name);
     start.oninput=()=>{row.from=start.valueAsNumber;edited();};
+    const end=document.createElement('input');
+    end.type='number';end.min='0.2';end.step='0.1';end.max=String(row.duration);end.placeholder=tr('iki galo','to end');
+    end.value=Number.isFinite(row.to)?String(row.to):'';
+    end.setAttribute('aria-label',tr('Pabaiga sekundėmis ','End seconds ')+row.file.name);
+    end.oninput=()=>{row.to=Number.isFinite(end.valueAsNumber)?end.valueAsNumber:undefined;edited();};
     const move=document.createElement('button');
     move.type='button';move.className='secondary';move.textContent='↑';move.disabled=!i;
     move.setAttribute('aria-label',tr('Pakelti ','Move up ')+row.file.name);
@@ -343,7 +363,7 @@ function showCuts(){
       [rows[i-1],rows[i]]=[row,rows[i-1]];
       showCuts();edited();
     };
-    line.append(label,start,move);
+    line.append(label,start,end,move);
     $('list').append(line);
   });
 }
@@ -523,6 +543,7 @@ async function suggest(review){
   const controller=job=new AbortController(),signal=controller.signal;
   const length=Number($('length').value);
   const note=!review && $('includeVoice').checked?voice:null;
+  const language=$('listenLang').value;
   hideProposal();busy(true);
   resetSpeech();$('speechBox').open=false;
   $('preview').pause();
@@ -534,10 +555,36 @@ async function suggest(review){
     signal.throwIfAborted();
     check(ready?.ready===true,'unavailable');
     const {samples,applyCut}=await import('./video-assist.mjs');
+    let speech=null,heardFailed=false;
+    if($('listenSpeech').checked){
+      const {listen,heard}=await import('./video-listen.mjs');
+      if(review) speech=rows.map(row=>heard(row,language)||[]);
+      else {
+        const mb=(info.bytes/1e6).toFixed(0);
+        try{
+        const result=await listen(rows,language,(body,sig)=>desk.suggest(body,sig),signal,p=>{
+          if(p.phase==='decode'){
+            $('aiMessage').textContent=tr('Klausomasi įrašų telefone · ','Listening on this phone · ')+p.clip+' / '+p.clips;
+            $('progress').value=.25*p.clip/p.clips;
+          }else{
+            const sent=(p.sent/1e6).toFixed(1);
+            $('aiMessage').textContent=(p.phase==='retry'?tr('Ryšys nutrūko, kartojama… ','Connection dropped, retrying… '):tr('Atpažįstama kalba · ','Transcribing · '))
+              +p.done+' / '+p.total+' · '+sent+' MB '+tr('vietoj ','instead of ')+mb+' MB';
+            $('progress').value=.25+.35*(p.total?p.done/p.total:1);
+          }
+        });
+        speech=result.speech;
+        }catch(e){
+          if(signal.aborted)throw e;
+          // Still edit from frames when speech is unavailable, e.g. before the server update.
+          speech=null;heardFailed=true;
+        }
+      }
+    }
     const media=await samples(rows,note,signal,(i,n)=>{
       $('aiMessage').textContent=tr('Ruošiami kadrai · ','Sampling frames · ')+i+' / '+n;
-      $('progress').value=.6*i/n;
-    });
+      $('progress').value=.6+.15*i/n;
+    },speech);
     signal.throwIfAborted();
     const body={brief:$('topic').value,feedback:review?(noteAt+' '+feedback).slice(0,1200):'',language:en?'en':'lt',length,...media};
     const size=new Blob([JSON.stringify(body)]).size;
@@ -545,12 +592,13 @@ async function suggest(review){
     $('aiMessage').textContent=tr('DI rengia pasiūlymą · ','Preparing edit · ')+(size/1e6).toFixed(2)+' MB';
     const answer=await desk.suggest(body,signal);
     signal.throwIfAborted();
-    proposal={...applyCut(rows,length,answer?.result),length};
-    const shots=proposal.ordered.map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+' s');
+    proposal={...applyCut(rows,length,answer?.result,speech||[]),length};
+    const shots=proposal.ordered.map((r,i)=>(i+1)+'. '+r.file.name+' · '+r.from.toFixed(1)+(Number.isFinite(r.to)?'–'+r.to.toFixed(1):'')+' s');
     $('cutSummary').textContent=[proposal.title,...shots,...proposal.captions.map(c=>c[2]),
       ...Object.entries(proposal.posts).map(([k,v])=>k+' · '+v)].filter(Boolean).join('\n');
     $('transcript').textContent=proposal.transcript?tr('Balso pastaba · ','Voice note · ')+proposal.transcript:'';
-    $('aiMessage').textContent=tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, pradžios laikai, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, start times, title, captions and post text.');
+    $('aiMessage').textContent=(heardFailed?tr('Kalbos išklausyti nepavyko, montažas pagal kadrus. ','Could not listen to speech; edited from frames. '):'')+(proposal.spoken?tr('Subtitrai sukurti iš kalbos, laikai apytiksliai. ','Subtitles come from speech; timing is approximate. '):'')
+      +tr('Patikrinkite pasiūlymą. Pritaikius bus pakeista seka, ištraukos, antraštė, subtitrai ir kanalų tekstai.','Review before replacing order, cuts, title, captions and post text.');
     $('proposal').hidden=false;
   }catch(e){
     $('aiMessage').textContent=signal.aborted?tr('Sustabdyta.','Stopped.'):errors[e.message]||tr('DI nepasiekiamas. Galite montuoti rankiniu būdu.','AI unavailable. You can edit manually.');
@@ -564,6 +612,8 @@ $('suggest').onclick=()=>suggest(false);
 $('askRevision').onclick=()=>suggest(true);
 $('ignoreCut').onclick=hideProposal;
 $('includeVoice').onchange=hideProposal;
+$('listenSpeech').onchange=()=>{hideProposal();update();};
+$('listenLang').onchange=hideProposal;
 function rememberCut(){
   beforeCut={ordered:rows.map(r=>({...r})),title:$('title').value,length:Number($('length').value),
     captions:subtitles(),posts:Object.fromEntries(Object.entries(postFields).map(([k,v])=>[k,v.value]))};
@@ -641,6 +691,7 @@ $('go').onclick=async()=>{
     $('share').hidden=!navigator.canShare?.({files:[exportFile]});
     $('result').hidden=false;
     status((proxy?tr('Paruošta','Ready'):tr('Peržiūra','Preview')+' · v'+revision)+' · '+(exportFile.size/1e6).toFixed(1)+' MB');
+    steps();
     $('result').scrollIntoView({block:'start'});
   } catch(e) {
     resetResult();
@@ -733,6 +784,7 @@ $('approve').onclick=()=>{
   $('approved').hidden=false;
   $('approve').disabled=true;
   $('review').hidden=true;
+  steps();
   if(!linked){
     const files=approvedFiles(),share=navigator.canShare?.({files});
     $('handoff').hidden=files.length<2 || (!share && exportFile.size>100000000);

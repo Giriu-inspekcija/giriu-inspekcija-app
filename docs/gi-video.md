@@ -1,5 +1,21 @@
 # GI Video · montažas ir privačios versijos
 
+## Eiga nuo 2026-12 (v2) · be originalų kėlimo į „Drive“
+
+Pagrindinė problema buvo 300–400 MB originalų kėlimas į „Drive“ prieš montažą. Dabar jo nereikia:
+
+1. **Įrašai.** „Pasirinkti įrašus iš galerijos“. Originalai lieka telefone.
+2. **Montažas.** „Išklausyti ir sumontuoti su DI“. Telefonas pats išklauso klipų garsą, iškerpa tik kalbos atkarpas (16 kHz mono, be tylos, iki 12 s, pirmos 4 min. kiekvieno klipo) ir siunčia jas nedidelėmis užklausomis (iki 50 s garso, iki 12 atkarpų). Nutrūkus ryšiui kartojama iki 3 kartų, o pakartotinai paspaudus tęsiama nuo neatpažintų atkarpų. Paprastai išsiunčiama 0,2–2 MB vietoj šimtų MB.
+   DI gauna nuorašą su laikais ir mažus kadrus. Jis parenka seką, kiekvieno klipo **pradžią ir pabaigą** pagal sakinius, antraštę ir kanalų tekstus. Subtitrai sudedami telefone iš to, kas iš tikrųjų pasakyta ir patenka į ištrauką. Laikai apytiksliai, juos reikia peržiūrėti. Muzikai ar miško garsams „Išklausyti kalbą“ galima išjungti.
+   Jei kalbos atpažinti nepavyksta (pvz., serveris dar neatnaujintas), montuojama pagal kadrus ir apie tai pranešama.
+3. **Peržiūra.** Filmas kuriamas iš originalų telefone (1080p arba 720p). „Pataisyti“ leidžia nurodyti pakeitimą su laiku, DI gali pakartoti montažą su tuo pačiu nuorašu.
+4. **Dalytis.** Patvirtintas MP4 (dažniausiai 10–90 MB) su kanalų tekstais ir SRT siunčiamas per telefono „Dalytis“ meniu į „Drive“, „Metricool“ ar soc. tinklų programėles. Jos įkelia fone. Originalus į „Drive“ archyvui galima kelti vėliau per „Wi-Fi“, darbui jų nereikia.
+
+Klipų sąraše galima ranka nustatyti pradžią ir pabaigą („iki galo“ – visas likęs klipas). Pabaiga išsaugoma projekto versijoje (`clips[].to`, nebūtina).
+Serverio funkcija `gi-video-ai` priima naują operaciją `listen` (iki 12 WAV atkarpų, iš viso ≤ 1,63 MB) ir nebūtiną `shots[].speech` montažo užklausoje. Ji grąžina `shots[].end`. Senesni klientai veikia kaip anksčiau.
+Kopijų ZIP, „Shortcut“ ir montažo nuorodos liko skiltyje „Daugiau galimybių“.
+
+
 Tikslas – nuo filmavimo iki patvirtinto įrašo telefone. Svarbu išsaugoti originalus ir vietos garsą.
 Ankstesnė schema išsaugota šakoje [snapshot/video-local-2026-12-20](https://github.com/Giriu-inspekcija/giriu-inspekcija-app/tree/snapshot/video-local-2026-12-20).
 Pradiniam bandymui naudokite sintetinius įrašus. Paspaudus „Išbandyti be failų“ įrenginyje sukuriamas, dekoduojamas ir vėl koduojamas dviejų sekundžių begarsis 1080p klipas su judančiu žiedu.

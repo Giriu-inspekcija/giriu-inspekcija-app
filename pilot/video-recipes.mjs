@@ -19,9 +19,9 @@ export function readRecipe(raw){
     && ['full','light'].includes(r.mode) && Array.isArray(r.clips) && r.clips.length<=24
     && Array.isArray(r.captions),'recipe');
   const inputs=r.clips.map(c=>{
-    only(c,['name','size','duration','from']);
+    only(c,['name','size','duration','from','to']);
     check(short(c.name,190) && Number.isSafeInteger(c.size) && c.size>0,'recipe');
-    return {file:{name:c.name,size:c.size},duration:c.duration,from:c.from};
+    return {file:{name:c.name,size:c.size},duration:c.duration,from:c.from,...(c.to===undefined?{}:{to:c.to})};
   });
   batchInfo(inputs);
   draft(inputs,r.length,r.title,r.captions);
@@ -30,7 +30,7 @@ export function readRecipe(raw){
   return r;
 }
 export function makeRecipe(rows,fields) {
-  const clips=rows.map(({file,duration,from})=>({name:file.name,size:file.size,duration,from}));
+  const clips=rows.map(({file,duration,from,to})=>({name:file.name,size:file.size,duration,from,...(Number.isFinite(to)?{to}:{})}));
   return readRecipe(JSON.stringify({...fields,schema:1,clips}));
 }
 export function restoreRows(r,rows){
@@ -40,7 +40,7 @@ export function restoreRows(r,rows){
   const ordered=r.clips.map(c=>{
     const row=files.get(key(c.name));
     check(row && row.file.size===c.size && Math.abs(row.duration-c.duration)<=0.035,'mismatch');
-    return {...row,from:c.from};
+    return c.to===undefined?{...row,from:c.from}:{...row,from:c.from,to:c.to};
   });
   draft(ordered,r.length,r.title,r.captions);
   return ordered;
