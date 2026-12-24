@@ -132,7 +132,7 @@ function snapshot(){
 function clearText(){
   discard();
   $('title').value=$('topic').value='';
-  $('length').value='30';
+  $('length').value=vault?'180':'30';
   $('captions').replaceChildren();
   cutaways=[];showBroll();
   delete $('estimate').dataset.lost;
@@ -343,7 +343,7 @@ function update(){
   $('cutOptions').hidden=proxy||!!linked;
   $('shots').hidden=proxy||!!linked||!info;
   $('hint').textContent=proxy?tr('Kopijose išlieka visas kadras ir garsas. ZIP faile bus ir jūsų pastabos.','Copies keep full framing and sound. ZIP includes your notes.'):normalHint;
-  $('go').textContent=proxy?tr('Paruošti kopijas','Prepare copies'):tr('Kurti peržiūrą','Create preview');
+  $('go').textContent=proxy?tr('Paruošti kopijas','Prepare copies'):vault&&mode()==='full'?tr('Kurti peržiūrą ir 1080p įrašą','Create preview and 1080p video'):tr('Kurti peržiūrą','Create preview');
   $('tryVideo').hidden=!!(linked||info||pending);
   $('tryVideo').disabled=!!recording;
   $('library').hidden=!!linked;
@@ -864,12 +864,17 @@ $('go').onclick=async()=>{
     $('speechBox').hidden=proxy||!!linked||!desk;
     $('preview').hidden=$('decision').hidden=proxy;
     if(!proxy&&!previewUrl) $('preview').src=resultUrl;
+    if(vault&&mode()==='light'){
+      $('decision').hidden=true;
+      $('save').textContent=tr('Išsaugoti 720p peržiūrą','Save 720p preview');
+    }
     $('watch').textContent=proxy?tr('Kopijos ir pastabos paruoštos','Copies and notes ready'):tr('Patikrinkite kadravimą ir garsą','Check framing and sound');
     if(previewUrl){
       $('save').textContent=tr('Išsaugoti 1080p MP4','Save 1080p MP4');
       $('watch').textContent=tr('720p peržiūra · patikrinkite kadrą ir garsą','720p preview · check frame and sound');
     }
-    $('share').hidden=!navigator.canShare?.({files:[exportFile]});
+    $('share').hidden=!!(vault&&mode()==='light')||!navigator.canShare?.({files:[exportFile]});
+    if(vault&&mode()==='light')$('watch').textContent=tr('720p peržiūra. Sklaidai pasirinkite aukštą kokybę.','720p preview. Select high quality to share.');
     $('result').hidden=false;
     status((proxy?tr('Paruošta','Ready'):tr('Peržiūra','Preview')+' · v'+revision)+' · '+(exportFile.size/1e6).toFixed(1)+' MB');
     steps();
@@ -960,7 +965,7 @@ $('sendSet').onclick=async()=>{
   }
 };
 $('approve').onclick=()=>{
-  if(!exportFile||mode()==='proxy') return;
+  if(!exportFile||mode()==='proxy'||(vault&&mode()==='light')) return;
   resetSpeech();$('speechBox').open=false;
   $('approved').textContent=tr('Patvirtinta šiame įrenginyje · v','Approved on this device · v')+revision+tr(' · nepaskelbta',' · not published');
   $('approved').hidden=false;

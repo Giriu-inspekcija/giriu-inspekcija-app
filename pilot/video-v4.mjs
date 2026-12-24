@@ -78,6 +78,7 @@ function button(text,action){
 }
 export function archiveUI(desk,tr,restore){
  const api=desk.archive,$=id=>document.getElementById(id)
+ $('length').value='180'
  let reading,playing,working=false,page=0,last,approvedRun,failed=false,epoch=0
  const queue=[],stop=new AbortController()
  const say=text=>{$('syncNote').textContent=text}
@@ -100,7 +101,7 @@ export function archiveUI(desk,tr,restore){
  $('v4Stop').textContent=tr('Stabdyti','Stop')
  const view=$('v4Player'),msg=$('v4Note')
  function clear(){
-  view.pause();view.removeAttribute('src');view.hidden=true
+  view.pause();view.removeAttribute('src');view.load();view.hidden=true
   if(playing)URL.revokeObjectURL(playing)
   playing=null
  }
@@ -109,6 +110,7 @@ export function archiveUI(desk,tr,restore){
   const controller=reading=new AbortController(),signal=controller.signal
   $('v4Stop').hidden=false
   clear()
+  msg.textContent=run.title+' · 0%'
   const load=slot=>retrieve(api,run,slot,n=>{if(!signal.aborted)msg.textContent=run.title+' · '+slot+' · '+pct(n)},signal)
   try{
    if(edit){
@@ -123,8 +125,12 @@ export function archiveUI(desk,tr,restore){
     const f=await load('preview')
     signal.throwIfAborted()
     playing=URL.createObjectURL(f)
-    view.hidden=false;view.src=playing
-    msg.textContent=run.title+' · 720p · ✓ SHA-256'
+    view.hidden=false
+    const current=playing
+    view.onloadedmetadata=()=>{
+     if(playing===current)msg.textContent=run.title+' · 720p · ✓ SHA-256'
+    }
+    view.src=playing
     view.scrollIntoView({block:'center'})
     view.play().catch(()=>{})
    }
@@ -141,6 +147,7 @@ export function archiveUI(desk,tr,restore){
    r.options.cues?r.options.cues+tr(' subtitrai',' captions'):'',...r.distribution.map(x=>x.channel+' · '+x.status)].filter(Boolean)
   card.append(elem('small',note.join(' · ')))
   if(has('preview'))tools.append(button('▶ 720p',()=>get(r,false)))
+  if(has('preview')&&!has('master'))tools.append(link('720p ↗','https://drive.google.com/file/d/'+has('preview').drive_id+'/view'))
   if(has('master'))tools.append(link('1080p ↗','https://drive.google.com/file/d/'+has('master').drive_id+'/view'))
   if(r.demo?has('master'):Array.from({length:r.options.count},(_,i)=>has('source'+i)).every(Boolean)){
    tools.append(button(r.demo?tr('Išbandyti montažą','Try editing'):tr('Atkurti','Restore'),()=>get(r,true)))
@@ -156,7 +163,7 @@ export function archiveUI(desk,tr,restore){
    if(ticket!==epoch)return
    if(!more)$('v4Cards').replaceChildren()
    page=next
-   data.runs.forEach(show)
+   data.runs.sort((a,b)=>Number(a.demo)-Number(b.demo)|| (a.demo?a.title.localeCompare(b.title):0)).forEach(show)
    $('v4More').hidden=data.runs.length<12
    $('v4Load').textContent=$('v4Cards').childElementCount?'':tr('Įrašų dar nėra.','No videos yet.')
   }catch(e){$('v4Load').textContent=error(e)}
@@ -178,12 +185,17 @@ export function archiveUI(desk,tr,restore){
     for(const [slot,file] of files)keys.push([slot,file.name,file.size,await checksum(file)])
     const hex=globalThis.sha256(JSON.stringify([desk.scope,keys,options]))
     const id=run.id=hex.slice(0,8)+'-'+hex.slice(8,12)+'-4'+hex.slice(13,16)+'-8'+hex.slice(17,20)+'-'+hex.slice(20,32)
-    const rec=await api({op:'begin',id,title,options},stop.signal)
+    let rec
+    for(let n=0;;n++){
+     try{rec=await api({op:'begin',id,title,options},stop.signal);break}
+     catch(e){if(stop.signal.aborted||fatal(e)||n>=3)throw e;await delay(1000*2**n)}
+    }
     for(const [slot,file] of files){
      if(rec.assets.some(a=>a.slot===slot&&a.drive_id&&a.sha===hashes.get(file)))continue
      await put(api,id,slot,file,n=>say('Drive · '+file.name+' · '+pct(n)),stop.signal)
     }
     run.done=true
+    if(run.master){run.sha=hashes.get(run.master);run.master=null}
     run.files=null
     queue.shift()
     say('✓ Drive · '+title+' · SHA-256')
@@ -197,7 +209,7 @@ export function archiveUI(desk,tr,restore){
  window.addEventListener('online',flush)
  window.addEventListener('pagehide',()=>{stop.abort();reading?.abort();clear();queue.length=0})
  const sourceFiles=rows=>rows.map((r,i)=>['source'+i,r.file])
- $('v4Approve').textContent=tr('Perduoti sklaidai','Prepare distribution')
+ $('v4Approve').textContent=tr('Įtraukti į GI sklaidos eilę','Add to GI distribution queue')
  $('v4Approve').onclick=async()=>{
   const run=last
   if(!run?.done||approvedRun!==run||run.demo)return
@@ -209,7 +221,8 @@ export function archiveUI(desk,tr,restore){
   if(!Object.keys(posts).length){$('v4Queue').textContent=tr('Įrašykite tekstus pasirinktiems tinklams.','Add captions for the selected networks.');return}
   $('v4Approve').disabled=true
   try{
-   const response=await api({op:'approve',id:run.id,sha:await checksum(run.master),confirm:true,posts},stop.signal)
+   const response=await api({op:'approve',id:run.id,sha:run.sha,confirm:true,posts},stop.signal)
+   if(last!==run||approvedRun!==run)return
    $('v4Queue').textContent=response.automated?tr('Įtraukta į sklaidos eilę.','Queued for distribution.'):tr('Tekstai ir 1080p failas išsaugoti GI eilėje. „Metricool“ neprijungtas prie programėlės. Nepaskelbta.','Saved to the GI queue. Metricool is not connected to the app. Not published.')
    await refresh()
   }catch(e){$('v4Queue').textContent=error(e);$('v4Approve').disabled=false}
