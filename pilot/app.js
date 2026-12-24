@@ -358,6 +358,7 @@
     clearFeedbackImage();feedbackAttachmentAvailable=false;feedbackAttachmentOwner=null;
     $('feedbackForm').reset();$('quickFeedbackForm').reset();syncFeedbackImageFields();
     closeVideoDesk?.(); closeVideoDesk=null;
+    mapInbox.reset();
     currentUser = null; profile = null; tasks = []; agentProposals = []; members = []; feedback = []; workLogs=[];incidents=[];memberEmails={};memberAccessStates=null;assignmentAvailability=null;
     clearOwnerLookup();selectedOwnerLabel=null;memberReturn=null;$('returnToMember').hidden=true;
     savedMapSeq++;incidentLocation.closeView();realCases.clear();$('realCasesNav').hidden=true;
@@ -758,6 +759,7 @@
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.stopLive();incidentLocation.closeView();}
     activePanel=name;
+    if(name==='incidents')mapInbox.refresh();else mapInbox.clear();
     if(name==='time'&&!loading)void teamHours.open();
     $('quickFeedback').hidden=!approved();
     for(const panel of Object.keys(panelTitles)){
@@ -1046,7 +1048,101 @@
     $('staffTimeLogs').innerHTML=others.length?others.slice(0,50).map(entry).join('')
       :tr('<p class="small">Nėra kitų savanorių valandų, laukiančių patvirtinimo.</p>');
   }
+  // Keep the public-map inbox separate from synthetic incident workflows.
+  const mapInbox=(()=>{
+    let epoch=0,page=0,state='new',urls=[],owner='',busy=false;
+    const node=(parent,tag,value,cls='')=>{
+      const el=document.createElement(tag);el.className=cls;
+      if(value!=null)el.textContent=value;
+      parent.append(el);return el
+    };
+    const btn=(p,label,run)=>{const b=node(p,'button',label,'secondary');b.type='button';b.onclick=run;return b};
+    function clear(){
+      epoch++;busy=false;
+      $('giMapInbox')?.remove();
+      for(const src of urls)window.URL.revokeObjectURL(src);
+      urls=[]
+    }
+    const names={new:'Nauji',review:'Tikrinami',done:'Peržiūrėti',all:'Visi'};
+    function reset(){clear();page=0;state='new';owner=''}
+    function refresh(force=false){
+      if(!staff()||!currentUser||activePanel!=='incidents'){clear();return}
+      if(owner!==currentUser.id){reset();owner=currentUser.id}
+      if(!force&&(busy||$('giMapInbox')?.querySelector('details[open]')))return
+      void load()
+    }
+    async function load(){
+      clear();busy=true;
+      const seq=epoch,isCurrent=()=>seq===epoch&&staff()&&owner===currentUser?.id;
+      const box=document.createElement('section');box.id='giMapInbox';box.className='card';
+      $('incidentEditor').before(box);
+      const h=node(box,'h3','Žemėlapio pranešimai');
+      node(box,'p','Tik GI administratoriui ir koordinatoriui. Nuotraukas bei kontaktus naudokite tik pranešimui patikrinti.','small');
+      const bar=node(box,'div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+      const pick=node(bar,'select');pick.setAttribute('aria-label','Pranešimų būsena');pick.style.width='auto';
+      for(const [code,label] of Object.entries(names))pick.add(new Option(label,code));
+      pick.value=state;pick.onchange=()=>{state=pick.value;page=0;refresh(true)};
+      btn(bar,'Atnaujinti',()=>refresh(true));
+      const note=node(box,'p','Gaunami pranešimai…','small');note.setAttribute('role','status');
+      try{
+        let q=client.from('gi_map_reports').select('id,created_at,description,latitude,longitude,email,permit,photo_count,state',{count:'exact'});
+        if(state!=='all')q=q.eq('state',state);
+        const {data,error,count}=await q.order('created_at',{ascending:false}).order('id').range(20*page,20*page+19);
+        if(!isCurrent())return;
+        if(error)throw error;
+        if(!data.length&&page){page--;refresh(true);return}
+        h.textContent+=' · '+count;
+        note.textContent=data.length?'Atverkite įrašą, kad pamatytumėte vietą, nuotraukas ir kontaktą.':'Šioje grupėje pranešimų nėra.';
+        for(const row of data){
+          const card=node(box,'details',null,'card');card.style.overflowWrap='anywhere';
+          const summary=node(card,'summary');
+          node(summary,'b',new Date(row.created_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius',dateStyle:'short',timeStyle:'short'})+' · '+names[row.state]);
+          node(summary,'div',row.description.slice(0,100)+(row.description.length>100?'…':'')+' · Nuotr. '+row.photo_count,'small');
+          const msg=node(card,'p',row.description);msg.style.whiteSpace='pre-wrap';
+          const coords=[row.latitude,row.longitude].map(v=>Number(v).toFixed(6));
+          const link=node(card,'a','Rodyti tašką · '+coords.join(', '));link.href='https://giriuinspekcija.lt/kirtimu-zemelapis/#vieta-'+coords.join('-').replaceAll('.','_');link.target='_blank';link.rel='noopener noreferrer';
+          if(row.permit)node(card,'p','Žemėlapyje pasirinktas leidimas Nr. '+row.permit);
+          node(card,'p',row.email?'El. paštas atsakymui – '+row.email:'Kontaktas nepaliktas');
+          node(card,'p','Pranešimas '+row.id.slice(0,8).toUpperCase(),'small');
+          if(row.photo_count){
+            const grid=node(card,'div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px';
+            const view=btn(card,'Rodyti nuotraukas ('+row.photo_count+')',async()=>{
+              view.disabled=true;view.textContent='Įkeliama…';grid.replaceChildren();
+              let failed=false;
+              for(let i=1;i<=row.photo_count&&isCurrent();i++){
+                try{
+                  const {data:blob,error}=await client.storage.from('gi-map-private').download(row.id+'/'+i+'.jpg');
+                  if(!isCurrent())return;
+                  if(error||!blob)throw Error();
+                  const src=window.URL.createObjectURL(new Blob([blob],{type:'image/jpeg'}));urls.push(src);
+                  const a=node(grid,'a');a.href=src;a.target='_blank';a.rel='noopener noreferrer';
+                  const img=node(a,'img');img.alt='Nuotrauka '+i;img.src=src;img.style.width='100%';
+                }catch{failed=true}
+              }
+              if(failed){view.textContent='Įkelti dar kartą';view.disabled=false}else view.remove()
+            })
+          }
+          const label=node(card,'label','Pranešimo būsena');
+          const sel=node(label,'select');
+          for(const [code,text] of Object.entries(names))if(code!=='all')sel.add(new Option(text,code));
+          sel.value=row.state;
+          sel.onchange=async()=>{
+            sel.disabled=true;
+            try{
+              const r=await client.from('gi_map_reports').update({state:sel.value}).eq('id',row.id).eq('state',row.state).select('id').single();
+              if(r.error)throw r.error;if(isCurrent())refresh(true)
+            }catch{if(isCurrent()){sel.disabled=false;sel.value=row.state;note.textContent='Būsena nepakeista. Atnaujinkite sąrašą.'}}
+          }
+        }
+        if(page)btn(box,'Ankstesni',()=>{page--;refresh(true)});
+        if(count>20*(page+1))btn(box,'Kiti',()=>{page++;refresh(true)})
+      }catch{if(isCurrent())note.textContent='Pranešimų gauti nepavyko. Bandykite atnaujinti.'}
+      finally{if(seq===epoch)busy=false}
+    }
+    return {reset,refresh,clear}
+  })();
   function renderIncidents() {
+    mapInbox.refresh();
     const expanded=new Set([...$('incidentsList').querySelectorAll('details[data-incident-id][open]')].map(el=>el.dataset.incidentId));
     // Capture at render time, not request start: the user may open a case
     // or type while the asynchronous workspace refresh is in flight.
