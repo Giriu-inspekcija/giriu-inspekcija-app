@@ -803,6 +803,7 @@
     renderMapTaskForm();
   }
   function closeMapWorkspace(){
+    mapInbox.reset();
     if($('mapWorkspaceHost').contains($('incidentMapPanel')))
       mapWorkspacePoints=incidentLocation.closeWorkspace();
   }
@@ -1132,13 +1133,13 @@
       p.add(new Option('Slėpti pranešimus','off'));p.value=filter;p.onchange=()=>{filter=p.value;drawSites()};
       if(list.length){
         btn(toolbar,'Vietos · '+list.length,()=>siteList(list));
-        const fit=btn(toolbar,'◎',()=>incidentLocation.focusReportSites(list));fit.title='Aprėpti visas vietas';fit.setAttribute('aria-label',fit.title)
+        const fit=btn(toolbar,'⤢',()=>incidentLocation.focusReportSites(list));fit.title='Aprėpti visas vietas';fit.setAttribute('aria-label',fit.title)
       }
       const reload=btn(toolbar,'↻',()=>loadSites(true));reload.title='Atnaujinti pranešimus';reload.setAttribute('aria-label',reload.title);
       toolbar.title='Skaičius – pranešimai. Oranžinė – nauji, mėlyna – tikrinami, žalia – peržiūrėti.'
     }
     async function loadSites(force=false){
-      if(!allowed()||activePanel!=='map'){if(layerOwner)detach();return}
+      if(!allowed()||activePanel!=='map'||$('workspace').hidden){if(layerOwner)detach();return}
       if(layerOwner!==currentUser.id){detach();layerOwner=currentUser.id}
       if(!toolbar){
         toolbar=node($('incidentMapPanel'),'div',null,'gi-report-bar');
@@ -1146,7 +1147,8 @@
         toolbar.textContent='Gaunami pranešimai…';
         timer=setInterval(()=>{if(!document.hidden&&!modal)loadSites(true)},60000)
       }
-      if(loadingSites||(!force&&Date.now()-lastLoad<45000))return;
+      if(loadingSites)return;
+      if(!force&&Date.now()-lastLoad<45000){drawSites();return}
       const seq=++layerId;loadingSites=true;
       const valid=()=>seq===layerId&&allowed()&&activePanel==='map'&&currentUser.id===layerOwner;
       try{
@@ -1230,7 +1232,7 @@
             };
             node(card,'p',row.description).style.whiteSpace='pre-wrap';
             node(card,'small',row.id.slice(0,8).toUpperCase()+' · '+(row.permit?'Nr. '+row.permit:'Leidimas nenurodytas'));
-            const at=btn(card,'⌖ '+coords(row),()=>focus([row]));at.title='Rodyti tikslų pranešimo tašką';
+            const at=btn(card,'Taškas · '+coords(row),()=>focus([row]));at.title='Rodyti tikslų pranešimo tašką';
             if(row.email){const details=node(card,'details');node(details,'summary','Kontaktas atsakymui');node(details,'p',row.email)}
             media(card,row,valid,resources,offset===0&&feed.children.length<=2)
           }
