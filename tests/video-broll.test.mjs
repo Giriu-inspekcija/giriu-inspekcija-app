@@ -36,7 +36,7 @@ test('longer films, picture shapes and smaller files for long films',()=>{
   assert.deepEqual([frameSize('full','16:9',30).width,frameSize('full','16:9',30).height],[1920,1080]);
   assert.deepEqual([frameSize('light','4:5',30).width,frameSize('light','4:5',30).height],[720,900]);
   assert.ok(frameSize('full','9:16',120).bitrate<frameSize('full','9:16',30).bitrate);
-  assert.ok(estimate(180,'full')<200,'3 min stays under 200 MB');
+  assert.ok(estimate(180,'full')<235 && frameSize('full','9:16',180).bitrate===10000000,'3 min at 10 Mbps fits 235 MB');
   assert.equal(draft([C],15,'',[],{aspect:'1:1'}).aspect,'1:1','a 15 s square post is allowed');
 });
 

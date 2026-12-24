@@ -26,7 +26,7 @@
     auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}
   });
   let currentUser = null, profile = null, members = [], tasks = [], agentProposals = [], feedback = [], workLogs = [], incidents = [], memberEmails = {}, loading = false, activePanel = 'tasks';
-  let closeVideoDesk;
+  let closeVideoDesk,pendingVideoLink=new URLSearchParams(location.search).get('video')==='v4';
   $('openVideoDesk')?.addEventListener('click',async event=>{
     if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!currentUser||!staff())return;
     event.preventDefault();
@@ -573,6 +573,10 @@
       }
       if(!approved()){$('workspace').hidden=true;thread.clear();navigation.clear();resetMapWorkspace();}
       $('staffPanel').hidden = !staff();
+      if(pendingVideoLink && staff() && !passwordRecovery){
+        pendingVideoLink=false;
+        $('openVideoDesk')?.click();
+      }
       $('ownAdminProjectField').hidden=!admin();
       if(!admin())$('timeProject').value='';
       $('adminPanel').hidden = !staff();

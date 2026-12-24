@@ -217,3 +217,30 @@ export async function selfTest(signal,progress,en=false){
     canvas.width=canvas.height=1;
   }
 }
+
+// Rendered masters and review copies must both be seekable AVC MP4. Keep a
+// complete, unedited SDR master bit for bit when it already satisfies this.
+export async function qualityCheck(file,plan,mode,needsAudio=false) {
+  const input=new Input({formats:[MP4],source:new BlobSource(file)});
+  try {
+    const info=await inspect(input);
+    const {width,height}=frameSize(mode,plan.aspect);
+    check(info.width===width && info.height===height && !info.hdr && await info.track.getCodec()==='avc','codec');
+    check(Math.abs(info.duration-plan.frames/30)<0.075,'duration');
+    if(needsAudio)check(info.audio,'audio');
+    if(info.audio){
+      const seconds=await info.audio.computeDuration()-await info.audio.getFirstTimestamp();
+      check(info.audioCodec==='aac' && Math.abs(seconds-info.duration)<0.16,'audio');
+    }
+    const header=new TextDecoder('latin1').decode(await file.slice(0,1048576).arrayBuffer());
+    check(header.indexOf('moov')>0 && (header.indexOf('mdat')<0||header.indexOf('moov')<header.indexOf('mdat')),'codec');
+    return true;
+  } finally {input.dispose();}
+}
+export async function passthrough(plan,clips){
+  const first=clips[0];
+  if(clips.length!==1||first.from!==0||Math.abs(first.duration-plan.frames/30)>0.001||
+    plan.title||plan.captions.length||clips.cutaways?.length||!/\.mp4$/i.test(first.file.name))return null;
+  try {await qualityCheck(first.file,plan,'full');return first.file;}
+  catch{return null;}
+}

@@ -1,7 +1,7 @@
 import {check,aspects} from './video-plan.mjs';
 import {batchInfo,draft} from './video-project.mjs';
 
-export const networks = {facebook:2000,instagram:2000,tiktok:1500,story:160};
+export const networks = {facebook:2000,instagram:2000,tiktok:1500,youtube:2000,story:160};
 const short=(v,n)=>typeof v==='string' && v.length<=n && !v.includes('\0');
 const key=s=>s.normalize('NFC').toLowerCase();
 function only(o,keys){
@@ -75,7 +75,7 @@ export function restoreRows(r,rows){
 export function handoff(movie,posts,lines){
   check(movie.type==='video/mp4' && /^GI-(?:\d{4}-\d{2}-\d{2}-)?[a-f0-9]{8}-v\d+\.mp4$/.test(movie.name),'name');
   const base=movie.name.slice(0,-4), files=[movie];
-  for(const [key,name] of Object.entries({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',story:'Story-FB-IG'})){
+  for(const [key,name] of Object.entries({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',story:'Story-FB-IG'})){
     const text=posts[key]?.trim();
     if(text && short(text,networks[key]))files.push(new File([text],base+'-'+name+'.txt',{type:'text/plain'}));
   }
