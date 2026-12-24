@@ -1098,6 +1098,7 @@ window.giIncidentLocation=function(){
   // Private workspace-only layer. Never add incoming markers to inspection drafts.
   let reportPins=null,reportSites=[],onReports=null;
   function setReportSites(sites,open){
+    if(workspace)workspace.clearReports=()=>setReportSites([],null);
     reportSites=workspace?sites:[];
     onReports=workspace?open:null;
     if(!reportSites.length){reportPins?.remove();reportPins=null;return}
@@ -1468,7 +1469,7 @@ window.giIncidentLocation=function(){
   }
   function closeWorkspace(){
     if(!workspace)return [];
-    setReportSites([],null);
+    workspace.clearReports?.();
     const points=getWorkspacePoints(),saved=workspace.saved;workspace=null;stop();closeMap();cancelInfo();infoCard.hidden=true;
     mapHome.insertBefore(panel,el('forestInfoOutside'));
     selected=saved.selected;extras=saved.extras;input.value=saved.input;center=saved.center;zoom=saved.zoom;best=saved.best;showSnapshot=saved.showSnapshot;
@@ -1479,7 +1480,7 @@ window.giIncidentLocation=function(){
     map.setAttribute('aria-label',tr('Įvykio vietos žemėlapis. Palieskite vietą informacijai. Įjunkite Taškai, kad pažymėtumėte įvykį. Rodyklės judina, plius ir minus keičia mastelį, Enter pasirenka centrą.'));
     updatePoints();return points;
   }
-  return {setReportSites,focusReportSites,reset,sync,stop,stopLive,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,hasDraft,
+  return {reset,sync,stop,setReportSites,focusReportSites,stopLive,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,hasDraft,
     isThreadView:()=>viewer?.threadOwned===true&&viewDialog.open,getExtra:()=>extras.map(p=>[...p])};
 };
 
