@@ -1059,7 +1059,7 @@
     const btn=(p,label,run)=>{const b=node(p,'button',label,'secondary');b.type='button';b.onclick=run;return b};
     function clear(){
       epoch++;busy=false;
-      $('giMapInbox')?.remove();
+      const holder=$('giMapInbox');if(holder){holder.replaceChildren();holder.hidden=true}
       for(const src of urls)window.URL.revokeObjectURL(src);
       urls=[]
     }
@@ -1074,8 +1074,7 @@
     async function load(){
       clear();busy=true;
       const seq=epoch,isCurrent=()=>seq===epoch&&staff()&&owner===currentUser?.id;
-      const box=document.createElement('section');box.id='giMapInbox';box.className='card';
-      $('incidentEditor').before(box);
+      const box=$('giMapInbox');if(!box){busy=false;return}box.hidden=false;
       const h=node(box,'h3','Žemėlapio pranešimai');
       node(box,'p','Tik GI administratoriui ir koordinatoriui. Nuotraukas bei kontaktus naudokite tik pranešimui patikrinti.','small');
       const bar=node(box,'div');bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center';
