@@ -759,6 +759,7 @@
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.stopLive();incidentLocation.closeView();}
     activePanel=name;
+    if(name!=='map'&&(name!=='incidents'||!staff()||mapInbox.hasLayer()))mapInbox.detach();
     if(name==='incidents')mapInbox.refresh();else mapInbox.clear();
     if(name==='time'&&!loading)void teamHours.open();
     $('quickFeedback').hidden=!approved();
@@ -798,9 +799,11 @@
         $('mapTaskPanel').scrollIntoView({behavior:'smooth',block:'start'});
       }:undefined
     });
+    mapInbox.loadSites();
     renderMapTaskForm();
   }
   function closeMapWorkspace(){
+    mapInbox.reset();
     if($('mapWorkspaceHost').contains($('incidentMapPanel')))
       mapWorkspacePoints=incidentLocation.closeWorkspace();
   }
@@ -1064,7 +1067,197 @@
       urls=[]
     }
     const names={new:'Nauji',review:'Tikrinami',done:'Peržiūrėti',all:'Visi'};
-    function reset(){clear();page=0;state='new';owner=''}
+    function reset(){detach();clear();page=0;state='new';owner=''}
+    // Only the aggregate layer is fetched on map entry. Fetch text and attachments on demand.
+    let sites=[],toolbar,modal,layerId=0,dialogId=0,layerOwner='',lastLoad=0,loadingSites=false;
+    let filter='all',resources=[],timer=0;
+    const date=v=>new Date(v).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius',dateStyle:'short',timeStyle:'short'});
+    const allowed=()=>!!currentUser&&staff()&&approved()&&['map','incidents'].includes(activePanel);
+    function releaseStory(){
+      dialogId++;
+      for(const src of resources)window.URL.revokeObjectURL(src);
+      resources=[];modal?.remove();modal=null
+    }
+    function detach(){
+      layerId++;loadingSites=false;lastLoad=0;sites=[];layerOwner='';filter='all';
+      clearInterval(timer);timer=0;
+      toolbar?.remove();toolbar=null;incidentLocation.setReportSites?.([],null);releaseStory()
+    }
+    function startPanel(title){
+      releaseStory();
+      modal=node(document.body,'dialog',null,'gi-history');
+      modal.addEventListener('close',e=>{if(e.target===modal)releaseStory()});
+      const head=node(modal,'div',null,'gi-history-head');
+      const h=node(head,'h2',title);h.id='giHistoryTitle';modal.setAttribute('aria-labelledby',h.id);
+      const close=btn(head,'×',releaseStory);close.setAttribute('aria-label','Uždaryti istoriją');
+      const body=node(modal,'div',null,'gi-history-body');
+      modal.showModal();return body
+    }
+    const coords=s=>[+s.latitude,+s.longitude].map(v=>v.toFixed(6)).join(', ');
+    function focus(list){
+      releaseStory();
+      if(activePanel!=='map')openPanel('map');
+      filter='all';if(sites.length)drawSites();
+      incidentLocation.focusReportSites?.(list);
+      $('incidentMap')?.scrollIntoView?.({block:'center'})
+    }
+    function siteList(list){
+      if(!allowed())return;
+      if(list.length===1){historyFor(list[0]);return}
+      const box=startPanel('Pranešimų vietos · '+list.length);
+      const search=node(box,'input');search.type='search';search.placeholder='Leidimo nr. arba koordinatės';search.setAttribute('aria-label',search.placeholder);
+      const results=node(box,'div');
+      function draw(limit=30){
+        results.replaceChildren();
+        const matches=list.filter(s=>((s.permit||'')+' '+coords(s)).includes(search.value.trim()));
+        if(!matches.length){node(results,'p','Tokių vietų nėra.');return}
+        btn(results,'Rodyti žemėlapyje · '+matches.length,()=>focus(matches));
+        for(const s of matches.slice(0,limit)){
+          const b=btn(results,'',()=>historyFor(s,list));b.className='gi-location';
+          node(b,'strong',s.permit?'Leidimas Nr. '+s.permit:'Leidimas nenurodytas');
+          node(b,'span',coords(s)+' · '+date(s.latest));
+          node(b,'span','Pranešimai '+s.total+' · nauji '+s.fresh+' · nuotr. '+s.photos+' · vaizdo įr. '+s.videos)
+        }
+        if(matches.length>limit)btn(results,'Daugiau vietų',()=>draw(limit+30))
+      }
+      search.oninput=()=>draw();draw()
+    }
+    function drawSites(){
+      if(!toolbar||activePanel!=='map'||!allowed())return;
+      const list=filter==='all'?sites:filter==='new'?sites.filter(s=>+s.fresh):[];
+      incidentLocation.setReportSites?.(list,siteList);
+      toolbar.replaceChildren();
+      const p=node(toolbar,'select');p.setAttribute('aria-label','Gyventojų pranešimai');
+      const total=sites.reduce((n,s)=>n+Number(s.total),0),fresh=sites.reduce((n,s)=>n+Number(s.fresh),0);
+      p.add(new Option('Pranešimai · '+total,'all'));p.add(new Option('Tik nauji · '+fresh,'new'));
+      p.add(new Option('Slėpti pranešimus','off'));p.value=filter;p.onchange=()=>{filter=p.value;drawSites()};
+      if(list.length){
+        btn(toolbar,'Vietos · '+list.length,()=>siteList(list));
+        const fit=btn(toolbar,'⤢',()=>incidentLocation.focusReportSites(list));fit.title='Aprėpti visas vietas';fit.setAttribute('aria-label',fit.title)
+      }
+      const reload=btn(toolbar,'↻',()=>loadSites(true));reload.title='Atnaujinti pranešimus';reload.setAttribute('aria-label',reload.title);
+      toolbar.title='Skaičius – pranešimai. Oranžinė – nauji, mėlyna – tikrinami, žalia – peržiūrėti.'
+    }
+    async function loadSites(force=false){
+      if(!allowed()||activePanel!=='map'||$('workspace').hidden){if(layerOwner)detach();return}
+      if(layerOwner!==currentUser.id){detach();layerOwner=currentUser.id}
+      if(!toolbar){
+        toolbar=node($('incidentMapPanel'),'div',null,'gi-report-bar');
+        $('incidentMapPanel').prepend(toolbar);
+        toolbar.textContent='Gaunami pranešimai…';
+        timer=setInterval(()=>{if(!document.hidden&&!modal)loadSites(true)},60000)
+      }
+      if(loadingSites)return;
+      if(!force&&Date.now()-lastLoad<45000){drawSites();return}
+      const seq=++layerId;loadingSites=true;
+      const valid=()=>seq===layerId&&allowed()&&activePanel==='map'&&currentUser.id===layerOwner;
+      try{
+        const batch=[];let n=0;
+        do{
+          const {data,error,count}=await client.from('gi_map_sites').select('*',{count:'exact'}).order('latest',{ascending:false}).order('site_id').range(batch.length,batch.length+499);
+          if(!valid())return;
+          if(error||!data||(!data.length&&count>batch.length))throw Error();
+          batch.push(...data);n=count
+        }while(batch.length<n)
+        sites=Array.from(new Map(batch.map(s=>[s.site_id,s])).values());lastLoad=Date.now();drawSites()
+      }catch{
+        if(valid()){drawSites();node(toolbar,'small','Atnaujinti nepavyko.')}
+      }finally{if(seq===layerId)loadingSites=false}
+    }
+    function media(card,row,valid,links,preview=false){
+      if(row.photo_count){
+        const grid=node(card,'div',null,'gi-history-grid');
+        const more=btn(card,'Nuotraukos · '+row.photo_count,()=>photos(row.photo_count));let done=0;
+        async function photos(to){
+          more.disabled=true;more.textContent='Įkeliama…';
+          try{
+            while(done<to&&valid()){
+              const {data,error}=await client.storage.from('gi-map-private').download(row.id+'/'+(done+1)+'.jpg');
+              if(!valid())return;if(error||!data)throw Error();
+              const src=window.URL.createObjectURL(new Blob([data],{type:'image/jpeg'}));links.push(src);
+              const a=node(grid,'a');a.href=src;a.target='_blank';a.rel='noopener noreferrer';
+              const img=node(a,'img');img.alt='Nuotrauka '+(++done);img.src=src
+            }
+            if(done===row.photo_count)more.remove();else more.textContent='Dar nuotraukų · '+(row.photo_count-done)
+          }catch{more.textContent='Kartoti nuotraukų įkėlimą'}finally{more.disabled=false}
+        }
+        if(preview)void photos(1)
+      }
+      if(row.video_ext){
+        const play=btn(card,'▶ Vaizdo įrašas · '+row.video_seconds+' s · '+(+row.video_bytes/1e6).toFixed(1)+' MB',async()=>{
+          play.disabled=true;play.textContent='Įkeliamas įrašas…';
+          try{
+            const {data,error}=await client.storage.from('gi-map-clips').download(row.id+'/clip.'+row.video_ext);
+            if(!valid())return;if(error||!data)throw Error();
+            const src=window.URL.createObjectURL(new Blob([data],{type:'video/'+row.video_ext}));links.push(src);
+            const player=node(card,'video');player.controls=true;player.playsInline=true;player.src=src;
+            player.style.cssText='display:block;width:100%;max-height:46dvh;background:#142b22;border-radius:12px';
+            const a=node(card,'a','Atsisiųsti įrašą');a.href=src;a.download='GI-'+row.id.slice(0,8)+'.'+row.video_ext;
+            play.remove();player.play().catch(()=>{})
+          }catch{play.disabled=false;play.textContent='Kartoti vaizdo įkėlimą'}
+        })
+      }
+    }
+    async function historyFor(site,list){
+      if(!allowed())return;
+      const body=startPanel('Vietos istorija'),id=dialogId,actor=currentUser.id;
+      const valid=()=>dialogId===id&&allowed()&&actor===currentUser.id;
+      if(list?.length>1)btn(body,'‹ Visos vietos',()=>siteList(list));
+      const intro=node(body,'div',null,'gi-history-intro');
+      const feed=node(body,'div'),note=node(body,'p','Gaunama istorija…','small');
+      let offset=0;
+      async function next(){
+        note.textContent='Gaunama istorija…';
+        try{
+          const {data,error,count}=await client.from('gi_map_reports')
+            .select('id,created_at,description,latitude,longitude,email,permit,photo_count,video_ext,video_bytes,video_seconds,state',{count:'exact'})
+            .eq('site_id',site.site_id).order('created_at',{ascending:false}).order('id').range(offset,offset+9);
+          if(!valid())return;
+          if(error||!data?.length)throw Error();
+          for(const row of data){
+            if(feed.querySelector('[data-report="'+row.id+'"]'))continue;
+            const card=node(feed,'article',null,'gi-event '+row.state);card.dataset.report=row.id;
+            const hd=node(card,'div',null,'gi-history-head');node(hd,'b',date(row.created_at));
+            const sel=node(hd,'select');sel.setAttribute('aria-label','Pranešimo būsena');
+            for(const [code,t] of [['new','Naujas'],['review','Tikrinamas'],['done','Peržiūrėtas']])sel.add(new Option(t,code));
+            sel.value=row.state;
+            sel.onchange=async()=>{
+              sel.disabled=true;
+              try{
+                const r=await client.from('gi_map_reports').update({state:sel.value}).eq('id',row.id).eq('state',row.state).select('id').single();
+                if(!valid())return;if(r.error)throw Error();
+                row.state=sel.value;card.className='gi-event '+row.state;
+                if(activePanel==='map')void loadSites(true);else refresh(true)
+              }catch{if(valid()){sel.value=row.state;node(card,'small','Būsena nepasikeitė. Atverkite istoriją iš naujo.')}}finally{sel.disabled=false}
+            };
+            node(card,'p',row.description).style.whiteSpace='pre-wrap';
+            node(card,'small',row.id.slice(0,8).toUpperCase()+' · '+(row.permit?'Nr. '+row.permit:'Leidimas nenurodytas'));
+            const at=btn(card,'Taškas · '+coords(row),()=>focus([row]));at.title='Rodyti tikslų pranešimo tašką';
+            if(row.email){const details=node(card,'details');node(details,'summary','Kontaktas atsakymui');node(details,'p',row.email)}
+            media(card,row,valid,resources,offset===0&&feed.children.length<=2)
+          }
+          offset+=data.length;note.textContent='Rodoma '+feed.children.length+' iš '+count;
+          if(offset<count)btn(note,'Ankstesni pranešimai',next)
+        }catch{if(valid()){note.textContent='Istorijos gauti nepavyko. ';btn(note,'Pakartoti',next)}}
+      }
+      void next();
+      try{
+        let record=site;
+        if(!site.total){
+          const res=await client.from('gi_map_sites').select('*').eq('site_id',site.site_id).single();
+          if(!valid())return;if(!res.data)throw Error();record=res.data
+        }
+        node(intro,'strong',record.permit?'Leidimo Nr. '+record.permit:'Leidimas nenurodytas');
+        node(intro,'p','Pranešimai · '+record.total+'   /   Nuotraukos · '+record.photos+'   /   Vaizdo įrašai · '+record.videos);
+        node(intro,'small','Vietą sistema parenka pagal atstumą ir leidimą. Paspaudę koordinates matysite tikslų tašką.');
+        if(record.permit){
+          const {data,error}=await client.from('gi_map_sites').select('*').eq('permit',record.permit).order('latest',{ascending:false});
+          if(!valid())return;if(error)throw Error();
+          if(data?.length>1)btn(intro,'Visos šio leidimo vietos · '+data.length,()=>siteList(data))
+        }
+      }catch{if(valid())node(intro,'small','Susijusių vietų patikrinti nepavyko.')}
+    }
+
     function refresh(force=false){
       if(!staff()||!currentUser||activePanel!=='incidents'){clear();return}
       if(owner!==currentUser.id){reset();owner=currentUser.id}
@@ -1084,7 +1277,7 @@
       btn(bar,'Atnaujinti',()=>refresh(true));
       const note=node(box,'p','Gaunami pranešimai…','small');note.setAttribute('role','status');
       try{
-        let q=client.from('gi_map_reports').select('id,created_at,description,latitude,longitude,email,permit,photo_count,state',{count:'exact'});
+        let q=client.from('gi_map_reports').select('id,site_id,technical,created_at,description,latitude,longitude,email,permit,photo_count,video_ext,video_seconds,video_bytes,state',{count:'exact'});
         if(state!=='all')q=q.eq('state',state);
         const {data,error,count}=await q.order('created_at',{ascending:false}).order('id').range(20*page,20*page+19);
         if(!isCurrent())return;
@@ -1096,31 +1289,15 @@
           const card=node(box,'details',null,'card');card.style.overflowWrap='anywhere';
           const summary=node(card,'summary');
           node(summary,'b',new Date(row.created_at).toLocaleString('lt-LT',{timeZone:'Europe/Vilnius',dateStyle:'short',timeStyle:'short'})+' · '+names[row.state]);
-          node(summary,'div',row.description.slice(0,100)+(row.description.length>100?'…':'')+' · Nuotr. '+row.photo_count,'small');
+          node(summary,'div',row.description.slice(0,100)+(row.description.length>100?'…':'')+' · Nuotr. '+row.photo_count+(row.video_ext?' · ▶ '+row.video_seconds+' s':''),'small');
           const msg=node(card,'p',row.description);msg.style.whiteSpace='pre-wrap';
           const coords=[row.latitude,row.longitude].map(v=>Number(v).toFixed(6));
           const link=node(card,'a','Rodyti tašką · '+coords.join(', '));link.href='https://giriuinspekcija.lt/kirtimu-zemelapis/#vieta-'+coords.join('-').replaceAll('.','_');link.target='_blank';link.rel='noopener noreferrer';
           if(row.permit)node(card,'p','Žemėlapyje pasirinktas leidimas Nr. '+row.permit);
           node(card,'p',row.email?'El. paštas atsakymui – '+row.email:'Kontaktas nepaliktas');
           node(card,'p','Pranešimas '+row.id.slice(0,8).toUpperCase(),'small');
-          if(row.photo_count){
-            const grid=node(card,'div');grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px';
-            const view=btn(card,'Rodyti nuotraukas ('+row.photo_count+')',async()=>{
-              view.disabled=true;view.textContent='Įkeliama…';grid.replaceChildren();
-              let failed=false;
-              for(let i=1;i<=row.photo_count&&isCurrent();i++){
-                try{
-                  const {data:blob,error}=await client.storage.from('gi-map-private').download(row.id+'/'+i+'.jpg');
-                  if(!isCurrent())return;
-                  if(error||!blob)throw Error();
-                  const src=window.URL.createObjectURL(new Blob([blob],{type:'image/jpeg'}));urls.push(src);
-                  const a=node(grid,'a');a.href=src;a.target='_blank';a.rel='noopener noreferrer';
-                  const img=node(a,'img');img.alt='Nuotrauka '+i;img.src=src;img.style.width='100%';
-                }catch{failed=true}
-              }
-              if(failed){view.textContent='Įkelti dar kartą';view.disabled=false}else view.remove()
-            })
-          }
+          if(!row.technical)btn(card,'Vietos istorija',()=>historyFor(row));
+          media(card,row,isCurrent,urls);
           const label=node(card,'label','Pranešimo būsena');
           const sel=node(label,'select');
           for(const [code,text] of Object.entries(names))if(code!=='all')sel.add(new Option(text,code));
@@ -1138,7 +1315,7 @@
       }catch{if(isCurrent())note.textContent='Pranešimų gauti nepavyko. Bandykite atnaujinti.'}
       finally{if(seq===epoch)busy=false}
     }
-    return {reset,refresh,clear}
+    return {reset,refresh,clear,loadSites,detach,hasLayer:()=>!!layerOwner}
   })();
   function renderIncidents() {
     mapInbox.refresh();

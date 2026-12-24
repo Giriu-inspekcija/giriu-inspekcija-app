@@ -523,6 +523,36 @@ body.map-lock{overflow:hidden}
 @media(max-width:700px){.brand .account-label{display:none}}
 @media(max-width:540px){.brand{gap:5px}.brand .pilot{font-size:9px}.brand-copy{flex:1 1 104px}.brand b{font-size:14px}}
 @media(max-width:360px){body.signed-in .brand .pilot{display:none}}
+
+/* Private map reports */
+#incidentMapPanel .gi-report-bar{display:none}
+#mapWorkspaceHost #incidentMapPanel .gi-report-bar{display:flex;}
+.gi-report-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap;max-width:100%;margin:4px 0;font-size:13px}
+.gi-report-bar button,.gi-report-bar select,.gi-history button,.gi-history select{font-size:13px;min-height:39px;padding:7px 10px;width:auto;margin:0;border-radius:10px}
+.gi-report-bar select{flex:1;min-width:106px;max-width:200px;background:#fff}
+.gi-report-bar button{padding-inline:9px}
+#incidentMapPanel.map-fullscreen .gi-report-bar{position:absolute;top:calc(22px + env(safe-area-inset-top));left:6px;max-width:calc(100% - 65px);background:#fffffff5;padding:3px;border-radius:12px;box-shadow:0 2px 6px #143a2825;z-index:4}
+#incidentMapPanel.map-fullscreen .gi-report-bar>*{font-size:12px;padding-inline:5px}
+.gi-report-pins{position:absolute;inset:0;pointer-events:none;z-index:8}
+.gi-report-pins button.gi-report-dot{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);background:#14604a;color:white;font-size:14px;line-height:1;font-weight:750;border-radius:50%;border:3px solid white;padding:0;width:38px;height:38px;min-height:38px;margin:0;box-shadow:0 1px 5px #132f29aa;touch-action:manipulation}
+.gi-report-pins button.new{background:#a0390e}.gi-report-pins button.review{background:#24589a}
+.gi-report-pins button.grouped{outline:2px solid #264d3e;outline-offset:1px}
+.gi-report-pins button:focus-visible{outline:4px solid #1b52cd}
+dialog.gi-history{width:min(94vw,560px);padding:0;overscroll-behavior:contain}
+.gi-history-body{padding:10px 15px 20px;overflow-wrap:anywhere}
+.gi-history-head{display:flex;align-items:center;gap:6px;justify-content:space-between;flex-wrap:wrap;font-size:14px}
+.gi-history>.gi-history-head{padding:11px 15px;background:white;position:sticky;top:0;z-index:1;border-bottom:1px solid #e1eae5}
+.gi-history-head h2{margin:0;font-size:18px}.gi-history-head button{font-size:22px;width:40px}
+.gi-history-intro{background:#ebf3ec;padding:12px;border-radius:12px;font-size:14px;margin:7px 0}
+.gi-history-intro p,.gi-event p{margin:5px 0}.gi-history small{display:block;color:#4b6557;margin:4px 0}
+.gi-event{margin-top:13px;padding:0 0 6px 12px;border-left:3px solid #34725b}
+.gi-event.new{border-color:#bd4816}.gi-event.review{border-color:#24589a}
+.gi-event button,.gi-history-body button{margin:4px 4px 2px 0}
+.gi-history button.gi-location{width:100%;display:grid;gap:3px;text-align:left;background:#f0f5f1;color:#1a4935;padding:11px}
+.gi-location span{font-size:12px;font-weight:450}
+.gi-history-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-top:8px}
+.gi-history-grid img{display:block;width:100%;max-height:200px;object-fit:contain;background:#eaf1ec;border-radius:10px}
+.gi-history-grid a:only-child{grid-column:span 2}
 </style>
 </head>
 <body>

@@ -1,3 +1,22 @@
+import { Input, BlobSource, MP4, WEBM } from 'npm:mediabunny@1.66.8'
+const clips='gi-map-clips'
+async function clip(file: File) {
+ if(!['video/mp4','video/webm'].includes(file.type)||file.size<100||file.size>8000000)throw Error('video')
+ const input=new Input({source:new BlobSource(file),formats:[MP4,WEBM]})
+ try{
+  const format=await input.getFormat(),v=await input.getPrimaryVideoTrack()
+  if(!v||file.type!==(format===MP4?'video/mp4':'video/webm'))throw Error()
+  const tracks=await input.getTracks()
+  if(tracks.length>2||(await input.getVideoTracks()).length!==1)throw Error()
+  const codec=await v.getCodec()
+  if(format===MP4?codec!=='avc':!['vp8','vp9'].includes(codec||''))throw Error()
+  const w=await v.getDisplayWidth(),h=await v.getDisplayHeight()
+  if(!(w>0&&h>0&&w*h<=2073600&&Math.max(w,h)<=1920))throw Error()
+  const seconds=await input.computeDuration()
+  if(!(seconds>0&&seconds<=30.95))throw Error()
+  return {video_ext:format===MP4?'mp4':'webm',video_seconds:Math.ceil(seconds),video_bytes:file.size}
+ }catch{throw Error('video')}finally{input.dispose()}
+}
 import {createClient} from 'npm:@supabase/supabase-js@2.90.1'
 const root=Deno.env.get("SUPABASE_URL")!,key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
 const api=createClient(root,key,{auth:{persistSession:false,autoRefreshToken:false}})
@@ -31,8 +50,8 @@ Deno.serve(async req=>{
  if(!['https://giriuinspekcija.lt','https://www.giriuinspekcija.lt'].includes(origin))return new Response(null,{status:403})
  if(req.method==='OPTIONS')return new Response(null,{status:204,headers})
  if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('multipart/form-data'))return reply(400,'format')
- if(Number(req.headers.get('content-length'))>9400000)return reply(413,'size')
- const saved:string[]=[]
+ if(Number(req.headers.get('content-length'))>17400000)return reply(413,'size')
+ const saved:string[]=[],savedClip:string[]=[]
  try{
   const addr=(req.headers.get('x-forwarded-for')||req.headers.get('cf-connecting-ip')||'unknown').split(',')[0].trim()
   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(key+'|map|'+new Date().toISOString().slice(0,13)+'|'+addr))
@@ -44,7 +63,9 @@ Deno.serve(async req=>{
   const val=(k:string)=>String(form.get(k)??'').trim()
   const id=val('id'),description=val('description'),email=val('email')||null,permit=val('permit')||null
   const latitude=Number(val('lat')),longitude=Number(val('lng'))
-  const files=form.getAll('photo')
+  const files=form.getAll('photo'),videos=form.getAll('video')
+  if(videos.length>1||(videos.length&&!(videos[0] instanceof File)))return reply(422,'video')
+  const video=videos[0] as File|undefined
   if(!uuid.test(id)||val('website')||!description||description.length>2000||description.includes('\0')||
    !(latitude>=53&&latitude<=57&&longitude>=20&&longitude<=27)||
    (email&&(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)))||
@@ -54,6 +75,18 @@ Deno.serve(async req=>{
   const before=await find()
   if(before.error)throw Error('lookup')
   if(before.data)return reply(200)
+  const meta=video?await clip(video):null
+  if(video&&meta){
+   const check=await api.storage.getBucket(clips)
+   if(check.error){
+    const c=await api.storage.createBucket(clips,{public:false,fileSizeLimit:8000000,allowedMimeTypes:['video/mp4','video/webm']})
+    if(c.error&&!(await api.storage.getBucket(clips)).data)throw Error('bucket')
+   }else if(check.data?.public)throw Error('bucket')
+   const path=id+'/clip.'+meta.video_ext
+   const {error}=await api.storage.from(clips).upload(path,video,{contentType:video.type,cacheControl:'0',upsert:false})
+   if(error)throw Error('upload')
+   savedClip.push(path)
+  }
   if(photos.length){
    const check=await api.storage.getBucket(bucket)
    if(check.error){
@@ -68,15 +101,17 @@ Deno.serve(async req=>{
    }))
    if(results.some(r=>r.status==='rejected'))throw Error('upload')
   }
-  const {error}=await api.from('gi_map_reports').insert({id,latitude,longitude,email,permit,description,photo_count:photos.length})
+  const {error}=await api.from('gi_map_reports').insert({id,latitude,longitude,email,permit,description,photo_count:photos.length,...meta})
   if(error)throw Error('store')
   return reply(201)
  }catch(e){
-  if(saved.length){
-   const {data,error}=await api.from('gi_map_reports').select('id').eq('id',saved[0].split('/')[0]).maybeSingle()
+  if(saved.length||savedClip.length){
+   const {data,error}=await api.from('gi_map_reports').select('id').eq('id',(saved[0]||savedClip[0]).split('/')[0]).maybeSingle()
    if(data)return reply(200)
-   if(!error)await api.storage.from(bucket).remove(saved)
+   if(!error&&saved.length)await api.storage.from(bucket).remove(saved)
+   if(!error&&savedClip.length)await api.storage.from(clips).remove(savedClip)
   }
+  if(e instanceof Error&&e.message==='video')return reply(422,'video')
   return (e instanceof Error&&e.message==='photo')?reply(422,'photo'):reply(503,'retry')
  }
 })

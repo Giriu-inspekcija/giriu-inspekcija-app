@@ -1095,6 +1095,53 @@ window.giIncidentLocation=function(){
   el('mapSearchToggle').addEventListener('click',()=>{if(!searchPanel.hidden){closeSearch();return;}searchPanel.hidden=false;el('mapSearchToggle').setAttribute('aria-expanded','true');searchInput.focus();});
   el('mapSearchGo').addEventListener('click',searchMap);
   searchInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();void searchMap();}if(e.key==='Escape'){e.stopPropagation();closeSearch();}});
+  // Private workspace-only layer. Never add incoming markers to inspection drafts.
+  let reportPins=null,reportSites=[],onReports=null;
+  function setReportSites(sites,open){
+    if(workspace)workspace.clearReports=()=>setReportSites([],null);
+    reportSites=workspace?sites:[];
+    onReports=workspace?open:null;
+    if(!reportSites.length){reportPins?.remove();reportPins=null;return}
+    if(!reportPins){
+      reportPins=document.createElement('div');reportPins.className='gi-report-pins';
+      reportPins.addEventListener('pointerdown',e=>e.stopPropagation());
+      reportPins.addEventListener('keydown',e=>e.stopPropagation());
+      scene.append(reportPins)
+    }
+    render()
+  }
+  function focusReportSites(sites){
+    if(!workspace||!sites.length)return;
+    if(live)live.follow=false;
+    fitSaved(sites.map(s=>[Number(s.latitude),Number(s.longitude)]));render()
+  }
+  function paintReports(left,top,w,h){
+    if(!reportPins||!workspace)return;
+    const cells=new Map(),groups=[];
+    // Keep distinct sites reachable even at identical coordinates.
+    for(const s of reportSites){
+      const [x,y]=project(+s.latitude,+s.longitude,zoom),px=x-left,py=y-top;
+      if(px< -19||py< -19||px>w+19||py>h+19)continue;
+      const a=Math.floor(x/44),b=Math.floor(y/44);
+      let group;
+      for(let i=a-1;i<=a+1&&!group;i++)for(let j=b-1;j<=b+1&&!group;j++)
+        group=cells.get(i+','+j)?.find(g=>Math.hypot(g.x-px,g.y-py)<44);
+      if(!group){
+        group={x:px,y:py,sites:[],total:0,fresh:0,review:0};groups.push(group);
+        const key=a+','+b;if(!cells.has(key))cells.set(key,[]);
+        cells.get(key).push(group)
+      }
+      group.sites.push(s);group.total+=+s.total;group.fresh+=+s.fresh;group.review+=+s.reviewing
+    }
+    reportPins.replaceChildren(...groups.map(g=>{
+      const b=document.createElement('button');b.type='button';
+      b.className='gi-report-dot '+(g.fresh?'new':g.review?'review':'done')+(g.sites.length>1?' grouped':'');
+      b.textContent=g.total>99?'99+':String(g.total);
+      b.title='Pranešimai · '+g.total+' · nauji '+g.fresh+' · vietos '+g.sites.length+(g.sites.length===1&&g.sites[0].permit?' · Nr. '+g.sites[0].permit:'');
+      b.setAttribute('aria-label',b.title);b.style.left=g.x+'px';b.style.top=g.y+'px';
+      b.onclick=e=>{e.stopPropagation();onReports?.(g.sites)};return b
+    }))
+  }
   function render(){
     if(panel.hidden)return;
     const w=map.clientWidth,h=map.clientHeight;
@@ -1121,6 +1168,7 @@ window.giIncidentLocation=function(){
     for(const [key,img] of tileNodes)if(!visible.has(key)){img.remove();tileNodes.delete(key);}
     }
     renderOverlays(left,top,w,h);
+    paintReports(left,top,w,h);
     shift();
     function position(node,p){
       const [px,py]=project(...p,zoom),dx=wrap(px-cx+world(zoom)/2,world(zoom))-world(zoom)/2;
@@ -1421,6 +1469,7 @@ window.giIncidentLocation=function(){
   }
   function closeWorkspace(){
     if(!workspace)return [];
+    workspace.clearReports?.();
     const points=getWorkspacePoints(),saved=workspace.saved;workspace=null;stop();closeMap();cancelInfo();infoCard.hidden=true;
     mapHome.insertBefore(panel,el('forestInfoOutside'));
     selected=saved.selected;extras=saved.extras;input.value=saved.input;center=saved.center;zoom=saved.zoom;best=saved.best;showSnapshot=saved.showSnapshot;
@@ -1431,7 +1480,7 @@ window.giIncidentLocation=function(){
     map.setAttribute('aria-label',tr('Įvykio vietos žemėlapis. Palieskite vietą informacijai. Įjunkite Taškai, kad pažymėtumėte įvykį. Rodyklės judina, plius ir minus keičia mastelį, Enter pasirenka centrą.'));
     updatePoints();return points;
   }
-  return {reset,sync,stop,stopLive,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,hasDraft,
+  return {reset,sync,stop,setReportSites,focusReportSites,stopLive,openView,openThreadView,openPicker,closeView,openWorkspace,closeWorkspace,getWorkspacePoints,hasDraft,
     isThreadView:()=>viewer?.threadOwned===true&&viewDialog.open,getExtra:()=>extras.map(p=>[...p])};
 };
 
