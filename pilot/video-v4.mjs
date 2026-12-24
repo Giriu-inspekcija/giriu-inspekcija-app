@@ -79,7 +79,7 @@ function button(text,action){
 export function archiveUI(desk,tr,restore){
  const api=desk.archive,$=id=>document.getElementById(id)
  $('length').value='180'
- let reading,playing,working=false,page=0,last,approvedRun,failed=false,epoch=0
+ let reading,playing,working=false,automated=false,page=0,last,approvedRun,failed=false,epoch=0
  const queue=[],stop=new AbortController()
  const say=text=>{$('syncNote').textContent=text}
  const pct=n=>Math.floor(100*n)+'%'
@@ -152,6 +152,17 @@ export function archiveUI(desk,tr,restore){
   if(r.demo?has('master'):Array.from({length:r.options.count},(_,i)=>has('source'+i)).every(Boolean)){
    tools.append(button(r.demo?tr('Išbandyti montažą','Try editing'):tr('Atkurti','Restore'),()=>get(r,true)))
   }else if(!r.demo)card.append(elem('small',tr('Nebaigta. Vėl pasirinkite originalus.','Incomplete. Reselect originals.')))
+  for(const entry of r.distribution){
+   if(entry.status==='approved')tools.append(button(tr('Atšaukti ','Cancel ')+entry.channel,async()=>{
+    if(!confirm(tr('Atšaukti šio tinklo publikavimą?','Cancel publication to this network?')))return
+    try{
+     const answer=await api({op:'cancel',id:r.id,channel:entry.channel},stop.signal)
+     msg.textContent=answer.cancelled?tr('Atšaukta. Naujam skelbimui sukurkite kitą versiją.','Cancelled. Make a new version to publish again.'):tr('Jau perduota. Patikrinkite „Metricool“.','Already submitted. Check Metricool.')
+     await refresh()
+    }catch(e){msg.textContent=error(e)}
+   }))
+   if(entry.result_url&&/^https:\/\/(?:[a-z0-9-]+\.)*(?:facebook\.com|instagram\.com|youtube\.com|youtu\.be|tiktok\.com|metricool\.com)\//i.test(entry.result_url))tools.append(link(entry.channel+' ↗',entry.result_url))
+  }
   if(r.folder)tools.append(link('Drive ↗','https://drive.google.com/drive/folders/'+r.folder))
   card.append(tools);$('v4Cards').append(card)
  }
@@ -162,6 +173,8 @@ export function archiveUI(desk,tr,restore){
    const data=await api({op:'list',page:next},stop.signal)
    if(ticket!==epoch)return
    if(!more)$('v4Cards').replaceChildren()
+   automated=data.automated===true
+   publication()
    page=next
    data.runs.sort((a,b)=>Number(a.demo)-Number(b.demo)|| (a.demo?a.title.localeCompare(b.title):0)).forEach(show)
    $('v4More').hidden=data.runs.length<12
@@ -172,7 +185,7 @@ export function archiveUI(desk,tr,restore){
  $('v4More').onclick=()=>refresh(true)
  refresh()
  function publication(){
-  $('v4Approve').hidden=!(approvedRun&&last===approvedRun&&last.done&&last.options.quality==='full'&&!last.demo)
+  $('v4Approve').hidden=!(automated&&approvedRun&&last===approvedRun&&last.done&&last.options.quality==='full'&&!last.demo)
  }
  async function flush(){
   if(working||!queue.length)return
@@ -209,21 +222,32 @@ export function archiveUI(desk,tr,restore){
  window.addEventListener('online',flush)
  window.addEventListener('pagehide',()=>{stop.abort();reading?.abort();clear();queue.length=0})
  const sourceFiles=rows=>rows.map((r,i)=>['source'+i,r.file])
- $('v4Approve').textContent=tr('Įtraukti į GI sklaidos eilę','Add to GI distribution queue')
+ $('v4Approve').textContent=tr('Pasirinkti tinklus ir skelbti','Choose networks and publish')
  $('v4Approve').onclick=async()=>{
   const run=last
-  if(!run?.done||approvedRun!==run||run.demo)return
+  if(!automated||!run?.done||approvedRun!==run||run.demo)return
   const posts={}
   for(const key of ['facebook','instagram','tiktok','youtube']){
    const caption=$('post-'+key)?.value.trim()
-   if(caption&&confirm(tr('Įtraukti į sklaidos eilę? ','Add to distribution queue? ')+key+'\n\n'+caption))posts[key]=caption
+   if(caption&&confirm(tr('Įtraukti šį tinklą? ','Include this channel? ')+key+'\n\n'+caption))posts[key]=caption
   }
   if(!Object.keys(posts).length){$('v4Queue').textContent=tr('Įrašykite tekstus pasirinktiems tinklams.','Add captions for the selected networks.');return}
+  let youtubeTitle,kids
+  if(posts.youtube){
+   youtubeTitle=prompt(tr('„YouTube Shorts“ pavadinimas (iki 100 ženklų)','YouTube Shorts title (up to 100 characters)'),posts.youtube.split('\n')[0].slice(0,100))?.trim()
+   if(!youtubeTitle||youtubeTitle.length>100)return
+   const age=prompt(tr('Ar įrašas skirtas vaikams? Įrašykite „taip“ arba „ne“.','Is this video made for children? Type yes or no.'))?.trim().toLowerCase()
+   if(!['taip','ne','yes','no'].includes(age))return
+   kids=['taip','yes'].includes(age)
+  }
+  const channels=Object.keys(posts).join(', ')
+  if(!confirm(tr('Leisti viešai skelbti per „Metricool“?','Publish publicly via Metricool?')+'\n'+run.title+' · 1080p\n'+channels+'\n'+tr('Eilė tikrinama kas valandą. Patvirtintas failas bus perduotas laikina nuoroda.','The queue is checked hourly. The approved file will be shared using a temporary link.')))return
   $('v4Approve').disabled=true
   try{
-   const response=await api({op:'approve',id:run.id,sha:run.sha,confirm:true,posts},stop.signal)
+   const response=await api({op:'approve',id:run.id,sha:run.sha,confirm:true,publish:true,posts,youtubeTitle,kids},stop.signal)
    if(last!==run||approvedRun!==run)return
-   $('v4Queue').textContent=response.automated?tr('Įtraukta į sklaidos eilę.','Queued for distribution.'):tr('Tekstai ir 1080p failas išsaugoti GI eilėje. „Metricool“ neprijungtas prie programėlės. Nepaskelbta.','Saved to the GI queue. Metricool is not connected to the app. Not published.')
+   $('v4Queue').textContent=response.approved.length?tr('Laukia skelbimo · ','Queued for publishing · ')+response.approved.join(', '):tr('Ši versija jau pateikta. Patikrinkite būseną archyve.','Already submitted. Check the archive.')
+   $('v4List').open=true
    await refresh()
   }catch(e){$('v4Queue').textContent=error(e);$('v4Approve').disabled=false}
  }

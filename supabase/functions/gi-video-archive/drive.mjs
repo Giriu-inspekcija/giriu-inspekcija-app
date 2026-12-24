@@ -73,7 +73,7 @@ export function drive(token,transport=fetch){
  const api=async (url,init={})=>{
   const u=new URL(url)
   if(u.origin!==base||!(u.pathname.startsWith('/drive/v3/files')||u.pathname.startsWith('/upload/drive/v3/files')))throw Error('host')
-  const r=await transport(url,{...init,redirect:'manual',signal:AbortSignal.timeout(40000),headers:{...init.headers,Authorization:'Bearer '+token}})
+  const r=await transport(url,{...init,redirect:'manual',signal:AbortSignal.timeout(110000),headers:{...init.headers,Authorization:'Bearer '+token}})
   if(!r.ok&&r.status!==308)throw Error('drive_'+r.status)
   return r
  }
@@ -110,5 +110,12 @@ export function drive(token,transport=fetch){
   if(r.status!==206||!r.headers.get('content-range')?.startsWith('bytes '+from+'-'+to+'/'))throw Error('range')
   return r
  }
- return {start,send,read,meta,folder}
+ const stream=async(id,from,to,size)=>{
+  const all=from===0&&to===size-1
+  const r=await api(base+'/drive/v3/files/'+id+'?supportsAllDrives=true&alt=media',
+    all?{}:{headers:{Range:'bytes='+from+'-'+to}})
+  if(all?r.status!==200:r.status!==206||r.headers.get('content-range')!=='bytes '+from+'-'+to+'/'+size)throw Error('range')
+  return r.body
+ }
+ return {start,send,read,meta,folder,stream}
 }

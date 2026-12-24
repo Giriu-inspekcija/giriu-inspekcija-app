@@ -45,7 +45,8 @@ export async function serve(req,env,client){
   if(b.op==='list'){
    const page=Number.isInteger(b.page)&&b.page>=0&&b.page<10000?b.page:0
    const rows=await query(visible().order('demo',{ascending:false}).order('created_at',{ascending:false}).order('title').range(page*12,page*12+11))
-   return json({runs:rows.map(summary)})
+   const cfg=await query(db.from('gi_video_config').select('metricool_ready').single())
+   return json({runs:rows.map(summary),automated:!!cfg.metricool_ready})
   }
   requireOK(uuid(b.id))
   const config=await query(db.from('gi_video_config').select('root,worker_email,metricool_ready').single())
@@ -84,7 +85,17 @@ export async function serve(req,env,client){
    return new Response(r.body,{headers:{...headers,'Content-Type':'application/octet-stream','Content-Length':String(end-b.offset+1)}})
   }
   requireOK(!run.demo,'denied')
+  if(b.op==='cancel'){
+   requireOK(['facebook','instagram','youtube','tiktok'].includes(b.channel))
+   const cancelled=await query(db.from('gi_video_outbox').update({status:'cancelled'}).eq('run_id',b.id).eq('channel',b.channel).eq('status','approved').is('claimed_at',null).select('id'))
+   return json({cancelled:cancelled.length===1})
+  }
   if(b.op==='approve'){
+   requireOK(b.publish===true&&config.metricool_ready===true,'config')
+   requireOK(/^[a-f0-9]{64}$/.test(b.sha))
+   const demo=await query(assets().select('id,gi_video_runs!inner(demo)').eq('sha',b.sha).eq('gi_video_runs.demo',true).limit(1))
+   requireOK(demo.length===0,'denied')
+   if(b.posts?.youtube)requireOK(typeof b.youtubeTitle==='string'&&b.youtubeTitle.trim()&&b.youtubeTitle.length<=100&&typeof b.kids==='boolean')
    requireOK(ready(run)&&b.confirm===true&&b.sha===run.gi_video_assets.find(a=>a.slot==='master').sha)
    const posts=Object.entries(b.posts||{})
    requireOK(posts.length>0&&posts.every(([k,v])=>['facebook','instagram','youtube','tiktok'].includes(k)&&typeof v==='string'&&v.trim()&&v.length<=2000))
@@ -93,8 +104,11 @@ export async function serve(req,env,client){
     const m=await d.meta(a.drive_id)
     requireOK(!m.trashed&&m.parents?.includes(run.folder)&&m.sha256Checksum===a.sha&&Number(m.size)===a.bytes,'integrity')
    }
-   await query(db.from('gi_video_outbox').upsert(posts.map(([channel,caption])=>({channel,caption,run_id:b.id})),{onConflict:'run_id,channel',ignoreDuplicates:true}))
-   return json({approved:true,automated:!!config.metricool_ready})
+   const added=await query(db.from('gi_video_outbox').upsert(posts.map(([channel,caption])=>({
+    channel,caption,run_id:b.id,confirmed_sha:b.sha,
+    youtube_title:channel==='youtube'?b.youtubeTitle:null,made_for_kids:channel==='youtube'?b.kids:null
+   })),{onConflict:'run_id,channel',ignoreDuplicates:true}).select('channel'))
+   return json({approved:added.map(x=>x.channel),automated:true})
   }
   requireOK(['asset','chunk'].includes(b.op)&&validAsset(b))
   if(b.slot.startsWith('source'))requireOK(+b.slot.slice(6)<run.recipe.count)

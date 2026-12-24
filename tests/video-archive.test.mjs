@@ -71,3 +71,23 @@ test('discard archive responses after account change',async()=>{
  await assert.rejects(api.archive({op:'list'},signal),/session/)
  await assert.rejects(api.archive({op:'list'},signal),/session/)
 })
+import {media,rangeFor} from '../supabase/functions/gi-video-media/media.mjs'
+test('MP4 handoff supports streaming, probes and byte ranges only for the approved file',async()=>{
+ const ticket='a'.repeat(64),hash=createHash('sha256').update(ticket).digest('hex')
+ const job={status:'sending',expires_at:new Date(Date.now()+90000).toISOString(),confirmed_sha:sha,
+  gi_video_runs:{demo:false,recipe:{quality:'full'},folder:'folder',gi_video_assets:[{...asset,slot:'master'}]}}
+ const server=async()=>({meta:async()=>({parents:['folder'],size:bytes.length,sha256Checksum:sha}),
+  stream:async(id,from,to)=>{assert.equal(id,asset.drive_id);return bytes.slice(from,to+1)}})
+ const call=(j=job,method='GET',t=ticket)=>media(new Request('https://example.invalid/gi-video-media/'+t+'.mp4',
+  {method,headers:{Range:'bytes=0-8'}}),async digest=>digest===hash?j:null,server)
+ const result=await call()
+ assert.equal(result.status,206)
+ assert.equal((await result.arrayBuffer()).byteLength,9)
+ assert.equal((await call(job,'HEAD')).body,null)
+ assert.equal((await call(job,'GET','b'.repeat(64))).status,404)
+ for(const change of [{confirmed_sha:'bad'},{status:'approved'},{status:'cancelled'},{expires_at:'2000-01-01'},
+  {gi_video_runs:{...job.gi_video_runs,demo:true}}])assert.equal((await call({...job,...change})).status,404)
+ assert.deepEqual(rangeFor('bytes=-2',9),[7,8])
+ assert.equal(rangeFor('bytes=9-10',9),null)
+ assert.equal(rangeFor('bytes=1-2,9-20',100),null)
+})
