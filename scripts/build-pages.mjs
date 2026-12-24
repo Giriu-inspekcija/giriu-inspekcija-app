@@ -11,7 +11,7 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 buildTranslations();
 const output=join(root,'dist');
 const required=[
-  'pilot/video.html','pilot/video.mjs','pilot/video-recipes.mjs','pilot/video-desk.mjs','pilot/video-assist.mjs','pilot/video-speech.mjs','pilot/video-listen.mjs','pilot/video-project.mjs','pilot/video-plan.mjs','pilot/video-render.mjs','pilot/vendor/mediabunny-1.66.8.min.mjs','pilot/vendor/mediabunny-LICENSE.txt',
+  'pilot/video.html','pilot/video.mjs','pilot/video-v4.mjs','pilot/vendor/sha256.js','pilot/vendor/sha256-LICENSE.txt','pilot/video-recipes.mjs','pilot/video-desk.mjs','pilot/video-assist.mjs','pilot/video-speech.mjs','pilot/video-listen.mjs','pilot/video-project.mjs','pilot/video-plan.mjs','pilot/video-render.mjs','pilot/vendor/mediabunny-1.66.8.min.mjs','pilot/vendor/mediabunny-LICENSE.txt',
   'index.html','sw.js','manifest.webmanifest','logo.png',
   'icon-192.png','icon-512.png','icon-192-maskable.png',
   'icon-512-maskable.png','apple-touch-icon.png','favicon-64.png',

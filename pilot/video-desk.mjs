@@ -27,6 +27,15 @@ export function versions(client,owner,active){
     return data;
   }
   return {
+    scope:owner,
+    archive:async(body,signal)=>{
+      if(!owner || active()!==owner || signal.aborted)throw Error('session');
+      const {data,error}=await client.functions.invoke('gi-video-archive',{body,signal});
+      if(active()!==owner || signal.aborted)throw Error('session');
+      if(error?.context?.status===409)throw Error('integrity');
+      if(error)throw Error(await failure(error));
+      return data;
+    },
     suggest:async (body,signal)=>{
       if(!owner || active()!==owner) throw Error('session');
       const {data,error}=await client.functions.invoke('gi-video-ai',{body,signal});

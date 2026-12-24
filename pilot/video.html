@@ -57,7 +57,17 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 #assistant{padding:14px;background:#f2f7f0;border-radius:14px}
 #assistant>*+*,#proposal>*+*{margin-top:9px}
 #speechDraft,#cutSummary,#transcript{white-space:pre-line;overflow-wrap:anywhere}
+#v4Cards article{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#v4Cards article:last-child{padding-bottom:0}
+.v4tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.v4tools button,.v4link,#v4Reload{width:auto;padding:10px;font-size:.86rem}
+.v4link{display:inline-block;font-weight:650;color:var(--green)}
+#v4Cards button:first-child{background:var(--green);color:white}
+#v4Player{width:100%;max-height:61vh}
+#v4Load:empty,#v4Note:empty,#syncNote:empty,#v4Queue:empty{display:none}
+#syncNote{overflow-wrap:anywhere}
 </style>
+<script src="./vendor/sha256.js" defer></script>
 <script src="./vendor/fflate-0.8.2.js" defer></script>
 <script type="module" src="./video.mjs"></script>
 </head>
@@ -65,6 +75,20 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 <header><a href="./" id="back">← GI komanda</a><b>GI VIDEO</b></header>
 <h1 id="heading">Vaizdo įrašai</h1>
 <p id="intro">Nuo filmavimo iki paskelbti paruošto įrašo – telefone. Originalų į „Drive“ kelti nereikia.</p>
+<section id="v4" hidden>
+<details id="v4List" open>
+<summary id="v4Title"></summary>
+<small id="v4Load" role="status"></small>
+<video id="v4Player" playsinline controls hidden></video>
+<small id="v4Note" role="status"></small>
+<button type="button" class="secondary" id="v4Stop" hidden></button>
+<div id="v4Cards"></div>
+<div class="v4tools"><button type="button" class="secondary" id="v4Reload"></button>
+<button type="button" class="secondary" id="v4More" hidden></button></div>
+</details>
+<small role="status" id="syncNote"></small>
+<button type="button" class="secondary" id="syncRetry" hidden></button>
+</section>
 <ol id="steps" aria-label="Eiga"><li data-step="1" id="step1">Įrašai</li><li data-step="2" id="step2">Montažas</li><li data-step="3" id="step3">Peržiūra</li><li data-step="4" id="step4">Dalytis</li></ol>
 <section>
 <fieldset id="editor">
@@ -172,6 +196,8 @@ progress,audio{width:100%;accent-color:#287659}#brief,#status,#count{font-weight
 <div id="decision">
 <div class="pair"><button id="revise" class="secondary">Pataisyti</button><button id="approve">Patvirtinti</button></div>
 <p id="approved" hidden></p>
+<button type="button" id="v4Approve" hidden></button>
+<small role="status" id="v4Queue"></small>
 <div id="handoff" hidden>
 <button type="button" class="secondary" id="sendSet">Dalytis patvirtintu rinkiniu</button>
 <small id="setHint"></small></div>

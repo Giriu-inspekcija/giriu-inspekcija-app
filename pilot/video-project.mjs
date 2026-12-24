@@ -2,7 +2,7 @@ import {check, fps, readPlan, lengths} from './video-plan.mjs';
 
 export const sizes = {
   full:{width:1080,height:1920,bitrate:12000000,fps},
-  light:{width:720,height:1280,bitrate:3500000,fps},
+  light:{width:720,height:1280,bitrate:3000000,fps},
   proxy:{width:540,height:960,bitrate:850000,fps:15}
 };
 // Output size for a picture shape. Long films use a lower bitrate so the
@@ -14,7 +14,7 @@ export function frameSize(mode,aspect='9:16',seconds=60){
   const scale=mode==='light'?2/3:1, long=seconds>60;
   const even=n=>2*Math.round(n*scale/2);
   return {width:even(w),height:even(h),fps,
-    bitrate:mode==='light'?(long?2500000:3500000):(long?8000000:12000000)};
+    bitrate:mode==='light'?(long?2500000:3000000):(long?10000000:12000000)};
 }
 export function localDay(date) {
   if (!(date instanceof Date) || !Number.isFinite(date.valueOf()) || date.getFullYear()<1990) return '';

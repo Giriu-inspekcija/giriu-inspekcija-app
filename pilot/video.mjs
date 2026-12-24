@@ -1,6 +1,8 @@
 import {readRecipe,restoreRows,makeRecipe,networks,handoff,cutawaysOf} from './video-recipes.mjs';
 import {planFromLink,readPlan,bindOriginals,fps,check} from './video-plan.mjs';
 import {localDay,batchInfo,draft,proxyPlan,estimate} from './video-project.mjs';
+import {archiveUI} from './video-v4.mjs';
+let vault,demoEdit=false,previewUrl;
 const $=id=>document.getElementById(id);
 let en=false;
 try { en=localStorage.getItem('gi-language-v1')==='en'; } catch {}
@@ -78,7 +80,7 @@ const postFields={};
 for(const [network,limit] of Object.entries(networks)){
   const label=document.createElement('label'),input=document.createElement('textarea');
   input.rows=2;input.maxLength=limit;input.id='post-'+network;
-  label.textContent=({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',story:'Story · Instagram + Facebook'})[network];
+  label.textContent=({facebook:'Facebook',instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',story:'Story · Instagram + Facebook'})[network];
   label.append(input);
   $('postBoxes').append(label);
   postFields[network]=input;
@@ -249,10 +251,32 @@ async function listVersions(more=false){
 }
 $('reload').onclick=()=>listVersions();
 $('more').onclick=()=>listVersions(true);
-window.giVideoHasChanges=()=>!!(info||voice||$('topic').value||$('title').value||recording||job);
+window.giVideoHasChanges=()=>!!(vault?.pending()||info||voice||$('topic').value||$('title').value||recording||job);
 window.giVideoAttach=(api,leave)=>{
   if(window.parent===window || desk || linked) return;
   desk=api;
+  if(api.archive)vault=archiveUI(api,tr,async(files,raw,demo)=>{
+    if(job||recording||linked)throw Error('busy');
+    if(info&&!confirm(tr('Atkurti įrašą vietoje atverto montažo?','Restore over the current edit?')))return;
+    const controller=job=new AbortController();
+    busy(true);
+    try{
+      const {scan}=await import('./video-render.mjs'),next=[];
+      for(const file of files){next.push(await scan(file));controller.signal.throwIfAborted();}
+      const recipe=raw?readRecipe(raw):null;
+      if(recipe)restoreRows(recipe,next);
+      clearText();clearFiles();pending=recipe;demoEdit=demo;
+      $('files').value='';acceptFiles(next);
+      if(demo){
+        $('length').value='180';$('aspect').value='9:16';
+        document.querySelector('[name=mode][value=full]').checked=true;
+        $('projectMsg').textContent=tr('Bandomasis montažas. Pakeitimai lieka šiame lange.','Trial edit. Changes stay in this window.');
+      }
+      $('v4List').open=false;
+      $('cancelProject').hidden=false;
+      $('steps').scrollIntoView({block:'start'});
+    }finally{job=null;busy(false);update();}
+  });
   $('back').onclick=e=>{e.preventDefault();leave();};
   $('cloud').hidden=$('cloudSave').hidden=false;
   update();
@@ -277,6 +301,7 @@ function resetSpeech(){
 }
 let approvalNumber=0;
 function revokeApproval(){
+  vault?.revoke();
   approvalNumber++;
   $('approved').hidden=$('handoff').hidden=true;
   $('approve').disabled=false;
@@ -284,6 +309,9 @@ function revokeApproval(){
   steps();
 }
 function resetResult(){
+  vault?.reset();
+  if(previewUrl)URL.revokeObjectURL(previewUrl);
+  previewUrl=null;
   revokeApproval();
   resetSpeech();
   $('speechBox').open=false;
@@ -506,6 +534,10 @@ async function scanFiles(){
     }
     controller.signal.throwIfAborted();
     acceptFiles(next);
+    if(vault&&!linked){
+      $('v4List').open=false;
+      vault.sources(rows,$('date').value,info.seconds);
+    }
   } catch(e){
     $('files').value='';
     status(controller.signal.aborted?tr('Sustabdyta.','Stopped.'):(errors[e.message]||errors.codec),!controller.signal.aborted);
@@ -538,6 +570,7 @@ $('tryVideo').onclick=async()=>{
   }finally{job=null;busy(false);update();}
 };
 function clearFiles(){
+  demoEdit=false;
   forgetEdits();
   listener?.forget();
   resetTest();
@@ -794,21 +827,48 @@ $('go').onclick=async()=>{
     if(proxy) exportFile=await makePackage(render,signal,base);
     else {
       const {plan,clips}=selection();
-      const f=await render(plan,clips,signal,p=>{
-        $('progress').value=p;
-        status(tr('Montuojama','Editing')+' · '+Math.floor(100*p)+'%');
-      },mode());
-      exportFile=new File([f],base+'-v'+(++revision)+'.mp4',{type:f.type});
+      const dual=vault&&!linked&&mode()==='full',duration=plan.frames/fps;
+      const {qualityCheck,passthrough}=await import('./video-render.mjs');
+      const make=async quality=>{
+        const blob=await render(plan,clips,signal,p=>{
+          $('progress').value=p;
+          status((quality==='full'?'1080p':'720p')+' · '+Math.floor(100*p)+'%');
+        },quality);
+        await qualityCheck(blob,plan,quality);
+        return blob;
+      };
+      const preview=dual?await make('light'):null;
+      if(preview){
+        previewUrl=URL.createObjectURL(preview);
+        $('preview').src=previewUrl;
+        $('result').hidden=$('preview').hidden=false;
+        $('share').hidden=$('decision').hidden=$('save').hidden=true;
+        $('watch').textContent=tr('Peržiūra · ruošiamas 1080p įrašas','Preview · preparing 1080p master');
+      }
+      const original=dual?await passthrough(plan,clips):null;
+      const f=original||await make(mode());
+      signal.throwIfAborted();
+      exportFile=new File([f],base+'-v'+(++revision)+'.mp4',{type:'video/mp4'});
+      if(vault&&!linked&&!demoEdit){
+        const copy=new File([preview||f],base+'-v'+revision+'-720p.mp4',{type:'video/mp4'});
+        const srt=approvedFiles().find(file=>file.name.endsWith('.srt'));
+        vault.output(rows,snapshot(),copy,dual?exportFile:null,srt,duration,false);
+      }
     }
     signal.throwIfAborted();
     resultUrl=URL.createObjectURL(exportFile);
+    $('save').hidden=false;
     $('save').href=resultUrl;
     $('save').download=exportFile.name;
     $('save').textContent=tr('Išsaugoti ','Save ')+(proxy?'ZIP':'MP4');
     $('speechBox').hidden=proxy||!!linked||!desk;
     $('preview').hidden=$('decision').hidden=proxy;
-    if(!proxy) $('preview').src=resultUrl;
+    if(!proxy&&!previewUrl) $('preview').src=resultUrl;
     $('watch').textContent=proxy?tr('Kopijos ir pastabos paruoštos','Copies and notes ready'):tr('Patikrinkite kadravimą ir garsą','Check framing and sound');
+    if(previewUrl){
+      $('save').textContent=tr('Išsaugoti 1080p MP4','Save 1080p MP4');
+      $('watch').textContent=tr('720p peržiūra · patikrinkite kadrą ir garsą','720p preview · check frame and sound');
+    }
     $('share').hidden=!navigator.canShare?.({files:[exportFile]});
     $('result').hidden=false;
     status((proxy?tr('Paruošta','Ready'):tr('Peržiūra','Preview')+' · v'+revision)+' · '+(exportFile.size/1e6).toFixed(1)+' MB');
@@ -904,6 +964,7 @@ $('approve').onclick=()=>{
   resetSpeech();$('speechBox').open=false;
   $('approved').textContent=tr('Patvirtinta šiame įrenginyje · v','Approved on this device · v')+revision+tr(' · nepaskelbta',' · not published');
   $('approved').hidden=false;
+  vault?.approve();
   $('approve').disabled=true;
   $('review').hidden=true;
   steps();

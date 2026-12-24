@@ -115,6 +115,7 @@ export function applyCut(rows,length,result,speech=[]) {
   draft(all,length,title,captions,{cutaways});
   const posts={};
   for(const [k,n] of Object.entries(networks)){
+    if(k==='youtube' && result.posts?.youtube===undefined)continue;
     check(typeof result.posts?.[k]==='string' && result.posts[k].length<=n,'answer');
     posts[k]=result.posts[k];
   }
