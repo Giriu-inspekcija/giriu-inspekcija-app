@@ -349,7 +349,95 @@
   }
   const feedbackImageButton=path=>feedbackImages?.isPath(path)
     ?'<button type="button" class="outline feedback-image-open" data-feedback-image="'+escapeHTML(path)+tr('">Rodyti paveikslėlį</button>'):'';
+  // Signing URLs are requested only after the director taps a specific contract.
+  let contractEpoch=0,contractOwner='',contractAt=0,contractBusy=false;
+  let pendingContracts=new URLSearchParams(location.search).get('sutartys')==='1';
+  const contractsAllowed=()=>!!currentUser&&admin()&&profile?.registration_state==='active'&&currentUser.id===profile.id&&!passwordRecovery;
+  function clearContracts(){
+    contractEpoch++;contractOwner='';contractAt=0;contractBusy=false;
+    if(!$('contractDesk'))return;
+    $('contractDesk').hidden=true;$('contractItems').replaceChildren();$('contractInfo').textContent='';
+    $('contractReload').disabled=false;
+  }
+  async function contractRequest(action,id=0){
+    const owner=currentUser?.id;
+    if(!contractsAllowed())throw Error('access');
+    const {data,error}=await client.functions.invoke('gi-contracts',{body:{action,id}});
+    if(error||!contractsAllowed()||currentUser.id!==owner||!/^\d{10}\.[0-9a-f]{48}\.[0-9a-f]{64}$/.test(data?.pass||''))throw Error('access');
+    const response=await fetch('https://giriuinspekcija.lt/wp-json/gi-parama/v1/team',{
+      method:'POST',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',
+      body:new URLSearchParams({op:action,doc:String(id),pass:data.pass}),
+      signal:AbortSignal.timeout?.(45000)
+    });
+    if(!response.ok||!contractsAllowed()||currentUser.id!==owner)throw Error('request');
+    return response.json();
+  }
+  function drawContracts(items){
+    const list=$('contractItems');list.replaceChildren();
+    const priority=['ready','review','pending','done','closed'];
+    const labels={ready:tr('Laukia jūsų parašo'),review:tr('Reikia patikrinti'),pending:tr('Laukiama rėmėjo parašo'),done:tr('Abu pasirašė. PDF perduotas siųsti.'),closed:tr('Pasirašymas uždarytas')};
+    const history=document.createElement('details'),title=document.createElement('summary');
+    title.textContent=tr('Užbaigtos ir uždarytos sutartys');history.append(title);
+    for(const entry of items.sort((a,b)=>priority.indexOf(a.stage)-priority.indexOf(b.stage)||b.id-a.id)){
+      if(!priority.includes(entry.stage)||!Number.isSafeInteger(entry.id)||!Number.isSafeInteger(entry.cents)||!/^GI-PS-\d{4}-\d{2}-\d{2}-\d+$/.test(entry.number))continue;
+      const row=document.createElement('article'),text=document.createElement('div'),id=document.createElement('span'),amount=document.createElement('strong'),state=document.createElement('span');
+      row.dataset.step=entry.stage;id.textContent=entry.number;
+      amount.textContent=new Intl.NumberFormat(displayLocale(),{style:'currency',currency:'EUR'}).format(entry.cents/100);
+      state.textContent=entry.stage==='review'&&displayLocale().startsWith('lt')?entry.detail:labels[entry.stage];
+      text.append(id,amount,state);row.append(text);
+      if(entry.stage==='done'||entry.stage==='closed'){history.append(row);continue;}
+      const btn=document.createElement('button');btn.type='button';
+      const open=entry.stage==='ready';
+      btn.textContent=open?tr('Peržiūrėti ir pasirašyti'):tr('Tikrinti būseną');
+      if(!open)btn.className='outline';
+      btn.addEventListener('click',()=>void loadContracts(open?'open':'refresh',entry.id));
+      row.append(btn);list.append(row);
+    }
+    if(history.children.length>1)list.append(history);
+  }
+  async function loadContracts(action='list',id=0){
+    if(!contractsAllowed()||activePanel!=='documents'||!$('contractDesk')||contractBusy)return;
+    const owner=currentUser.id,seq=++contractEpoch;
+    const valid=()=>seq===contractEpoch&&owner===currentUser?.id&&contractsAllowed()&&activePanel==='documents';
+    contractOwner=owner;contractBusy=true;$('contractDesk').hidden=false;
+    const status=$('contractInfo'),setBusy=v=>$('contractDesk').querySelectorAll('button').forEach(b=>b.disabled=v);
+    setBusy(true);status.textContent=action==='open'?tr('Atveriama sutartis…'):tr('Tikrinamos sutartys…');
+    try{
+      let data=await contractRequest(action,id);
+      if(!valid())return;
+      if(action==='open'){
+        if(!/^https:\/\/api\.elpako\.(lt|eu)\/gw\/v1\/signing\/[a-zA-Z0-9_-]{16,128}\?access_token=[a-zA-Z0-9_-]{16,128}$/.test(data?.url))throw Error('destination');
+        contractAt=0;location.assign(data.url);return;
+      }
+      if(action==='refresh')data=await contractRequest('list');
+      if(!valid())return;
+      if(!Array.isArray(data?.items))throw Error('list');
+      drawContracts(data.items);contractAt=Date.now();
+      status.textContent=!data.enabled?tr('Naujų sutarčių pasirašymas laikinai išjungtas.'):
+        data.items.some(x=>x.stage==='ready')?tr('Prieš pasirašydami patikrinkite sumą, rekvizitus ir atstovo įgaliojimus.'):tr('Šiuo metu jūsų parašo nelaukia nė viena sutartis.');
+    }catch{
+      if(valid()){
+        $('contractItems').replaceChildren();contractAt=0;
+        status.textContent=tr('Nepavyko gauti sutarčių. Atnaujinkite sąrašą arba naudokite GI paštu gautą kvietimą.');
+      }
+    }finally{if(seq===contractEpoch){setBusy(false);contractBusy=false;}}
+  }
+  function syncContracts(){
+    if(activePanel!=='documents'||!contractsAllowed()){clearContracts();return;}
+    if(contractOwner!==currentUser.id)clearContracts();
+    if(Date.now()-contractAt>30000)void loadContracts();
+  }
+  $('contractReload')?.addEventListener('click',()=>void loadContracts());
+  $('contractCopy')?.addEventListener('click',async()=>{
+    if(!contractsAllowed())return;
+    try{await navigator.clipboard.writeText('https://giriuinspekcija.lt/parama/?sutartis=1');$('contractInfo').textContent=tr('Formos nuoroda nukopijuota.');}
+    catch{$('contractInfo').textContent='https://giriuinspekcija.lt/parama/?sutartis=1';}
+  });
+  window.addEventListener('pageshow',e=>{if(e.persisted)syncContracts();});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&activePanel==='documents')syncContracts();});
+
   function showLoggedOut() {
+    clearContracts();
     clearOwnProfileName();
     $('authLoading').hidden=true;$('workspaceRetry').hidden=true;feedbackRetry=null;
     navigation.clear();resetMapWorkspace();
@@ -565,6 +653,8 @@
       if(pendingReceiptLink && approved() && !$('realCasesNav').hidden){
         pendingReceiptLink=false;
         openPanel('realCases');
+      }else if(pendingContracts&&contractsAllowed()){
+        pendingContracts=false;openPanel('documents');
       }else openPanel(activePanel);
       $('activateMaster').hidden = true;
       if(!approved()){
@@ -763,6 +853,7 @@
     if(activePanel==='tasks'&&name!=='tasks'){memberReturn=null;$('returnToMember').hidden=true;}
     if(activePanel!==name){savedMapSeq++;incidentLocation.stopLive();incidentLocation.closeView();}
     activePanel=name;
+    syncContracts();
     if(name!=='map'&&(name!=='incidents'||!staff()||mapInbox.hasLayer()))mapInbox.detach();
     if(name==='incidents')mapInbox.refresh();else mapInbox.clear();
     if(name==='time'&&!loading)void teamHours.open();

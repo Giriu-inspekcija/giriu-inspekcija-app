@@ -112,6 +112,19 @@ main{max-width:960px;margin:0 auto}
 .feedback-fast:hover{background:#124831}
 body:not(.signed-in) .feedback-fast{display:none!important}
 body.signed-in #notice{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:95;max-width:min(92vw,720px);box-shadow:0 8px 24px #12391c38}
+#contractDesk{background:#fcfffb;border-top:4px solid #27624a;overflow-wrap:anywhere}
+#contractDesk .row,#contractDesk article{flex-wrap:wrap}
+#contractDesk h3{margin:0;font-size:18px}
+#contractDesk button,#contractDesk a{min-height:44px}
+#contractDesk a{display:inline-flex;align-items:center;font-size:14px;color:#164b38;font-weight:700}
+#contractDesk .small{line-height:1.55;font-size:13px;margin:9px 0}
+#contractDesk article{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #d5e5d7}
+#contractDesk article strong{display:block;font-size:16px;margin:4px 0}
+#contractDesk article span{font-size:13px}
+#contractDesk article[data-step=ready]{padding:14px;background:#e4f2e6;border-radius:12px;margin:8px 0}
+#contractDesk details{margin:10px 0}
+#contractDesk summary{cursor:pointer;min-height:44px;padding:12px 0;font-weight:650}
+@media(max-width:500px){#contractDesk{padding:14px}#contractDesk article button{width:100%}#contractDesk .actions{gap:4px 14px}}
 .doc-help{background:#eff5f0;border:1px solid #d7e7db;border-radius:12px;padding:13px;margin:10px 0 15px}
 .video-entry .row b{font-size:17px}.video-entry a.button{display:inline-block;background:#145239;color:white;padding:11px 18px;border-radius:10px;font-weight:700;text-decoration:none}
 .doc-help a{display:inline-block;margin:5px 12px 5px 0;color:#145239;font-weight:700}
@@ -570,7 +583,7 @@ dialog.gi-history{width:min(94vw,560px);padding:0;overscroll-behavior:contain}
 </div>
 <div id="winterSnowbank" class="winter-snowbank" aria-hidden="true" hidden></div>
 <div class="shell">
-<header><div class="brand"><span class="brand-mark"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><span id="brandSpark" class="brand-spark" aria-hidden="true" hidden>✦</span></span><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.5.0</span><select class="language-switch" data-language-select data-no-dirty-check aria-label="Kalba" data-i18n-aria-label><option value="lt" lang="lt" title="Lietuvių">LT</option><option value="en" lang="en" title="English">EN</option></select><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
+<header><div class="brand"><span class="brand-mark"><img src="../logo.png" alt="Girių inspekcijos logotipas" data-i18n-alt><span id="brandSpark" class="brand-spark" aria-hidden="true" hidden>✦</span></span><div class="brand-copy"><b>Girių inspekcija</b><small data-i18n>Komandos darbo vieta</small></div><span class="pilot" id="appVersion" title="Programėlės versija">v4.5.1</span><select class="language-switch" data-language-select data-no-dirty-check aria-label="Kalba" data-i18n-aria-label><option value="lt" lang="lt" title="Lietuvių">LT</option><option value="en" lang="en" title="English">EN</option></select><div id="accountSwitchBar" class="account-switch" hidden><span id="accountSwitchLabel" class="account-label"></span><button id="switchAccount" type="button" data-i18n>Atsijungti</button></div></div></header>
 <main>
 <div class="pilot-info"><b data-i18n>Ribotas duomenų režimas.</b><span data-i18n> Nekelkite tikrų bylų ar jautrių duomenų. </span><a href="./privatumas.html" data-i18n>Plačiau</a></div>
 <div id="notice" class="notice" role="status" aria-live="polite" hidden></div><button id="workspaceRetry" type="button" class="outline" hidden data-i18n>Bandyti dar kartą</button><div id="actionToast" class="action-toast" role="status" aria-live="polite" hidden></div>
@@ -931,6 +944,19 @@ dialog.gi-history{width:min(94vw,560px);padding:0;overscroll-behavior:contain}
   <section id="realCasesSection" class="workspace-section" hidden aria-label="Išlaidos" data-i18n-aria-label></section>
   <section id="documentsSection" class="workspace-section" hidden>
     <h2 data-i18n>Dokumentai</h2>
+    <section id="contractDesk" class="card" hidden aria-labelledby="contractTitle">
+      <div class="row"><h3 id="contractTitle" data-i18n>Paramos sutartys</h3>
+        <button type="button" class="outline" id="contractReload" data-i18n>Atnaujinti sąrašą</button>
+      </div>
+      <p class="small" role="status" id="contractInfo"></p>
+      <div id="contractItems"></div>
+      <div class="actions">
+        <a target="_blank" rel="noopener noreferrer" href="https://giriuinspekcija.lt/parama/?sutartis=1" data-i18n>Atverti paramos formą</a>
+        <button type="button" id="contractCopy" class="ghost" data-i18n>Kopijuoti formos nuorodą</button>
+        <a target="_blank" rel="noopener noreferrer" href="https://drive.google.com/drive/search?q=name%20%3D%20%27Pasira%C5%A1ytos%20paramos%20sutartys%27&amp;authuser=info%40giriuinspekcija.lt" data-i18n>Rasti archyvą „Drive“</a>
+      </div>
+      <p class="small" data-i18n>Pasirašytų PDF archyvas tikrinamas kasdien 9 ir 17 val. Įplaukas tikrinkite pagal banko išrašą.</p>
+    </section>
     <div class="doc-help"><b data-i18n>GI dokumentų šablonai</b>
       <div><a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/document/d/1UplisHnkyUJ5qVytzW1C4nYxvKg5bXb4FJjHwI1_UUM/edit" data-i18n>GI rašto šablonas „Drive“</a>
       <a target="_blank" rel="noopener noreferrer" href="https://docs.google.com/document/d/1WBfjuFBLWWHK51_aNHVmUThmaOvNWjHRTBG8zpsAm7Y/edit" data-i18n>TAIS / ChatGPT užklausos šablonas</a></div>
