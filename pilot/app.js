@@ -358,6 +358,7 @@
     if(!$('contractDesk'))return;
     $('contractDesk').hidden=true;$('contractItems').replaceChildren();$('contractInfo').textContent='';
     $('contractReload').disabled=false;
+    $('contractArchive').hidden=true;$('contractArchive').removeAttribute('href');
   }
   async function contractRequest(action,id=0){
     const owner=currentUser?.id;
@@ -413,6 +414,10 @@
       if(!valid())return;
       if(!Array.isArray(data?.items))throw Error('list');
       drawContracts(data.items);contractAt=Date.now();
+      const archive=$('contractArchive');
+      archive.hidden=!/^[A-Za-z0-9_-]{20,100}$/.test(data.archive||'');
+      if(!archive.hidden)archive.href='https://drive.google.com/drive/folders/'+data.archive+'?authuser=info%40giriuinspekcija.lt';
+      else archive.removeAttribute('href');
       status.textContent=!data.enabled?tr('Naujų sutarčių pasirašymas laikinai išjungtas.'):
         data.items.some(x=>x.stage==='ready')?tr('Prieš pasirašydami patikrinkite sumą, rekvizitus ir atstovo įgaliojimus.'):tr('Šiuo metu jūsų parašo nelaukia nė viena sutartis.');
     }catch{
